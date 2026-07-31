@@ -1,226 +1,184 @@
-import { useMemo, useState } from 'react';
-import InfoCard from '../components/InfoCard.jsx';
+import { useCallback, useMemo, useState } from 'react';
+import ActionDock from '../components/ActionDock.jsx';
+import AIHintCharacter from '../components/AIHintCharacter.jsx';
+import ActionFeedback from '../components/ActionFeedback.jsx';
+import GameTimeHUD from '../components/GameTimeHUD.jsx';
+import IllustrationIcon from '../components/IllustrationIcon.jsx';
+import MissionBar from '../components/MissionBar.jsx';
 import PrimaryButton from '../components/PrimaryButton.jsx';
-import ScreenHeader from '../components/ScreenHeader.jsx';
-import { useGame } from '../context/GameContext.jsx';
+import SceneFrame from '../components/SceneFrame.jsx';
+import SceneSequence from '../components/SceneSequence.jsx';
+import StudentVisual from '../components/StudentVisual.jsx';
 import { GAME_ACTIONS } from '../context/gameActions.js';
+import { useGame } from '../context/GameContext.jsx';
+import { imageAssets } from '../data/imageAssets.js';
+import { getScreenHint } from '../data/hints.js';
 import { morningActivities } from '../data/morningActivities.js';
+import { morningSceneFrames } from '../data/sceneSequences.js';
 import { SCREEN_IDS } from '../data/screenIds.js';
+import { getSupportProfile } from '../data/supportProfiles.js';
 
-const taskMeta = {
-  shower: {
-    emoji: '🚿',
-    label: '샤워하기',
-    description: '상쾌하게 하루를 시작해요.',
-  },
-  breakfast: {
-    emoji: '🍚',
-    label: '아침 먹기',
-    description: '든든하게 힘을 채워요.',
-  },
-  brushTeeth: {
-    emoji: '🪥',
-    label: '양치하기',
-    description: '깨끗하게 준비해요.',
-  },
-  changeClothes: {
-    emoji: '👕',
-    label: '옷 입기',
-    description: '출근할 옷으로 갈아입어요.',
-  },
+const tasks = morningActivities.filter((activity) => activity.id !== 'packBag');
+const taskCopy = {
+  shower: '상쾌하게 하루를 시작해요.',
+  breakfast: '든든하게 힘을 채워요.',
+  brushTeeth: '깨끗하게 준비해요.',
+  changeClothes: '출근할 옷으로 갈아입어요.',
 };
-
-const morningPrepTasks = morningActivities.filter(
-  (activity) => activity.id !== 'packBag',
-);
-
-function hasMorningPrepPlan(aiPlanInput, aiPlanResult) {
-  return Boolean(
-    aiPlanInput?.arrivalTime &&
-      aiPlanResult?.recommendedWakeUpTime &&
-      aiPlanResult?.recommendedLeaveHomeTime,
-  );
-}
 
 export default function MorningPrep() {
   const { state, dispatch, goToScreen } = useGame();
-  const { aiPlanInput, aiPlanResult } = state;
-  const studentName = state.selectedStudent?.name;
-  const canShowMorningPrep = hasMorningPrepPlan(aiPlanInput, aiPlanResult);
-  const savedCompletedTasks =
-    state.studentChoices?.completedMorningTasks ?? [];
-  const [completedTasks, setCompletedTasks] = useState(savedCompletedTasks);
-
-  const completedTaskSet = useMemo(
-    () => new Set(completedTasks),
-    [completedTasks],
+  const profile = getSupportProfile(state.studentLevel);
+  const [completed, setCompleted] = useState(
+    state.studentChoices?.completedMorningTasks ?? [],
   );
-  const allTasksCompleted = morningPrepTasks.every((task) =>
-    completedTaskSet.has(task.id),
-  );
+  const [activeTask, setActiveTask] = useState(null);
+  const [pendingTask, setPendingTask] = useState(null);
+  const [feedbackNonce, setFeedbackNonce] = useState(0);
+  const completedSet = useMemo(() => new Set(completed), [completed]);
+  const allComplete = tasks.every((task) => completedSet.has(task.id));
 
-  const saveCompletedTasks = (nextTasks) => {
+  const perform = (task) => {
+    if (completedSet.has(task.id)) return;
+    setActiveTask(task);
+    setPendingTask(task);
+  };
+
+  const finishActivity = useCallback(() => {
+    const task = pendingTask;
+    if (!task || completed.includes(task.id)) {
+      setPendingTask(null);
+      return;
+    }
+    const next = [...completed, task.id];
+    setCompleted(next);
     dispatch({
       type: GAME_ACTIONS.SAVE_MORNING_PREP,
+      payload: { completedMorningTasks: next },
+    });
+    dispatch({
+      type: GAME_ACTIONS.COMMIT_ACTION,
       payload: {
-        completedMorningTasks: nextTasks,
+        taskId: `morning-${task.id}`,
+        actionType: 'perform-morning-activity',
+        label: task.label,
+        correct: true,
+        timeDelta: task.minutes,
+        idempotencyKey: `morning-activity-${task.id}`,
       },
     });
-  };
-
-  const handleTaskClick = (taskId) => {
-    if (completedTaskSet.has(taskId)) {
-      return;
+    dispatch({
+      type: GAME_ACTIONS.COMPLETE_TASK,
+      payload: {
+        taskId: `morning-${task.id}`,
+        actionType: 'complete-morning-activity',
+        correct: true,
+      },
+    });
+    if (task.id === 'changeClothes') {
+      dispatch({
+        type: GAME_ACTIONS.UPDATE_GAME_STATE,
+        payload: { clothingState: 'workwear' },
+      });
     }
+    setPendingTask(null);
+    setFeedbackNonce((value) => value + 1);
+  }, [completed, dispatch, pendingTask]);
 
-    const nextTasks = [...completedTasks, taskId];
-    setCompletedTasks(nextTasks);
-    saveCompletedTasks(nextTasks);
-  };
-
-  const handleGoToBagPacking = () => {
-    if (!allTasksCompleted) {
-      return;
-    }
-
-    saveCompletedTasks(completedTasks);
+  const continueFlow = () => {
+    if (!allComplete) return;
+    dispatch({
+      type: GAME_ACTIONS.SAVE_MORNING_PREP,
+      payload: { completedMorningTasks: completed },
+    });
     goToScreen(SCREEN_IDS.bagPacking);
   };
 
-  if (!canShowMorningPrep) {
-    return (
-      <section className="w-full">
-        <ScreenHeader
-          studentName={studentName}
-          title="아침 준비하기"
-          description="먼저 AI 출근 계획을 확인해 주세요."
-        />
-
-        <InfoCard className="mx-auto max-w-3xl text-center">
-          <p className="text-3xl font-bold text-slate-950">
-            아침 준비 정보가 아직 없어요
-          </p>
-          <p className="mt-4 text-2xl leading-9 text-slate-600">
-            AI 출근 계획을 확인한 뒤 아침 활동을 볼 수 있어요.
-          </p>
-          <PrimaryButton
-            variant="secondary"
-            className="mt-8"
-            onClick={() => goToScreen(SCREEN_IDS.aiPlanResult)}
-          >
-            AI 계획 화면으로 돌아가기
-          </PrimaryButton>
-        </InfoCard>
-      </section>
-    );
-  }
-
   return (
-    <section className="w-full">
-      <ScreenHeader
-        studentName={studentName}
-        title="아침 준비하기"
-        description="출근 전에 해야 할 일을 하나씩 완료해요."
-        targetArrivalTime={aiPlanInput.arrivalTime}
+    <SceneFrame background={imageAssets.scenes.morning} tone="morning" testId="morning-prep">
+      <MissionBar
+        studentName={state.selectedStudent?.name}
+        eyebrow="아침 준비"
+        title="출근 전에 해야 할 일을 완료해요"
+        description="활동을 누르면 실제 소요 시간이 현재 시각에 반영돼요."
+        targetTime={state.aiPlanInput?.arrivalTime}
+        className="morning-prep__mission absolute left-[3%] right-[3%] top-[2.5%] z-30"
+      />
+      <GameTimeHUD
+        currentTime={state.currentTime}
+        targetTime={state.aiPlanInput?.arrivalTime}
+        timeDelta={activeTask && !pendingTask ? activeTask.minutes : 0}
+        compact
+        className="absolute right-[4%] top-[17%] z-40"
       />
 
-      <InfoCard className="mb-6">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="text-3xl font-extrabold text-slate-950 lg:text-4xl">
-              출근 전 아침 준비를 해요.
-            </p>
-            <p className="mt-3 text-2xl font-semibold leading-9 text-slate-600">
-              준비를 하나씩 눌러 완료해요.
-            </p>
-          </div>
-          <div className="rounded-[1.75rem] border-2 border-sky-100 bg-sky-50 px-6 py-4 text-2xl font-extrabold text-sky-800">
-            {completedTasks.length} / {morningPrepTasks.length} 완료
-          </div>
-        </div>
-      </InfoCard>
+      <StudentVisual
+        student={state.selectedStudent}
+        outfit={state.clothingState === 'workwear' ? 'workwear' : 'sleepwear'}
+        expression={allComplete ? 'joyful' : 'calm'}
+        className="absolute bottom-[2%] left-[15%] z-10 h-[72%] w-[28%]"
+      />
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        {morningPrepTasks.map((task) => {
-          const isCompleted = completedTaskSet.has(task.id);
-          const meta = taskMeta[task.id] ?? {
-            emoji: '☀️',
-            label: task.label,
-            description: '준비를 완료해요.',
-          };
-
+      <div className="morning-prep__tasks ui-panel ui-panel--blue absolute bottom-[15%] left-[47%] right-[3%] top-[27%] z-20 grid grid-cols-2 gap-[2%] p-[1.7%]">
+        {tasks.map((task) => {
+          const done = completedSet.has(task.id);
           return (
             <button
               key={task.id}
               type="button"
-              onClick={() => handleTaskClick(task.id)}
-              className={`rounded-[2rem] border-2 p-7 text-left shadow-lg transition focus:outline-none focus:ring-4 ${
-                isCompleted
-                  ? 'border-blue-400 bg-sky-50 ring-4 ring-blue-100 focus:ring-blue-100'
-                  : 'border-amber-100 bg-white/90 shadow-amber-100/60 hover:-translate-y-0.5 hover:bg-amber-50 focus:ring-amber-100'
+              disabled={done}
+              onClick={() => perform(task)}
+              className={`relative flex min-h-0 flex-col items-center justify-center rounded-[1.6rem] border-[4px] p-[4%] text-center shadow-md transition focus-visible:outline-none focus-visible:ring-4 ${
+                done
+                  ? 'border-emerald-500 bg-emerald-50'
+                  : 'border-white bg-white/96 hover:-translate-y-1 hover:border-sky-300'
               }`}
             >
-              <div className="flex items-start justify-between gap-5">
-                <div className="flex items-center gap-5">
-                  <span
-                    className="flex h-24 w-24 shrink-0 items-center justify-center rounded-[1.75rem] bg-white text-6xl shadow-inner"
-                    aria-hidden="true"
-                  >
-                    {meta.emoji}
-                  </span>
-                  <span>
-                    <span className="block text-4xl font-extrabold text-slate-950">
-                      {meta.label}
-                    </span>
-                    <span className="mt-3 block text-xl font-semibold leading-8 text-slate-600">
-                      {meta.description}
-                    </span>
-                  </span>
-                </div>
-                <span
-                  className={`shrink-0 rounded-full px-5 py-2 text-xl font-extrabold ${
-                    isCompleted
-                      ? 'bg-blue-500 text-white'
-                      : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  {isCompleted ? '✓ 완료' : '누르기'}
-                </span>
-              </div>
+              <IllustrationIcon
+                name={imageAssets.activities[task.id]}
+                size="xl"
+                decorative
+              />
+              <strong className="mt-3 text-[clamp(18px,1.55vw,28px)] font-black text-slate-950">
+                {task.label}
+              </strong>
+              <span className="mt-1 text-sm font-bold text-slate-600">{taskCopy[task.id]}</span>
+              <span className={`mt-3 rounded-full px-4 py-1 text-sm font-black ${done ? 'bg-emerald-600 text-white' : 'bg-blue-100 text-blue-800'}`}>
+                {done ? '완료' : `${task.minutes}분`}
+              </span>
             </button>
           );
         })}
       </div>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-2">
-        <InfoCard
-          title="추천 기상 시간"
-          value={aiPlanResult.recommendedWakeUpTime}
-          description="이 시간에 일어나 준비를 시작해요."
-          highlight
-        />
-        <InfoCard
-          title="추천 출발 시간"
-          value={aiPlanResult.recommendedLeaveHomeTime}
-          description="준비가 끝나면 가방을 챙기고 출발해요."
-          highlight
-        />
-      </div>
-
-      <div className="mt-8 flex flex-col justify-end gap-4 sm:flex-row">
-        <PrimaryButton
-          variant="secondary"
-          onClick={() => goToScreen(SCREEN_IDS.wakeUpScene)}
-        >
-          기상 화면으로 돌아가기
+      <ActionDock floating className="absolute bottom-[2.5%] left-[47%] right-[3%] z-30" align="end">
+        <PrimaryButton disabled={!allComplete} className="min-w-[19rem]" onClick={continueFlow}>
+          가방 확인하기
         </PrimaryButton>
-        <PrimaryButton
-          disabled={!allTasksCompleted}
-          onClick={handleGoToBagPacking}
-        >
-          가방 챙기러 가기
-        </PrimaryButton>
-      </div>
-    </section>
+      </ActionDock>
+      <AIHintCharacter
+        className="bottom-[2.5%] left-[2.8%]"
+        message={getScreenHint('morning', { complete: allComplete })}
+        tts={profile.ttsCore}
+      />
+      <ActionFeedback
+        className="bottom-[14%] left-[28%]"
+        message={
+          activeTask && !pendingTask
+            ? `${activeTask.label} 완료! 현재 ${state.currentTime}`
+            : ''
+        }
+        timeDelta={activeTask && !pendingTask ? activeTask.minutes : 0}
+        tone="green"
+        nonce={feedbackNonce}
+      />
+      <SceneSequence
+        active={Boolean(pendingTask)}
+        frames={pendingTask ? [morningSceneFrames[pendingTask.id]] : []}
+        frameDuration={2400}
+        student={state.selectedStudent}
+        onComplete={finishActivity}
+      />
+    </SceneFrame>
   );
 }

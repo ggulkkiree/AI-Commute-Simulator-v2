@@ -1,164 +1,133 @@
+import { useRef } from 'react';
+import ActionDock from '../components/ActionDock.jsx';
+import AIHintCharacter from '../components/AIHintCharacter.jsx';
+import ActionFeedback from '../components/ActionFeedback.jsx';
+import MissionBar from '../components/MissionBar.jsx';
 import PrimaryButton from '../components/PrimaryButton.jsx';
-import ScreenHeader from '../components/ScreenHeader.jsx';
+import SceneFrame from '../components/SceneFrame.jsx';
+import StudentVisual from '../components/StudentVisual.jsx';
 import { GAME_ACTIONS } from '../context/gameActions.js';
 import { useGame } from '../context/GameContext.jsx';
+import { imageAssets } from '../data/imageAssets.js';
+import { getScreenHint } from '../data/hints.js';
 import { SCREEN_IDS } from '../data/screenIds.js';
-
-const wakeUpSceneImage = '/images/references/ref_wakeup_scene.png';
-
-function hasWakeUpPlan(aiPlanInput, aiPlanResult) {
-  return Boolean(
-    aiPlanInput?.arrivalTime &&
-      aiPlanResult?.recommendedWakeUpTime &&
-      aiPlanResult?.recommendedLeaveHomeTime,
-  );
-}
+import { parseTimeToMinutes } from '../utils/time.js';
 
 export default function WakeUpScene() {
   const { state, dispatch, goToScreen } = useGame();
-  const { aiPlanInput, aiPlanResult } = state;
-  const studentName = state.selectedStudent?.name;
+  const choosing = useRef(false);
+  const ready = Boolean(
+    state.aiPlanInput?.arrivalTime &&
+      state.aiPlanResult?.recommendedWakeUpTime,
+  );
+  const alarmTime =
+    state.studentChoices?.selectedAlarmTime ??
+    state.aiPlanResult?.recommendedWakeUpTime;
 
-  const saveWakeUpChoice = ({ choice, delayMinutes }) => {
+  const choose = ({ choice, delayMinutes }) => {
+    if (choosing.current) return;
+    choosing.current = true;
+    dispatch({
+      type: GAME_ACTIONS.SET_CLOCK,
+      payload: { currentMinutes: parseTimeToMinutes(alarmTime) },
+    });
+    dispatch({
+      type:
+        delayMinutes > 0
+          ? GAME_ACTIONS.COMMIT_ACTION
+          : GAME_ACTIONS.RECORD_INTERACTION,
+      payload: {
+        taskId: 'wake-up',
+        actionType: delayMinutes > 0 ? 'sleep-more' : 'wake-now',
+        label: delayMinutes > 0 ? '10분 더 자기' : '바로 일어나기',
+        correct: true,
+        ...(delayMinutes > 0
+          ? { timeDelta: delayMinutes, idempotencyKey: 'wake-up-delay' }
+          : {}),
+      },
+    });
     dispatch({
       type: GAME_ACTIONS.SAVE_WAKE_UP_CHOICE,
       payload: {
-        selectedAlarmTime: aiPlanResult.recommendedWakeUpTime,
+        selectedAlarmTime: alarmTime,
         wakeUpChoice: choice,
         wakeUpDelayMinutes: delayMinutes,
       },
     });
+    dispatch({
+      type: GAME_ACTIONS.SET_FEEDBACK,
+      payload: {
+        message: delayMinutes > 0 ? '10분 더 잤어요.' : '바로 일어났어요.',
+        timeDelta: delayMinutes,
+        tone: delayMinutes > 0 ? 'orange' : 'green',
+      },
+    });
+    dispatch({
+      type: GAME_ACTIONS.COMPLETE_TASK,
+      payload: { taskId: 'wake-up', actionType: 'complete-wake-up', correct: true },
+    });
     goToScreen(SCREEN_IDS.morningPrep);
   };
 
-  if (!hasWakeUpPlan(aiPlanInput, aiPlanResult)) {
-    return (
-      <section className="w-full">
-        <ScreenHeader
-          studentName={studentName}
-          eyebrow="아침 시작"
-          title="아침 준비 정보를 확인해요"
-          description="먼저 AI 추천 계획을 확인해 주세요."
-        />
-
-        <div className="mx-auto max-w-3xl rounded-[2rem] border-4 border-amber-200 bg-white/95 p-8 text-center shadow-xl">
-          <p className="text-3xl font-extrabold text-slate-950">
-            아침 준비 정보가 아직 없어요
-          </p>
-          <p className="mt-4 text-2xl font-bold leading-9 text-slate-600">
-            AI 추천 계획을 본 뒤 아침 준비를 시작할 수 있어요.
-          </p>
-          <PrimaryButton
-            variant="secondary"
-            className="mt-8"
-            onClick={() => goToScreen(SCREEN_IDS.aiPlanResult)}
-          >
-            AI 계획 다시 보기
-          </PrimaryButton>
-        </div>
-      </section>
-    );
-  }
-
   return (
-    <section className="w-full">
-      <ScreenHeader
-        studentName={studentName}
+    <SceneFrame background={imageAssets.scenes.wake} tone="morning" testId="wake-up-scene">
+      <MissionBar
+        studentName={state.selectedStudent?.name}
         eyebrow="아침 시작"
         title="알람이 울렸어요"
-        description="이제 일어나서 준비할까요? 아니면 10분만 더 잘까요?"
-        targetArrivalTime={aiPlanInput.arrivalTime}
+        description="지금 일어나거나 10분 더 자는 선택을 해요."
+        targetTime={state.aiPlanInput?.arrivalTime}
+        currentTime={state.currentTime}
+        className="wake-scene__mission absolute left-[4%] right-[4%] top-[3%] z-30"
       />
 
-      <div className="rounded-[2.5rem] border-4 border-amber-200 bg-gradient-to-b from-amber-100 via-orange-100 to-sky-200 p-3 shadow-2xl sm:p-4 lg:p-5">
-        <div className="relative">
-          <div className="relative min-h-[30rem] overflow-hidden rounded-[2rem] bg-amber-100 shadow-2xl sm:min-h-[38rem] lg:aspect-[1672/941] lg:min-h-0">
-            <img
-              src={wakeUpSceneImage}
-              alt="햇살이 들어오는 침실에서 학생이 알람을 듣고 일어나는 장면"
-              className="absolute inset-0 h-full w-full object-cover object-[55%_center] lg:object-contain lg:object-center"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-amber-950/5 via-transparent to-amber-950/15 lg:hidden" />
+      <StudentVisual
+        student={state.selectedStudent}
+        outfit="sleepwear"
+        expression="surprised"
+        className="wake-scene__student absolute bottom-[8%] left-[18%] z-10 h-[55%] w-[34%] rotate-[-5deg]"
+      />
 
-            <div className="absolute left-4 right-4 top-4 z-10 rounded-[1.5rem] bg-amber-50/95 px-5 py-4 text-center shadow-xl backdrop-blur-sm sm:left-8 sm:right-8 sm:top-7 lg:left-[17%] lg:right-[10%] lg:top-[4%] lg:flex lg:h-[15%] lg:flex-col lg:justify-center lg:bg-transparent lg:px-8 lg:py-0 lg:shadow-none lg:backdrop-blur-none">
-              <p className="text-2xl font-extrabold text-slate-950 sm:text-3xl lg:text-[clamp(1.75rem,2.4vw,2.5rem)]">
-                좋은 아침이에요
-              </p>
-              <p className="mt-2 break-keep text-base font-bold leading-7 text-slate-600 sm:text-xl lg:mt-1 lg:text-[clamp(0.9rem,1.35vw,1.25rem)] lg:leading-7">
-                알람 시간 {aiPlanResult.recommendedWakeUpTime} · 지금 선택하고 아침 준비로 가요
-              </p>
-            </div>
-          </div>
-
-          <aside className="relative z-10 mt-4 rounded-[1.75rem] border-2 border-sky-200 bg-white/95 p-5 text-center shadow-xl lg:absolute lg:left-[2.4%] lg:top-[23%] lg:mt-0 lg:flex lg:h-[34%] lg:w-[17.5%] lg:flex-col lg:justify-center lg:border-0 lg:bg-transparent lg:p-3 lg:shadow-none">
-            <p className="text-xl font-extrabold text-sky-800 lg:text-[clamp(1rem,1.35vw,1.3rem)]">
-              지금 일어나면 계획을 지키기 쉬워요.
-            </p>
-            <p className="mt-3 text-base font-bold leading-7 text-slate-700 lg:mt-2 lg:text-[clamp(0.8rem,1.05vw,1rem)] lg:leading-6">
-              10분 더 자는 선택도 기록해 둘게요.
-            </p>
-          </aside>
-
-          <div className="relative z-10 mt-4 grid gap-3 sm:grid-cols-2 lg:absolute lg:bottom-[4.5%] lg:left-[34.5%] lg:right-[32.5%] lg:mt-0">
-            <PrimaryButton
-              className="w-full rounded-[2rem] bg-gradient-to-r from-lime-500 to-emerald-400 py-7 text-3xl shadow-emerald-200/80 hover:from-lime-600 hover:to-emerald-500 lg:!rounded-[1.4rem] lg:!border-0 lg:!px-3 lg:!py-3 lg:!text-base xl:!text-lg"
-              onClick={() =>
-                saveWakeUpChoice({
-                  choice: 'wake-up-now',
-                  delayMinutes: 0,
-                })
-              }
-            >
-              일어나서 준비하기
-            </PrimaryButton>
-            <PrimaryButton
-              variant="secondary"
-              className="w-full rounded-[2rem] border-4 border-amber-200 bg-amber-50 py-7 text-3xl text-amber-800 shadow-amber-200/80 hover:bg-amber-100 lg:!rounded-[1.4rem] lg:!border-0 lg:!px-3 lg:!py-3 lg:!text-base xl:!text-lg"
-              onClick={() =>
-                saveWakeUpChoice({
-                  choice: 'sleep-10-more',
-                  delayMinutes: 10,
-                })
-              }
-            >
-              10분 더 자기
-            </PrimaryButton>
-          </div>
-        </div>
-
-        <div className="mt-5 grid gap-4 lg:grid-cols-3">
-          <div className="rounded-[1.75rem] border-2 border-amber-200 bg-white/90 p-5 text-center shadow-lg">
-            <p className="text-xl font-extrabold text-slate-500">
-              알람 시간
-            </p>
-            <p className="mt-2 text-4xl font-extrabold text-slate-950">
-              {aiPlanResult.recommendedWakeUpTime}
-            </p>
-          </div>
-          <div className="rounded-[1.75rem] border-2 border-sky-200 bg-white/90 p-5 text-center shadow-lg">
-            <p className="text-xl font-extrabold text-slate-500">출발 시간</p>
-            <p className="mt-2 text-4xl font-extrabold text-slate-950">
-              {aiPlanResult.recommendedLeaveHomeTime}
-            </p>
-          </div>
-          <div className="rounded-[1.75rem] border-2 border-emerald-200 bg-white/90 p-5 text-center shadow-lg">
-            <p className="text-xl font-extrabold text-slate-500">도착 목표</p>
-            <p className="mt-2 text-4xl font-extrabold text-slate-950">
-              {aiPlanInput.arrivalTime}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-5 flex justify-center">
+      <div className="wake-scene__choices ui-panel absolute bottom-[18%] right-[4%] top-[24%] z-20 w-[36%] p-[2%]">
+        <p className="mini-label">현재 선택</p>
+        <p className="mt-2 text-[clamp(30px,3vw,50px)] font-black text-slate-950">
+          {alarmTime ?? '--:--'}
+        </p>
+        <div className="mt-[6%] grid gap-4">
+          <PrimaryButton
+            variant="success"
+            className="w-full"
+            disabled={!ready}
+            onClick={() => choose({ choice: 'wake-up-now', delayMinutes: 0 })}
+          >
+            지금 일어나서 준비하기
+          </PrimaryButton>
           <PrimaryButton
             variant="secondary"
-            className="text-lg lg:text-xl"
-            onClick={() => goToScreen(SCREEN_IDS.sleepScene)}
+            className="w-full !border-amber-300 !bg-amber-50 !text-amber-900"
+            disabled={!ready}
+            onClick={() => choose({ choice: 'sleep-10-more', delayMinutes: 10 })}
           >
-            잠자기 화면으로 돌아가기
+            10분 더 자기
           </PrimaryButton>
         </div>
+        <p className="mt-5 rounded-xl bg-sky-50 p-4 text-center font-bold text-sky-900">
+          출발 계획 {state.aiPlanResult?.recommendedLeaveHomeTime ?? '--:--'}
+        </p>
       </div>
-    </section>
+
+      <AIHintCharacter
+        className="bottom-[3%] left-[3%]"
+        message={getScreenHint('wake')}
+        tts
+      />
+      <ActionFeedback
+        className="bottom-[12%] left-[42%]"
+        message={state.feedback?.message}
+        timeDelta={state.feedback?.timeDelta}
+        tone={state.feedback?.tone}
+        nonce={state.feedback?.nonce}
+      />
+    </SceneFrame>
   );
 }

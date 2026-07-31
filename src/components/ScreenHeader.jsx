@@ -15,7 +15,7 @@ export default function ScreenHeader({
     <header className="mb-8 rounded-[2rem] border-2 border-amber-200 bg-white/90 p-6 text-center shadow-lg lg:p-8">
       <div className="flex flex-wrap items-center justify-center gap-3">
         <p className="rounded-full border border-amber-200 bg-amber-50 px-5 py-2 text-base font-extrabold text-amber-700 lg:text-lg">
-          ⭐ {eyebrow}
+          {eyebrow}
         </p>
         {studentName ? (
           <p className="rounded-full border border-sky-200 bg-sky-100 px-5 py-2 text-base font-extrabold text-sky-800 lg:text-lg">

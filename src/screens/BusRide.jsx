@@ -1,332 +1,523 @@
-import { useMemo, useState } from 'react';
-
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AIHintCharacter from '../components/AIHintCharacter.jsx';
+import ActionFeedback from '../components/ActionFeedback.jsx';
+import GameTimeHUD from '../components/GameTimeHUD.jsx';
+import IllustrationIcon from '../components/IllustrationIcon.jsx';
 import PrimaryButton from '../components/PrimaryButton.jsx';
-import { useGame } from '../context/GameContext.jsx';
+import SafeImage from '../components/SafeImage.jsx';
+import SceneFrame from '../components/SceneFrame.jsx';
+import SceneSequence from '../components/SceneSequence.jsx';
+import StudentVisual from '../components/StudentVisual.jsx';
 import { GAME_ACTIONS } from '../context/gameActions.js';
-import { bonHighleeScenario } from '../data/scenarios/bonHighlee.js';
+import { useGame } from '../context/GameContext.jsx';
+import { imageAssets } from '../data/imageAssets.js';
+import { getScreenHint } from '../data/hints.js';
+import { createBusCorrectionSequence } from '../data/sceneSequences.js';
+import {
+  bonHighleeScenario,
+  getBusJourneyMinutes,
+  getBusSegmentMinutes,
+} from '../data/scenarios/bonHighlee.js';
 import { SCREEN_IDS } from '../data/screenIds.js';
+import { getSupportProfile } from '../data/supportProfiles.js';
+import { speakKorean, stopKoreanSpeech } from '../utils/speech.js';
 
-const TEXT = {
-  startStop: '\ucd9c\ubc1c \uc815\ub958\uc7a5',
-  marketStop: '\uc911\uc559\uc2dc\uc7a5',
-  nextStop: '\ub2e4\uc74c \uc815\ub958\uc7a5',
-  busSuffix: '\ubc88',
-  companyDirection: '\ud68c\uc0ac \ubc29\ud5a5',
-  chooseBusTitle: '\ubc84\uc2a4\ub97c \uba3c\uc800 \uc120\ud0dd\ud574\uc694',
-  chooseBusDescription:
-    '\uc815\ub958\uc7a5\uc5d0\uc11c \ud0c8 \ubc84\uc2a4\ub97c \uc120\ud0dd\ud558\uba74 \ubc84\uc2a4 \uc548 \uc7a5\uba74\uc73c\ub85c \uc774\uc5b4\uc838\uc694.',
-  noBusTitle: '\uc544\uc9c1 \ud0c4 \ubc84\uc2a4\uac00 \uc5c6\uc5b4\uc694',
-  noBusDescription:
-    '\ubc84\uc2a4\uc815\ub958\uc7a5\uc73c\ub85c \ub3cc\uc544\uac00\uc11c \ubc84\uc2a4 \ubc88\ud638\ub97c \ud655\uc778\ud574\uc694.',
-  goBusStop: '\ubc84\uc2a4\uc815\ub958\uc7a5\uc73c\ub85c \uac00\uae30',
-  title: '\ubc84\uc2a4\ub97c \ud0c0\uace0 \uac00\uc694',
-  description:
-    '\uc815\ub958\uc7a5 \uc774\ub984\uc744 \ubcf4\uace0 \ub0b4\ub9b4 \ub54c\ub97c \uc120\ud0dd\ud574\uc694.',
-  aiBubble: '\uc774\ubc88 \uc815\ub958\uc7a5 \uc774\ub984\uc744 \uc798 \ub4e4\uc5b4\uc694.',
-  aiAlt: 'AI guide robot',
-  aiLabel: 'AI \uc548\ub0b4',
-  aiGuide:
-    '\ub0b4\ub9b4 \uc815\ub958\uc7a5\uacfc \uac19\uc740\uc9c0 \ud655\uc778\ud574\uc694.',
-  currentStopPrefix: '\uc774\ubc88 \uc815\ub958\uc7a5\uc740',
-  askGetOff: '\uc9c0\uae08 \ub0b4\ub824\uc57c \ud560\uae4c\uc694?',
-  targetStop: '\ub0b4\ub9b4 \uc815\ub958\uc7a5',
-  prepareGetOff: '\uc9c0\uae08 \ub0b4\ub9b4 \uc900\ube44\ub97c \ud574\uc694',
-  rememberPassed:
-    '\uc9c0\ub098\uac04 \uc815\ub958\uc7a5\uc744 \uae30\uc5b5\ud574\uc694',
-  keepChecking: '\uacc4\uc18d \uc815\ub958\uc7a5\uc744 \ud655\uc778\ud574\uc694',
-  progressTitle: '\uc815\ub958\uc7a5 \uc9c4\ud589',
-  progressDescription:
-    '\uc9c0\ub098\uc628 \uc815\ub958\uc7a5, \uc774\ubc88 \uc815\ub958\uc7a5, \ub0a8\uc740 \uc815\ub958\uc7a5\uc744 \uc0b4\ud3b4\ubd10\uc694.',
-  targetBadge: '\ub0b4\ub9b4 \uacf3',
-  currentStopLabel: '\uc774\ubc88 \uc815\ub958\uc7a5',
-  passedStopLabel: '\uc9c0\ub098\uc628 \uc815\ub958\uc7a5',
-  futureStopLabel: '\ub0a8\uc740 \uc815\ub958\uc7a5',
-  pressBell: '\ud558\ucc28\ubca8 \ub204\ub974\uae30',
-  stayOnBus: '\ub354 \uac00\uae30',
-  routeBoard: '\ubc84\uc2a4 \ub0b4\ubd80 \uc548\ub0b4\ud310',
-  stopRequest: 'STOP REQUEST',
-};
-
-const BUS_STOPS = [
-  { id: 'start', name: TEXT.startStop },
-  { id: 'market', name: TEXT.marketStop },
-  {
-    id: bonHighleeScenario.commute.destinationStop.id,
-    name: bonHighleeScenario.commute.destinationStop.name,
-  },
-  { id: 'next', name: TEXT.nextStop },
-];
-
-const TARGET_STOP_ID = bonHighleeScenario.commute.destinationStop.id;
-const MASCOT_IMAGE = '/images/mascot/ai_robot_guide.png';
-
-function BusRide() {
+export default function BusRide() {
   const { state, dispatch, goToScreen } = useGame();
-  const selectedBusNumber = state.studentChoices?.selectedBusNumber;
-  const savedStopIndex = state.studentChoices?.currentStopIndex ?? 0;
-  const safeSavedStopIndex = Math.min(
-    Math.max(savedStopIndex, 0),
-    BUS_STOPS.length - 1,
+  const profile = getSupportProfile(state.studentLevel);
+  const stops = bonHighleeScenario.commute.stops;
+  const targetIndex = stops.findIndex(
+    (stop) => stop.id === bonHighleeScenario.commute.destinationStop.id,
   );
-
-  const [currentStopIndex, setCurrentStopIndex] = useState(safeSavedStopIndex);
-  const [busRideDecisions, setBusRideDecisions] = useState(
+  const targetStopName = bonHighleeScenario.commute.destinationStop.name;
+  const targetBusNumber = bonHighleeScenario.commute.busNumber;
+  const initialIndex = Math.min(
+    Number(state.studentChoices?.currentStopIndex ?? 0),
+    targetIndex,
+  );
+  const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const [secondsRemaining, setSecondsRemaining] = useState(
+    bonHighleeScenario.commute.busStopIntervalSeconds,
+  );
+  const [manualPaused, setManualPaused] = useState(false);
+  const [pageHidden, setPageHidden] = useState(
+    () => (typeof document !== 'undefined' ? document.hidden : false),
+  );
+  const [hintOpen, setHintOpen] = useState(false);
+  const [autoSpeaking, setAutoSpeaking] = useState(false);
+  const [confirmationOpen, setConfirmationOpen] = useState(false);
+  const [bellPressed, setBellPressed] = useState(false);
+  const [correction, setCorrection] = useState(null);
+  const [decisions, setDecisions] = useState(
     state.studentChoices?.busRideDecisions ?? [],
   );
-
-  const currentStop = BUS_STOPS[currentStopIndex];
-  const targetStopIndex = BUS_STOPS.findIndex(
-    (stop) => stop.id === TARGET_STOP_ID,
-  );
-  const isTargetStop = currentStop.id === TARGET_STOP_ID;
-  const hasPassedTarget = targetStopIndex >= 0 && currentStopIndex > targetStopIndex;
-
-  const busNumberText = useMemo(() => {
-    if (!selectedBusNumber) return null;
-    const busNumber = String(selectedBusNumber).replace(TEXT.busSuffix, '');
-    return `${busNumber}${TEXT.busSuffix}`;
-  }, [selectedBusNumber]);
-
-  const saveBusRideProgress = (payload) => {
-    dispatch({
-      type: GAME_ACTIONS.SAVE_BUS_RIDE,
-      payload,
-    });
-  };
-
-  const makeDecision = (action) => ({
-    stopId: currentStop.id,
-    stopName: currentStop.name,
-    action,
-    isTargetStop,
+  const [feedback, setFeedback] = useState({
+    message: '',
+    timeDelta: 0,
+    tone: 'blue',
+    nonce: 0,
   });
+  const correctionCount = useRef(0);
+  const handledZero = useRef(false);
+  const currentStop = stops[currentIndex];
+  const nextStop = stops[Math.min(currentIndex + 1, stops.length - 1)];
+  const atTarget = currentIndex === targetIndex;
+  const supportPause = hintOpen && profile.bus.pauseOnHint;
+  const paused =
+    manualPaused ||
+    pageHidden ||
+    supportPause ||
+    autoSpeaking ||
+    confirmationOpen ||
+    Boolean(correction);
 
-  const handleStayOnBus = () => {
-    const nextDecisions = [...busRideDecisions, makeDecision('stay')];
-    const nextStopIndex = Math.min(currentStopIndex + 1, BUS_STOPS.length - 1);
+  const showFeedback = (message, timeDelta = 0, tone = 'blue') =>
+    setFeedback((previous) => ({
+      message,
+      timeDelta,
+      tone,
+      nonce: previous.nonce + 1,
+    }));
 
-    setBusRideDecisions(nextDecisions);
-    setCurrentStopIndex(nextStopIndex);
-    saveBusRideProgress({
-      currentStopIndex: nextStopIndex,
-      busRideDecisions: nextDecisions,
+  useEffect(() => {
+    const onVisibility = () => setPageHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  useEffect(() => {
+    if (!profile.bus.autoTts || correction || confirmationOpen) return undefined;
+    const message = atTarget
+      ? `${targetStopName} 정류장입니다. 하차벨을 누르고 내려요.`
+      : `현재 정류장은 ${currentStop.name}입니다. 다음 정류장은 ${nextStop.name}입니다.`;
+    setAutoSpeaking(true);
+    const started = speakKorean(message, {
+      onEnd: () => setAutoSpeaking(false),
+      onError: () => setAutoSpeaking(false),
+    });
+    if (!started) setAutoSpeaking(false);
+    return () => {
+      stopKoreanSpeech();
+      setAutoSpeaking(false);
+    };
+  }, [
+    atTarget,
+    confirmationOpen,
+    correction,
+    currentIndex,
+    currentStop.name,
+    nextStop.name,
+    profile.bus.autoTts,
+  ]);
+
+  const saveRide = useCallback(
+    (nextDecisions, nextIndex, extra = {}) => {
+      dispatch({
+        type: GAME_ACTIONS.SAVE_BUS_RIDE,
+        payload: {
+          busRideDecisions: nextDecisions,
+          currentStopIndex: nextIndex,
+          ...extra,
+        },
+      });
+      dispatch({
+        type: GAME_ACTIONS.SET_BUS_JOURNEY,
+        payload: {
+          phase: correction ? 'correction' : 'riding',
+          currentStopIndex: nextIndex,
+          nextStopIndex: Math.min(nextIndex + 1, stops.length - 1),
+          bellPressed,
+          confirmationOpen,
+          paused,
+          correction,
+        },
+      });
+    },
+    [bellPressed, confirmationOpen, correction, dispatch, paused, stops.length],
+  );
+
+  const beginCorrection = useCallback(
+    (type, stop = currentStop) => {
+      correctionCount.current += 1;
+      setConfirmationOpen(false);
+      setBellPressed(false);
+      setCorrection({
+        type,
+        stop,
+        sequence: correctionCount.current,
+      });
+    },
+    [currentStop],
+  );
+
+  const advanceBus = useCallback(() => {
+    if (atTarget) {
+      const decision = {
+        stopId: currentStop.id,
+        stopName: currentStop.name,
+        action: 'pass',
+        correct: false,
+        moved: true,
+      };
+      const nextDecisions = [...decisions, decision];
+      setDecisions(nextDecisions);
+      saveRide(nextDecisions, currentIndex);
+      dispatch({
+        type: GAME_ACTIONS.RECORD_INTERACTION,
+        payload: {
+          taskId: 'get-off-stop',
+          actionType: 'miss-target-warning',
+          value: currentStop.id,
+          correct: false,
+          hintLevel: 1,
+        },
+      });
+      beginCorrection('missedStop', currentStop);
+      return;
+    }
+
+    const nextIndex = Math.min(currentIndex + 1, stops.length - 1);
+    const destination = stops[nextIndex];
+    const timeDelta = getBusSegmentMinutes(currentStop.id, destination.id);
+    const decision = {
+      stopId: currentStop.id,
+      stopName: currentStop.name,
+      action: 'continue',
+      nextStopId: destination.id,
+      correct: true,
+      moved: true,
+      timeDelta,
+    };
+    const nextDecisions = [...decisions, decision];
+    setDecisions(nextDecisions);
+    setCurrentIndex(nextIndex);
+    setSecondsRemaining(bonHighleeScenario.commute.busStopIntervalSeconds);
+    setBellPressed(false);
+    saveRide(nextDecisions, nextIndex);
+    dispatch({
+      type: GAME_ACTIONS.COMMIT_ACTION,
+      payload: {
+        taskId: 'bus-ride',
+        actionType: 'travel-bus-segment',
+        label: `${currentStop.name} → ${destination.name}`,
+        value: destination.id,
+        correct: true,
+        timeDelta,
+        idempotencyKey: `bus-segment-${currentStop.id}-${destination.id}`,
+      },
+    });
+    showFeedback(`${destination.name}에 도착했어요.`, timeDelta, 'blue');
+  }, [
+    atTarget,
+    beginCorrection,
+    currentIndex,
+    currentStop,
+    decisions,
+    dispatch,
+    saveRide,
+    stops,
+  ]);
+
+  useEffect(() => {
+    if (paused) return undefined;
+    const timer = window.setInterval(
+      () => setSecondsRemaining((seconds) => Math.max(0, seconds - 1)),
+      1000,
+    );
+    return () => window.clearInterval(timer);
+  }, [paused, currentIndex]);
+
+  useEffect(() => {
+    if (secondsRemaining > 0) {
+      handledZero.current = false;
+      return;
+    }
+    if (paused || handledZero.current) return;
+    handledZero.current = true;
+    advanceBus();
+  }, [advanceBus, paused, secondsRemaining]);
+
+  const pressBell = () => {
+    setBellPressed(true);
+    setConfirmationOpen(true);
+    dispatch({
+      type: GAME_ACTIONS.RECORD_INTERACTION,
+      payload: {
+        taskId: 'get-off-stop',
+        actionType: 'press-stop-bell',
+        value: currentStop.id,
+        correct: atTarget,
+        hintLevel: atTarget ? 0 : 1,
+      },
     });
   };
 
-  const handlePressBell = () => {
-    const nextDecisions = [...busRideDecisions, makeDecision('bell')];
+  const confirmAlight = () => {
+    const decision = {
+      stopId: currentStop.id,
+      stopName: currentStop.name,
+      action: 'alight',
+      correct: atTarget,
+      moved: true,
+    };
+    const nextDecisions = [...decisions, decision];
+    setDecisions(nextDecisions);
 
-    saveBusRideProgress({
+    if (!atTarget) {
+      saveRide(nextDecisions, currentIndex);
+      beginCorrection('earlyAlight', currentStop);
+      return;
+    }
+
+    saveRide(nextDecisions, currentIndex, {
       hasCompletedBusRide: true,
-      currentStopIndex,
-      busRideDecisions: nextDecisions,
       gotOffAtStopId: currentStop.id,
       gotOffAtStopName: currentStop.name,
+    });
+    dispatch({
+      type: GAME_ACTIONS.UPDATE_GAME_STATE,
+      payload: {
+        commuteProgress: {
+          ...state.commuteProgress,
+          gotOffAtTarget: true,
+        },
+      },
+    });
+    dispatch({
+      type: GAME_ACTIONS.COMPLETE_TASK,
+      payload: {
+        taskId: 'get-off-stop',
+        actionType: 'complete-target-alight',
+        correct: true,
+      },
     });
     goToScreen(SCREEN_IDS.destinationMap);
   };
 
-  if (!selectedBusNumber) {
-    return (
-      <div className="space-y-6">
-        <header className="rounded-[2rem] border-4 border-amber-200 bg-white/90 p-7 text-center shadow-xl">
-          <h1 className="text-4xl font-black text-slate-900">
-            {TEXT.chooseBusTitle}
-          </h1>
-          <p className="mt-3 text-xl font-bold text-slate-600">
-            {TEXT.chooseBusDescription}
-          </p>
-        </header>
+  const finishCorrection = () => {
+    if (!correction) return;
+    const isEarly = correction.type === 'earlyAlight';
+    const recoveryMinutes = isEarly
+      ? bonHighleeScenario.commute.durations.earlyAlightRecovery
+      : bonHighleeScenario.commute.durations.missedTargetRecovery;
+    const actionType = isEarly ? 'alight-wrong-stop' : 'pass-target-stop';
+    const remainingBaseMinutes = isEarly
+      ? getBusJourneyMinutes(
+          correction.stop.id,
+          bonHighleeScenario.commute.destinationStop.id,
+        )
+      : 0;
 
-        <section className="rounded-[2rem] border-4 border-amber-200 bg-amber-50 p-10 text-center shadow-xl">
-          <p className="text-7xl" aria-hidden="true">
-            BUS
-          </p>
-          <h2 className="mt-4 text-3xl font-black text-slate-900">
-            {TEXT.noBusTitle}
-          </h2>
-          <p className="mt-3 text-xl font-bold text-slate-600">
-            {TEXT.noBusDescription}
-          </p>
-          <div className="mx-auto mt-8 max-w-md">
-            <PrimaryButton onClick={() => goToScreen(SCREEN_IDS.busStop)}>
-              {TEXT.goBusStop}
-            </PrimaryButton>
-          </div>
-        </section>
-      </div>
+    if (remainingBaseMinutes > 0) {
+      dispatch({
+        type: GAME_ACTIONS.COMMIT_ACTION,
+        payload: {
+          taskId: 'bus-ride',
+          actionType: 'travel-bus-segment',
+          label: `${correction.stop.name} → ${targetStopName} 경로 복귀`,
+          value: bonHighleeScenario.commute.destinationStop.id,
+          correct: true,
+          timeDelta: remainingBaseMinutes,
+          idempotencyKey: `bus-rejoin-base-travel-${correction.sequence}`,
+          metadata: {
+            correctionType: correction.type,
+            isBaseTravel: true,
+          },
+        },
+      });
+    }
+
+    dispatch({
+      type: GAME_ACTIONS.COMMIT_ACTION,
+      payload: {
+        taskId: 'get-off-stop',
+        actionType,
+        label: isEarly
+          ? `${correction.stop.name}에서 잘못 하차`
+          : '목표 정류장 통과',
+        value: correction.stop.id,
+        correct: false,
+        timeDelta: recoveryMinutes,
+        idempotencyKey: `${actionType}-${correction.sequence}`,
+      },
+    });
+    setCorrection(null);
+    setCurrentIndex(targetIndex);
+    setSecondsRemaining(bonHighleeScenario.commute.busStopIntervalSeconds);
+    setBellPressed(false);
+    saveRide(decisions, targetIndex);
+    dispatch({
+      type: GAME_ACTIONS.SET_BUS_JOURNEY,
+      payload: {
+        phase: 'riding',
+        currentStopIndex: targetIndex,
+        nextStopIndex: Math.min(targetIndex + 1, stops.length - 1),
+        bellPressed: false,
+        confirmationOpen: false,
+        paused: false,
+        correction: null,
+      },
+    });
+    showFeedback(
+      isEarly
+        ? `목표까지 ${remainingBaseMinutes}분 이동하고, 교정에 ${recoveryMinutes}분이 더 걸렸어요.`
+        : `${targetStopName} 정류장으로 돌아왔어요.`,
+      remainingBaseMinutes + recoveryMinutes,
+      'orange',
     );
-  }
+  };
+
+  const progress = useMemo(
+    () =>
+      ((bonHighleeScenario.commute.busStopIntervalSeconds - secondsRemaining) /
+        bonHighleeScenario.commute.busStopIntervalSeconds) *
+      100,
+    [secondsRemaining],
+  );
 
   return (
-    <div className="space-y-5">
-      <header className="rounded-[2rem] border-4 border-amber-200 bg-white/90 p-6 text-center shadow-xl">
-        <h1 className="text-4xl font-black text-slate-900">{TEXT.title}</h1>
-        <p className="mt-2 text-xl font-bold text-slate-600">
-          {TEXT.description}
-        </p>
+    <SceneFrame tone="commute" testId="bus-ride">
+      <SafeImage
+        src={imageAssets.scenes.busRide}
+        decorative
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+        fallbackClassName="absolute inset-0 bg-gradient-to-br from-sky-100 via-blue-50 to-amber-100"
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/30 via-transparent to-slate-950/12" />
+
+      <header className="absolute left-[3%] right-[3%] top-[2.5%] z-30 flex items-center justify-between rounded-[2rem] border-[3px] border-white/85 bg-white/90 px-[2%] py-[1%] shadow-xl backdrop-blur">
+        <div>
+          <p className="mini-label">{targetBusNumber}번 버스 안</p>
+          <h1 className="screen-title mt-1">내릴 정류장을 잘 들어요</h1>
+        </div>
+        <GameTimeHUD
+          currentTime={state.currentTime}
+          targetTime={state.aiPlanInput?.arrivalTime}
+          compact
+        />
       </header>
 
-      <section className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="flex min-h-[500px] flex-col justify-between rounded-[2rem] border-4 border-sky-200 bg-gradient-to-b from-sky-100 via-white to-blue-100 p-5 shadow-xl">
-          <div className="rounded-[1.5rem] border-2 border-sky-200 bg-white/90 p-5 text-center shadow-inner">
-            <p className="text-xl font-black text-slate-800">{TEXT.aiBubble}</p>
-          </div>
+      <StudentVisual
+        student={state.selectedStudent}
+        pose="seated"
+        outfit="workwear"
+        decorative
+        className="absolute bottom-[8%] left-[6%] z-20 h-[55%] w-[25%]"
+      />
 
-          <div className="flex flex-1 items-center justify-center py-4">
-            <img
-              src={MASCOT_IMAGE}
-              alt={TEXT.aiAlt}
-              className="h-64 w-full object-contain"
-            />
+      <div className="absolute left-[30%] right-[5%] top-[21%] z-30 rounded-[2rem] border-[4px] border-white/80 bg-slate-950/82 p-[2%] text-white shadow-2xl backdrop-blur">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-5">
+          <div className="text-center">
+            <p className="font-bold text-sky-200">현재 정류장</p>
+            <strong className="mt-2 block text-[clamp(27px,2.7vw,46px)] font-black">
+              {currentStop.name}
+            </strong>
           </div>
+          <IllustrationIcon name="arrow" size="lg" decorative className="!border-0 !bg-transparent !text-white !shadow-none" />
+          <div className={`text-center ${profile.bus.emphasizeNextStop ? 'rounded-2xl bg-white/10 p-3 ring-2 ring-amber-300' : ''}`}>
+            <p className="font-bold text-amber-200">다음 정류장</p>
+            <strong className="mt-2 block text-[clamp(24px,2.2vw,40px)] font-black">
+              {atTarget ? '하차 준비' : nextStop.name}
+            </strong>
+          </div>
+        </div>
+        <div className="mt-5 h-4 overflow-hidden rounded-full bg-white/20">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-sky-400 to-amber-400 transition-[width] duration-1000"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+        <div className="mt-3 flex items-center justify-between font-black">
+          <span>
+            {paused
+              ? '진행이 잠시 멈췄어요'
+              : atTarget
+                ? `${secondsRemaining}초 안에 하차를 결정해요`
+                : `${secondsRemaining}초 뒤 다음 정류장`}
+          </span>
+          <button
+            type="button"
+            className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-slate-900"
+            onClick={() => setManualPaused((value) => !value)}
+          >
+            <IllustrationIcon name={manualPaused ? 'play' : 'pause'} size="sm" decorative className="!border-0 !bg-transparent !p-0 !shadow-none" />
+            {manualPaused ? '계속 가기' : '잠시 멈추기'}
+          </button>
+        </div>
+      </div>
 
-          <div className="rounded-[1.5rem] bg-white/80 p-4 text-center">
-            <p className="text-sm font-bold text-sky-600">{TEXT.aiLabel}</p>
-            <p className="mt-1 text-lg font-black text-slate-800">
-              {TEXT.aiGuide}
+      <button
+        type="button"
+        className={`absolute bottom-[5%] right-[7%] z-40 flex h-[22%] w-[18%] flex-col items-center justify-center rounded-[2.4rem] border-[6px] shadow-2xl transition ${
+          bellPressed
+            ? 'border-yellow-200 bg-yellow-400 text-slate-950 ring-8 ring-yellow-200/60'
+            : 'border-white bg-gradient-to-b from-red-500 to-red-700 text-white'
+        }`}
+        onClick={pressBell}
+      >
+        <IllustrationIcon name="bell" size="xl" decorative className="!border-0 !bg-transparent !text-current !shadow-none" />
+        <strong className="mt-2 text-[clamp(18px,1.7vw,30px)] font-black">
+          하차벨
+        </strong>
+      </button>
+
+      <AIHintCharacter
+        className="bottom-[2%] left-[2%]"
+        message={getScreenHint('busRide', {
+          currentStop: currentStop.name,
+          targetStop: targetStopName,
+        })}
+        tts={profile.ttsCore}
+        onOpen={() => {
+          setHintOpen(true);
+          dispatch({
+            type: GAME_ACTIONS.RECORD_INTERACTION,
+            payload: {
+              taskId: 'get-off-stop',
+              actionType: 'open-stop-hint',
+              hintLevel: 1,
+            },
+          });
+        }}
+        onClose={() => setHintOpen(false)}
+      />
+      <ActionFeedback {...feedback} className="bottom-[28%] left-[36%]" />
+
+      {confirmationOpen ? (
+        <div className="absolute inset-0 z-[110] flex items-center justify-center bg-slate-950/55 p-[5%]" role="dialog" aria-modal="true">
+          <div className="ui-panel w-full max-w-2xl p-[4%] text-center">
+            <IllustrationIcon name="bell" size="xl" decorative />
+            <h2 className="screen-title mt-4">이번 정류장에서 내리시겠습니까?</h2>
+            <p className="mt-3 text-xl font-black text-blue-800">
+              {currentStop.name}
             </p>
-          </div>
-        </aside>
-
-        <section className="overflow-hidden rounded-[2rem] border-4 border-blue-200 bg-gradient-to-b from-slate-200 via-blue-50 to-sky-100 p-5 shadow-xl">
-          <div className="grid gap-4 md:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <div
-                key={index}
-                className="h-24 rounded-[1.5rem] border-4 border-slate-300 bg-gradient-to-br from-sky-100 to-white shadow-inner"
-              />
-            ))}
-          </div>
-
-          <div className="mt-4 rounded-[2rem] border-4 border-amber-200 bg-white/95 p-5 shadow-xl">
-            <p className="text-center text-xl font-black text-amber-700">
-              {TEXT.routeBoard}
-            </p>
-            <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_240px]">
-              <div className="rounded-[1.5rem] border-4 border-blue-200 bg-gradient-to-r from-white to-sky-50 p-6 shadow-lg">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="rounded-full bg-blue-600 px-5 py-2 text-xl font-black text-white shadow">
-                    {busNumberText}
-                  </span>
-                  <span className="rounded-full bg-amber-300 px-5 py-2 text-xl font-black text-amber-900 shadow">
-                    {TEXT.companyDirection}
-                  </span>
-                </div>
-                <p className="mt-5 text-2xl font-black text-slate-700">
-                  {TEXT.currentStopPrefix}
-                </p>
-                <h2 className="mt-2 break-keep text-6xl font-black text-slate-950">
-                  {currentStop.name}
-                </h2>
-                <p className="mt-5 text-2xl font-black text-blue-700">
-                  {TEXT.askGetOff}
-                </p>
-              </div>
-
-              <div className="rounded-[1.5rem] border-4 border-emerald-200 bg-emerald-50 p-5 text-center shadow-lg">
-                <p className="text-lg font-black text-emerald-700">
-                  {TEXT.targetStop}
-                </p>
-                <p className="mt-4 break-keep text-3xl font-black text-slate-900">
-                  {bonHighleeScenario.commute.destinationStop.name}
-                </p>
-                <div className="mt-5 rounded-full bg-white px-4 py-3 text-lg font-black text-slate-700 shadow-inner">
-                  {isTargetStop
-                    ? TEXT.prepareGetOff
-                    : hasPassedTarget
-                      ? TEXT.rememberPassed
-                      : TEXT.keepChecking}
-                </div>
-              </div>
+            <div className="mt-7 grid grid-cols-2 gap-4">
+              <PrimaryButton variant="secondary" onClick={() => {
+                setConfirmationOpen(false);
+                setBellPressed(false);
+              }}>
+                계속 타기
+              </PrimaryButton>
+              <PrimaryButton onClick={confirmAlight}>내리기</PrimaryButton>
             </div>
           </div>
+        </div>
+      ) : null}
 
-          <div className="mt-4 rounded-[2rem] border-4 border-amber-200 bg-white/95 p-5 shadow-lg">
-            <div className="mb-5 flex items-center justify-between gap-4">
-              <div>
-                <p className="text-xl font-black text-slate-900">
-                  {TEXT.progressTitle}
-                </p>
-                <p className="text-base font-bold text-slate-500">
-                  {TEXT.progressDescription}
-                </p>
-              </div>
-              <div className="rounded-full bg-amber-100 px-5 py-2 text-lg font-black text-amber-800">
-                {currentStopIndex + 1} / {BUS_STOPS.length}
-              </div>
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-4">
-              {BUS_STOPS.map((stop, index) => {
-                const isCurrent = index === currentStopIndex;
-                const isPassed = index < currentStopIndex;
-                const isTarget = stop.id === TARGET_STOP_ID;
-
-                return (
-                  <div
-                    key={stop.id}
-                    className={[
-                      'relative rounded-[1.5rem] border-4 p-4 text-center shadow-sm',
-                      isCurrent
-                        ? 'border-blue-500 bg-blue-50 ring-4 ring-blue-100'
-                        : isPassed
-                          ? 'border-sky-300 bg-sky-50'
-                          : 'border-slate-200 bg-white',
-                    ].join(' ')}
-                  >
-                    {isTarget && (
-                      <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-emerald-500 px-3 py-1 text-xs font-black text-white shadow">
-                        {TEXT.targetBadge}
-                      </span>
-                    )}
-                    <div
-                      className={[
-                        'mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full text-2xl font-black text-white shadow',
-                        isCurrent
-                          ? 'bg-amber-500'
-                          : isPassed
-                            ? 'bg-sky-500'
-                            : 'bg-slate-300',
-                      ].join(' ')}
-                    >
-                      {isPassed ? '\u2713' : index + 1}
-                    </div>
-                    <p className="break-keep text-lg font-black text-slate-800">
-                      {stop.name}
-                    </p>
-                    <p className="mt-1 text-sm font-bold text-slate-500">
-                      {isCurrent
-                        ? TEXT.currentStopLabel
-                        : isPassed
-                          ? TEXT.passedStopLabel
-                          : TEXT.futureStopLabel}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="mt-5 grid gap-4 md:grid-cols-[1fr_1fr]">
-            <PrimaryButton
-              className="cursor-pointer border-4 border-orange-200 bg-gradient-to-r from-orange-400 to-amber-400 py-6 text-2xl text-white transition-all duration-200 ease-out hover:-translate-y-1 hover:from-orange-500 hover:to-amber-500 hover:shadow-xl active:scale-[0.98] focus-visible:ring-4 focus-visible:ring-blue-200"
-              onClick={handlePressBell}
-            >
-              {TEXT.pressBell}
-            </PrimaryButton>
-            <PrimaryButton
-              variant="secondary"
-              className="cursor-pointer border-4 border-sky-200 bg-sky-50 py-6 text-2xl text-sky-800 transition-all duration-200 ease-out hover:-translate-y-1 hover:bg-sky-100 hover:shadow-xl active:scale-[0.98] focus-visible:ring-4 focus-visible:ring-blue-200"
-              onClick={handleStayOnBus}
-            >
-              {TEXT.stayOnBus}
-            </PrimaryButton>
-          </div>
-        </section>
-      </section>
-    </div>
+      <SceneSequence
+        active={Boolean(correction)}
+        frames={
+          correction
+            ? createBusCorrectionSequence(
+                correction.type,
+                correction.stop.name,
+              )
+            : []
+        }
+        frameDuration={1150}
+        allowSkip
+        onComplete={finishCorrection}
+      />
+    </SceneFrame>
   );
 }
-
-export default BusRide;

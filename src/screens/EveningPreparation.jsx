@@ -1,151 +1,84 @@
+import ActionDock from '../components/ActionDock.jsx';
+import AIHintCharacter from '../components/AIHintCharacter.jsx';
+import IllustrationIcon from '../components/IllustrationIcon.jsx';
+import MissionBar from '../components/MissionBar.jsx';
 import PrimaryButton from '../components/PrimaryButton.jsx';
-import ScreenHeader from '../components/ScreenHeader.jsx';
+import SceneFrame from '../components/SceneFrame.jsx';
+import StudentVisual from '../components/StudentVisual.jsx';
 import { useGame } from '../context/GameContext.jsx';
+import { imageAssets } from '../data/imageAssets.js';
+import { getScreenHint } from '../data/hints.js';
 import { SCREEN_IDS } from '../data/screenIds.js';
 
-const mascotImage = '/images/mascot/ai_robot_guide.png';
-
-const prepSteps = [
-  {
-    icon: '🎒',
-    title: '가방 확인하기',
-    description: '내일 필요한 물건을 미리 보고 기억해요.',
-    tone: 'from-amber-100 to-orange-50 border-amber-200',
-  },
-  {
-    icon: '⏰',
-    title: '알람 확인하기',
-    description: 'AI가 추천한 기상 시간에 알람을 켜요.',
-    tone: 'from-sky-100 to-blue-50 border-sky-200',
-  },
-  {
-    icon: '🌙',
-    title: '잠자기',
-    description: '준비를 마치고 편안하게 잠을 자요.',
-    tone: 'from-indigo-100 to-violet-50 border-indigo-200',
-  },
+const steps = [
+  ['bag', '가방 준비', '필요한 물건을 미리 골라요.'],
+  ['alarm', '알람 설정', '계획에 맞는 기상 시간을 정해요.'],
+  ['moon', '잠자기', '준비를 마치고 아침을 기다려요.'],
 ];
-
-function hasPlanResult(aiPlanResult) {
-  return Boolean(
-    aiPlanResult?.recommendedWakeUpTime &&
-      aiPlanResult?.requiredItems?.length,
-  );
-}
 
 export default function EveningPreparation() {
   const { state, goToScreen } = useGame();
-  const { aiPlanResult } = state;
-  const studentName = state.selectedStudent?.name;
-
-  if (!hasPlanResult(aiPlanResult)) {
-    return (
-      <section className="w-full">
-        <ScreenHeader
-          studentName={studentName}
-          eyebrow="전날 준비"
-          title="전날 준비를 시작해요"
-          description="먼저 AI 추천 계획을 확인해 주세요."
-        />
-
-        <div className="mx-auto max-w-3xl rounded-[2rem] border-4 border-amber-200 bg-white/95 p-8 text-center shadow-xl">
-          <p className="text-3xl font-extrabold text-slate-950">
-            아직 확인할 계획이 없어요
-          </p>
-          <p className="mt-4 text-2xl font-bold leading-9 text-slate-600">
-            AI 추천 계획을 본 뒤 전날 준비를 시작할 수 있어요.
-          </p>
-          <PrimaryButton
-            variant="secondary"
-            className="mt-8"
-            onClick={() => goToScreen(SCREEN_IDS.aiPlanResult)}
-          >
-            AI 계획 다시 보기
-          </PrimaryButton>
-        </div>
-      </section>
-    );
-  }
+  const ready = Boolean(
+    state.aiPlanResult?.recommendedWakeUpTime &&
+      state.aiPlanResult?.requiredItems?.length,
+  );
 
   return (
-    <section className="w-full">
-      <ScreenHeader
-        studentName={studentName}
+    <SceneFrame
+      background={imageAssets.scenes.evening}
+      tone="evening"
+      testId="evening-preparation"
+    >
+      <MissionBar
+        studentName={state.selectedStudent?.name}
         eyebrow="전날 준비"
-        title="내일 출근 준비를 차근차근 해요"
-        description="가방을 확인하고, 알람을 켠 뒤 잠을 자는 흐름으로 이어져요."
+        title="내일 출근을 위해 미리 준비해요"
+        description="가방, 알람, 수면이 하나의 저녁 준비 흐름으로 이어져요."
+        targetTime={state.aiPlanInput?.arrivalTime}
+        className="evening-prep__mission absolute left-[3.5%] right-[3.5%] top-[3%] z-30"
       />
 
-      <div className="relative overflow-hidden rounded-[2.5rem] border-4 border-amber-200 bg-gradient-to-br from-orange-100 via-amber-50 to-indigo-100 p-5 shadow-2xl lg:p-7">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_18%,rgba(255,255,255,0.9),transparent_18%),radial-gradient(circle_at_18%_92%,rgba(251,191,36,0.28),transparent_28%)]" />
-        <div className="relative grid gap-6 lg:grid-cols-[0.28fr_0.72fr]">
-          <aside className="flex flex-col justify-between rounded-[2rem] border-4 border-sky-300 bg-gradient-to-b from-sky-100 to-blue-200 p-5 shadow-xl">
-            <div className="rounded-[1.7rem] bg-white/95 p-5 shadow-inner">
-              <p className="text-2xl font-extrabold text-sky-800">
-                오늘 출근 연습을 내일처럼 준비해요.
-              </p>
-              <p className="mt-3 text-xl font-bold leading-8 text-slate-700">
-                AI가 옆에서 순서를 알려 줄게요.
-              </p>
-            </div>
-            <div className="mt-6 flex h-56 items-end justify-center">
-              <img
-                src={mascotImage}
-                alt="AI 안내 로봇"
-                className="h-full w-full object-contain"
-              />
-            </div>
-          </aside>
+      <StudentVisual
+        student={state.selectedStudent}
+        outfit="sleepwear"
+        className="absolute bottom-[2%] left-[3%] z-10 h-[70%] w-[28%]"
+      />
 
-          <div className="rounded-[2rem] border-4 border-amber-200 bg-white/90 p-5 shadow-xl lg:p-7">
-            <div className="rounded-[2rem] border-4 border-amber-200 bg-gradient-to-r from-amber-100 to-orange-50 px-7 py-6 text-center shadow-inner">
-              <p className="text-4xl font-extrabold leading-tight text-slate-950 lg:text-5xl">
-                내일 출근을 위해 전날 준비를 해요.
-              </p>
+      <div className="evening-prep__flow absolute bottom-[18%] left-[33%] right-[4%] top-[27%] z-20 rounded-[2.2rem] border-[3px] border-white/75 bg-indigo-950/72 p-[2%] text-white shadow-2xl backdrop-blur-[4px]">
+        <div className="grid h-full grid-cols-3 gap-[2%]">
+          {steps.map(([icon, title, description], index) => (
+            <div
+              key={title}
+              className="relative flex flex-col items-center justify-center rounded-[1.7rem] border-2 border-white/55 bg-white/14 p-[6%] text-center shadow-xl"
+            >
+              <span className="absolute left-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-amber-400 font-black text-slate-950">
+                {index + 1}
+              </span>
+              <IllustrationIcon name={icon} size="xl" decorative />
+              <strong className="mt-5 text-[clamp(22px,2vw,35px)] font-black">{title}</strong>
+              <p className="mt-3 text-[clamp(13px,1vw,18px)] font-bold leading-relaxed text-indigo-100">{description}</p>
             </div>
-
-            <div className="mt-6 grid gap-5 xl:grid-cols-3">
-              {prepSteps.map((step, index) => (
-                <div
-                  key={step.title}
-                  className={`relative min-h-72 rounded-[2rem] border-4 bg-gradient-to-br ${step.tone} p-6 shadow-lg`}
-                >
-                  <span className="absolute right-5 top-5 rounded-full bg-white/90 px-4 py-2 text-lg font-extrabold text-slate-500">
-                    {index + 1}단계
-                  </span>
-                  <div className="flex h-24 w-24 items-center justify-center rounded-[1.7rem] bg-white text-6xl shadow-inner">
-                    {step.icon}
-                  </div>
-                  <p className="mt-6 text-3xl font-extrabold text-slate-950">
-                    {step.title}
-                  </p>
-                  <p className="mt-4 text-xl font-bold leading-8 text-slate-600">
-                    {step.description}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-6 rounded-[2rem] border-4 border-blue-100 bg-blue-50/80 p-5 text-center shadow-inner">
-              <p className="text-2xl font-extrabold text-slate-800 lg:text-3xl">
-                🎒 가방 확인 → ⏰ 알람 확인 → 🌙 잠자기
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="relative mt-7 flex flex-col justify-center gap-4 sm:flex-row">
-          <PrimaryButton
-            variant="secondary"
-            onClick={() => goToScreen(SCREEN_IDS.aiPlanResult)}
-          >
-            AI 계획 다시 보기
-          </PrimaryButton>
-          <PrimaryButton onClick={() => goToScreen(SCREEN_IDS.eveningBagCheck)}>
-            가방 확인하러 가기
-          </PrimaryButton>
+          ))}
         </div>
       </div>
-    </section>
+
+      <ActionDock
+        floating
+        className="absolute bottom-[3%] left-[33%] right-[3.5%] z-30"
+        align="end"
+      >
+        <PrimaryButton
+          disabled={!ready}
+          className="min-w-[23rem]"
+          onClick={() => goToScreen(SCREEN_IDS.eveningBagCheck)}
+        >
+          가방 준비 시작하기
+        </PrimaryButton>
+      </ActionDock>
+      <AIHintCharacter
+        className="bottom-[2.5%] left-[2.8%]"
+        message={getScreenHint('eveningPreparation', { ready })}
+      />
+    </SceneFrame>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import InfoCard from '../components/InfoCard.jsx';
 import PrimaryButton from '../components/PrimaryButton.jsx';
+import SafeImage from '../components/SafeImage.jsx';
 import ScreenHeader from '../components/ScreenHeader.jsx';
 import { GAME_ACTIONS } from '../context/gameActions.js';
 import { useGame } from '../context/GameContext.jsx';
@@ -105,11 +106,11 @@ function AvatarPicker({ value, onChange }) {
               aria-pressed={isSelected}
               aria-label={`${option.label}${isSelected ? ', 선택됨' : ''}`}
             >
-              <img
+              <SafeImage
                 src={option.image}
-                alt=""
+                decorative
                 className="h-24 w-full object-contain object-bottom"
-                draggable="false"
+                fallbackClassName="h-24 w-full rounded-2xl bg-sky-100"
               />
               <span className="mt-1 block text-sm font-extrabold text-slate-700">
                 {option.label}
@@ -265,7 +266,11 @@ export default function TeacherSettings() {
   };
 
   return (
-    <section className="w-full">
+    <section
+      className="scene-frame p-5"
+      style={{ overflowY: 'auto' }}
+      data-testid="teacher-settings"
+    >
       <ScreenHeader
         title="교사용 설정"
         description="학생 정보를 추가하고 관리해요."
@@ -355,11 +360,11 @@ export default function TeacherSettings() {
                     <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
                       <div className="flex items-center gap-4">
                         <div className="flex h-24 w-24 shrink-0 items-end justify-center overflow-hidden rounded-3xl border-2 border-sky-100 bg-sky-50 shadow-inner">
-                          <img
+                          <SafeImage
                             src={getStudentAvatarImage(avatarId)}
-                            alt={`${student.name} 캐릭터`}
+                            label={`${student.name} 캐릭터`}
                             className="h-full w-full object-contain object-bottom"
-                            draggable="false"
+                            fallbackClassName="h-full w-full rounded-3xl bg-sky-100"
                           />
                         </div>
                         <div>

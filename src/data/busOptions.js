@@ -1,7 +1,7 @@
 export const busOptions = [
   {
     busNumber: '200',
-    description: '회사 방향 버스',
+    description: '본앤하이리 방향 버스',
   },
   {
     busNumber: '999',

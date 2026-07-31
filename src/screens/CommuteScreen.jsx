@@ -1,197 +1,190 @@
-import InfoCard from '../components/InfoCard.jsx';
-import PrimaryButton from '../components/PrimaryButton.jsx';
-import ScreenHeader from '../components/ScreenHeader.jsx';
-import { useGame } from '../context/GameContext.jsx';
+import { useRef, useState } from 'react';
+import AIHintCharacter from '../components/AIHintCharacter.jsx';
+import ActionFeedback from '../components/ActionFeedback.jsx';
+import GameTimeHUD from '../components/GameTimeHUD.jsx';
+import MissionBar from '../components/MissionBar.jsx';
+import NavigationStage from '../components/NavigationStage.jsx';
+import SceneFrame from '../components/SceneFrame.jsx';
 import { GAME_ACTIONS } from '../context/gameActions.js';
-import { bagItemEmoji } from '../data/bagItems.js';
+import { useGame } from '../context/GameContext.jsx';
+import { imageAssets } from '../data/imageAssets.js';
+import { getScreenHint } from '../data/hints.js';
+import { commuteNavigationMap } from '../data/navigationMaps.js';
+import { bonHighleeScenario } from '../data/scenarios/bonHighlee.js';
 import { SCREEN_IDS } from '../data/screenIds.js';
-
-const fallbackItemEmoji = {
-  교통카드: '💳',
-  스마트폰: '📱',
-  물병: '💧',
-  우산: '☂️',
-  손선풍기: '🌀',
-  겉옷: '🧥',
-};
-
-function getItemEmoji(item) {
-  return bagItemEmoji[item] ?? fallbackItemEmoji[item] ?? '🎒';
-}
-
-function displayValue(value) {
-  return value || '확인 중';
-}
-
-function hasCommutePlan(aiPlanResult) {
-  return Boolean(
-    aiPlanResult?.recommendedLeaveHomeTime && aiPlanResult?.busNumber,
-  );
-}
+import { getSupportProfile } from '../data/supportProfiles.js';
 
 export default function CommuteScreen() {
   const { state, dispatch, goToScreen } = useGame();
-  const { aiPlanInput, aiPlanResult } = state;
-  const studentName = state.selectedStudent?.name;
-  const selectedItems = state.studentChoices?.selectedItems ?? [];
-  const canShowCommutePlan = hasCommutePlan(aiPlanResult);
+  const profile = getSupportProfile(state.studentLevel);
+  const [feedback, setFeedback] = useState({
+    message: '',
+    timeDelta: 0,
+    tone: 'blue',
+    nonce: 0,
+  });
+  const [hintOpen, setHintOpen] = useState(false);
+  const detourCount = useRef(0);
+  const completed = useRef(false);
 
-  const handleStartCommute = () => {
-    dispatch({
-      type: GAME_ACTIONS.SAVE_COMMUTE_START,
-      payload: {
-        hasStartedCommute: true,
-      },
-    });
-    goToScreen(SCREEN_IDS.busStop);
+  const showFeedback = (message, timeDelta, tone) => {
+    setFeedback((previous) => ({
+      message,
+      timeDelta,
+      tone,
+      nonce: previous.nonce + 1,
+    }));
   };
 
-  if (!canShowCommutePlan) {
-    return (
-      <section className="w-full">
-        <ScreenHeader
-          studentName={studentName}
-          title="출근하러 출발해요"
-          description="먼저 AI 출근 계획을 확인해 주세요."
-        />
+  const handleDetour = (node) => {
+    detourCount.current += 1;
+    const timeDelta =
+      bonHighleeScenario.commute.durations.wrongDirectionWalk;
+    dispatch({
+      type: GAME_ACTIONS.COMMIT_ACTION,
+      payload: {
+        taskId: 'stop-direction',
+        actionType: 'walk-wrong-direction',
+        label: node.label,
+        value: node.id,
+        correct: false,
+        timeDelta,
+        idempotencyKey: `walk-detour-${node.id}-${detourCount.current}`,
+      },
+    });
+    dispatch({
+      type: GAME_ACTIONS.SET_NAVIGATION,
+      payload: {
+        mapId: commuteNavigationMap.id,
+        position: {
+          x: node.x + node.width / 2,
+          y: node.y + node.height / 2,
+        },
+        detourEntries: detourCount.current,
+      },
+    });
+    showFeedback('다른 길로 실제로 걸었어요. 정류장 표지를 다시 찾아요.', timeDelta, 'orange');
+  };
 
-        <InfoCard className="mx-auto max-w-3xl text-center">
-          <p className="text-3xl font-bold text-slate-950">
-            출근길 정보가 아직 없어요
-          </p>
-          <p className="mt-4 text-2xl leading-9 text-slate-600">
-            AI 출근 계획을 확인한 뒤 출발할 수 있어요.
-          </p>
-          <PrimaryButton
-            variant="secondary"
-            className="mt-8"
-            onClick={() => goToScreen(SCREEN_IDS.aiPlanResult)}
-          >
-            AI 계획 화면으로 돌아가기
-          </PrimaryButton>
-        </InfoCard>
-      </section>
-    );
-  }
+  const handleComplete = () => {
+    if (completed.current) return;
+    completed.current = true;
+    const timeDelta = bonHighleeScenario.commute.durations.walkToStop;
+    const departureMinutes =
+      state.clock?.actualDepartureMinutes ?? state.clock?.currentMinutes;
 
-  const commuteCards = [
-    {
-      icon: '⏱️',
-      title: '출발 시간',
-      value: aiPlanResult.recommendedLeaveHomeTime,
-    },
-    {
-      icon: '🌤️',
-      title: '오늘 날씨',
-      value: displayValue(aiPlanInput.weather),
-    },
-    {
-      icon: '🚌',
-      title: '탈 버스',
-      value: `${aiPlanResult.busNumber}번 버스`,
-    },
-    {
-      icon: '🏁',
-      title: '예상 도착',
-      value: displayValue(aiPlanResult.expectedArrivalTime),
-    },
-  ];
+    dispatch({
+      type: GAME_ACTIONS.COMMIT_ACTION,
+      payload: {
+        taskId: 'walk-to-stop',
+        actionType: 'walk-to-bus-stop',
+        label: bonHighleeScenario.commute.startStop.name,
+        correct: true,
+        timeDelta,
+        idempotencyKey: 'walk-to-bus-stop',
+      },
+    });
+    dispatch({
+      type: GAME_ACTIONS.SAVE_COMMUTE_START,
+      payload: { hasStartedCommute: true },
+    });
+    dispatch({
+      type: GAME_ACTIONS.SET_CLOCK,
+      payload: { actualDepartureMinutes: departureMinutes },
+    });
+    dispatch({
+      type: GAME_ACTIONS.SET_NAVIGATION,
+      payload: {
+        mapId: commuteNavigationMap.id,
+        position: {
+          x: commuteNavigationMap.goal.x,
+          y: commuteNavigationMap.goal.y,
+        },
+        completed: true,
+      },
+    });
+    dispatch({
+      type: GAME_ACTIONS.UPDATE_GAME_STATE,
+      payload: {
+        commuteProgress: {
+          ...state.commuteProgress,
+          directionConfirmed: true,
+          reachedBusStop: true,
+        },
+      },
+    });
+    dispatch({
+      type: GAME_ACTIONS.COMPLETE_TASK,
+      payload: {
+        taskId: 'walk-to-stop',
+        actionType: 'arrive-bus-stop',
+        correct: true,
+      },
+    });
+    showFeedback('버스 정류장에 도착했어요.', timeDelta, 'green');
+    window.setTimeout(() => goToScreen(SCREEN_IDS.busStop), 850);
+  };
 
   return (
-    <section className="w-full">
-      <ScreenHeader
-        studentName={studentName}
-        title="출근하러 출발해요"
-        description="집에서 버스 정류장으로 이동해요."
-        targetArrivalTime={aiPlanInput.arrivalTime}
+    <SceneFrame
+      background={imageAssets.scenes.commuteStart}
+      tone="commute"
+      testId="commute-screen"
+    >
+      <MissionBar
+        eyebrow="집에서 출발"
+        title="버스 정류장까지 걸어가요"
+        description="길을 직접 움직이며 정류장 표지를 찾아요."
+        studentName={state.selectedStudent?.name}
+        targetTime={state.aiPlanInput?.arrivalTime}
+        className="absolute left-[3%] right-[3%] top-[2.5%] z-30"
+      />
+      <GameTimeHUD
+        currentTime={state.currentTime}
+        targetTime={state.aiPlanInput?.arrivalTime}
+        compact
+        className="absolute right-[4%] top-[17%] z-40"
       />
 
-      <InfoCard className="mb-6 text-center">
-        <p className="text-3xl font-extrabold text-slate-950 lg:text-4xl">
-          🏠 집 → 🚏 정류장
-        </p>
-        <p className="mt-4 text-2xl font-semibold leading-9 text-slate-600">
-          가방을 챙겼다면 정류장으로 출발해요.
-        </p>
-      </InfoCard>
-
-      <div className="grid gap-5 lg:grid-cols-4">
-        {commuteCards.map((card) => (
-          <InfoCard key={card.title} className="text-center">
-            <p className="text-5xl" aria-hidden="true">
-              {card.icon}
-            </p>
-            <p className="mt-4 text-2xl font-extrabold text-slate-600">
-              {card.title}
-            </p>
-            <p className="mt-3 text-4xl font-extrabold text-slate-950">
-              {card.value}
-            </p>
-          </InfoCard>
-        ))}
+      <div className="absolute bottom-[3%] left-[3%] right-[3%] top-[17%] z-20 overflow-hidden rounded-[2.2rem] border-[4px] border-white/85 bg-white/32 shadow-2xl backdrop-blur-[1px]">
+        <NavigationStage
+          map={commuteNavigationMap}
+          student={state.selectedStudent}
+          supportProfileId={profile.id}
+          hintActive={hintOpen}
+          onMove={(position, movement) =>
+            dispatch({
+              type: GAME_ACTIONS.SET_NAVIGATION,
+              payload: {
+                mapId: commuteNavigationMap.id,
+                position,
+                facing: movement.facing,
+              },
+            })
+          }
+          onDetour={handleDetour}
+          onComplete={handleComplete}
+        />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-        <InfoCard>
-          <p className="text-3xl font-extrabold text-slate-950">
-            지금 어디로 가나요?
-          </p>
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
-            <div className="rounded-[1.75rem] bg-amber-50 p-6">
-              <p className="text-xl font-bold text-slate-500">현재 위치</p>
-              <p className="mt-2 text-4xl font-extrabold text-slate-950">
-                집
-              </p>
-            </div>
-            <div className="rounded-[1.75rem] bg-sky-50 p-6">
-              <p className="text-xl font-bold text-slate-500">다음 목적지</p>
-              <p className="mt-2 text-4xl font-extrabold text-slate-950">
-                버스 정류장
-              </p>
-            </div>
-          </div>
-          <p className="mt-6 rounded-[1.75rem] bg-sky-50 p-5 text-2xl font-bold leading-9 text-slate-800">
-            정류장에 도착하면 버스 번호를 확인해요.
-          </p>
-        </InfoCard>
-
-        <InfoCard className="flex flex-col">
-          <p className="text-3xl font-extrabold text-slate-950">내 가방</p>
-          <p className="mt-3 text-xl font-semibold leading-8 text-slate-600">
-            챙긴 물건을 다시 확인해요.
-          </p>
-
-          <div className="mt-6 flex min-h-48 flex-1 flex-wrap content-start gap-3 rounded-[2rem] border-2 border-dashed border-sky-200 bg-sky-50/70 p-5">
-            {selectedItems.length === 0 ? (
-              <p className="text-2xl font-bold text-slate-500">
-                아직 가방에 넣은 물건이 없어요.
-              </p>
-            ) : (
-              selectedItems.map((item) => (
-                <span
-                  key={item}
-                  className="rounded-2xl border-2 border-sky-100 bg-white px-5 py-3 text-2xl font-extrabold text-slate-900 shadow-sm"
-                >
-                  <span aria-hidden="true">{getItemEmoji(item)}</span>{' '}
-                  {item}
-                </span>
-              ))
-            )}
-          </div>
-        </InfoCard>
-      </div>
-
-      <div className="mt-8 flex flex-col justify-end gap-4 sm:flex-row">
-        <PrimaryButton
-          variant="secondary"
-          onClick={() => goToScreen(SCREEN_IDS.bagPacking)}
-        >
-          가방 다시 확인하기
-        </PrimaryButton>
-        <PrimaryButton onClick={handleStartCommute}>
-          집에서 출발했어요
-        </PrimaryButton>
-      </div>
-    </section>
+      <AIHintCharacter
+        className="bottom-[2%] left-[2%]"
+        message={getScreenHint('commute')}
+        tts={profile.ttsCore}
+        onOpen={() => {
+          setHintOpen(true);
+          dispatch({
+            type: GAME_ACTIONS.RECORD_INTERACTION,
+            payload: {
+              taskId: 'stop-direction',
+              actionType: 'open-direction-hint',
+              hintLevel: 1,
+            },
+          });
+        }}
+        onClose={() => setHintOpen(false)}
+      />
+      <ActionFeedback {...feedback} className="bottom-[15%] left-[37%]" />
+    </SceneFrame>
   );
 }

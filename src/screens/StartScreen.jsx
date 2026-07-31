@@ -1,39 +1,73 @@
+import AIHintCharacter from '../components/AIHintCharacter.jsx';
+import IllustrationIcon from '../components/IllustrationIcon.jsx';
+import SceneFrame from '../components/SceneFrame.jsx';
 import { useGame } from '../context/GameContext.jsx';
+import { imageAssets } from '../data/imageAssets.js';
+import { getScreenHint } from '../data/hints.js';
 import { SCREEN_IDS } from '../data/screenIds.js';
-
-const startHeroImage = '/images/start/start_screen_hero.png';
 
 export default function StartScreen() {
   const { goToScreen } = useGame();
 
   return (
-    <section className="flex min-h-screen w-full items-center justify-center overflow-hidden bg-sky-100 p-0">
-      <style>
-        {`@keyframes startScreenFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}`}
-      </style>
-
-      <div
-        className="relative mx-auto aspect-video max-w-none overflow-hidden"
-        style={{
-          width: 'min(100vw, calc(100vh * 16 / 9))',
-          height: 'min(100vh, calc(100vw * 9 / 16))',
-          animation: 'startScreenFade 500ms ease-out both',
-        }}
+    <SceneFrame
+      background={imageAssets.scenes.start}
+      tone="sky"
+      className="start-hero"
+      testId="start-screen"
+    >
+      <button
+        type="button"
+        className="start-hero__teacher"
+        onClick={() => goToScreen(SCREEN_IDS.teacherSettings)}
       >
-        <img
-          src={startHeroImage}
-          alt="AI 출근 시뮬레이터 시작 화면"
-          className="h-full w-full select-none object-contain object-center"
-          draggable="false"
+        <IllustrationIcon
+          name="gear"
+          size="sm"
+          decorative
+          className="!border-0 !bg-transparent !p-0 !text-slate-700 !shadow-none"
         />
+        <span>교사용</span>
+      </button>
 
+      <div className="start-hero__copy">
+        <div className="start-hero__eyebrow">
+          <IllustrationIcon
+            name="sparkles"
+            size="sm"
+            decorative
+            className="!border-0 !bg-transparent !p-0 !text-blue-600 !shadow-none"
+          />
+          <span>시간에 맞춰 출근하는 연습</span>
+        </div>
+        <h1>
+          <span className="start-hero__title-ai">AI</span>{' '}
+          <span className="start-hero__title-commute">출근</span>
+          <strong>시뮬레이터</strong>
+        </h1>
+        <p>
+          출근 계획을 세우고 준비해서
+          <br />
+          버스를 타고 본앤하이리까지 가 봐요!
+        </p>
         <button
           type="button"
-          aria-label="출근 연습 시작하기"
+          className="start-hero__cta"
           onClick={() => goToScreen(SCREEN_IDS.studentSelect)}
-          className="absolute left-[5.5%] top-[62%] h-[14%] w-[40%] cursor-pointer rounded-full bg-transparent transition-transform duration-200 hover:scale-[1.01] focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-300/80"
-        />
+        >
+          <span className="start-hero__play" aria-hidden="true">
+            ▶
+          </span>
+          출근 연습 시작하기
+        </button>
       </div>
-    </section>
+
+      <AIHintCharacter
+        className="start-hero__ai-hotspot"
+        message={getScreenHint('start')}
+        tts
+        imageVisible={false}
+      />
+    </SceneFrame>
   );
 }

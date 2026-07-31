@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1672 941">
+  <defs><linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#75ccf1"/><stop offset="1" stop-color="#eaf8ff"/></linearGradient></defs>
+  <rect width="1672" height="941" fill="url(#r)"/>
+  <circle cx="1390" cy="140" r="86" fill="#ffd25c"/>
+  <path d="M0 650c260-90 500-70 750 20s520 65 922-10v281H0Z" fill="#8ccc79"/>
+  <g transform="translate(970 220)"><rect width="520" height="500" rx="26" fill="#f8fbff"/><rect x="190" y="325" width="140" height="175" fill="#3e78ad"/><g fill="#a8daf0"><rect x="65" y="90" width="90" height="85" rx="10"/><rect x="215" y="90" width="90" height="85" rx="10"/><rect x="365" y="90" width="90" height="85" rx="10"/><rect x="65" y="220" width="90" height="85" rx="10"/><rect x="365" y="220" width="90" height="85" rx="10"/></g></g>
+  <path d="M120 865c280-175 500-155 780-65" fill="none" stroke="#f1d4a0" stroke-width="105" stroke-linecap="round"/>
+  <g fill="#fff5a8"><path d="m190 170 14 42 42 14-42 14-14 42-14-42-42-14 42-14Z"/><path d="m620 120 9 28 28 9-28 9-9 28-9-28-28-9 28-9Z"/></g>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1672 941">
+  <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#72c8f4"/><stop offset="1" stop-color="#eaf8ff"/></linearGradient></defs>
+  <rect width="1672" height="941" fill="url(#s)"/>
+  <g fill="#fff"><ellipse cx="270" cy="110" rx="145" ry="45"/><ellipse cx="1160" cy="130" rx="160" ry="48"/></g>
+  <path d="M0 670c250-100 440-80 650 10s500 70 720-15 250-55 302-40v316H0Z" fill="#9bd17f"/>
+  <g transform="translate(0 250)"><rect width="390" height="380" fill="#f8d7a0"/><path d="M0 0h390v75H0z" fill="#e8a360"/><rect x="55" y="110" width="90" height="120" fill="#aee1f5"/><rect x="190" y="110" width="90" height="120" fill="#aee1f5"/><circle cx="320" cy="45" r="34" fill="#fff" stroke="#7b6a58" stroke-width="8"/></g>
+  <g transform="translate(1320 355)"><path d="M0 95q0-95 105-95h160q88 0 88 95v30H0Z" fill="#495666"/><rect x="18" y="100" width="317" height="37" rx="18" fill="#718193"/><rect x="50" y="145" width="245" height="145" rx="16" fill="#b97845"/></g>
+  <g transform="translate(1450 490)"><rect width="220" height="130" rx="34" fill="#f1b62f"/><rect x="28" y="25" width="68" height="45" rx="10" fill="#bfeaff"/><rect x="118" y="25" width="68" height="45" rx="10" fill="#bfeaff"/><circle cx="52" cy="122" r="23" fill="#27384f"/><circle cx="168" cy="122" r="23" fill="#27384f"/></g>
+  <path d="M85 780h1500" stroke="#d9b47d" stroke-width="58" stroke-linecap="round" opacity=".55"/>
+</svg>

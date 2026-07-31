@@ -2,12 +2,16 @@ import { SCREEN_IDS } from '../data/screenIds.js';
 import { students as defaultStudents } from '../data/students.js';
 import { morningActivities as morningActivityDefinitions } from '../data/morningActivities.js';
 import { loadSelectedStudent, loadStudentList } from '../utils/storage.js';
+import { getSupportProfile } from '../data/supportProfiles.js';
+import { bonHighleeScenario } from '../data/scenarios/bonHighlee.js';
+import { parseTimeToMinutes } from '../utils/time.js';
 
 const savedStudentList = loadStudentList(defaultStudents);
 const savedStudent = loadSelectedStudent(savedStudentList);
 
 // Initial state for the core commute simulation flow.
 export const initialGameState = {
+  sessionSchemaVersion: 3,
   currentScreen: SCREEN_IDS.startScreen,
   studentList: savedStudentList,
   selectedStudent: savedStudent,
@@ -15,17 +19,95 @@ export const initialGameState = {
   targetArrivalTime: null,
   wakeUpTime: '07:00',
   currentTime: '07:00',
+  supportProfileId: getSupportProfile(savedStudent?.level).id,
+  scenarioSnapshot: bonHighleeScenario,
+  clock: {
+    currentMinutes: parseTimeToMinutes('07:00'),
+    plannedArrivalMinutes: null,
+    actualDepartureMinutes: null,
+    actualArrivalMinutes: null,
+  },
+  ui: {
+    hint: {
+      open: false,
+      screenId: null,
+      stage: 0,
+      targetId: null,
+      message: '',
+    },
+    sceneSequence: {
+      active: false,
+      sequenceId: null,
+      frameIndex: 0,
+    },
+    audio: {
+      unlocked: false,
+    },
+  },
+  navigation: {
+    mapId: null,
+    position: null,
+    facing: 'right',
+    detourEntries: 0,
+    completed: false,
+  },
+  busJourney: {
+    phase: 'idle',
+    currentStopIndex: 0,
+    nextStopIndex: 1,
+    bellPressed: false,
+    confirmationOpen: false,
+    paused: false,
+    correction: null,
+  },
+  feedback: {
+    message: '',
+    timeDelta: 0,
+    tone: 'blue',
+    nonce: 0,
+  },
+  actionLog: [],
+  attemptCounts: {},
+  hintLevels: {},
+  completedTasks: {},
+  clothingState: 'sleepwear',
+  commuteProgress: {
+    directionConfirmed: false,
+    reachedBusStop: false,
+    boardedCorrectBus: false,
+    gotOffAtTarget: false,
+    reachedDestination: false,
+  },
+  representativeIncident: null,
+  planValidation: {},
   weather: null,
   aiPlanInput: {
     arrivalTime: null,
     weather: null,
     transport: 'bus',
+    startStopId: null,
+    destinationStopId: null,
+    busNumber: null,
+    travelMinutes: null,
+    baseTravelMinutes: null,
+    learningWaitMinutes: null,
+    scenarioTravelMinutes: null,
+    boardingTime: null,
   },
   aiPlanResult: {
     recommendedWakeUpTime: null,
     recommendedLeaveHomeTime: null,
     busNumber: null,
     expectedArrivalTime: null,
+    recommendedBoardingTime: null,
+    baseTravelMinutes: null,
+    learningWaitMinutes: null,
+    scenarioTravelMinutes: null,
+    travelMinutes: null,
+    startStopId: null,
+    startStopName: null,
+    destinationStopId: null,
+    destinationStopName: null,
     requiredItems: [],
   },
   studentChoices: {
@@ -52,6 +134,10 @@ export const initialGameState = {
     alarmChecked: false,
     wakeUpDelayMinutes: 0,
     wakeUpChoice: null,
+    alarmAttempts: [],
+    directionAttempts: [],
+    packedItemAttempts: [],
+    destinationMovementAttempts: [],
   },
   eveningPackedItems: [],
   morningActivities: morningActivityDefinitions.map((activity) => ({

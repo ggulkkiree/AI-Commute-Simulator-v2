@@ -8,3 +8,5 @@ dist
 .vscode
 npm-debug.log*
 pnpm-debug.log*
+
+.vercel

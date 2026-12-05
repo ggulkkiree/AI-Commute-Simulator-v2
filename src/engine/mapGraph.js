@@ -86,7 +86,7 @@ export function validateMap(map, { stops = [] } = {}) {
     if (!ids.has(nodeId)) err(`정류장 '${stopId}'의 노드 '${nodeId}' 없음`);
     const s = stopById.get(stopId);
     if (stops.length && !s) err(`정류장 '${stopId}'이 정류장 데이터에 없음`);
-    if (s && s.map?.mapId !== map.id) err(`정류장 '${stopId}'의 지도 연결(map.mapId)이 '${map.id}'가 아님`);
+    if (s && s.map?.mapId !== (map.variantOf ?? map.id)) err(`정류장 '${stopId}'의 지도 연결(map.mapId)이 '${map.id}'가 아님`);
   }
   // 기준 경로
   if (!ids.has(map.calibration?.from) || !ids.has(map.calibration?.to) || !(map.calibration?.minutes > 0)) err('기준 경로(calibration) 오류');

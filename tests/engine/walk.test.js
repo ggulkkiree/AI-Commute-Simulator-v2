@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { haessalDong as map } from '../../src/data/world/maps/haessalDong.js';
+import { haessalDongTutorial as map } from '../../src/data/world/maps/haessalDongTutorial.js';
 import { buildGraph } from '../../src/engine/mapGraph.js';
 import { pointOf, tapTargets, dragStep, stepToward, distanceToPath, onCrosswalk } from '../../src/engine/walk.js';
 

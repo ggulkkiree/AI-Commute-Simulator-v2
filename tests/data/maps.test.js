@@ -1,52 +1,72 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { haessalDong } from '../../src/data/world/maps/haessalDong.js';
+import { haessalDongTutorial } from '../../src/data/world/maps/haessalDongTutorial.js';
 import { world } from '../../src/data/index.js';
 import { validateMap, buildGraph, shortestPath, minutesPerUnit } from '../../src/engine/mapGraph.js';
 
-test('햇살동 지도에 무결성 오류가 없다', () => {
-  assert.deepEqual(validateMap(haessalDong, { stops: world.stops }), []);
+const edgeBetween = (map, a, b) => map.edges.find((x) => (x.a === a && x.b === b) || (x.b === a && x.a === b));
+const crosswalksOn = (map, nodes) => nodes.slice(1).map((n, i) => edgeBetween(map, nodes[i], n)).filter((e) => e.kind === 'crosswalk');
+// 교차로 수: 가로 도로 × 세로 도로가 겹치는 곳
+const intersections = (map) => {
+  const h = map.roads.filter((r) => r.w > r.h); const v = map.roads.filter((r) => r.h >= r.w);
+  return h.flatMap((a) => v.filter((b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h)).length;
+};
+
+for (const map of [haessalDong, haessalDongTutorial]) {
+  test(`${map.name}: 무결성 오류가 없다`, () => {
+    assert.deepEqual(validateMap(map, { stops: world.stops }), []);
+  });
+
+  test(`${map.name}: 우측 통행 — 출근 방향(중앙시장 방면) 정류장 a는 큰길 아래쪽, b는 위쪽, 집은 위쪽`, () => {
+    const road = map.roads.find((r) => r.id === 'haessal-daero');
+    const node = (id) => map.nodes.find((n) => n.id === id);
+    assert.ok(node(map.places.stops['home-front-a']).y > road.y + road.h);
+    assert.ok(node(map.places.stops['home-front-b']).y < road.y);
+    assert.ok(node('home').y < road.y);
+    assert.equal(world.stops.find((s) => s.id === 'home-front-a').toward, '중앙시장 방면');
+  });
+
+  test(`${map.name}: 기준 경로 완주 = 회사 데이터의 걷는 시간(분)`, () => {
+    const p = shortestPath(buildGraph(map), 'home', 'stopA');
+    assert.ok(Math.abs(p.length * minutesPerUnit(map) - 5) < 1e-9);
+    assert.equal(map.calibration.minutes, world.companies.find((c) => c.id === 'sunshine-bakery').walkMinutes.homeToStop);
+  });
+
+  test(`${map.name}: 큰길 횡단보도(main-crossing)가 공사로 막혀도 돌아갈 길이 남는다`, () => {
+    assert.ok(map.edges.some((e) => e.id === 'main-crossing'));
+    const p = shortestPath(buildGraph(map, { blocked: ['main-crossing'] }), 'home', 'stopA');
+    assert.ok(p, '우회 경로 있음');
+  });
+}
+
+test('교차로 수: 튜토리얼 지도 1개, 1단계부터 쓰는 햇살동 지도 4개 이상 (선생님 요청)', () => {
+  assert.equal(intersections(haessalDongTutorial), 1);
+  assert.ok(intersections(haessalDong) >= 4);
 });
 
-test('우측 통행: 출근 방향(중앙시장 방면) 정류장 a는 큰길 아래쪽, 반대 방향 b는 위쪽', () => {
+test('햇살동: 집에서 맞는 정류장까지 가려면 큰길(햇살대로)을 정확히 한 번 건넌다', () => {
+  const p = shortestPath(buildGraph(haessalDong), 'home', 'stopA');
   const road = haessalDong.roads.find((r) => r.id === 'haessal-daero');
   const node = (id) => haessalDong.nodes.find((n) => n.id === id);
-  const a = node(haessalDong.places.stops['home-front-a']);
-  const b = node(haessalDong.places.stops['home-front-b']);
-  assert.ok(a.y > road.y + road.h, '정류장 a는 도로 아래');
-  assert.ok(b.y < road.y, '정류장 b는 도로 위');
-  assert.equal(world.stops.find((s) => s.id === 'home-front-a').toward, '중앙시장 방면');
-  // 집도 위쪽 → 맞는 정류장에 가려면 길을 건너야 함
-  assert.ok(node('home').y < road.y);
+  const crossMain = crosswalksOn(haessalDong, p.nodes).filter((e) => (node(e.a).y < road.y) !== (node(e.b).y < road.y));
+  assert.equal(crossMain.length, 1);
+  assert.ok(crossMain[0].signalId, '큰길 횡단보도는 신호가 있다');
 });
 
-test('집에서 맞는 정류장까지 가려면 횡단보도를 한 번 건넌다', () => {
-  const g = buildGraph(haessalDong);
-  const p = shortestPath(g, 'home', 'stopA');
-  const crosswalks = p.nodes.slice(1).filter((n, i) => {
-    const a = p.nodes[i];
-    const e = haessalDong.edges.find((x) => (x.a === a && x.b === n) || (x.b === a && x.a === n));
-    return e.kind === 'crosswalk';
-  });
-  assert.equal(crosswalks.length, 1);
+test('햇살동: 큰길 교차로의 큰길 신호와 작은 길 신호는 동시에 초록이 아니다', () => {
+  const sig = (id) => haessalDong.signals.find((s) => s.id === id);
+  for (const i of ['i3', 'i4']) {
+    const m = sig(`sig-${i}-main`); const s = sig(`sig-${i}-side`);
+    const total = m.cycle.green + m.cycle.flash + m.cycle.red;
+    const walkable = (x, t) => ((t + x.offset) % total) < x.cycle.green + x.cycle.flash;
+    for (let t = 0; t < total; t += 0.5) assert.ok(!(walkable(m, t) && walkable(s, t)), `${i} t=${t}`);
+  }
 });
 
-test('기준 경로 완주가 정확히 회사 데이터의 걷는 시간(분)이 되게 눈금을 맞춘다', () => {
-  const k = minutesPerUnit(haessalDong);
-  const g = buildGraph(haessalDong);
-  const p = shortestPath(g, 'home', 'stopA');
-  assert.ok(Math.abs(p.length * k - 5) < 1e-9);
-  const company = world.companies.find((c) => c.id === 'sunshine-bakery');
-  assert.equal(haessalDong.calibration.minutes, company.walkMinutes.homeToStop);
-});
-
-test('큰길 횡단보도가 공사로 막혀도 돌아갈 길이 남는다', () => {
-  const g = buildGraph(haessalDong, { blocked: ['main-crossing'] });
-  const p = shortestPath(g, 'home', 'stopA');
-  assert.ok(p, '우회 경로 있음');
-  assert.ok(p.nodes.includes('nw') && p.nodes.includes('sw'));
-  // 공사 사건 데이터가 가리키는 길이 실제로 있다
+test('공사 사건 데이터가 가리키는 길이 실제 지도에 있다', () => {
   const block = world.incidents.find((x) => x.id === 'construction').effects[0];
+  assert.equal(block.mapId, haessalDong.id);
   assert.ok(haessalDong.edges.some((e) => e.id === block.segmentId));
 });
 

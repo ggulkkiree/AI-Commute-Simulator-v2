@@ -1,10 +1,34 @@
-// 햇살동 지도: 집(햇살아파트) → 햇살아파트 정류장 (기획서 10장, M4 계획·검토 반영)
+// 햇살동 지도 (1단계부터): 큰길 2개 × 작은 길 2개 = 교차로 4개 바둑판 동네
+// (선생님 요청 2026-12-05: 교차로가 최소 4개는 보이게. 교차로 1개짜리는 haessalDongTutorial.js)
 // 좌표: 지도 단위 1600×900 (무대 16:9). 인도·횡단보도·간판은 도식적으로 크게.
-// 우측 통행: 큰길(햇살대로)의 아래쪽(남쪽) 인도 = 동쪽(중앙시장·햇살마을 방면) 정류장 a,
-//            위쪽(북쪽) 인도 = 서쪽(시청 방면) 정류장 b. 집은 위쪽 → 맞는 정류장에 가려면 길을 건넌다.
 //
-// edges.kind: 'sidewalk'(인도) | 'crosswalk'(횡단보도, signalId 또는 null=신호 없음) | 'alley'(골목)
-// signals.cycle: 초 단위 { green, flash, red } (한국 보행 신호: 초록 → 깜빡임 → 빨강), offset: 시작 어긋남
+// 도로      햇살대로(가로, 4차로) y 470~570   새싹길(가로, 2차로) y 170~230
+//           햇살로(세로, 2차로) x 520~600     꿈길(세로, 2차로) x 1080~1160
+// 교차로    i1 햇살로×새싹길  i2 꿈길×새싹길  i3 햇살로×햇살대로  i4 꿈길×햇살대로
+// 인도      도로 가장자리에서 22 떨어진 선 (인도 띠 폭 44). 모서리 노드 이름: i4-nw = 꿈길×햇살대로 교차로의 북서쪽 모서리
+// 우측 통행: 햇살대로 아래쪽(남쪽) 인도 = 동쪽(중앙시장 방면) 정류장 a, 위쪽 = 서쪽(시청 방면) 정류장 b.
+//           집(햇살아파트)은 햇살대로 위쪽 → 맞는 정류장에 가려면 큰길을 건너야 한다.
+// 신호: 큰길 교차로(i3·i4)만 보행 신호. 큰길을 건너는 횡단보도(main)와 작은 길을 건너는 횡단보도(side)는 엇갈려 켜짐.
+//       작은 길 교차로(i1·i2)는 신호 없는 횡단보도.
+
+const Y = { n148: 148, s252: 252, n448: 448, s592: 592 };
+const X = { w498: 498, e622: 622, w1058: 1058, e1182: 1182 };
+
+const corner = (i, x, y) => [
+  { id: `${i}-nw`, x: x.w, y: y.n },
+  { id: `${i}-ne`, x: x.e, y: y.n },
+  { id: `${i}-sw`, x: x.w, y: y.s },
+  { id: `${i}-se`, x: x.e, y: y.s },
+];
+// 교차로 네 방향 횡단보도. mainSig: 가로 도로를 건너는 신호, sideSig: 세로 도로를 건너는 신호
+const crossings = (i, mainSig, sideSig, ids = {}) => [
+  { id: ids.W ?? `${i}-cw-w`, a: `${i}-nw`, b: `${i}-sw`, kind: 'crosswalk', signalId: mainSig },
+  { id: ids.E ?? `${i}-cw-e`, a: `${i}-ne`, b: `${i}-se`, kind: 'crosswalk', signalId: mainSig },
+  { id: ids.N ?? `${i}-cw-n`, a: `${i}-nw`, b: `${i}-ne`, kind: 'crosswalk', signalId: sideSig },
+  { id: ids.S ?? `${i}-cw-s`, a: `${i}-sw`, b: `${i}-se`, kind: 'crosswalk', signalId: sideSig },
+];
+// 노드 id 목록을 차례로 잇는 인도
+const walkway = (prefix, ids, kind = 'sidewalk') => ids.slice(1).map((b, k) => ({ id: `${prefix}-${k}`, a: ids[k], b, kind }));
 
 export const haessalDong = {
   id: 'haessal-dong',
@@ -15,74 +39,77 @@ export const haessalDong = {
   calibration: { from: 'home', to: 'stopA', minutes: 5 },
 
   nodes: [
-    { id: 'home', x: 1000, y: 250, label: '우리 집' },
-    { id: 'gate', x: 1000, y: 392, hint: '아파트 정문을 나와 오른쪽으로 가요.' },
-    { id: 'cwN', x: 1090, y: 392, hint: '횡단보도 앞이에요. 신호를 봐요.' },
-    { id: 'stopB', x: 1260, y: 392 },
-    { id: 'farEN', x: 1520, y: 392 },
-    { id: 'ne', x: 880, y: 392, hint: '햇살로 횡단보도예요.' },
-    { id: 'nw', x: 700, y: 392 },
-    { id: 'farWN', x: 230, y: 392 },
-    { id: 'neUp', x: 880, y: 90 },
-    { id: 'nwUp', x: 700, y: 90 },
-    { id: 'cwS', x: 1090, y: 578, hint: '길을 건넜어요. 오른쪽으로 가면 정류장이에요.' },
-    { id: 'stopA', x: 1260, y: 578 },
-    { id: 'farES', x: 1520, y: 578 },
-    { id: 'se', x: 880, y: 578 },
-    { id: 'sw', x: 700, y: 578 },
-    { id: 'farWS', x: 230, y: 578 },
-    { id: 'seDown', x: 880, y: 860 },
-    { id: 'swDown', x: 700, y: 860 },
+    { id: 'home', x: 840, y: 350, label: '우리 집' },
+    { id: 'gate', x: 840, y: Y.n448, label: '아파트 정문', hint: '아파트 정문이에요. 큰길 건너편 정류장으로 가요. 오른쪽에 꿈길 교차로가 있어요.' },
+    { id: 'backGate', x: 840, y: Y.s252, label: '아파트 뒷문', hint: '아파트 뒷문이에요. 정류장은 큰길(햇살대로) 쪽이에요.' },
+    { id: 'stopB', x: 1300, y: Y.n448, label: '정류장' },
+    { id: 'stopA', x: 1300, y: Y.s592, label: '정류장' },
+    ...corner('i1', { w: X.w498, e: X.e622 }, { n: Y.n148, s: Y.s252 }),
+    ...corner('i2', { w: X.w1058, e: X.e1182 }, { n: Y.n148, s: Y.s252 }),
+    ...corner('i3', { w: X.w498, e: X.e622 }, { n: Y.n448, s: Y.s592 }),
+    ...corner('i4', { w: X.w1058, e: X.e1182 }, { n: Y.n448, s: Y.s592 }),
+    // 지도 가장자리 (동네 밖으로 이어지는 길)
+    { id: 'w148', x: 40, y: Y.n148 }, { id: 'w252', x: 40, y: Y.s252 }, { id: 'w448', x: 40, y: Y.n448 }, { id: 'w592', x: 40, y: Y.s592 },
+    { id: 'e148', x: 1560, y: Y.n148 }, { id: 'e252', x: 1560, y: Y.s252 }, { id: 'e448', x: 1560, y: Y.n448 }, { id: 'e592', x: 1560, y: Y.s592 },
+    { id: 'n498', x: X.w498, y: 30 }, { id: 'n622', x: X.e622, y: 30 }, { id: 'n1058', x: X.w1058, y: 30 }, { id: 'n1182', x: X.e1182, y: 30 },
+    { id: 's498', x: X.w498, y: 870 }, { id: 's622', x: X.e622, y: 870 }, { id: 's1058', x: X.w1058, y: 870 }, { id: 's1182', x: X.e1182, y: 870 },
   ],
 
   edges: [
     { id: 'e-home', a: 'home', b: 'gate', kind: 'alley' },
-    { id: 'e-gate-cwN', a: 'gate', b: 'cwN', kind: 'sidewalk' },
-    { id: 'e-cwN-stopB', a: 'cwN', b: 'stopB', kind: 'sidewalk' },
-    { id: 'e-stopB-farEN', a: 'stopB', b: 'farEN', kind: 'sidewalk' },
-    { id: 'e-gate-ne', a: 'gate', b: 'ne', kind: 'sidewalk' },
-    { id: 'e-ne-nw', a: 'ne', b: 'nw', kind: 'crosswalk', signalId: 'sig-side-n' },
-    { id: 'e-nw-farWN', a: 'nw', b: 'farWN', kind: 'sidewalk' },
-    { id: 'e-ne-up', a: 'ne', b: 'neUp', kind: 'sidewalk' },
-    { id: 'e-nw-up', a: 'nw', b: 'nwUp', kind: 'sidewalk' },
-    { id: 'main-crossing', a: 'cwN', b: 'cwS', kind: 'crosswalk', signalId: 'sig-main' },
-    { id: 'e-cwS-stopA', a: 'cwS', b: 'stopA', kind: 'sidewalk' },
-    { id: 'e-stopA-farES', a: 'stopA', b: 'farES', kind: 'sidewalk' },
-    { id: 'e-cwS-se', a: 'cwS', b: 'se', kind: 'sidewalk' },
-    { id: 'e-se-sw', a: 'se', b: 'sw', kind: 'crosswalk', signalId: 'sig-side-s' },
-    { id: 'e-sw-farWS', a: 'sw', b: 'farWS', kind: 'sidewalk' },
-    { id: 'e-se-down', a: 'se', b: 'seDown', kind: 'sidewalk' },
-    { id: 'e-sw-down', a: 'sw', b: 'swDown', kind: 'sidewalk' },
-    // 큰길 서쪽에도 횡단보도: 공사로 main-crossing이 막혀도 돌아갈 길이 남는다
-    { id: 'west-crossing', a: 'nw', b: 'sw', kind: 'crosswalk', signalId: 'sig-west' },
+    { id: 'e-home-back', a: 'home', b: 'backGate', kind: 'alley' },
+    // 가로 인도
+    ...walkway('sw148', ['w148', 'i1-nw']), ...walkway('sw148m', ['i1-ne', 'i2-nw']), ...walkway('sw148e', ['i2-ne', 'e148']),
+    ...walkway('sw252', ['w252', 'i1-sw']), ...walkway('sw252m', ['i1-se', 'backGate', 'i2-sw']), ...walkway('sw252e', ['i2-se', 'e252']),
+    ...walkway('sw448', ['w448', 'i3-nw']), ...walkway('sw448m', ['i3-ne', 'gate', 'i4-nw']), ...walkway('sw448e', ['i4-ne', 'stopB', 'e448']),
+    ...walkway('sw592', ['w592', 'i3-sw']), ...walkway('sw592m', ['i3-se', 'i4-sw']), ...walkway('sw592e', ['i4-se', 'stopA', 'e592']),
+    // 세로 인도
+    ...walkway('v498', ['n498', 'i1-nw']), ...walkway('v498m', ['i1-sw', 'i3-nw']), ...walkway('v498s', ['i3-sw', 's498']),
+    ...walkway('v622', ['n622', 'i1-ne']), ...walkway('v622m', ['i1-se', 'i3-ne']), ...walkway('v622s', ['i3-se', 's622']),
+    ...walkway('v1058', ['n1058', 'i2-nw']), ...walkway('v1058m', ['i2-sw', 'i4-nw']), ...walkway('v1058s', ['i4-sw', 's1058']),
+    ...walkway('v1182', ['n1182', 'i2-ne']), ...walkway('v1182m', ['i2-se', 'i4-ne']), ...walkway('v1182s', ['i4-se', 's1182']),
+    // 횡단보도
+    ...crossings('i1', null, null),
+    ...crossings('i2', null, null),
+    ...crossings('i3', 'sig-i3-main', 'sig-i3-side'),
+    // i4 동쪽(정류장 쪽) 큰길 횡단보도 = 'main-crossing' (공사 사건이 막는 길, 서쪽으로 돌아갈 수 있음)
+    ...crossings('i4', 'sig-i4-main', 'sig-i4-side', { E: 'main-crossing' }),
   ],
 
   signals: [
-    { id: 'sig-main', cycle: { green: 7, flash: 5, red: 18 }, offset: 0 },
-    { id: 'sig-side-n', cycle: { green: 7, flash: 5, red: 18 }, offset: 10 },
-    { id: 'sig-side-s', cycle: { green: 7, flash: 5, red: 18 }, offset: 20 },
-    { id: 'sig-west', cycle: { green: 7, flash: 5, red: 18 }, offset: 15 },
+    { id: 'sig-i3-main', cycle: { green: 7, flash: 5, red: 18 }, offset: 8 },
+    { id: 'sig-i3-side', cycle: { green: 7, flash: 5, red: 18 }, offset: 23 },
+    { id: 'sig-i4-main', cycle: { green: 7, flash: 5, red: 18 }, offset: 0 },
+    { id: 'sig-i4-side', cycle: { green: 7, flash: 5, red: 18 }, offset: 15 },
   ],
 
-  // 그리기용 차도 (사각형). dir: 차가 다니는 방향 표시
+  // 그리기용 차도 (사각형). sidewalk = 양쪽 인도 띠 폭, lanes = 차로 수
   roads: [
-    { id: 'haessal-daero', name: '햇살대로', x: 0, y: 425, w: 1600, h: 120, lanes: 4, dirs: ['west', 'east'] },
-    { id: 'haessal-ro', name: '햇살로', x: 735, y: 0, w: 110, h: 900, lanes: 2, dirs: ['north', 'south'] },
+    { id: 'haessal-daero', name: '햇살대로', x: 0, y: 470, w: 1600, h: 100, lanes: 4, sidewalk: 44, towardWest: '시청 방면', towardEast: '중앙시장 방면' },
+    { id: 'saessak-gil', name: '새싹길', x: 0, y: 170, w: 1600, h: 60, lanes: 2, sidewalk: 44 },
+    { id: 'haessal-ro', name: '햇살로', x: 520, y: 0, w: 80, h: 900, lanes: 2, sidewalk: 44 },
+    { id: 'kkum-gil', name: '꿈길', x: 1080, y: 0, w: 80, h: 900, lanes: 2, sidewalk: 44 },
   ],
 
   // 건물 (사각형 + 간판). kind는 지붕 색
   buildings: [
-    { id: 'b-apt', name: '햇살아파트', kind: 'apartment', x: 900, y: 40, w: 280, h: 300, home: true },
-    { id: 'b-stationery', name: '햇살문구', kind: 'shop', x: 1390, y: 220, w: 170, h: 100 },
-    { id: 'b-store', name: '햇살편의점', kind: 'store', x: 1180, y: 625, w: 200, h: 100 },
-    { id: 'b-pharmacy', name: '햇살약국', kind: 'pharmacy', x: 940, y: 625, w: 160, h: 100 },
-    { id: 'b-flower', name: '꽃집', kind: 'shop', x: 420, y: 250, w: 200, h: 100 },
-    { id: 'b-post', name: '햇살동 우체국', kind: 'public', x: 380, y: 625, w: 240, h: 110 },
-    { id: 'b-school', name: '햇살초등학교', kind: 'public', x: 60, y: 60, w: 360, h: 160 },
-    { id: 'b-bank', name: '햇살은행', kind: 'bank', x: 1400, y: 640, w: 170, h: 100 },
+    { id: 'b-school', name: '햇살초등학교', kind: 'public', x: 40, y: 16, w: 400, h: 96 },
+    { id: 'b-park', name: '햇살공원', kind: 'park', x: 660, y: 12, w: 360, h: 102 },
+    { id: 'b-library', name: '햇살도서관', kind: 'public', x: 1222, y: 16, w: 340, h: 96 },
+    { id: 'b-flower', name: '꽃집', kind: 'shop', x: 40, y: 290, w: 190, h: 118 },
+    { id: 'b-stationery', name: '햇살문구', kind: 'shop', x: 256, y: 290, w: 200, h: 118 },
+    { id: 'b-apt', name: '햇살아파트', kind: 'apartment', x: 664, y: 280, w: 352, h: 130, home: true },
+    { id: 'b-snack', name: '햇살분식', kind: 'store', x: 1412, y: 290, w: 160, h: 118 },
+    { id: 'b-post', name: '햇살동 우체국', kind: 'public', x: 40, y: 636, w: 220, h: 120 },
+    { id: 'b-pharmacy', name: '햇살약국', kind: 'pharmacy', x: 284, y: 636, w: 176, h: 110 },
+    { id: 'b-mart', name: '햇살마트', kind: 'store', x: 660, y: 636, w: 230, h: 120 },
+    { id: 'b-cafe', name: '햇살카페', kind: 'shop', x: 906, y: 636, w: 130, h: 110 },
+    { id: 'b-store', name: '햇살편의점', kind: 'store', x: 1412, y: 636, w: 160, h: 110 },
+    { id: 'b-bank', name: '햇살은행', kind: 'bank', x: 1222, y: 730, w: 176, h: 110 },
   ],
 
-  trees: [[160, 330], [620, 330], [1440, 200], [160, 650], [1500, 800], [980, 800], [300, 820]],
+  trees: [[256, 140], [1260, 140], [1480, 140], [300, 262], [1260, 262], [1500, 262], [240, 438], [380, 438], [1480, 438],
+    [240, 602], [760, 602], [960, 602], [1500, 602], [150, 860], [800, 860], [1020, 860], [1480, 860]],
 
   places: {
     home: 'home',
@@ -92,3 +119,13 @@ export const haessalDong = {
     },
   },
 };
+
+// 이정표 안내('나' 수준): 정류장 쪽 교차로 모서리
+const HINTS = {
+  'i4-nw': '꿈길 교차로예요. 신호를 보고 큰길을 건너요.',
+  'i4-ne': '꿈길을 건넜어요. 신호를 보고 큰길을 건너면 정류장 쪽이에요.',
+  'i4-sw': '큰길을 건넜어요. 꿈길을 건너 오른쪽으로 가면 정류장이에요.',
+  'i4-se': '오른쪽으로 조금 가면 정류장이에요.',
+  'i3-ne': '햇살로 교차로예요. 정류장은 반대쪽(오른쪽)이에요.',
+};
+for (const n of haessalDong.nodes) if (HINTS[n.id]) n.hint = HINTS[n.id];

@@ -17,6 +17,8 @@ import { useSceneTimer } from './ui/useSceneTimer.js';
 import TimerGauge from './ui/TimerGauge.jsx';
 import BusStopScene from './scenes/busStop/BusStopScene.jsx';
 import BusRideScene from './scenes/busRide/BusRideScene.jsx';
+import MapView from './scenes/walk/MapView.jsx';
+import { haessalDong } from './data/world/maps/haessalDong.js';
 import { buildRun, dataVersionOf } from './engine/runBuilder.js';
 import { loadCheckpoint } from './engine/records.js';
 import { newSeed } from './engine/random.js';
@@ -178,6 +180,7 @@ function Shell() {
           <div style={{ display: 'flex', gap: '1.25em' }}>
             <BigButton variant="ghost" ariaLabel="내 출근 카드 보기" onPress={() => setCardOpen(true)}>내 카드 보기</BigButton>
             <BigButton variant="ghost" ariaLabel="부품 확인으로" onPress={() => { go('cut'); speech.say('정류장에 도착했어요.'); }}>부품 확인</BigButton>
+            <BigButton variant="ghost" ariaLabel="동네 지도 보기" onPress={() => go('mapPreview')}>동네 지도</BigButton>
             <BigButton
               ariaLabel="정류장 연습 시작"
               onPress={() => {
@@ -235,6 +238,17 @@ function Shell() {
             go('home');
             speech.say(summary.status === 'arrived' ? '버스에서 잘 내렸어요.' : '다음에는 전광판의 이번 정류장을 잘 봐요.');
           }}
+        />
+      )}
+
+      {screen === 'mapPreview' && (
+        <MapView
+          map={haessalDong}
+          stops={world.stops}
+          character={{ x: 1000, y: 250 }}
+          characterImg={`/images/characters/poses/${active?.characterId ?? 'student01'}-portrait-v2.png`}
+          targetNodeId="stopA"
+          signalState={{ 'sig-main': { phase: 'red' }, 'sig-side-n': { phase: 'green' }, 'sig-side-s': { phase: 'flash' }, 'sig-west': { phase: 'red' } }}
         />
       )}
 

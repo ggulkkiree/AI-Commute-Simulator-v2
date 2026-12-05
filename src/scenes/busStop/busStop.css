@@ -64,7 +64,8 @@
 .bus-stop__bit-title { margin: 0 0 .4em; color: #9fb3c8; font-size: .9em; }
 .bus-stop__bit-row { margin: .25em 0; display: flex; align-items: center; gap: .5em; }
 .bus-stop__bit-dest { flex: 1; color: #e7edf3; }
-.bus-stop__bit-eta { color: #ffd36b; }
+.bus-stop__bit-eta { color: #ffd36b; white-space: nowrap; }
+.bus-stop__bit-away { color: #9fb3c8; font-size: .8em; }
 
 .bus-stop__compare {
   position: absolute; left: 50%; top: 34%; transform: translateX(-50%);
@@ -89,16 +90,3 @@
 .bus-stop__confirm-title { margin: 0; font-size: 1.8em; font-weight: 900; }
 .bus-stop__confirm-body { margin: .5em 0 1.2em; color: var(--ink-soft); font-size: 1.2em; }
 
-/* 교통카드 단말기 */
-.card-terminal {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -55%);
-  width: 30%; padding: 1.2em; border-radius: var(--radius);
-  background: #2b3346; color: #fff; text-align: center; box-shadow: 0 1.2em 3em rgba(0, 0, 0, .45);
-}
-.card-terminal__where { margin: 0 0 .6em; color: #9fb3c8; font-weight: 700; }
-.card-terminal__screen {
-  display: flex; flex-direction: column; gap: .2em; align-items: center; justify-content: center;
-  height: 6em; margin-bottom: 1em; border-radius: .8em; background: #0f1720; font-size: 1.2em;
-}
-.card-terminal__screen b { font-size: 1.3em; }
-.card-terminal__screen.is-ok { background: #135c3f; }

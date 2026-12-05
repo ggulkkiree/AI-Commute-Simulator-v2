@@ -198,6 +198,21 @@ export function findDirectRoutes(idx, fromStopId, toStopId) {
   return routesAtStop(idx, fromStopId).filter((x) => goesFromTo(idx, x.routeId, x.direction, fromStopId, toStopId));
 }
 
+/**
+ * n분 뒤 이 정류장에 오는 버스는 지금 몇 정거장 전에 있나 (도착 안내 전광판 "3분 후 (2정거장 전)")
+ * 기점에서 아직 안 떠났으면 그 정류장의 위치(기점부터 정거장 수)를 돌려준다.
+ */
+export function stopsAwayFor(idx, routeId, direction, stopId, etaMinutes) {
+  const { dir } = getDir(idx, routeId, direction);
+  const pos = positionOf(dir, stopId, routeId, direction);
+  const cum = cumulative(dir);
+  const busAt = cum[pos] - etaMinutes; // 기점 출발 뒤 지난 시간
+  if (busAt < 0) return pos;
+  let busPos = 0;
+  for (let i = 0; i <= pos; i++) if (cum[i] <= busAt) busPos = i;
+  return Math.max(0, pos - busPos);
+}
+
 /** 출근 시간대(07:00 이상 09:00 미만)면 peak 배차 간격 */
 export function headwayAt(idx, routeId, minuteOfDay) {
   const r = idx.route.get(routeId);

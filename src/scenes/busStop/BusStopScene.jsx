@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { initBusStop, busStopReducer, currentBus, upcomingBuses, busStopSummary } from '../../engine/sceneMachines/busStop.js';
 import { queueAfterMiss } from '../../engine/runBuilder.js';
-import { makeIndex, routesAtStop, formatArsId, towardLabel } from '../../engine/routes.js';
+import { makeIndex, routesAtStop, formatArsId, towardLabel, stopsAwayFor } from '../../engine/routes.js';
 import { useSceneTimer } from '../../ui/useSceneTimer.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import TimerGauge from '../../ui/TimerGauge.jsx';
 import BigButton from '../../ui/BigButton.jsx';
 import CutScene from '../../ui/CutScene.jsx';
 import { guardInput } from '../../ui/inputGuard.js';
+import CardTap from '../../ui/CardTap.jsx';
 import './busStop.css';
 
 // 정류장 장면 (기획서 9장 절충안: 판단하는 순간은 1인칭, 결과는 캐릭터 컷)
@@ -140,7 +141,13 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
           <p className="bus-stop__bit-row" key={`${b.number}-${i}`}>
             <span className={`route-badge route-badge--${b.busType}`}>{b.number}</span>
             <span className="bus-stop__bit-dest">{b.headsign}</span>
-            <span className="bus-stop__bit-eta">{b.etaMinutes <= 1 ? '곧 도착' : `${b.etaMinutes}분 후`}</span>
+            <span className="bus-stop__bit-eta">
+              {b.etaMinutes <= 1 ? '곧 도착' : `${b.etaMinutes}분 후`}
+              {b.etaMinutes > 1 && (() => {
+                const n = stopsAwayFor(idx, b.routeId, b.direction, stop.id, b.etaMinutes);
+                return n > 0 ? <small className="bus-stop__bit-away"> ({n}정거장 전)</small> : null;
+              })()}
+            </span>
           </p>
         ))}
       </aside>
@@ -175,22 +182,15 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
         </div>
       )}
 
-      {(s.phase === 'boardingCard' || s.phase === 'boarded') && (
-        <CardTerminal tapped={s.phase === 'boarded'} onTap={() => { speech.say('삑, 감사합니다.', { force: true }); dispatch({ type: 'cardTapped' }); }} />
+      {(s.phase === 'boardingCard') && (
+        <CardTap
+          mode="board"
+          tapMode={Boolean(support.walk?.tapMode)}
+          onBeep={(t) => speech.say(t, { force: true })}
+          onMiss={() => speech.say('카드를 단말기 위에 대 주세요.', { force: true })}
+          onDone={() => dispatch({ type: 'cardTapped' })}
+        />
       )}
     </section>
-  );
-}
-
-// 앞문 교통카드 단말기 (탈 때). 누르기로 찍기 (끌어 대기는 M3 교통카드 항목에서)
-function CardTerminal({ tapped, onTap }) {
-  return (
-    <div className="card-terminal" role="dialog" aria-label="교통카드 찍기">
-      <p className="card-terminal__where">앞문 · 타는 곳</p>
-      <div className={`card-terminal__screen ${tapped ? 'is-ok' : ''}`}>
-        {tapped ? <><b>승차 완료</b><span>삑, 감사합니다</span></> : <><b>카드를 대 주세요</b><span>교통카드</span></>}
-      </div>
-      {!tapped && <BigButton ariaLabel="교통카드 대기" onPress={onTap}>💳 카드 대기</BigButton>}
-    </div>
   );
 }

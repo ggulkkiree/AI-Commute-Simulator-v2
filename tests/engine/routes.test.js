@@ -4,7 +4,7 @@ import { world } from '../../src/data/index.js';
 import {
   makeIndex, headsignOf, oppositeDirection, routesAtStop, goesFromTo, stopsBetween, rideMinutes,
   nextStop, onboardAnnouncement, formatArsId, towardLabel, routeMapFrom, sameRouteAcrossStreet, headwayAt,
-  advanceOneStop, tripStatus, acrossStreetStop, findDirectRoutes, departuresFromOrigin, arrivalsAtStop,
+  advanceOneStop, tripStatus, acrossStreetStop, findDirectRoutes, departuresFromOrigin, arrivalsAtStop, stopsAwayFor,
 } from '../../src/engine/routes.js';
 import { parseTime, formatTime, formatClock } from '../../src/engine/clock.js';
 
@@ -172,6 +172,14 @@ test('도착 안내 전광판: 버스 지연 사건이 반영된다', () => {
   const delayed = arrivalsAtStop(idx, 'home-front-a', now, { delayByRoute: { r200: 15 }, perRoute: 5 }).filter((x) => x.routeId === 'r200');
   // 같은 버스가 정확히 15분 늦게 온다 (그 사이 원래 앞차가 늦게 와서 먼저 보일 수 있음: 현실과 같음)
   assert.ok(delayed.some((x) => x.arrivalMinute === base.arrivalMinute + 15));
+});
+
+test('도착 안내: n분 뒤 오는 버스는 몇 정거장 전인가', () => {
+  // 200번 햇살마을행: 시청 →4→ 주민센터 →3→ 햇살아파트
+  assert.equal(stopsAwayFor(idx, 'r200', 'outbound', 'home-front-a', 0), 0);
+  assert.equal(stopsAwayFor(idx, 'r200', 'outbound', 'home-front-a', 3), 1);
+  assert.equal(stopsAwayFor(idx, 'r200', 'outbound', 'home-front-a', 7), 2);
+  assert.equal(stopsAwayFor(idx, 'r200', 'outbound', 'home-front-a', 30), 2); // 아직 기점
 });
 
 test('시계: 분 ↔ 시각 문자열', () => {

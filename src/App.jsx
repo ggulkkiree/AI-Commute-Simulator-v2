@@ -15,6 +15,9 @@ import Settings from './teacher/Settings.jsx';
 import TeacherGate from './teacher/TeacherGate.jsx';
 import { useSceneTimer } from './ui/useSceneTimer.js';
 import TimerGauge from './ui/TimerGauge.jsx';
+import BusStopScene from './scenes/busStop/BusStopScene.jsx';
+import { buildRun } from './engine/runBuilder.js';
+import { newSeed } from './engine/random.js';
 import { world } from './data/index.js';
 import { routineTotal } from './engine/records.js';
 import { tryPlanCommute } from './engine/commutePlan.js';
@@ -67,6 +70,10 @@ function Shell() {
   const [cardOpen, setCardOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
+  const [run, setRun] = useState(null);
+  const [gameClock, setGameClock] = useState(null);
+  const [hintSignal, setHintSignal] = useState(0);
+  const [lastSummary, setLastSummary] = useState(null);
 
   const go = (next) => { guardInput(400); setScreen(next); };
 
@@ -87,13 +94,13 @@ function Shell() {
     <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast}>
       {inGame && (
         <Hud
-          clock={plan ? plan.wakeUp : null}
-          startTime={plan ? plan.wakeUp : null}
-          targetTime={plan ? plan.startTime : null}
+          clock={screen === 'busStop' && run ? gameClock : plan ? plan.wakeUp : null}
+          startTime={screen === 'busStop' && run ? run.plan.wakeUp : plan ? plan.wakeUp : null}
+          targetTime={screen === 'busStop' && run ? run.startTime : plan ? plan.startTime : null}
           timing={active?.timing}
           speaking={speech.speaking}
           onRepeat={speech.repeat}
-          onHint={() => speech.say('힌트는 장면이 생기면 연결돼요.', { force: true })}
+          onHint={() => (screen === 'busStop' ? setHintSignal((n) => n + 1) : speech.say('지금은 힌트가 없어요.', { force: true }))}
           onCard={() => setCardOpen(true)}
           onPause={() => { speech.stop(); setPaused(true); }}
         />
@@ -130,9 +137,38 @@ function Shell() {
           </p>
           <div style={{ display: 'flex', gap: '1.25em' }}>
             <BigButton variant="ghost" ariaLabel="내 출근 카드 보기" onPress={() => setCardOpen(true)}>내 카드 보기</BigButton>
-            <BigButton ariaLabel="부품 확인으로" onPress={() => { go('cut'); speech.say('정류장에 도착했어요.'); }}>다음</BigButton>
+            <BigButton variant="ghost" ariaLabel="부품 확인으로" onPress={() => { go('cut'); speech.say('정류장에 도착했어요.'); }}>부품 확인</BigButton>
+            <BigButton
+              ariaLabel="정류장 연습 시작"
+              onPress={() => {
+                const r = buildRun(world, { stageId: 'stage1', student: active, seed: newSeed() });
+                setRun(r);
+                setGameClock(r.plan.atStop);
+                go('busStop');
+              }}
+            >
+              정류장 연습
+            </BigButton>
           </div>
         </main>
+      )}
+
+      {screen === 'busStop' && run && active && (
+        <BusStopScene
+          world={world}
+          run={run}
+          level={active.level}
+          timing={active.timing}
+          paused={paused || cardOpen || gateOpen || settingsOpen}
+          characterId={active.characterId}
+          hintSignal={hintSignal}
+          onClock={setGameClock}
+          onFinish={(summary) => {
+            setLastSummary(summary);
+            go('home');
+            speech.say(`${run.busQueue.find((b) => b.target).number}번 버스를 탔어요.`);
+          }}
+        />
       )}
 
       {screen === 'cut' && (

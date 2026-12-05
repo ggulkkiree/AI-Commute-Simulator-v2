@@ -1,0 +1,104 @@
+.bus-stop { position: absolute; inset: 0; background: #87b8e8; }
+
+/* 1인칭: 버스가 다가오면 전광판 높이를 기준으로 확대 (시제품에서 검증한 값) */
+.bus-stop__pov {
+  position: absolute; inset: 0;
+  transform-origin: 63% 30%;
+  transform: scale(1.45);
+  transition: transform 2.6s cubic-bezier(.2, .7, .25, 1), opacity .9s ease;
+}
+.bus-stop__pov.is-approaching { animation: bus-approach 2.6s cubic-bezier(.2, .7, .25, 1) both; }
+@keyframes bus-approach { from { transform: scale(1); } to { transform: scale(1.45); } }
+.bus-stop__pov.is-departing { opacity: 0; }
+.bus-stop__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* 노선 종류 색: 버스 앞 아래 몸통(그림의 노란 부분)에 색을 입힘 (그림 필요 목록: 노선별 버스 그림) */
+.bus-stop__tint {
+  position: absolute; left: 53%; top: 45.5%; width: 20%; height: 6%;
+  border-radius: 1em; mix-blend-mode: color; opacity: .9;
+}
+.bus-stop__tint--trunk { background: var(--bus-trunk); }
+.bus-stop__tint--branch { background: var(--bus-branch); }
+.bus-stop__tint--express { background: var(--bus-express); }
+.bus-stop__tint--village { background: var(--bus-village); }
+.bus-stop__tint--circular { background: var(--bus-circular); }
+
+/* 전광판 (그림의 빈 전광판 자리) */
+.bus-stop__led {
+  position: absolute; left: 55.75%; top: 19.1%; width: 14.8%; height: 6%;
+  border-radius: .3em; background: #15171b;
+  display: flex; align-items: center; justify-content: center; gap: .35em;
+  color: var(--led); text-shadow: 0 0 .35em rgba(255, 176, 32, .85);
+  font-family: "Consolas", "D2Coding", monospace; font-weight: 800; white-space: nowrap;
+}
+.bus-stop__led-num { font-size: 1.75em; }
+.bus-stop__led-dest { font-size: .62em; font-family: var(--font); }
+.is-approaching .bus-stop__led { animation: led-sharpen 2.2s ease-in both; }
+@keyframes led-sharpen { from { filter: blur(6px); opacity: .55; } to { filter: blur(0); opacity: 1; } }
+.bus-stop__led.is-emphasized { outline: .22em solid #fff; outline-offset: .15em; box-shadow: 0 0 0 .5em rgba(255, 138, 31, .75); }
+
+/* 정류장 표지판 */
+.bus-stop__sign {
+  position: absolute; left: 2%; top: 15%; width: 15em;
+  padding: .8em 1em; border-radius: .8em;
+  background: #fff; box-shadow: 0 .4em 1em rgba(0, 0, 0, .25);
+}
+.bus-stop__sign-name { margin: 0; font-size: 1.5em; font-weight: 900; color: var(--bus-trunk); }
+.bus-stop__sign-meta { margin: .2em 0 .5em; color: var(--ink-soft); font-weight: 700; }
+.bus-stop__sign-routes { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3em; }
+
+.route-badge { display: inline-block; min-width: 2.4em; padding: .1em .45em; border-radius: .35em; color: #fff; font-weight: 800; text-align: center; }
+.route-badge--trunk { background: var(--bus-trunk); }
+.route-badge--branch { background: var(--bus-branch); }
+.route-badge--express { background: var(--bus-express); }
+.route-badge--village { background: var(--bus-village); }
+.route-badge--circular { background: var(--bus-circular); color: #1d2433; }
+
+/* 도착 안내 전광판 */
+.bus-stop__bit {
+  position: absolute; right: 2%; top: 15%; width: 19em;
+  padding: .7em .9em; border-radius: .6em;
+  background: #0f1720; color: #ffd36b; font-weight: 700;
+  box-shadow: 0 .4em 1em rgba(0, 0, 0, .3);
+}
+.bus-stop__bit-title { margin: 0 0 .4em; color: #9fb3c8; font-size: .9em; }
+.bus-stop__bit-row { margin: .25em 0; display: flex; align-items: center; gap: .5em; }
+.bus-stop__bit-dest { flex: 1; color: #e7edf3; }
+.bus-stop__bit-eta { color: #ffd36b; }
+
+.bus-stop__compare {
+  position: absolute; left: 50%; top: 34%; transform: translateX(-50%);
+  display: flex; gap: 1em; align-items: center;
+  padding: .7em 1.2em; border-radius: 1em; background: var(--paper);
+  font-size: 1.3em; box-shadow: 0 .5em 1.4em rgba(0, 0, 0, .25);
+}
+.bus-stop__compare b { font-size: 1.3em; }
+.bus-stop__compare-vs { color: var(--ink-soft); }
+
+.bus-stop__actions {
+  position: absolute; left: 0; right: 0; bottom: 14%;
+  display: flex; flex-direction: column; align-items: center; gap: .9em;
+}
+.bus-stop__buttons { display: flex; gap: 1.5em; justify-content: center; }
+
+.bus-stop__confirm {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 40%; padding: 1.6em 1.8em; border-radius: var(--radius);
+  background: var(--paper); text-align: center; box-shadow: 0 1.2em 3em rgba(0, 0, 0, .4);
+}
+.bus-stop__confirm-title { margin: 0; font-size: 1.8em; font-weight: 900; }
+.bus-stop__confirm-body { margin: .5em 0 1.2em; color: var(--ink-soft); font-size: 1.2em; }
+
+/* 교통카드 단말기 */
+.card-terminal {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -55%);
+  width: 30%; padding: 1.2em; border-radius: var(--radius);
+  background: #2b3346; color: #fff; text-align: center; box-shadow: 0 1.2em 3em rgba(0, 0, 0, .45);
+}
+.card-terminal__where { margin: 0 0 .6em; color: #9fb3c8; font-weight: 700; }
+.card-terminal__screen {
+  display: flex; flex-direction: column; gap: .2em; align-items: center; justify-content: center;
+  height: 6em; margin-bottom: 1em; border-radius: .8em; background: #0f1720; font-size: 1.2em;
+}
+.card-terminal__screen b { font-size: 1.3em; }
+.card-terminal__screen.is-ok { background: #135c3f; }

@@ -1,0 +1,196 @@
+import { useEffect, useMemo, useReducer, useRef } from 'react';
+import { initBusStop, busStopReducer, currentBus, upcomingBuses, busStopSummary } from '../../engine/sceneMachines/busStop.js';
+import { queueAfterMiss } from '../../engine/runBuilder.js';
+import { makeIndex, routesAtStop, formatArsId, towardLabel } from '../../engine/routes.js';
+import { useSceneTimer } from '../../ui/useSceneTimer.js';
+import { useSpeech } from '../../ui/useSpeech.jsx';
+import TimerGauge from '../../ui/TimerGauge.jsx';
+import BigButton from '../../ui/BigButton.jsx';
+import CutScene from '../../ui/CutScene.jsx';
+import { guardInput } from '../../ui/inputGuard.js';
+import './busStop.css';
+
+// 정류장 장면 (기획서 9장 절충안: 판단하는 순간은 1인칭, 결과는 캐릭터 컷)
+// - RunSpec의 버스 큐가 이 장면의 진실 (도착 안내 전광판도 같은 큐를 보여 줌)
+// - 전광판: 번호 + 종점, 버스 몸통 앞부분에 노선 종류 색
+// - 가나다: 가=강조 없음 / 나=번호판 강조·되묻기 / 다=카드와 나란히 비교·천천히 안내
+const APPROACH_MS = 2700;
+const DEPART_MS = 900;
+const WRONG_BUS_RETURN_MIN = 15;
+
+export default function BusStopScene({ world, run, level, timing, paused, characterId, hintSignal = 0, onFinish, onClock }) {
+  const speech = useSpeech();
+  const support = world.supportLevels[level] ?? world.supportLevels.na;
+  const [s, dispatch] = useReducer(busStopReducer, null, () => initBusStop(run, support));
+  const bus = currentBus(s);
+  const company = world.companies.find((c) => c.id === run.companyId);
+  const idx = useMemo(() => makeIndex(world), [world]);
+  const stop = world.stops.find((x) => x.id === company.boardStopId);
+  const stopRoutes = useMemo(() => routesAtStop(idx, stop.id), [idx, stop.id]);
+  const bitBroken = run.incidents?.includes('bit-broken');
+
+  // 버스가 다가오기 → 도착 (잠시 쉬기 중에는 기다림)
+  useEffect(() => {
+    if (s.phase !== 'approaching' || paused) return undefined;
+    speech.say('버스가 와요. 번호판을 봐요.', { id: 'busStop.approach' });
+    const t = setTimeout(() => dispatch({ type: 'arrived' }), APPROACH_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.phase, s.index, s.restarts, paused]);
+
+  // 도착 안내
+  useEffect(() => {
+    if (s.phase !== 'dwelling') return;
+    if (support.compareCard) speech.say(`이 버스는 ${bus.number}번, ${bus.headsign} 방향이에요. 내 카드는 ${company ? world.routes.find((r) => r.id === company.routeId).number : ''}번이에요. 탈까요, 보낼까요?`);
+    else speech.say('버스가 섰어요. 탈까요, 보낼까요?');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.phase === 'dwelling', s.index, s.restarts]);
+
+  // 떠나기 → 다음 버스
+  useEffect(() => {
+    if (s.phase !== 'departing') return undefined;
+    const t = setTimeout(() => dispatch({ type: 'departed' }), DEPART_MS);
+    return () => clearTimeout(t);
+  }, [s.phase]);
+
+  // 게임 시계를 상단 바에 알림
+  useEffect(() => { onClock?.(s.clock); }, [s.clock, onClock]);
+
+  // 탔으면 장면 끝
+  const finished = useRef(false);
+  useEffect(() => {
+    if (s.phase === 'boarded' && !finished.current) {
+      finished.current = true;
+      setTimeout(() => onFinish?.(busStopSummary(s), s), 900);
+    }
+  }, [s, onFinish]);
+
+  // 힌트 (상단 바)
+  const lastHint = useRef(hintSignal);
+  useEffect(() => {
+    if (hintSignal === lastHint.current) return;
+    lastHint.current = hintSignal;
+    dispatch({ type: 'hint' });
+    speech.say('버스 앞 번호판의 숫자와 종점을 내 카드와 하나씩 비교해 봐요.', { force: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hintSignal]);
+
+  // 정차 시간 (되묻기·카드 찍기·잠시 쉬기 중에는 멈춤)
+  const { timer } = useSceneTimer({
+    kind: 'dwell', timing, paused: paused || s.phase !== 'dwelling',
+    runKey: `${s.restarts}-${s.index}`, onDone: () => dispatch({ type: 'timeout' }),
+  });
+
+  const choose = (board) => dispatch({ type: 'choose', board });
+  const companyRoute = world.routes.find((r) => r.id === company.routeId);
+  const cardHeadsign = companyRoute.directions[company.direction].headsign;
+  const showButtons = s.phase === 'dwelling';
+  const emphasize = support.emphasize && (s.phase === 'dwelling' || s.phase === 'confirming');
+
+  // 결과 컷: 잘못 탄 버스 / 놓침
+  if (s.phase === 'wrongBus' || s.phase === 'missed') {
+    const wrong = s.phase === 'wrongBus';
+    const missedBus = bus;
+    return (
+      <CutScene
+        bg={wrong ? '/images/scenes/bus-ride-clean-v1.png' : '/images/scenes/bus-stop-clean-v1.png'}
+        bgPosition={wrong ? 'center' : '8% 60%'}
+        character={`/images/characters/poses/${characterId}-${wrong ? 'seated-bus' : 'standing-workwear'}-v2.png`}
+        characterStyle={wrong ? { left: '12%', height: '80%' } : undefined}
+        tag={wrong ? `${missedBus.number}번 버스 안` : '정류장'}
+        title={wrong ? '어? 창밖이 낯설어요' : `방금 버스가 ${companyRoute.number}번이었어요`}
+        body={wrong
+          ? `이 버스는 ${missedBus.number}번 ${missedBus.headsign} 방향이었어요. 내 버스는 ${companyRoute.number}번 ${cardHeadsign} 방향! 다음 정류장에서 내려 길 건너편에서 돌아와요. (${WRONG_BUS_RETURN_MIN}분이 지났어요)`
+          : `${companyRoute.number}번은 다시 와요. 다음 ${companyRoute.number}번을 기다려요.`}
+        actionLabel={wrong ? '정류장으로 돌아가기' : '다음 버스 기다리기'}
+        onAction={() => {
+          guardInput(400);
+          const add = wrong ? WRONG_BUS_RETURN_MIN : 0;
+          const base = wrong ? s.clock + add : missedBus.arrivalMinute;
+          dispatch({ type: 'restartQueue', queue: queueAfterMiss(world, run, base), addMinutes: add });
+        }}
+      />
+    );
+  }
+
+  return (
+    <section className={`bus-stop bus-stop--${s.phase}`} aria-label="정류장">
+      <div className={`bus-stop__pov ${s.phase === 'approaching' ? 'is-approaching' : ''} ${s.phase === 'departing' ? 'is-departing' : ''}`} key={`${s.restarts}-${s.index}`}>
+        <img className="bus-stop__bg" src="/images/scenes/bus-stop-clean-v1.png" alt="정류장 앞으로 버스가 다가오는 모습" draggable="false" />
+        <span className={`bus-stop__tint bus-stop__tint--${bus?.busType}`} aria-hidden="true" />
+        <div className={`bus-stop__led ${emphasize ? 'is-emphasized' : ''}`} aria-live="polite" aria-label={bus ? `버스 전광판: ${bus.number}번, ${bus.headsign}` : ''}>
+          <span className="bus-stop__led-num">{bus?.number}</span>
+          <span className="bus-stop__led-dest">{bus?.headsign}</span>
+        </div>
+      </div>
+
+      {/* 정류장 표지판 */}
+      <aside className="bus-stop__sign" aria-label="정류장 표지판">
+        <p className="bus-stop__sign-name">{stop.name}</p>
+        <p className="bus-stop__sign-meta">{formatArsId(stop.arsId)} · {towardLabel(idx, stop.id, company.routeId, company.direction)}</p>
+        <ul className="bus-stop__sign-routes">
+          {stopRoutes.map((r) => <li key={`${r.routeId}-${r.direction}`} className={`route-badge route-badge--${r.busType}`}>{r.number}</li>)}
+        </ul>
+      </aside>
+
+      {/* 도착 안내 전광판 */}
+      <aside className="bus-stop__bit" aria-label="도착 안내 전광판">
+        <p className="bus-stop__bit-title">도착 안내</p>
+        {bitBroken ? <p className="bus-stop__bit-row">점검 중입니다</p> : upcomingBuses(s).map((b, i) => (
+          <p className="bus-stop__bit-row" key={`${b.number}-${i}`}>
+            <span className={`route-badge route-badge--${b.busType}`}>{b.number}</span>
+            <span className="bus-stop__bit-dest">{b.headsign}</span>
+            <span className="bus-stop__bit-eta">{b.etaMinutes <= 1 ? '곧 도착' : `${b.etaMinutes}분 후`}</span>
+          </p>
+        ))}
+      </aside>
+
+      {/* 다 수준: 내 카드와 나란히 비교 */}
+      {support.compareCard && bus && (s.phase === 'dwelling' || s.phase === 'confirming') && (
+        <div className="bus-stop__compare" aria-live="polite">
+          <span>내 카드 <b>{companyRoute.number}</b> {cardHeadsign}</span>
+          <span className="bus-stop__compare-vs">↔</span>
+          <span>이 버스 <b>{bus.number}</b> {bus.headsign}</span>
+        </div>
+      )}
+
+      {showButtons && (
+        <div className="bus-stop__actions">
+          <TimerGauge timer={timer} label="버스가 서 있는 시간" />
+          <div className="bus-stop__buttons">
+            <BigButton variant="ghost" ariaLabel="이 버스 보내기" reveal={s.revealed && !bus.target} onPress={() => choose(false)}>✋ 보내요</BigButton>
+            <BigButton ariaLabel="이 버스 타기" reveal={s.revealed && bus.target} onPress={() => choose(true)}>🚌 타요</BigButton>
+          </div>
+        </div>
+      )}
+
+      {s.phase === 'confirming' && (
+        <div className="bus-stop__confirm" role="dialog" aria-label="다시 확인">
+          <p className="bus-stop__confirm-title">{s.confirmFor ? '정말 이 버스를 탈까요?' : '정말 이 버스를 보낼까요?'}</p>
+          <p className="bus-stop__confirm-body">내 카드의 번호·종점과 버스 전광판을 다시 비교해 봐요.</p>
+          <div className="bus-stop__buttons">
+            <BigButton variant="ghost" ariaLabel="다시 볼게요" onPress={() => dispatch({ type: 'confirmAnswer', keep: false })}>다시 볼게요</BigButton>
+            <BigButton ariaLabel={s.confirmFor ? '네, 탈래요' : '네, 보낼래요'} onPress={() => dispatch({ type: 'confirmAnswer', keep: true })}>{s.confirmFor ? '네, 탈래요' : '네, 보낼래요'}</BigButton>
+          </div>
+        </div>
+      )}
+
+      {(s.phase === 'boardingCard' || s.phase === 'boarded') && (
+        <CardTerminal tapped={s.phase === 'boarded'} onTap={() => { speech.say('삑, 감사합니다.', { force: true }); dispatch({ type: 'cardTapped' }); }} />
+      )}
+    </section>
+  );
+}
+
+// 앞문 교통카드 단말기 (탈 때). 누르기로 찍기 (끌어 대기는 M3 교통카드 항목에서)
+function CardTerminal({ tapped, onTap }) {
+  return (
+    <div className="card-terminal" role="dialog" aria-label="교통카드 찍기">
+      <p className="card-terminal__where">앞문 · 타는 곳</p>
+      <div className={`card-terminal__screen ${tapped ? 'is-ok' : ''}`}>
+        {tapped ? <><b>승차 완료</b><span>삑, 감사합니다</span></> : <><b>카드를 대 주세요</b><span>교통카드</span></>}
+      </div>
+      {!tapped && <BigButton ariaLabel="교통카드 대기" onPress={onTap}>💳 카드 대기</BigButton>}
+    </div>
+  );
+}

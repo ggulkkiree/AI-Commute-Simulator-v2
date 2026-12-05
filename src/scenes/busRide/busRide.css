@@ -1,0 +1,51 @@
+.bus-ride { position: absolute; inset: 0; background: #1d2433; }
+.bus-ride__view { position: absolute; inset: 0; overflow: hidden; }
+.bus-ride__view img { width: 100%; height: 100%; object-fit: cover; }
+/* 달리는 중: 아주 작게 흔들림 (움직임 줄이기 설정이면 꺼짐) */
+.bus-ride__view.is-moving img { animation: bus-sway 3s ease-in-out infinite; }
+@keyframes bus-sway { 50% { transform: translateY(.15em) scale(1.005); } }
+
+/* 버스 안 전광판: 검정 바탕 빨강·주황 글씨 */
+.bus-ride__board {
+  position: absolute; left: 50%; top: 14%; transform: translateX(-50%);
+  min-width: 34em; padding: .7em 1.4em; border-radius: .6em;
+  background: #0b0d10; color: #ff6b4a; box-shadow: 0 .5em 1.4em rgba(0, 0, 0, .5);
+  font-weight: 800;
+}
+.bus-ride__row { margin: .15em 0; display: flex; align-items: baseline; gap: .8em; }
+.bus-ride__label { font-size: .85em; color: #ffb08f; min-width: 6.5em; }
+.bus-ride__this { font-size: 2em; color: #ff8a5c; text-shadow: 0 0 .3em rgba(255, 120, 80, .6); }
+.bus-ride__row--next { color: #e7b7a4; font-size: 1.1em; }
+
+.bus-ride__stoplamp {
+  position: absolute; right: 4%; top: 14%;
+  padding: .4em .9em; border-radius: .4em; font-weight: 900; letter-spacing: .1em;
+  background: #3a1d1d; color: #6b3a3a; border: .15em solid #5a2a2a;
+}
+.bus-ride__stoplamp.is-on { background: #d6262b; color: #fff; border-color: #ff8a8a; box-shadow: 0 0 1em rgba(214, 38, 43, .7); }
+
+.bus-ride__card-hint {
+  position: absolute; left: 3%; top: 14%;
+  padding: .6em 1em; border-radius: .8em; background: var(--paper); font-size: 1.15em;
+}
+
+.bus-ride__controls {
+  position: absolute; left: 0; right: 0; bottom: 14%;
+  display: flex; flex-direction: column; align-items: center; gap: .9em;
+}
+.bus-ride__buttons { display: flex; gap: 1.5em; }
+
+/* 하차벨: 오른쪽 기둥의 빨간 버튼 */
+.bus-ride__bell {
+  position: absolute; right: 5%; bottom: 20%;
+  width: 9.5em; height: 9.5em; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3em;
+  background: radial-gradient(circle at 40% 35%, #ff7b7b, #d6262b 60%, #9e1a1e);
+  color: #fff; font-weight: 900; font-size: 1.15em;
+  box-shadow: 0 .45em 0 #7a1316, 0 1em 2em rgba(0, 0, 0, .4);
+  border: .3em solid #f3f3f3;
+}
+.bus-ride__bell:active:not(:disabled) { transform: translateY(.3em); box-shadow: 0 .15em 0 #7a1316; }
+.bus-ride__bell:disabled { opacity: .55; }
+.bus-ride__bell.is-pressed { opacity: 1; filter: brightness(1.2); }
+.bus-ride__bell-dot { width: 1.2em; height: 1.2em; border-radius: 50%; background: #fff; opacity: .85; }

@@ -16,6 +16,7 @@ import TeacherGate from './teacher/TeacherGate.jsx';
 import { useSceneTimer } from './ui/useSceneTimer.js';
 import TimerGauge from './ui/TimerGauge.jsx';
 import BusStopScene from './scenes/busStop/BusStopScene.jsx';
+import BusRideScene from './scenes/busRide/BusRideScene.jsx';
 import { buildRun } from './engine/runBuilder.js';
 import { newSeed } from './engine/random.js';
 import { world } from './data/index.js';
@@ -74,6 +75,8 @@ function Shell() {
   const [gameClock, setGameClock] = useState(null);
   const [hintSignal, setHintSignal] = useState(0);
   const [lastSummary, setLastSummary] = useState(null);
+  const [boardClock, setBoardClock] = useState(null);
+  const inBus = (screen === 'busStop' || screen === 'busRide') && run;
 
   const go = (next) => { guardInput(400); setScreen(next); };
 
@@ -94,13 +97,13 @@ function Shell() {
     <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast}>
       {inGame && (
         <Hud
-          clock={screen === 'busStop' && run ? gameClock : plan ? plan.wakeUp : null}
-          startTime={screen === 'busStop' && run ? run.plan.wakeUp : plan ? plan.wakeUp : null}
-          targetTime={screen === 'busStop' && run ? run.startTime : plan ? plan.startTime : null}
+          clock={inBus ? gameClock : plan ? plan.wakeUp : null}
+          startTime={inBus ? run.plan.wakeUp : plan ? plan.wakeUp : null}
+          targetTime={inBus ? run.startTime : plan ? plan.startTime : null}
           timing={active?.timing}
           speaking={speech.speaking}
           onRepeat={speech.repeat}
-          onHint={() => (screen === 'busStop' ? setHintSignal((n) => n + 1) : speech.say('지금은 힌트가 없어요.', { force: true }))}
+          onHint={() => (inBus ? setHintSignal((n) => n + 1) : speech.say('지금은 힌트가 없어요.', { force: true }))}
           onCard={() => setCardOpen(true)}
           onPause={() => { speech.stop(); setPaused(true); }}
         />
@@ -164,9 +167,28 @@ function Shell() {
           hintSignal={hintSignal}
           onClock={setGameClock}
           onFinish={(summary) => {
-            setLastSummary(summary);
+            setLastSummary({ busStop: summary });
+            setBoardClock(summary.clock);
+            go('busRide');
+          }}
+        />
+      )}
+
+      {screen === 'busRide' && run && active && boardClock !== null && (
+        <BusRideScene
+          world={world}
+          run={run}
+          level={active.level}
+          timing={active.timing}
+          paused={paused || cardOpen || gateOpen || settingsOpen}
+          characterId={active.characterId}
+          boardClock={boardClock}
+          hintSignal={hintSignal}
+          onClock={setGameClock}
+          onFinish={(summary) => {
+            setLastSummary((x) => ({ ...x, busRide: summary }));
             go('home');
-            speech.say(`${run.busQueue.find((b) => b.target).number}번 버스를 탔어요.`);
+            speech.say(summary.status === 'arrived' ? '버스에서 잘 내렸어요.' : '다음에는 전광판의 이번 정류장을 잘 봐요.');
           }}
         />
       )}

@@ -1,0 +1,43 @@
+.cut {
+  position: absolute;
+  inset: 0 0 13% 0; /* 자막 영역은 비움 */
+  animation: cut-in .35s ease-out;
+}
+@keyframes cut-in { from { opacity: 0; } to { opacity: 1; } }
+
+.cut__panel {
+  position: absolute;
+  left: 7%;
+  top: 14%;
+  width: 46%;
+  height: 80%;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: .35em solid #fff;
+  box-shadow: 0 1.2em 3em rgba(0, 0, 0, .45);
+  background: #c8ccd4;
+}
+.cut__bg { position: absolute; inset: 0; background-size: cover; }
+.cut__who {
+  position: absolute;
+  left: 22%;
+  bottom: -2%;
+  height: 92%;
+  filter: drop-shadow(0 .6em .8em rgba(0, 0, 0, .35));
+}
+.cut__text {
+  position: absolute;
+  left: 57%;
+  top: 18%;
+  width: 36%;
+  color: #fff;
+}
+.cut__tag {
+  display: inline-block;
+  padding: .35em .9em;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .14);
+  font-weight: 700;
+}
+.cut__title { margin: .45em 0 .35em; font-size: 2.6em; line-height: 1.25; }
+.cut__body { margin: 0 0 1.4em; font-size: 1.3em; line-height: 1.6; color: rgba(255, 255, 255, .85); }

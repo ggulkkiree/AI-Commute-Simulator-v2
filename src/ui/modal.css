@@ -1,0 +1,17 @@
+.modal {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 14, 22, .62);
+}
+.modal__card {
+  max-height: 84%;
+  overflow: auto;
+  padding: 1.8em 2em;
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: 0 1.5em 3em rgba(0, 0, 0, .35);
+}
+.modal__close { width: 100%; margin-top: 1.2em; }

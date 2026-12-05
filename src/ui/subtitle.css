@@ -5,7 +5,7 @@
   right: 0;
   bottom: 0;
   height: 13%;
-  z-index: 30;
+  z-index: 65; /* 스포트라이트(50)·모달(55)·잠시 쉬기(60) 위에서도 읽힘. 터치는 통과 */
   display: flex;
   align-items: center;
   justify-content: center;

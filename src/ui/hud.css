@@ -4,13 +4,14 @@
   top: 1.25em;
   left: 1.25em;
   right: 1.25em;
-  z-index: 20;
+  /* z-index를 주지 않아 쌓임 맥락을 만들지 않음 → 자식마다 무대 기준으로 층을 정함
+     (학생 버튼 20 < 스포트라이트 50 < 일시정지 70) */
   display: flex;
   align-items: center;
   gap: 1.25em;
   pointer-events: none;
 }
-.hud > * { pointer-events: auto; }
+.hud > * { pointer-events: auto; position: relative; z-index: 20; }
 .hud__spacer { flex: 1; pointer-events: none; }
 
 .hud__clock {
@@ -66,8 +67,10 @@
 .hud__btn:disabled { opacity: .4; }
 .hud__btn--speaking { box-shadow: 0 0 0 .3em rgba(108, 143, 217, .55), 0 .3em 1em rgba(0, 0, 0, .18); }
 
-/* 구석 저대비 일시정지(선생님 메뉴 입구) */
+/* 구석 저대비 일시정지(선생님 메뉴 입구) — 스포트라이트(z 50)보다 위라 항상 누를 수 있음 */
 .hud__pause {
+  position: relative;
+  z-index: 70;
   min-width: 4.75em;
   min-height: 4.75em;
   border-radius: 1.2em;

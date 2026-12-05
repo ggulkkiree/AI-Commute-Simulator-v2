@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import {
   initCard, cardReducer, cardSummary, fmt,
   initAlarm, alarmReducer, alarmSummary,
@@ -65,6 +65,51 @@ export function CardScene({ plan, routine, company, level, seed, hintSignal, onF
             </BigButton>
           ))}
         </div>
+      </section>
+    </main>
+  );
+}
+
+/** 출근 안내 카드 방식 B (E1 Lv.2·통합 Lv.2): 준비·이동·여유 블록을 출근 시각에서 거꾸로 타임라인에 놓기
+ *  블록을 누른 뒤 칸을 누름(끌기 대신 누르기 — 태블릿·다 수준 공통). 다 놓으면 일어날 시각이 계산돼 보임 → 확인 */
+export function CardBScene({ plan, routine, company, level, seed, hintSignal, onFinish }) {
+  const [s, dispatch] = useReducer(cardReducer, null, () => initCard({ plan, routine, method: 'B', level, seed }));
+  const speech = useSceneShell(s, dispatch, { hintSignal, summary: cardSummary, onFinish });
+  const [picked, setPicked] = useState(null);
+  useEffect(() => {
+    speech.say(`내일 ${fmt(plan.startTime)} 출근이에요. 블록을 눌러 시간표 칸에 놓아요.`, { id: 'cardB.start' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const label = (id) => s.blocks.find((b) => b.id === id);
+  const SLOT_NAME = { prep: '내 준비', walk: '정류장 걷기', bus: '버스 타기', move: '버스·걷기', buffer: '여유 시간' };
+  return (
+    <main className="home-scene home-scene--cardb">
+      <section className="timeline" aria-label="출근 시간표">
+        <p className="work-card__kicker">🏢 {company.name} · 출근 {fmt(plan.startTime)}</p>
+        <div className="timeline__row">
+          <div className="timeline__end">⏰<br />{s.timelineReady ? fmt(s.correctWake) : '?'}</div>
+          {s.slotOrder.map((slotId, i) => {
+            const b = s.placed[i] ? label(s.placed[i]) : null;
+            return (
+              <button key={slotId} type="button" className={`timeline__slot ${b ? 'is-filled' : ''} ${s.revealed && !b ? 'is-reveal' : ''}`}
+                aria-label={b ? `${b.label} ${b.minutes}분 놓음` : `${i + 1}번째 칸${s.revealed ? `: ${SLOT_NAME[slotId]}` : ''}`}
+                onClick={() => { if (picked) { dispatch({ type: 'PLACE_BLOCK', blockId: picked, slotIndex: i }); setPicked(null); } }}>
+                {b ? <><b>{b.label}</b><span>{b.minutes}분</span></> : <span>{s.revealed ? SLOT_NAME[slotId] : '여기'}</span>}
+              </button>
+            );
+          })}
+          <div className="timeline__end">🏢<br />{fmt(plan.startTime)}</div>
+        </div>
+        {s.timelineReady && <p className="timeline__wake">⏰ 일어날 시각은 <b>{fmt(s.correctWake)}</b>이에요.</p>}
+      </section>
+      <section className="home-choices">
+        <div className="timeline__blocks">
+          {s.blocks.filter((b) => !s.placed.includes(b.id)).map((b) => (
+            <button key={b.id} type="button" className={`item-card ${picked === b.id ? 'is-packed' : ''}`} aria-pressed={picked === b.id} onClick={() => setPicked(b.id)}>
+              <b>{b.label}</b><span>{b.minutes}분</span>
+            </button>
+          ))}
+        </div>
+        <BigButton ariaLabel="시간표 확인" disabled={!s.timelineReady} onPress={() => dispatch({ type: 'CONFIRM_TIMELINE' })}>이렇게 정했어요</BigButton>
       </section>
     </main>
   );

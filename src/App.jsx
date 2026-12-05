@@ -20,6 +20,10 @@ import BusRideScene from './scenes/busRide/BusRideScene.jsx';
 import MapView from './scenes/walk/MapView.jsx';
 import WalkScene from './scenes/walk/WalkScene.jsx';
 import { haessalDong } from './data/world/maps/haessalDong.js';
+import { signalModeFor } from './engine/signals.js';
+
+// 개발 확인용: 주소 뒤에 ?signal=self 를 붙이면 신호 스스로 지키기 모드로 걷기 (배포 빌드에서는 무시)
+const DEV_SIGNAL = import.meta.env.DEV ? new URLSearchParams(location.search).get('signal') : null;
 import { buildRun, dataVersionOf } from './engine/runBuilder.js';
 import { loadCheckpoint } from './engine/records.js';
 import { newSeed } from './engine/random.js';
@@ -264,6 +268,7 @@ function Shell() {
           characterImg={`/images/characters/poses/${active.characterId ?? 'student01'}-portrait-v2.png`}
           hintSignal={hintSignal}
           targetStopId={world.companies.find((c) => c.id === run.companyId).boardStopId}
+          signalMode={DEV_SIGNAL ?? signalModeFor(world.stages.find((s) => s.id === run.stageId)?.street?.level)}
           onClock={setGameClock}
           onFinish={(summary) => {
             setLastSummary({ walk: summary });

@@ -21,3 +21,23 @@
   background: #fff; color: var(--brand-deep, #b35400); border: .15em solid currentColor;
   box-shadow: 0 .3em .8em rgba(0, 0, 0, .18); cursor: pointer;
 }
+
+/* 큰 보행 신호등 위젯 (오른쪽, 상단 바 아래) */
+.signal-widget { position: absolute; right: 1.2em; top: 5.2em; display: flex; flex-direction: column; gap: .5em; pointer-events: none; }
+.signal-widget__item {
+  display: flex; align-items: center; gap: .6em; padding: .45em .8em .45em .5em; border-radius: 1em;
+  background: rgba(20, 24, 30, .9); color: #fff; box-shadow: 0 .3em .8em rgba(0, 0, 0, .25); min-width: 15em;
+}
+.signal-widget__head { display: flex; flex-direction: column; gap: .2em; background: #0d0f12; border-radius: .6em; padding: .25em; }
+.signal-widget__lamp { width: 1.9em; height: 1.9em; display: grid; place-items: center; border-radius: .4em; font-size: 1.15em; filter: grayscale(1) brightness(.35); }
+.signal-widget__lamp.is-red.is-on { filter: none; background: #ff4d4d; }
+.signal-widget__lamp.is-green.is-on { filter: none; background: #2fd17a; }
+.signal-widget__lamp.is-flash { animation: walk-flash 1s steps(2, start) infinite; }
+.signal-widget__info { display: flex; flex-direction: column; flex: 1; }
+.signal-widget__info small { font-size: .8em; opacity: .75; }
+.signal-widget__info b { font-size: 1.05em; }
+.signal-widget__item.is-green .signal-widget__info b { color: #5ff0a0; }
+.signal-widget__item.is-flash .signal-widget__info b { color: #ffe066; }
+.signal-widget__item.is-red .signal-widget__info b { color: #ff8a8a; }
+.signal-widget__sec { font-size: 2em; font-weight: 900; min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
+.signal-widget__item.is-red .signal-widget__sec { color: #ff8a8a; }

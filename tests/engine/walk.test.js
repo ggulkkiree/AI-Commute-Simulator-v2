@@ -105,3 +105,9 @@ test('누르며 걷기도 지나온 길을 알려 준다 (한 걸음 뒤로에 �
   const r = stepToward(g, { node: 'gate' }, 'cwN', 10);
   assert.equal(r.cameFrom, 'e-gate-cwN');
 });
+
+test('길 끝에서 남은 거리가 아주 작아도 노드로 붙어 빠져나온다 (횡단보도 끝에 갇히던 버그)', () => {
+  const nearEnd = { edgeId: 'main-crossing', from: 'cwN', to: 'cwS', d: 185.6 }; // 길이 186
+  const r = dragStep(g, nearEnd, { x: 1260, y: 578 }, 8);
+  assert.equal(r.pos.node === 'cwS' || r.pos.edgeId === 'e-cwS-stopA', true);
+});

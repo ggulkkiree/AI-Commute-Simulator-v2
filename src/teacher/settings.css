@@ -88,3 +88,24 @@
 .today__company select { margin-left: .5em; font: inherit; padding: .25em .4em; border-radius: .5em; }
 .today__check { display: flex; align-items: center; gap: .4em; }
 .today__warn { color: #b35400; }
+
+/* 최근 연습 기록 (선생님 요약 카드, M5) */
+.settings__records { grid-column: 1 / -1; }
+.recent { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6em; }
+.recent__item { border: .1em solid #e2d8c8; border-radius: .8em; padding: .55em .8em; background: #fff; }
+.recent__head { display: flex; flex-wrap: wrap; gap: .3em .9em; align-items: baseline; font-size: .92em; }
+.recent__total { font-weight: 900; font-size: 1.15em; color: #b35400; }
+.recent__badge { background: #2fae6a; color: #fff; border-radius: .5em; padding: 0 .5em; font-size: .85em; font-weight: 800; }
+.recent__badge.is-cbm { background: #2356c4; }
+.recent__time { color: #8a7a66; font-size: .85em; }
+.recent__areas { display: flex; flex-wrap: wrap; gap: .4em 1em; margin-top: .35em; }
+.recent__bar { display: grid; grid-template-columns: 8.5em 5em 1em; white-space: nowrap; align-items: center; gap: .3em; font-size: .85em; }
+.recent__bar i { display: block; height: .55em; border-radius: .3em; background: #2fae6a; min-width: .2em; }
+.recent__bar i.s0 { background: #d6262b; } .recent__bar i.s1 { background: #f08c00; } .recent__bar i.s2 { background: #f2c94c; }
+.recent__bar em { font-style: normal; font-weight: 800; }
+.recent__errors { display: flex; flex-wrap: wrap; gap: .3em; margin-top: .35em; }
+.recent__err { font-size: .8em; border-radius: .5em; padding: .05em .5em; border: .1em solid; }
+.recent__err.is-critical { color: #c11e23; border-color: #f0a2a4; background: #fff1f1; }
+.recent__err.is-task { color: #b35400; border-color: #f3c08c; background: #fff6ea; }
+.recent__err.is-allowed { color: #5b6476; border-color: #d0d5de; background: #f6f7f9; }
+.recent__skip { margin: .3em 0 0; font-size: .78em; color: #8a7a66; }

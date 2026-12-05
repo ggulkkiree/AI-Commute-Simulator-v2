@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { loadState, saveState } from './localStore.js';
-import { updateStudent as upd, addStudent as add, saveCheckpoint as saveCp, clearCheckpoint as clearCp, setAssignment as setAsg } from '../engine/records.js';
+import { updateStudent as upd, addStudent as add, saveCheckpoint as saveCp, clearCheckpoint as clearCp, setAssignment as setAsg, addRecord as addRec } from '../engine/records.js';
 
 // 앱 전체 상태 (학생 목록·설정·기록). 바뀔 때마다 저장.
 const AppStateContext = createContext(null);
@@ -30,11 +30,12 @@ export function AppStateProvider({ children }) {
   const saveCheckpoint = useCallback((studentId, cp) => setState((s) => saveCp(s, studentId, { ...cp, savedAt: Date.now() })), []);
   const clearCheckpoint = useCallback((studentId) => setState((s) => clearCp(s, studentId)), []);
   const setAssignment = useCallback((studentId, a) => setState((s) => setAsg(s, studentId, a)), []);
+  const addRecord = useCallback((record) => setState((s) => addRec(s, record)), []);
 
   const value = useMemo(() => {
     const active = state?.students.find((s) => s.id === state.activeStudentId) ?? null;
-    return { state, active, persistent, problems, selectStudent, updateStudent, addStudent, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment };
-  }, [state, persistent, problems, selectStudent, updateStudent, addStudent, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment]);
+    return { state, active, persistent, problems, selectStudent, updateStudent, addStudent, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord };
+  }, [state, persistent, problems, selectStudent, updateStudent, addStudent, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord]);
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }

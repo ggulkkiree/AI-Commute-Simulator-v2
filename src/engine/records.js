@@ -6,7 +6,8 @@
 //   device:   { pinHash, recoveryHash, maxVolume, studentChoice }      ← 기기 공통 (교사). studentChoice = 학생 '내가 고르기' 허용
 //   students: [{ id, nickname, characterId, level, routine[], sensory{}, timing, assignment{}, createdAt }]
 //             assignment = 선생님이 정한 '오늘 연습' { targetId: 'ORI'|'E1'~'E8'|'INT', level: 1~3, companyId: 'random'|회사 id, cbm }
-//   records:  [ 판 기록 (M6) ]
+//   records:  [ 판 기록 ]  { studentId, at, targetId, level, support, companyId, seed, dataVersion, scoringVersion,
+//               areaScores, sceneScores, total, errors, errorFree, cbm, isFullSequence, executedScenes, skippedScenes, durationSec }
 //   checkpoints: { [studentId]: 이어하기 상태 }          ← 학생별
 //   activeStudentId
 // }
@@ -160,7 +161,7 @@ export function migrate(raw, now = 0) {
       studentChoice: Boolean(data.device?.studentChoice),
     },
     students: uniq,
-    records: Array.isArray(data.records) ? data.records : [],
+    records: Array.isArray(data.records) ? data.records.filter((r) => r && typeof r === 'object' && ids.has(r.studentId)) : [],
     checkpoints,
     activeStudentId: ids.has(data.activeStudentId) ? data.activeStudentId : null,
   };
@@ -231,3 +232,19 @@ export function addStudent(state, nickname, now = 0) {
   const s = normalizeStudent({ id, nickname, characterId: `student0${((n - 1) % 5) + 1}`, routine: defaultStudents()[0].routine }, n - 1, now);
   return { ...state, students: [...state.students, s] };
 }
+
+// ── 판 기록 (M5) ──
+export const MAX_RECORDS_PER_STUDENT = 300; // 오래된 것은 지움 (월별 요약으로 접기는 M9)
+
+/** 판 기록 추가 (학생당 최근 300판만) */
+export function addRecord(state, record) {
+  const mine = state.records.filter((r) => r.studentId === record.studentId);
+  let records = [...state.records, record];
+  if (mine.length + 1 > MAX_RECORDS_PER_STUDENT) {
+    const drop = new Set(mine.slice(0, mine.length + 1 - MAX_RECORDS_PER_STUDENT));
+    records = records.filter((r) => !drop.has(r));
+  }
+  return { ...state, records };
+}
+
+export const recordsOf = (state, studentId) => state.records.filter((r) => r.studentId === studentId);

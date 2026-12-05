@@ -19,7 +19,7 @@ export function fromWalk(s) {
   if (s.offPathHints === 1) errors.push(E('allowed', 'offPathOnce'));
   let hints = s.hintsUsed ?? 0;
   if (s.offPathHints >= 2) hints += s.offPathHints;           // 길 이탈 안내가 2번 이상이면 도움으로
-  if (s.signalAutoStops > 0) hints += 1;                       // 자동 멈춤(시뮬레이터가 멈춰 줌)은 판에서 1번의 도움으로
+  if (s.signalAutoStops > 0) { hints += 1; errors.push(E('allowed', 'autoStop', s.signalAutoStops)); } // 자동 멈춤(시뮬레이터가 멈춰 줌)은 판에서 1번의 도움으로 (기록용 표시는 allowed)
   return { errors, help: { hints, revealed: 0 } };
 }
 

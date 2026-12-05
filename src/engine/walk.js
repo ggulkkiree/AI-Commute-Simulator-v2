@@ -87,7 +87,16 @@ export function dragStep(g, pos, finger, maxStep, { canEnter = () => true, cameF
     const ux = (b.x - a.x) / len; const uy = (b.y - a.y) / len;
     const proj = Math.max(0, Math.min(len, (finger.x - a.x) * ux + (finger.y - a.y) * uy));
     const want = proj - p.d;
-    if (Math.abs(want) < 0.5) break;
+    if (Math.abs(want) < 0.5) {
+      // 길 끝에 거의 닿았는데 남은 거리가 아주 작아 멈추는 일 방지 (횡단보도 끝에 갇히던 버그) → 노드로 붙임
+      const snapEnd = p.d >= len - 0.5 && proj >= len - 0.5;
+      const snapStart = p.d <= 0.5 && proj <= 0.5 && p.d > 0;
+      if (snapEnd || snapStart) {
+        moved += snapEnd ? len - p.d : p.d;
+        came = p.edgeId; p = { node: snapEnd ? p.to : p.from }; passed.push(p.node);
+      }
+      break;
+    }
     const step = Math.sign(want) * Math.min(Math.abs(want), left);
     const nd = p.d + step;
     moved += Math.abs(step);

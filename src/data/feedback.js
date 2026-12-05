@@ -26,6 +26,7 @@ export const nextSteps = {
   forcedStop: '이번 정류장을 잘 봐요',
   wrongBell: '벨은 내릴 곳에서 눌러요',
   bellSelfCorrected: '스스로 고친 것, 좋아요',
+  autoStop: '빨간불엔 스스로 멈춰 봐요',
   helped: '다음엔 혼자 해 봐요',
 };
 
@@ -51,7 +52,7 @@ export function feedbackFor({ areaScores, errors, total, sceneScores }) {
   const helped = sceneScores?.some((s) => s.hints > 0 || s.revealed > 0);
   return {
     good: good ? strengths[good] : null,
-    next: worst ? nextSteps[worst.code] ?? null : helped ? nextSteps.helped : null,
+    next: worst ? nextSteps[worst.code] ?? null : helped ? (errors.some((e) => e.code === 'autoStop') ? nextSteps.autoStop : nextSteps.helped) : null,
     closing: total === null ? closing.middle : total === 0 ? closing.zero : total === 100 ? closing.perfect : closing.middle,
   };
 }

@@ -163,3 +163,15 @@ test('오늘 연습 배정: 기본은 오리엔테이션, 깨진 값은 고치�
   assert.equal(s.checkpoints.s01, undefined);
   assert.equal(s.students[0].assignment.companyId, 'blue-library');
 });
+
+test('판 기록: 학생당 최근 300판만, 없는 학생 기록은 마이그레이션 때 버림 (M5)', async () => {
+  const { createDefaultState: cds, addRecord, recordsOf, migrate: mg, MAX_RECORDS_PER_STUDENT } = await import('../../src/engine/records.js');
+  let s = cds();
+  for (let i = 0; i < MAX_RECORDS_PER_STUDENT + 5; i++) s = addRecord(s, { studentId: 's01', at: i, total: i });
+  s = addRecord(s, { studentId: 's02', at: 0, total: 1 });
+  assert.equal(recordsOf(s, 's01').length, MAX_RECORDS_PER_STUDENT);
+  assert.equal(recordsOf(s, 's01')[0].at, 5);
+  assert.equal(recordsOf(s, 's02').length, 1);
+  const raw = structuredClone(s); raw.records.push({ studentId: 'ghost', at: 1 }, null);
+  assert.equal(mg(raw).state.records.length, MAX_RECORDS_PER_STUDENT + 1);
+});

@@ -22,6 +22,7 @@ import WalkScene from './scenes/walk/WalkScene.jsx';
 import { haessalDong } from './data/world/maps/haessalDong.js';
 import { haessalDongTutorial } from './data/world/maps/haessalDongTutorial.js';
 import PracticeHome from './scenes/home/PracticeHome.jsx';
+import ResultScreen from './scenes/result/ResultScreen.jsx';
 import { resolvePractice, runnableSequence } from './engine/practice.js';
 import { IMPLEMENTED_SCENES } from './data/practice.js';
 import { scoreRun } from './engine/scoring.js';
@@ -82,7 +83,7 @@ function DwellDemo({ timing, paused, onDone }) {
 
 function Shell() {
   const speech = useSpeech();
-  const { state, active, saveCheckpoint, clearCheckpoint, selectStudent } = useAppState();
+  const { state, active, saveCheckpoint, clearCheckpoint, selectStudent, addRecord } = useAppState();
   const [screen, setScreen] = useState('start');
   const [paused, setPaused] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
@@ -140,7 +141,15 @@ function Shell() {
   function finishPractice(p) {
     clearCheckpoint(active.id); // 판이 끝나면 이어하기 삭제
     const score = scoreRun(p.summaries);
-    setLastResult({ ...score, practice: p, durationSec: Math.round((Date.now() - p.startedAt) / 1000) });
+    const record = {
+      studentId: active.id, at: Date.now(), targetId: p.targetId, level: p.level, support: active.level,
+      companyId: p.companyId, seed: String(p.seed), dataVersion: run?.dataVersion ?? null, cbm: p.cbm,
+      isFullSequence: p.isFullSequence, executedScenes: p.scenes.map((x) => x.scene), skippedScenes: p.skipped,
+      durationSec: Math.round((Date.now() - p.startedAt) / 1000),
+      ...score,
+    };
+    addRecord(record);
+    setLastResult({ record, assignment: { targetId: p.targetId, level: p.level, companyId: 'random', cbm: p.cbm } });
     setPractice(null);
     go('result');
   }
@@ -249,12 +258,11 @@ function Shell() {
       )}
 
       {screen === 'result' && lastResult && active && (
-        <main className="title-screen" data-testid="result-screen">
-          <p className="title-screen__kicker">연습 결과</p>
-          <h1 className="title-screen__title">{lastResult.total === null ? '연습을 마쳤어요' : `${lastResult.total}점`}</h1>
-          <p className="title-screen__body">{lastResult.errorFree ? '실수 없이 해냈어요' : '수고했어요'}</p>
-          <BigButton ariaLabel="홈으로" onPress={() => go('home')}>홈으로</BigButton>
-        </main>
+        <ResultScreen
+          record={lastResult.record}
+          onAgain={() => startPractice(lastResult.assignment, null)}
+          onHome={() => go('home')}
+        />
       )}
 
       {screen === 'busStop' && run && active && (

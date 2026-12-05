@@ -8,6 +8,7 @@ import { tryPlanCommute } from '../engine/commutePlan.js';
 import { formatClock } from '../engine/clock.js';
 import { world } from '../data/index.js';
 import TodayPractice from './TodayPractice.jsx';
+import RecentRecords from './RecentRecords.jsx';
 import './settings.css';
 
 // 선생님 설정 (M2): 학생별 가/나/다, 나의 아침 루틴, 감각 설정, 타이밍 여유
@@ -142,6 +143,11 @@ export default function Settings({ onClose }) {
             </ul>
           </section>
         </div>
+
+        <section className="settings__records">
+          <h3>최근 연습 기록 · {s.nickname}</h3>
+          <RecentRecords records={state.records.filter((r) => r.studentId === s.id)} />
+        </section>
 
         <section className="settings__backup">
           <h3>기록 백업</h3>

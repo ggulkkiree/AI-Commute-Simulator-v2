@@ -102,6 +102,16 @@ export function busRideReducer(s, a) {
   }
 }
 
+/** 이어하기 저장용: 정류장을 떠나 달리기 시작한 지점 */
+export const isBusRideSavePoint = (s) => s.phase === 'riding';
+
+/** 이어하기 복원: 달리는 중 상태만, 그 구간 처음부터 */
+export function restoreBusRide(saved) {
+  if (!saved || saved.phase !== 'riding' || !Array.isArray(saved.stopIds)) return null;
+  if (!saved.stopIds.includes(saved.departedStopId)) return null;
+  return saved;
+}
+
 /** 결과 요약 (채점·기록용) */
 export function busRideSummary(s) {
   const bells = s.events.filter((e) => e.type === 'bell');

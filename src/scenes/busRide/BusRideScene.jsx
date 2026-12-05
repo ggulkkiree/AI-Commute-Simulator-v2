@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
-import { initBusRide, busRideReducer, rideDisplay, upcomingStopId, busRideSummary } from '../../engine/sceneMachines/busRide.js';
+import { initBusRide, busRideReducer, rideDisplay, upcomingStopId, busRideSummary, isBusRideSavePoint, restoreBusRide } from '../../engine/sceneMachines/busRide.js';
 import { useSceneTimer } from '../../ui/useSceneTimer.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import TimerGauge from '../../ui/TimerGauge.jsx';
@@ -18,15 +18,18 @@ const DECEL_MS = 1800;
 const EARLY_WALK_MIN = 6;
 const OVERSHOT_WALK_MIN = 8;
 
-export default function BusRideScene({ world, run, level, timing, paused, characterId, boardClock, hintSignal = 0, onClock, onFinish }) {
+export default function BusRideScene({ world, run, level, timing, paused, characterId, boardClock, hintSignal = 0, onClock, onFinish, initialState = null, onProgress }) {
   const speech = useSpeech();
   const support = world.supportLevels[level] ?? world.supportLevels.na;
   const company = world.companies.find((c) => c.id === run.companyId);
   const stopName = (id) => world.stops.find((x) => x.id === id)?.name ?? '';
-  const [s, dispatch] = useReducer(busRideReducer, null, () => initBusRide(world, {
+  const [s, dispatch] = useReducer(busRideReducer, null, () => restoreBusRide(initialState) ?? initBusRide(world, {
     routeId: company.routeId, direction: company.direction, boardStopId: company.boardStopId,
     targetStopId: company.alightStopId, trapStopId: run.trapStopId, clock: boardClock,
   }));
+
+  // 이어하기 저장 지점: 정류장을 떠나 달리기 시작할 때
+  useEffect(() => { if (isBusRideSavePoint(s)) onProgress?.(s); }, [s.phase, s.departedStopId]); // eslint-disable-line react-hooks/exhaustive-deps
   const display = useMemo(() => rideDisplay(world, s), [world, s]);
   const thisStopId = upcomingStopId(s);
   const segKey = `${s.departedStopId}`;

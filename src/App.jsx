@@ -17,7 +17,8 @@ import { useSceneTimer } from './ui/useSceneTimer.js';
 import TimerGauge from './ui/TimerGauge.jsx';
 import BusStopScene from './scenes/busStop/BusStopScene.jsx';
 import BusRideScene from './scenes/busRide/BusRideScene.jsx';
-import { buildRun } from './engine/runBuilder.js';
+import { buildRun, dataVersionOf } from './engine/runBuilder.js';
+import { loadCheckpoint } from './engine/records.js';
 import { newSeed } from './engine/random.js';
 import { world } from './data/index.js';
 import { routineTotal } from './engine/records.js';
@@ -65,7 +66,7 @@ function DwellDemo({ timing, paused, onDone }) {
 
 function Shell() {
   const speech = useSpeech();
-  const { state, active } = useAppState();
+  const { state, active, saveCheckpoint, clearCheckpoint } = useAppState();
   const [screen, setScreen] = useState('start');
   const [paused, setPaused] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
@@ -76,6 +77,8 @@ function Shell() {
   const [hintSignal, setHintSignal] = useState(0);
   const [lastSummary, setLastSummary] = useState(null);
   const [boardClock, setBoardClock] = useState(null);
+  const [restore, setRestore] = useState(null);
+  const [resumeCp, setResumeCp] = useState(null);
   const inBus = (screen === 'busStop' || screen === 'busRide') && run;
 
   const go = (next) => { guardInput(400); setScreen(next); };
@@ -129,7 +132,41 @@ function Shell() {
         </main>
       )}
 
-      {screen === 'select' && <StudentSelect onSelected={() => go('home')} />}
+      {screen === 'select' && (
+        <StudentSelect
+          onSelected={(st) => {
+            const cp = loadCheckpoint(state, st.id, dataVersionOf(world));
+            if (cp) { setResumeCp(cp); go('resume'); speech.say('지난번에 하던 출근 연습이 있어요. 이어서 할까요?'); } else go('home');
+          }}
+        />
+      )}
+
+      {screen === 'resume' && resumeCp && (
+        <main className="title-screen">
+          <p className="title-screen__kicker">{active?.nickname}</p>
+          <h1 className="title-screen__title">이어서 할까요?</h1>
+          <p className="title-screen__body" style={{ marginBottom: '1.4em' }}>
+            지난번에 {resumeCp.scene === 'busRide' ? '버스 안' : '정류장'}에서 멈췄어요.
+          </p>
+          <div style={{ display: 'flex', gap: '1.25em' }}>
+            <BigButton variant="ghost" ariaLabel="처음부터 하기" onPress={() => { clearCheckpoint(active.id); setResumeCp(null); go('home'); }}>처음부터</BigButton>
+            <BigButton
+              ariaLabel="이어서 하기"
+              onPress={() => {
+                setRun(resumeCp.runSpec);
+                setBoardClock(resumeCp.boardClock ?? null);
+                setGameClock(resumeCp.clock);
+                setRestore(resumeCp.sceneState);
+                setResumeCp(null);
+                go(resumeCp.scene);
+                setPaused(true); // 복원은 잠시 쉬기 화면에서 시작 (M3 검토)
+              }}
+            >
+              이어서 하기
+            </BigButton>
+          </div>
+        </main>
+      )}
 
       {screen === 'home' && active && (
         <main className="title-screen">
@@ -145,6 +182,7 @@ function Shell() {
               ariaLabel="정류장 연습 시작"
               onPress={() => {
                 const r = buildRun(world, { stageId: 'stage1', student: active, seed: newSeed() });
+                setRestore(null);
                 setRun(r);
                 setGameClock(r.plan.atStop);
                 go('busStop');
@@ -166,9 +204,12 @@ function Shell() {
           characterId={active.characterId}
           hintSignal={hintSignal}
           onClock={setGameClock}
+          initialState={restore}
+          onProgress={(st) => saveCheckpoint(active.id, { runSpec: run, scene: 'busStop', sceneIndex: 0, sceneState: st, clock: st.clock })}
           onFinish={(summary) => {
             setLastSummary({ busStop: summary });
             setBoardClock(summary.clock);
+            setRestore(null);
             go('busRide');
           }}
         />
@@ -185,7 +226,11 @@ function Shell() {
           boardClock={boardClock}
           hintSignal={hintSignal}
           onClock={setGameClock}
+          initialState={restore}
+          onProgress={(st) => saveCheckpoint(active.id, { runSpec: run, scene: 'busRide', sceneIndex: 1, sceneState: st, clock: st.clock, boardClock })}
           onFinish={(summary) => {
+            clearCheckpoint(active.id); // 판이 끝나면 이어하기 삭제
+            setRestore(null);
             setLastSummary((x) => ({ ...x, busRide: summary }));
             go('home');
             speech.say(summary.status === 'arrived' ? '버스에서 잘 내렸어요.' : '다음에는 전광판의 이번 정류장을 잘 봐요.');

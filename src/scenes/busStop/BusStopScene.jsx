@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
-import { initBusStop, busStopReducer, currentBus, upcomingBuses, busStopSummary } from '../../engine/sceneMachines/busStop.js';
+import { initBusStop, busStopReducer, currentBus, upcomingBuses, busStopSummary, isBusStopSavePoint, restoreBusStop } from '../../engine/sceneMachines/busStop.js';
 import { queueAfterMiss } from '../../engine/runBuilder.js';
 import { makeIndex, routesAtStop, formatArsId, towardLabel, stopsAwayFor } from '../../engine/routes.js';
 import { useSceneTimer } from '../../ui/useSceneTimer.js';
@@ -19,10 +19,17 @@ const APPROACH_MS = 2700;
 const DEPART_MS = 900;
 const WRONG_BUS_RETURN_MIN = 15;
 
-export default function BusStopScene({ world, run, level, timing, paused, characterId, hintSignal = 0, onFinish, onClock }) {
+export default function BusStopScene({ world, run, level, timing, paused, characterId, hintSignal = 0, onFinish, onClock, initialState = null, onProgress }) {
   const speech = useSpeech();
   const support = world.supportLevels[level] ?? world.supportLevels.na;
-  const [s, dispatch] = useReducer(busStopReducer, null, () => initBusStop(run, support));
+  // 이어하기: 저장된 상태가 안전하면 그대로, 가나다는 최신 설정 반영(M3 검토)
+  const [s, dispatch] = useReducer(busStopReducer, null, () => {
+    const r = restoreBusStop(initialState);
+    return r ? { ...r, support: initBusStop(run, support).support } : initBusStop(run, support);
+  });
+
+  // 이어하기 저장 지점
+  useEffect(() => { if (isBusStopSavePoint(s)) onProgress?.(s); }, [s.phase, s.index, s.restarts]); // eslint-disable-line react-hooks/exhaustive-deps
   const bus = currentBus(s);
   const company = world.companies.find((c) => c.id === run.companyId);
   const idx = useMemo(() => makeIndex(world), [world]);

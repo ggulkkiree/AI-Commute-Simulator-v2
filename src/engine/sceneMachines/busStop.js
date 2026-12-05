@@ -107,6 +107,16 @@ export function busStopReducer(s, a) {
   }
 }
 
+/** 이어하기 저장용: 안전한 지점(버스가 다가오기 시작할 때)의 상태만 저장 */
+export const isBusStopSavePoint = (s) => s.phase === 'approaching';
+
+/** 이어하기 복원: 모양이 맞고 안전한 지점이면 그대로, 아니면 null(처음부터) */
+export function restoreBusStop(saved) {
+  if (!saved || saved.phase !== 'approaching' || !Array.isArray(saved.queue) || !saved.queue.length) return null;
+  if (!Number.isInteger(saved.index) || saved.index < 0 || saved.index >= saved.queue.length) return null;
+  return saved;
+}
+
 /** 장면 결과 요약 (채점·기록용) */
 export function busStopSummary(s) {
   return {

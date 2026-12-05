@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from '../../src/data/index.js';
-import { initBusRide, busRideReducer as R, upcomingStopId, rideDisplay, busRideSummary } from '../../src/engine/sceneMachines/busRide.js';
+import { initBusRide, busRideReducer as R, upcomingStopId, rideDisplay, busRideSummary, isBusRideSavePoint, restoreBusRide } from '../../src/engine/sceneMachines/busRide.js';
 
 // 200번 햇살마을행: 햇살아파트 →3→ 햇살약국 →4→ 중앙시장 →5→ 햇살빌라 앞 →2→ 햇살베이커리 앞 →4→ 햇살마을
 const start = () => initBusRide(world, { routeId: 'r200', direction: 'outbound', boardStopId: 'home-front-a', targetStopId: 'bakery-front-a', trapStopId: 'villa-front-a', clock: 500 });
@@ -68,6 +68,17 @@ test('회사 정류장을 지나치면 기록되고, 2정거장 지나면 자동
   s = play(s, { type: 'alight' }, { type: 'cardTapped' });
   assert.equal(s.result.status, 'overshot');
   assert.equal(busRideSummary(s).passedTarget, true);
+});
+
+test('이어하기: 달리는 중 상태만 저장·복원, JSON 왕복해도 이어서 진행', () => {
+  const s = pass(pass(start()));
+  assert.equal(isBusRideSavePoint(s), true);
+  const restored = restoreBusRide(JSON.parse(JSON.stringify(s)));
+  assert.equal(upcomingStopId(restored), 'villa-front-a');
+  assert.equal(restoreBusRide({ phase: 'doorsOpen' }), null);
+  assert.equal(restoreBusRide(null), null);
+  const done = play(restored, { type: 'segmentDone' }, { type: 'stopped' });
+  assert.equal(done.departedStopId, 'villa-front-a');
 });
 
 test('벨은 한 구간에 한 번만, 엉뚱한 순서 액션은 무시', () => {

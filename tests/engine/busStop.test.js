@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initBusStop, busStopReducer as R, currentBus, upcomingBuses, busStopSummary } from '../../src/engine/sceneMachines/busStop.js';
+import { initBusStop, busStopReducer as R, currentBus, upcomingBuses, busStopSummary, isBusStopSavePoint, restoreBusStop } from '../../src/engine/sceneMachines/busStop.js';
 
 // 버스 큐: 310(섞는 버스) → 200(회사) → 202
 const run = {
@@ -109,6 +109,15 @@ test('도착 안내 전광판: 지나간 버스는 빼고 남은 시간 표시',
   assert.deepEqual(upcomingBuses(s).map((b) => [b.number, b.etaMinutes]), [['310', 0], ['200', 2], ['202', 4]]);
   s = play(s, { type: 'choose', board: false }, { type: 'departed' });
   assert.deepEqual(upcomingBuses(s).map((b) => b.number), ['200', '202']);
+});
+
+test('이어하기: 버스가 다가오기 시작할 때만 저장·복원', () => {
+  let s = play(initBusStop(run, GA), { type: 'arrived' }, { type: 'choose', board: false }, { type: 'departed' });
+  assert.equal(isBusStopSavePoint(s), true);
+  const r = restoreBusStop(JSON.parse(JSON.stringify(s)));
+  assert.equal(currentBus(r).number, '200');
+  assert.equal(restoreBusStop({ ...s, phase: 'dwelling' }), null);
+  assert.equal(restoreBusStop({ ...s, index: 9 }), null);
 });
 
 test('엉뚱한 순서의 액션은 무시된다', () => {

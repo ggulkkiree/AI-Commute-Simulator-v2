@@ -237,7 +237,7 @@ export default function MapView({ map, stops = [], signalState = {}, character =
       {/* 목적지 표시 */}
       {targetNodeId && (() => {
         const n = node.get(targetNodeId);
-        return <circle cx={n.x} cy={n.y} r="38" fill="none" stroke="#e56f00" strokeWidth="6" strokeDasharray="10 8" className="map-view__target" />;
+        return <circle cx={n.x} cy={n.y} r="38" fill="none" stroke="#e56f00" strokeWidth="6" strokeDasharray="10 8" className="map-view__target" data-spot="walk-target" />;
       })()}
 
       {/* 발자국 화살표 */}
@@ -258,7 +258,7 @@ export default function MapView({ map, stops = [], signalState = {}, character =
 
       {/* 캐릭터 (발밑 후광 링) */}
       {character && (
-        <g transform={`translate(${character.x}, ${character.y})`} className="map-view__me">
+        <g transform={`translate(${character.x}, ${character.y})`} className="map-view__me" data-spot="walk-me">
           <circle r="38" fill="rgba(255,138,31,.25)" stroke="#ff8a1f" strokeWidth="4" />
           <clipPath id="me-clip"><circle r="29" /></clipPath>
           <circle r="30" fill="#fff" />

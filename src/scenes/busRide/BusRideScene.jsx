@@ -19,9 +19,10 @@ const DECEL_MS = 1800;
 const EARLY_WALK_MIN = 6;
 const OVERSHOT_WALK_MIN = 8;
 
-export default function BusRideScene({ world, run, level, timing, paused, characterId, boardClock, hintSignal = 0, onClock, onFinish, initialState = null, onProgress }) {
+export default function BusRideScene({ world, run, level, timing, paused, characterId, boardClock, hintSignal = 0, onClock, onFinish, initialState = null, onProgress, onCoachEvent }) {
   const speech = useSpeech();
   const support = world.supportLevels[level] ?? world.supportLevels.na;
+  const coachRef = useRef(onCoachEvent); coachRef.current = onCoachEvent;
   const company = world.companies.find((c) => c.id === run.companyId);
   const stopName = (id) => world.stops.find((x) => x.id === id)?.name ?? '';
   const [s, dispatch] = useReducer(busRideReducer, null, () => restoreBusRide(initialState) ?? initBusRide(world, {
@@ -36,6 +37,19 @@ export default function BusRideScene({ world, run, level, timing, paused, charac
   const segKey = `${s.departedStopId}`;
 
   useEffect(() => { onClock?.(s.clock); }, [s.clock, onClock]);
+
+  // 오리엔테이션 코치에게 알리는 장면 이벤트 (M6)
+  useEffect(() => {
+    const emit = (ev) => coachRef.current?.(ev);
+    if (s.phase === 'riding') {
+      emit('busRide:riding');
+      if (thisStopId === company.alightStopId) emit('busRide:thisIsTarget');
+      else if (display?.display?.nextStopId === company.alightStopId || display?.display?.nextStop === stopName(company.alightStopId)) emit('busRide:nextIsTarget');
+    }
+    if (s.phase === 'doorsOpen') emit('busRide:stopped');
+    if (s.phase === 'alighted') emit('busRide:alighted');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.phase, segKey]);
 
   // 구간 시작: 안내 방송 (실제 말투). 잠시 쉬기 중에는 기다렸다가 다시 시작할 때 처음부터 (M3 결과 검토)
   const spokenSeg = useRef(null);
@@ -136,7 +150,7 @@ export default function BusRideScene({ world, run, level, timing, paused, charac
       </div>
 
       {/* 버스 안 전광판 */}
-      <div className="bus-ride__board" aria-live="polite">
+      <div className="bus-ride__board" aria-live="polite" data-spot="ride-led">
         {s.phase === 'riding' && display ? (
           <>
             <p className="bus-ride__row"><span className="bus-ride__label">이번 정류장</span><b className="bus-ride__this">{display.display.thisStop}</b></p>
@@ -166,7 +180,7 @@ export default function BusRideScene({ world, run, level, timing, paused, charac
             <BigButton variant="ghost" ariaLabel="계속 타기" onPress={() => dispatch({ type: 'stayOn' })}>계속 타기</BigButton>
           )}
           {s.phase === 'doorsOpen' && (
-            <BigButton ariaLabel="카드 찍고 내리기" onPress={() => dispatch({ type: 'alight' })}>💳 카드 찍고 내리기</BigButton>
+            <BigButton ariaLabel="카드 찍고 내리기" data-spot="door-card" onPress={() => dispatch({ type: 'alight' })}>💳 카드 찍고 내리기</BigButton>
           )}
         </div>
       </div>
@@ -175,22 +189,23 @@ export default function BusRideScene({ world, run, level, timing, paused, charac
       <button
         type="button"
         className={`bus-ride__bell ${s.bell ? 'is-pressed' : ''}`}
+        data-spot="bell"
         aria-label={s.bell ? '하차벨 눌림' : '하차벨 누르기'}
         disabled={!canBell}
-        onClick={() => { if (canBell) { dispatch({ type: 'bell' }); speech.say('띵동. 이번 정류장에 서요.', { force: true }); } }}
+        onClick={() => { if (canBell) { dispatch({ type: 'bell' }); coachRef.current?.('busRide:bellPressed'); speech.say('띵동. 이번 정류장에 서요.', { force: true }); } }}
       >
         <span className="bus-ride__bell-dot" aria-hidden="true" />
         <span>하차벨</span>
       </button>
 
       {s.phase === 'alightingCard' && (
-        <CardTap
+        <div data-spot="door-card" className="bus-ride__card-spot"><CardTap
           mode="alight"
           tapMode={Boolean(support.tapMode)}
           onBeep={(t) => speech.say(t, { force: true })}
           onMiss={(msg) => speech.say(msg, { force: true })}
-          onDone={() => dispatch({ type: 'cardTapped' })}
-        />
+          onDone={() => { coachRef.current?.('busRide:cardTap'); dispatch({ type: 'cardTapped' }); }}
+        /></div>
       )}
     </section>
   );

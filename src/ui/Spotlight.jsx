@@ -13,7 +13,9 @@ const OUTSIDE_COOLDOWN = 2000;
 
 const SUBTITLE_SHARE = 0.13; // 무대 아래 13%는 자막 자리 → 말풍선이 겹치지 않게
 
-export default function Spotlight({ target, message, onOutsidePress, dim = 0.6, paddingEm = 0.75 }) {
+// blocking=false: 막 없이 어둡게+말풍선만(대상 밖도 조작 가능 — 끌기 단계 등, M6 검토)
+// onHolePress: 밝힌 자리를 누르면 호출(누르는 버튼이 아닌 대상 — 표지판·전광판 — 을 '봤어요'로 넘길 때)
+export default function Spotlight({ target, message, onOutsidePress, onHolePress, blocking = true, dim = 0.6, paddingEm = 0.75 }) {
   const ref = useRef(null);
   const [geo, setGeo] = useState(null);
   const lastOutside = useRef(-Infinity);
@@ -77,10 +79,10 @@ export default function Spotlight({ target, message, onOutsidePress, dim = 0.6, 
   return (
     <div ref={ref} className="spotlight" aria-hidden={geo ? undefined : true}>
       {/* 대상을 찾기 전에도 화면 전체를 막아 엉뚱한 곳이 눌리지 않게 */}
-      {!geo && <div className="spotlight__blocker" style={{ inset: 0 }} onPointerDown={(e) => e.preventDefault()} />}
+      {!geo && blocking && <div className="spotlight__blocker" style={{ inset: 0 }} onPointerDown={(e) => e.preventDefault()} />}
       {geo && (
         <>
-          <svg className="spotlight__veil" width={geo.w} height={geo.h} aria-hidden="true">
+          <svg className="spotlight__veil" width={geo.w} height={geo.h} aria-hidden="true" style={blocking ? undefined : { pointerEvents: 'none' }}>
             <defs>
               <mask id="spotlight-mask">
                 <rect x="0" y="0" width={geo.w} height={geo.h} fill="white" />
@@ -95,9 +97,13 @@ export default function Spotlight({ target, message, onOutsidePress, dim = 0.6, 
               fill="none" stroke="#ffd36b" strokeWidth="4"
             />
           </svg>
-          {blockerRects(geo.hole, geo.w, geo.h).map((b) => (
+          {blocking && blockerRects(geo.hole, geo.w, geo.h).map((b) => (
             <div key={b.key} className="spotlight__blocker" style={{ left: b.left, top: b.top, width: b.width, height: b.height }} onPointerDown={outside} />
           ))}
+          {onHolePress && (
+            <div className="spotlight__blocker" style={{ left: geo.hole.left, top: geo.hole.top, width: geo.hole.width, height: geo.hole.height, background: 'transparent' }}
+              onPointerDown={(e) => { e.preventDefault(); onHolePress(); }} role="button" aria-label={message ? `${message} 확인` : '확인'} />
+          )}
           {message && (
             <div
               className={`spotlight__bubble spotlight__bubble--${geo.place}`}

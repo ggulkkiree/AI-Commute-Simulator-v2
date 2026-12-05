@@ -131,7 +131,7 @@ export const coach = {
       when: 'busStop:wrongBusDwelling',
       target: '[data-spot="btn-pass"]',
       message: '200번이 아니에요. 보내기를 눌러요.',
-      advance: { tap: true },
+      advance: { event: 'busStop:approaching' }, // 실제 버튼을 눌러야 다음 버스가 옴 (Claude 수정: tap이면 막이 버튼을 가림)
       block: true,
       levels: {
         na: '다른 버스예요. 보내기를 눌러요.',
@@ -143,7 +143,7 @@ export const coach = {
       when: 'busStop:targetBusDwelling',
       target: '[data-spot="btn-board"]',
       message: '200번이에요. 타기를 눌러요.',
-      advance: { tap: true },
+      advance: { event: 'busStop:boarding' }, // 타요를 눌러 카드 찍기로 넘어가면
       block: true,
       levels: {
         na: '맞는 버스예요. 타기를 눌러요.',

@@ -19,9 +19,11 @@ const APPROACH_MS = 2700;
 const DEPART_MS = 900;
 const WRONG_BUS_RETURN_MIN = 15;
 
-export default function BusStopScene({ world, run, level, timing, paused, characterId, hintSignal = 0, onFinish, onClock, initialState = null, onProgress }) {
+export default function BusStopScene({ world, run, level, timing, paused, characterId, hintSignal = 0, onFinish, onClock, initialState = null, onProgress, onCoachEvent, guided = false }) {
   const speech = useSpeech();
-  const support = world.supportLevels[level] ?? world.supportLevels.na;
+  // 오리엔테이션(guided): 대본에 없는 되묻기 창이 끼어들지 않게 되묻기·정답 강조 끔
+  const baseSupport = world.supportLevels[level] ?? world.supportLevels.na;
+  const support = guided ? { ...baseSupport, askAgain: false, revealAfterErrors: null } : baseSupport;
   // 이어하기: 저장된 상태가 안전하면 그대로, 가나다는 최신 설정 반영(M3 검토)
   const [s, dispatch] = useReducer(busStopReducer, null, () => {
     const r = restoreBusStop(initialState);
@@ -36,6 +38,18 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
   const stop = world.stops.find((x) => x.id === company.boardStopId);
   const stopRoutes = useMemo(() => routesAtStop(idx, stop.id), [idx, stop.id]);
   const bitBroken = run.incidents?.includes('bit-broken');
+
+  // 오리엔테이션 코치에게 알리는 장면 이벤트 (M6)
+  const coachRef = useRef(onCoachEvent); coachRef.current = onCoachEvent;
+  useEffect(() => { coachRef.current?.('busStop:sign'); }, []);
+  useEffect(() => {
+    const emit = (ev) => coachRef.current?.(ev);
+    if (s.phase === 'approaching') emit('busStop:approaching');
+    if (s.phase === 'dwelling') { emit('busStop:dwelling'); emit(bus?.target ? 'busStop:targetBusDwelling' : 'busStop:wrongBusDwelling'); }
+    if (s.phase === 'boardingCard') emit('busStop:boarding');
+    if (s.phase === 'boarded') emit('busStop:boarded');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.phase, s.index, s.restarts]);
 
   // 버스가 다가오기 → 도착 (잠시 쉬기 중에는 기다림)
   useEffect(() => {
@@ -126,14 +140,14 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
       <div className={`bus-stop__pov ${s.phase === 'approaching' ? 'is-approaching' : ''} ${s.phase === 'departing' ? 'is-departing' : ''}`} key={`${s.restarts}-${s.index}`}>
         <img className="bus-stop__bg" src="/images/scenes/bus-stop-clean-v1.png" alt="정류장 앞으로 버스가 다가오는 모습" draggable="false" />
         <span className={`bus-stop__tint bus-stop__tint--${bus?.busType}`} aria-hidden="true" />
-        <div className={`bus-stop__led ${emphasize ? 'is-emphasized' : ''}`} aria-live="polite" aria-label={bus ? `버스 전광판: ${bus.number}번, ${bus.headsign}` : ''}>
+        <div data-spot="bus-led" className={`bus-stop__led ${emphasize ? 'is-emphasized' : ''}`} aria-live="polite" aria-label={bus ? `버스 전광판: ${bus.number}번, ${bus.headsign}` : ''}>
           <span className="bus-stop__led-num">{bus?.number}</span>
           <span className="bus-stop__led-dest">{bus?.headsign}</span>
         </div>
       </div>
 
       {/* 정류장 표지판 */}
-      <aside className="bus-stop__sign" aria-label="정류장 표지판">
+      <aside className="bus-stop__sign" aria-label="정류장 표지판" data-spot="stop-sign">
         <p className="bus-stop__sign-name">{stop.name}</p>
         <p className="bus-stop__sign-meta">{formatArsId(stop.arsId)} · {towardLabel(idx, stop.id, company.routeId, company.direction)}</p>
         <ul className="bus-stop__sign-routes">
@@ -142,7 +156,7 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
       </aside>
 
       {/* 도착 안내 전광판 */}
-      <aside className="bus-stop__bit" aria-label="도착 안내 전광판">
+      <aside className="bus-stop__bit" aria-label="도착 안내 전광판" data-spot="stop-bit">
         <p className="bus-stop__bit-title">도착 안내</p>
         {bitBroken ? <p className="bus-stop__bit-row">점검 중입니다</p> : upcomingBuses(s).map((b, i) => (
           <p className="bus-stop__bit-row" key={`${b.number}-${i}`}>
@@ -172,8 +186,8 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
         <div className="bus-stop__actions">
           <TimerGauge timer={timer} label="버스가 서 있는 시간" />
           <div className="bus-stop__buttons">
-            <BigButton variant="ghost" ariaLabel="이 버스 보내기" reveal={s.revealed && !bus.target} onPress={() => choose(false)}>✋ 보내요</BigButton>
-            <BigButton ariaLabel="이 버스 타기" reveal={s.revealed && bus.target} onPress={() => choose(true)}>🚌 타요</BigButton>
+            <BigButton variant="ghost" ariaLabel="이 버스 보내기" data-spot="btn-pass" reveal={s.revealed && !bus.target} onPress={() => choose(false)}>✋ 보내요</BigButton>
+            <BigButton ariaLabel="이 버스 타기" data-spot="btn-board" reveal={s.revealed && bus.target} onPress={() => choose(true)}>🚌 타요</BigButton>
           </div>
         </div>
       )}
@@ -190,13 +204,13 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
       )}
 
       {(s.phase === 'boardingCard') && (
-        <CardTap
+        <div data-spot="card" className="bus-stop__card-spot"><CardTap
           mode="board"
           tapMode={Boolean(support.tapMode)}
           onBeep={(t) => speech.say(t, { force: true })}
           onMiss={(msg) => speech.say(msg, { force: true })}
-          onDone={() => dispatch({ type: 'cardTapped' })}
-        />
+          onDone={() => { coachRef.current?.('busStop:cardTap'); dispatch({ type: 'cardTapped' }); }}
+        /></div>
       )}
     </section>
   );

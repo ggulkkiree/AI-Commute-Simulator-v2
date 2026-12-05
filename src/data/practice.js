@@ -19,7 +19,8 @@ export const orientation = {
   levels: {
     1: {
       title: '처음 해 보기', easy: '따라 하며 익혀요', order: 0,
-      companyId: 'sunshine-bakery', random: { startTime: false, weather: ['sunny'], incidents: 0, busPool: 'plain' }, street: { level: 0 },
+      // 오리엔테이션: 버스 순서 고정(다른 번호 1대 보내기 → 200번 타기), 신호는 자동 멈춤으로 보여 주기 (M6 검토)
+      companyId: 'sunshine-bakery', random: { startTime: false, weather: ['sunny'], incidents: 0, busPool: 'plain', fixedOrder: true }, street: { level: 1 },
       sequence: [
         { scene: 'card', rubricArea: null, optional: true },
         { scene: 'walk', rubricArea: null, params: { from: 'home', to: 'board', map: 'haessal-dong-tutorial' } },

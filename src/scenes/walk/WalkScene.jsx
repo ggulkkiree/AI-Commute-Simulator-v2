@@ -40,8 +40,12 @@ const ARROWS = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '→' : '←
 
 export default function WalkScene({
   map, stops, support, startClock, paused, characterImg, hintSignal = 0,
-  targetStopId, signalMode = 'auto', onClock, onFinish,
+  targetStopId, signalMode = 'auto', onClock, onFinish, onCoachEvent,
 }) {
+  // 오리엔테이션 코치에게 알리는 장면 이벤트 (M6) — 같은 이벤트는 한 번만
+  const coachRef = useRef(onCoachEvent); coachRef.current = onCoachEvent;
+  const sentRef = useRef(new Set());
+  const emit = (ev, once = true) => { if (once && sentRef.current.has(ev)) return; sentRef.current.add(ev); coachRef.current?.(ev); };
   const speech = useSpeech();
   const g = useMemo(() => buildGraph(map), [map]);
   const mpu = useMemo(() => minutesPerUnit(map), [map]);
@@ -102,6 +106,7 @@ export default function WalkScene({
   };
 
   // 처음 안내
+  useEffect(() => { emit('walk:start'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const where = targetStop ? `${targetStop.name} 정류장, ${targetStop.toward}` : '정류장';
     speech.say(mode === 'tap'
@@ -185,6 +190,7 @@ export default function WalkScene({
     if (id === targetNode) {
       fingerRef.current = null; tapRef.current = null;
       setDone(true);
+      emit('walk:arrived');
       speech.say(`${targetStop?.name ?? ''} 정류장에 도착했어요.`, { force: true });
       return;
     }
@@ -241,11 +247,14 @@ export default function WalkScene({
       if (r) {
         if (r.blockedBy) onSignalBlocked(r.blockedBy);
         if (r.moved > 0) {
+          const prevPos = posRef.current;
           enteredCrosswalk(posRef.current, r.pos);
           posRef.current = r.pos;
           walkedRef.current += r.moved;
           setPos(r.pos);
           setWalked(walkedRef.current);
+          if (r.pos.node && g.edge.get(prevPos.edgeId)?.kind === 'crosswalk') emit('walk:crossed');
+          { const tn = g.node.get(targetNode); const pt = pointOf(g, r.pos); if (Math.hypot(pt.x - tn.x, pt.y - tn.y) < 230) emit('walk:nearStop'); }
           if (r.pos.node) reachNode(r.pos.node);
           else lastNodeRef.current = null; // 노드를 떠나면 다시 닿을 때 안내
         }
@@ -312,6 +321,7 @@ export default function WalkScene({
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 합성 포인터 */ }
     tapRef.current = null;
     fingerRef.current = toMap(e);
+    emit('walk:dragStart');
   };
   const onPointerMove = (e) => { if (fingerRef.current) fingerRef.current = toMap(e) ?? fingerRef.current; };
   const onPointerUp = () => { fingerRef.current = null; cameRef.current = null; waitingRef.current = null; };
@@ -319,6 +329,7 @@ export default function WalkScene({
   const onTapNode = (id) => {
     if (paused || done || isInputGuarded() || sceneTRef.current < lockUntilRef.current) return;
     if (tapRef.current !== id) waitingRef.current = null;
+    emit('walk:tapNode');
     const r = stepToward(g, posRef.current, id, 0, { canEnter });
     if (r.invalid) return;
     if (r.blockedBy) {
@@ -353,6 +364,7 @@ export default function WalkScene({
       .filter(({ e }) => e.kind === 'crosswalk' && e.signalId)
       .map(({ e, to }) => ({ id: e.id, road: roadCrossed(map, g, e), arrow: ARROWS(to.x - here.x, to.y - here.y), state: sigStates[e.signalId] }));
   }, [g, map, pos, sigStates, signalMode]);
+  useEffect(() => { if (nearSignals.length) emit('walk:nearCrossing'); }, [nearSignals.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const tapNodes = mode === 'tap' && !done ? tapTargets(g, pos) : [];
 
   // 화면 영역 분리 (M6 검토): [상단 바] / [지도 | 옆 패널] / [하단 자막] — 상단 바·자막·위젯이 지도를 가리지 않게

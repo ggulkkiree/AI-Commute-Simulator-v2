@@ -39,11 +39,11 @@ export default function Hud({
       <div className="hud__spacer" />
 
       <div className="hud__actions">
-        <button type="button" className={`hud__btn ${speaking ? 'hud__btn--speaking' : ''}`} aria-label="안내 다시 듣기" onClick={onRepeat}>
+        <button type="button" className={`hud__btn ${speaking ? 'hud__btn--speaking' : ''}`} aria-label="안내 다시 듣기" onClick={onRepeat} data-spot="hud-repeat">
           <SpeakerIcon />
           <span>다시 듣기</span>
         </button>
-        <button type="button" className="hud__btn" aria-label="힌트 보기" onClick={onHint} disabled={!hintEnabled}>
+        <button type="button" className="hud__btn" aria-label="힌트 보기" onClick={onHint} disabled={!hintEnabled} data-spot="hud-hint">
           <BulbIcon />
           <span>힌트</span>
         </button>

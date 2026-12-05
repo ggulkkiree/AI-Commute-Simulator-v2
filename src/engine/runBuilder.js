@@ -66,7 +66,8 @@ export function buildRun(world, { stageId, student, seed, level = student?.level
   for (let i = 0; picked.length < count - 1 && distractorIds.length; i++) picked.push(distractorIds[i % distractorIds.length]);
   // 회사 버스 앞에 올 수 있는 버스는 정류장 도착(atStop)~회사 버스 사이(최소 1분 간격)뿐
   const roomBefore = Math.max(0, plan.busArrival - plan.atStop - 1);
-  const before = Math.min(randInt(rng, count), picked.length, roomBefore);
+  // fixedOrder(오리엔테이션): 다른 버스 1대가 먼저 오고 회사 버스가 다음에 (모든 학생이 같은 안내를 받게)
+  const before = stage.random.fixedOrder ? Math.min(1, picked.length, roomBefore) : Math.min(randInt(rng, count), picked.length, roomBefore);
   const queue = [];
   picked.forEach((rid, i) => {
     const r = routeById.get(rid);

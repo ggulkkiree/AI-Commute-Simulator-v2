@@ -26,6 +26,8 @@ import ResultScreen from './scenes/result/ResultScreen.jsx';
 import { resolvePractice, runnableSequence } from './engine/practice.js';
 import { IMPLEMENTED_SCENES } from './data/practice.js';
 import { scoreRun } from './engine/scoring.js';
+import { coach as coachScript } from './data/orientationCoach.js';
+import { initCoach, currentStep, coachEvent, coachTap, coachHolds, stepMessage } from './engine/coach.js';
 
 const MAPS = { [haessalDong.id]: haessalDong, [haessalDongTutorial.id]: haessalDongTutorial };
 // 개발 메뉴(부품 확인·지도 미리보기 등): 개발 서버에서 주소에 ?dev 를 붙였을 때만
@@ -100,16 +102,27 @@ function Shell() {
   const [practice, setPractice] = useState(null);
   const [homeSeed, setHomeSeed] = useState(() => newSeed()); // 학생 홈에서 보여 준 회사 = 실제로 시작할 회사
   const [lastResult, setLastResult] = useState(null);
+  const [coach, setCoach] = useState(null); // 오리엔테이션 코치 (장면마다 새로)
   const inBus = (screen === 'busStop' || screen === 'busRide' || screen === 'walk') && run;
 
   const go = (next) => { guardInput(400); setScreen(next); };
+
+  // ── 오리엔테이션 코치 ──
+  const guided = Boolean(practice && world.stages.find((x) => x.id === practice.stageId)?.guided);
+  const coachStep = coach ? currentStep(coach) : null;
+  const coachHold = Boolean(guided && coach && coachHolds(coach));
+  const onCoachEvent = (ev) => setCoach((c) => (c ? coachEvent(c, ev) : c));
+  const coachMsg = coachStep ? stepMessage(coachStep, active?.level) : null;
+  useEffect(() => { if (coachMsg) speech.say(coachMsg, { force: true }); }, [coachStep?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── 연습 실행기 ──
   const stageOfRun = run ? world.stages.find((s) => s.id === run.stageId) : null;
   const sceneStep = practice ? practice.scenes[practice.index] : null;
   function enterScene(p, r) {
     const step = p.scenes[p.index];
-    if (!step) { finishPractice(p); return; }
+    if (!step) { setCoach(null); finishPractice(p); return; }
+    const st = world.stages.find((x) => x.id === p.stageId);
+    setCoach(st?.guided ? initCoach(coachScript[step.scene] ?? []) : null);
     setRestore(null);
     if (step.scene === 'walk') setGameClock(r.plan.leaveHome);
     if (step.scene === 'busStop') setGameClock(r.plan.atStop);
@@ -132,6 +145,7 @@ function Shell() {
     };
     setRun(r); setPractice(p); setHomeSeed(newSeed());
     enterScene(p, r);
+    if (resolved.stage.guided) speech.say('실패 없는 연습이에요. 밝게 보이는 곳을 따라 해 봐요.', { force: true });
   }
   function sceneDone(summary) {
     const p = { ...practice, summaries: [...practice.summaries, { scene: sceneStep.scene, rubricArea: sceneStep.rubricArea ?? null, summary }], index: practice.index + 1 };
@@ -238,6 +252,8 @@ function Shell() {
               onPress={() => {
                 setRun(resumeCp.runSpec);
                 // 걸린 시간에는 쉬었던 시간(저장 후 다시 열기까지)을 넣지 않음
+                // 오리엔테이션이면 그 장면의 코치를 처음부터 다시
+                if (resumeCp.practice && world.stages.find((x) => x.id === resumeCp.practice.stageId)?.guided) setCoach(initCoach(coachScript[resumeCp.scene] ?? []));
                 if (resumeCp.practice) setPractice({ ...resumeCp.practice, startedAt: Date.now() - Math.max(0, (resumeCp.savedAt ?? Date.now()) - resumeCp.practice.startedAt) });
                 setBoardClock(resumeCp.boardClock ?? null);
                 setGameClock(resumeCp.clock);
@@ -280,12 +296,14 @@ function Shell() {
 
       {screen === 'busStop' && run && active && (
         <BusStopScene
-          key={"stop-" + (practice?.index ?? 0)}
+          guided={guided}
+          key={"scene-stop-" + (practice?.index ?? 0)}
           world={world}
           run={run}
           level={active.level}
-          timing={active.timing}
-          paused={paused || cardOpen || gateOpen || settingsOpen}
+          timing={guided ? 'unlimited' : active.timing}
+          paused={paused || cardOpen || gateOpen || settingsOpen || coachHold}
+          onCoachEvent={onCoachEvent}
           characterId={active.characterId}
           hintSignal={hintSignal}
           onClock={setGameClock}
@@ -302,12 +320,14 @@ function Shell() {
 
       {screen === 'busRide' && run && active && boardClock !== null && (
         <BusRideScene
-          key={"ride-" + (practice?.index ?? 0)}
+          key={"scene-ride-" + (practice?.index ?? 0)}
           world={world}
           run={run}
           level={active.level}
-          timing={active.timing}
-          paused={paused || cardOpen || gateOpen || settingsOpen}
+          // 오리엔테이션: 버스는 '느리게' 저절로 달림 (제한 없음이면 다음 정류장 버튼을 코치 막이 가림), 설명 단계에선 코치가 멈춤
+          timing={guided ? 'slow' : active.timing}
+          paused={paused || cardOpen || gateOpen || settingsOpen || coachHold}
+          onCoachEvent={onCoachEvent}
           characterId={active.characterId}
           boardClock={boardClock}
           hintSignal={hintSignal}
@@ -327,12 +347,13 @@ function Shell() {
 
       {screen === 'walk' && run && active && (
         <WalkScene
-          key={"walk-" + (practice?.index ?? 0)}
+          key={"scene-walk-" + (practice?.index ?? 0)}
           map={MAPS[sceneStep?.params?.map] ?? haessalDong}
           stops={world.stops}
           support={supportLevels[active.level]}
           startClock={run.plan.leaveHome}
-          paused={paused || cardOpen || gateOpen || settingsOpen}
+          paused={paused || cardOpen || gateOpen || settingsOpen || coachHold}
+          onCoachEvent={onCoachEvent}
           characterImg={`/images/characters/poses/${active.characterId ?? 'student01'}-portrait-v2.png`}
           hintSignal={hintSignal}
           targetStopId={world.companies.find((c) => c.id === run.companyId).boardStopId}
@@ -405,6 +426,24 @@ function Shell() {
           </ul>
         )}
       </Modal>
+
+      {guided && coachStep && ['walk', 'busStop', 'busRide'].includes(screen) && !paused && (
+        coachStep.target ? (
+          <Spotlight
+            key={`coach-${coachStep.id}`}
+            target={coachStep.target}
+            message={coachMsg}
+            blocking={Boolean(coachStep.block)}
+            onHolePress={coachStep.advance?.tap ? () => setCoach((c) => coachTap(c)) : undefined}
+            onOutsidePress={() => speech.say(coachMsg, { force: true })}
+          />
+        ) : (
+          <div className="coach-note" role="status">
+            <p>{coachMsg}</p>
+            {coachStep.advance?.tap && <BigButton size="sub" ariaLabel="다음" onPress={() => setCoach((c) => coachTap(c))}>다음</BigButton>}
+          </div>
+        )
+      )}
 
       <Subtitle text={speech.lastText} speaking={speech.speaking} />
 

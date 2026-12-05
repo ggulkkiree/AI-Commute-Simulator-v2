@@ -148,6 +148,8 @@ function Shell() {
     setRun(r); setPractice(p); setHomeSeed(newSeed());
     enterScene(p, r);
     if (resolved.stage.guided) speech.say('실패 없는 연습이에요. 밝게 보이는 곳을 따라 해 봐요.', { force: true });
+    // 통합 단계에서 출근 카드 장면(M7 전)을 건너뛰면: 시작할 때 '나의 출근 카드'를 한 번 보여 주고 확인하면 출발 (M6 검토)
+    else if (resolved.stage.targetId === 'INT' && seq.skipped.includes('card')) { setCardOpen(true); speech.say('오늘의 출근 카드를 확인해요.', { force: true }); }
   }
   function sceneDone(summary) {
     const p = { ...practice, summaries: [...practice.summaries, { scene: sceneStep.scene, rubricArea: sceneStep.rubricArea ?? null, summary }], index: practice.index + 1 };

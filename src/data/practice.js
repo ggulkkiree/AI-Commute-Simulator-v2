@@ -103,9 +103,8 @@ export const environments = [
         sequence: [{ scene: 'walk', rubricArea: 'walk', params: { from: 'alight', to: 'company' } }, { scene: 'result' }] },
       2: { title: '갈림길이 많은 길', easy: '랜드마크를 보고 가요', order: 3, rounds: 2, companyId: 'random', random: sunny, street: { level: 3 },
         sequence: [{ scene: 'walk', rubricArea: 'walk', params: { from: 'alight', to: 'company' } }, { scene: 'result' }] },
-      3: { title: '처음 가는 동네', easy: '지도 앱으로 찾아가요', order: 5, companyId: 'random', random: sunny, street: { level: 4 },
+      3: { title: '처음 가는 동네', easy: '별빛동에서 회사를 찾아요', order: 5, companyId: 'blue-library', random: sunny, street: { level: 4 },
         // 처음 가는 동네(별빛동·푸른 도서관): 지도 앱 길찾기 화면은 나중에, 지금은 낯선 지도에서 이정표 없이 찾기
-        companyIdOverride: 'blue-library',
         sequence: [{ scene: 'walk', rubricArea: 'walk', params: { from: 'alight', to: 'company' } }, { scene: 'result' }] },
     },
     planned: 'companyMaps', // 회사 동네 지도가 생기면 열림 (M7)

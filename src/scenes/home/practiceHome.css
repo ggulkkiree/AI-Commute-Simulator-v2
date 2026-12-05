@@ -1,0 +1,19 @@
+.practice-home { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 1em; padding: 5.5em 2em 4.5em; overflow: auto;
+  background: radial-gradient(120% 90% at 50% 0%, #2a3346 0%, #171c26 70%); color: #fff; }
+.practice-home__me { display: flex; align-items: center; gap: .8em; background: rgba(255, 255, 255, .08); border-radius: 1.2em; padding: .5em .8em .5em .5em; }
+.practice-home__face { width: 3.4em; height: 3.4em; border-radius: 50%; object-fit: cover; object-position: top; background: #fff; }
+.practice-home__me b { display: block; font-size: 1.3em; }
+.practice-home__me small { opacity: .75; }
+.practice-home__today { display: flex; flex-direction: column; align-items: center; gap: .5em; }
+.practice-home__kicker { margin: 0; color: #ffb066; font-weight: 800; letter-spacing: .04em; }
+.practice-home__big { display: flex; align-items: center; gap: .7em; text-align: left; }
+.practice-home__big b { display: block; font-size: 1.15em; }
+.practice-home__big small { display: block; font-size: .8em; opacity: .9; font-weight: 700; }
+.practice-home__icon { font-size: 1.8em; }
+.practice-home__company { margin: .2em 0 0; font-size: 1.05em; }
+.practice-home__actions { display: flex; gap: 1em; }
+.practice-home__choose { width: 100%; max-width: 46em; display: flex; flex-direction: column; align-items: center; gap: .5em; }
+.practice-home__cards { display: flex; flex-wrap: wrap; justify-content: center; gap: .7em; }
+.practice-home__card { display: flex; flex-direction: column; align-items: center; gap: .15em; min-width: 8em; min-height: 6em; padding: .6em .8em; border-radius: 1em;
+  border: .15em solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .08); color: #fff; font: inherit; cursor: pointer; }
+.practice-home__card small { opacity: .8; font-size: .8em; }

@@ -20,6 +20,15 @@ import BusRideScene from './scenes/busRide/BusRideScene.jsx';
 import MapView from './scenes/walk/MapView.jsx';
 import WalkScene from './scenes/walk/WalkScene.jsx';
 import { haessalDong } from './data/world/maps/haessalDong.js';
+import { haessalDongTutorial } from './data/world/maps/haessalDongTutorial.js';
+import PracticeHome from './scenes/home/PracticeHome.jsx';
+import { resolvePractice, runnableSequence } from './engine/practice.js';
+import { IMPLEMENTED_SCENES } from './data/practice.js';
+import { scoreRun } from './engine/scoring.js';
+
+const MAPS = { [haessalDong.id]: haessalDong, [haessalDongTutorial.id]: haessalDongTutorial };
+// 개발 메뉴(부품 확인·지도 미리보기 등): 개발 서버에서 주소에 ?dev 를 붙였을 때만
+const DEV_MENU = import.meta.env.DEV && new URLSearchParams(location.search).has('dev');
 import { signalModeFor } from './engine/signals.js';
 
 // 개발 확인용: 주소 뒤에 ?signal=self 를 붙이면 신호 스스로 지키기 모드로 걷기 (배포 빌드에서는 무시)
@@ -73,7 +82,7 @@ function DwellDemo({ timing, paused, onDone }) {
 
 function Shell() {
   const speech = useSpeech();
-  const { state, active, saveCheckpoint, clearCheckpoint } = useAppState();
+  const { state, active, saveCheckpoint, clearCheckpoint, selectStudent } = useAppState();
   const [screen, setScreen] = useState('start');
   const [paused, setPaused] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
@@ -86,9 +95,55 @@ function Shell() {
   const [boardClock, setBoardClock] = useState(null);
   const [restore, setRestore] = useState(null);
   const [resumeCp, setResumeCp] = useState(null);
+  // 연습 실행기: { stageId, companyId, seed, scenes[], index, summaries[], skipped[], isFullSequence, startedAt }
+  const [practice, setPractice] = useState(null);
+  const [homeSeed, setHomeSeed] = useState(() => newSeed()); // 학생 홈에서 보여 준 회사 = 실제로 시작할 회사
+  const [lastResult, setLastResult] = useState(null);
   const inBus = (screen === 'busStop' || screen === 'busRide' || screen === 'walk') && run;
 
   const go = (next) => { guardInput(400); setScreen(next); };
+
+  // ── 연습 실행기 ──
+  const stageOfRun = run ? world.stages.find((s) => s.id === run.stageId) : null;
+  const sceneStep = practice ? practice.scenes[practice.index] : null;
+  function enterScene(p, r) {
+    const step = p.scenes[p.index];
+    if (!step) { finishPractice(p); return; }
+    setRestore(null);
+    if (step.scene === 'walk') setGameClock(r.plan.leaveHome);
+    if (step.scene === 'busStop') setGameClock(r.plan.atStop);
+    if (step.scene === 'busRide') {
+      const prevStop = [...p.summaries].reverse().find((x) => x.scene === 'busStop');
+      setBoardClock(prevStop?.summary?.clock ?? r.plan.busArrival);
+    }
+    go(step.scene);
+  }
+  function startPractice(assignment, companyId) {
+    const seed = homeSeed;
+    const resolved = resolvePractice(world, companyId ? { ...assignment, companyId } : assignment, seed);
+    const r = buildRun(world, { stageId: resolved.stage.id, student: active, seed, companyId: resolved.companyId });
+    const seq = runnableSequence(resolved.stage, IMPLEMENTED_SCENES);
+    const p = {
+      stageId: resolved.stage.id, targetId: resolved.stage.targetId, level: resolved.stage.level, companyId: resolved.companyId, seed,
+      cbm: Boolean(assignment.cbm), scenes: seq.executed.filter((x) => x.scene !== 'result'), index: 0, summaries: [],
+      skipped: seq.skipped, isFullSequence: seq.isFullSequence, startedAt: Date.now(),
+    };
+    setRun(r); setPractice(p); setHomeSeed(newSeed());
+    enterScene(p, r);
+  }
+  function sceneDone(summary) {
+    const p = { ...practice, summaries: [...practice.summaries, { scene: sceneStep.scene, rubricArea: sceneStep.rubricArea ?? null, summary }], index: practice.index + 1 };
+    setPractice(p);
+    if (p.index < p.scenes.length) saveCheckpoint(active.id, { runSpec: run, scene: p.scenes[p.index].scene, sceneIndex: p.index, sceneState: null, clock: gameClock, practice: p });
+    enterScene(p, run);
+  }
+  function finishPractice(p) {
+    clearCheckpoint(active.id); // 판이 끝나면 이어하기 삭제
+    const score = scoreRun(p.summaries);
+    setLastResult({ ...score, practice: p, durationSec: Math.round((Date.now() - p.startedAt) / 1000) });
+    setPractice(null);
+    go('result');
+  }
 
   // 이 학생의 출근 카드 미리보기 (방식 A, 출근 9:00 예시)
   const planResult = useMemo(() => (
@@ -153,7 +208,7 @@ function Shell() {
           <p className="title-screen__kicker">{active?.nickname}</p>
           <h1 className="title-screen__title">이어서 할까요?</h1>
           <p className="title-screen__body" style={{ marginBottom: '1.4em' }}>
-            지난번에 {resumeCp.scene === 'busRide' ? '버스 안' : '정류장'}에서 멈췄어요.
+            지난번에 {{ busRide: '버스 안', busStop: '정류장', walk: '동네 길' }[resumeCp.scene] ?? '연습 중간'}에서 멈췄어요.
           </p>
           <div style={{ display: 'flex', gap: '1.25em' }}>
             <BigButton variant="ghost" ariaLabel="처음부터 하기" onPress={() => { clearCheckpoint(active.id); setResumeCp(null); go('home'); }}>처음부터</BigButton>
@@ -161,6 +216,7 @@ function Shell() {
               ariaLabel="이어서 하기"
               onPress={() => {
                 setRun(resumeCp.runSpec);
+                if (resumeCp.practice) setPractice(resumeCp.practice);
                 setBoardClock(resumeCp.boardClock ?? null);
                 setGameClock(resumeCp.clock);
                 setRestore(resumeCp.sceneState);
@@ -176,46 +232,34 @@ function Shell() {
       )}
 
       {screen === 'home' && active && (
-        <main className="title-screen">
-          <p className="title-screen__kicker">{active.nickname} · 지원 수준 {supportLevels[active.level].name}</p>
-          <h1 className="title-screen__title">오늘도 출근해요</h1>
-          <p className="title-screen__body" style={{ marginBottom: '1.4em' }}>
-            {plan ? `내 준비 시간은 ${plan.routineMinutes}분이에요. ${formatClock(plan.wakeUp)}에 일어나요.` : '오늘 출근 계획은 선생님이 확인하고 있어요.'}
-          </p>
-          <div style={{ display: 'flex', gap: '1.25em' }}>
-            <BigButton variant="ghost" ariaLabel="내 출근 카드 보기" onPress={() => setCardOpen(true)}>내 카드 보기</BigButton>
-            <BigButton variant="ghost" ariaLabel="부품 확인으로" onPress={() => { go('cut'); speech.say('정류장에 도착했어요.'); }}>부품 확인</BigButton>
-            <BigButton
-              variant="ghost"
-              ariaLabel="정류장까지 걷기 연습"
-              onPress={() => {
-                const r = buildRun(world, { stageId: 'E3-L1', student: active, seed: newSeed() });
-                setRestore(null);
-                setRun(r);
-                setGameClock(r.plan.leaveHome);
-                go('walk');
-              }}
-            >
-              걷기 연습
-            </BigButton>
-            <BigButton
-              ariaLabel="정류장 연습 시작"
-              onPress={() => {
-                const r = buildRun(world, { stageId: 'INT-L1', student: active, seed: newSeed() });
-                setRestore(null);
-                setRun(r);
-                setGameClock(r.plan.atStop);
-                go('busStop');
-              }}
-            >
-              정류장 연습
-            </BigButton>
-          </div>
+        <PracticeHome
+          student={active}
+          seed={homeSeed}
+          studentChoice={state.device.studentChoice}
+          onStart={(a, companyId) => startPractice(a, companyId)}
+          onSwitchStudent={() => { selectStudent(null); go('select'); speech.say('내 이름을 골라요.'); }}
+          onCard={() => setCardOpen(true)}
+          devButtons={DEV_MENU && (
+            <div style={{ display: 'flex', gap: '1em', opacity: 0.8 }}>
+              <BigButton size="sub" variant="ghost" ariaLabel="부품 확인으로" onPress={() => { go('cut'); speech.say('정류장에 도착했어요.'); }}>부품 확인</BigButton>
+              <BigButton size="sub" variant="ghost" ariaLabel="동네 지도 보기" onPress={() => go('mapPreview')}>동네 지도</BigButton>
+            </div>
+          )}
+        />
+      )}
+
+      {screen === 'result' && lastResult && active && (
+        <main className="title-screen" data-testid="result-screen">
+          <p className="title-screen__kicker">연습 결과</p>
+          <h1 className="title-screen__title">{lastResult.total === null ? '연습을 마쳤어요' : `${lastResult.total}점`}</h1>
+          <p className="title-screen__body">{lastResult.errorFree ? '실수 없이 해냈어요' : '수고했어요'}</p>
+          <BigButton ariaLabel="홈으로" onPress={() => go('home')}>홈으로</BigButton>
         </main>
       )}
 
       {screen === 'busStop' && run && active && (
         <BusStopScene
+          key={"stop-" + (practice?.index ?? 0)}
           world={world}
           run={run}
           level={active.level}
@@ -225,18 +269,19 @@ function Shell() {
           hintSignal={hintSignal}
           onClock={setGameClock}
           initialState={restore}
-          onProgress={(st) => saveCheckpoint(active.id, { runSpec: run, scene: 'busStop', sceneIndex: 0, sceneState: st, clock: st.clock })}
+          onProgress={(st) => saveCheckpoint(active.id, { runSpec: run, scene: 'busStop', sceneIndex: practice?.index ?? 0, sceneState: st, clock: st.clock, practice })}
           onFinish={(summary) => {
             setLastSummary({ busStop: summary });
             setBoardClock(summary.clock);
             setRestore(null);
-            go('busRide');
+            if (practice) sceneDone(summary); else go('busRide');
           }}
         />
       )}
 
       {screen === 'busRide' && run && active && boardClock !== null && (
         <BusRideScene
+          key={"ride-" + (practice?.index ?? 0)}
           world={world}
           run={run}
           level={active.level}
@@ -247,11 +292,12 @@ function Shell() {
           hintSignal={hintSignal}
           onClock={setGameClock}
           initialState={restore}
-          onProgress={(st) => saveCheckpoint(active.id, { runSpec: run, scene: 'busRide', sceneIndex: 1, sceneState: st, clock: st.clock, boardClock })}
+          onProgress={(st) => saveCheckpoint(active.id, { runSpec: run, scene: 'busRide', sceneIndex: practice?.index ?? 1, sceneState: st, clock: st.clock, boardClock, practice })}
           onFinish={(summary) => {
-            clearCheckpoint(active.id); // 판이 끝나면 이어하기 삭제
             setRestore(null);
             setLastSummary((x) => ({ ...x, busRide: summary }));
+            if (practice) { sceneDone(summary); return; }
+            clearCheckpoint(active.id); // 판이 끝나면 이어하기 삭제
             go('home');
             speech.say(summary.status === 'arrived' ? '버스에서 잘 내렸어요.' : '다음에는 전광판의 이번 정류장을 잘 봐요.');
           }}
@@ -260,7 +306,8 @@ function Shell() {
 
       {screen === 'walk' && run && active && (
         <WalkScene
-          map={haessalDong}
+          key={"walk-" + (practice?.index ?? 0)}
+          map={MAPS[sceneStep?.params?.map] ?? haessalDong}
           stops={world.stops}
           support={supportLevels[active.level]}
           startClock={run.plan.leaveHome}
@@ -268,12 +315,12 @@ function Shell() {
           characterImg={`/images/characters/poses/${active.characterId ?? 'student01'}-portrait-v2.png`}
           hintSignal={hintSignal}
           targetStopId={world.companies.find((c) => c.id === run.companyId).boardStopId}
-          signalMode={DEV_SIGNAL ?? signalModeFor(world.stages.find((s) => s.id === run.stageId)?.street?.level)}
+          signalMode={DEV_SIGNAL ?? signalModeFor(stageOfRun?.street?.level)}
           onClock={setGameClock}
           onFinish={(summary) => {
             setLastSummary({ walk: summary });
             setGameClock(summary.clock);
-            go('busStop');
+            if (practice) sceneDone(summary); else go('busStop');
           }}
         />
       )}

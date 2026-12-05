@@ -66,3 +66,25 @@
 .settings__file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .settings__confirm { margin-top: .8em; background: #fff8ec; border: 1px solid #f5c26b; border-radius: .8em; padding: .6em 1em; }
 .settings__stepper b { min-width: 3.4em; text-align: center; font-size: 1.15em; }
+
+/* 오늘 연습 배정 카드 (M5) */
+.today { background: #fff8ee; border: .15em solid #f0c38e; border-radius: 1em; padding: .9em 1.1em; margin: .4em 0 1em; }
+.today__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4em 1em; }
+.today__head h3 { margin: 0; font-size: 1.2em; }
+.today__meta { margin: 0; font-size: .9em; color: #5b6476; flex: 1; }
+.today__next { font: inherit; font-weight: 800; border: .12em solid #b35400; color: #b35400; background: #fff; border-radius: .7em; padding: .35em .9em; cursor: pointer; }
+.today__targets { display: grid; grid-template-columns: repeat(5, 1fr); gap: .45em; margin: .7em 0; }
+.today__target { display: flex; flex-direction: column; align-items: center; gap: .1em; padding: .5em .3em; border-radius: .8em; border: .12em solid #d8cbb8; background: #fff; font: inherit; cursor: pointer; min-height: 4.2em; }
+.today__target.is-on { border-color: #e56f00; background: #ffe9d2; box-shadow: 0 0 0 .15em rgba(229, 111, 0, .25); }
+.today__target:disabled { opacity: .45; cursor: not-allowed; }
+.today__target small { font-size: .7em; color: #8a7a66; }
+.today__icon { font-size: 1.4em; }
+.today__name { font-size: .85em; font-weight: 800; text-align: center; }
+.today__levels { display: flex; gap: .45em; margin-bottom: .7em; }
+.today__level { flex: 1; padding: .55em .6em; border-radius: .8em; border: .12em solid #d8cbb8; background: #fff; font: inherit; cursor: pointer; text-align: left; }
+.today__level.is-on { border-color: #e56f00; background: #ffe9d2; }
+.today__level:disabled { opacity: .45; cursor: not-allowed; }
+.today__row { display: flex; flex-wrap: wrap; gap: .6em 1.4em; align-items: center; font-size: .95em; }
+.today__company select { margin-left: .5em; font: inherit; padding: .25em .4em; border-radius: .5em; }
+.today__check { display: flex; align-items: center; gap: .4em; }
+.today__warn { color: #b35400; }

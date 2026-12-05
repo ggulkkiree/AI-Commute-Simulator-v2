@@ -11,6 +11,7 @@ import { speechTimeoutMs, cleanForSpeech, pickKoreanVoice, clampRate, SILENT_WAV
 // - volume은 학생 음성 크기 × 기기 최대 음량. 0이면 muted (iOS는 volume 속성이 읽기 전용)
 
 const SpeechContext = createContext(null);
+const DEV_MUTE = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('mute');
 
 export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, auto = true, audioMap = {} }) {
   const [lastText, setLastText] = useState('');
@@ -22,7 +23,8 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
   const utter = useRef(null);      // Chrome GC로 onend가 사라지는 것 방지
   const seq = useRef(0);           // 재생 세대
   const unlocked = useRef(false);
-  const vol = Math.max(0, Math.min(1, volume * maxVolume));
+  // 개발 확인용 무음: 개발 서버에서 주소에 ?mute 를 붙이면 소리 없이 자막만 (배포 빌드에서는 무시)
+  const vol = DEV_MUTE ? 0 : Math.max(0, Math.min(1, volume * maxVolume));
 
   const hasTTS = typeof window !== 'undefined' && 'speechSynthesis' in window;
 

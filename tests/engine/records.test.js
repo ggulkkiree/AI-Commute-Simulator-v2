@@ -143,3 +143,23 @@ test('별명 공백·같은 활동 중복·없는 캐릭터를 고친다', () =>
   assert.equal(s.characterId, 'student01');
   assert.equal(s.routine.length, 1);
 });
+
+test('오늘 연습 배정: 기본은 오리엔테이션, 깨진 값은 고치고, 바꾸면 그 학생 이어하기를 지움 (M5)', async () => {
+  const { createDefaultState: cds, migrate: mg, setAssignment, saveCheckpoint: sc, normalizeAssignment } = await import('../../src/engine/records.js');
+  const s0 = cds();
+  assert.deepEqual(s0.students[0].assignment, { targetId: 'ORI', level: 1, companyId: 'random', cbm: false });
+  assert.equal(s0.device.studentChoice, false);
+  assert.deepEqual(normalizeAssignment({ targetId: 'E9', level: 7, cbm: true }), { targetId: 'ORI', level: 1, companyId: 'random', cbm: false });
+  assert.deepEqual(normalizeAssignment({ targetId: 'E4', level: 5, cbm: true }), { targetId: 'E4', level: 3, companyId: 'random', cbm: false }); // CBM은 통합만
+  assert.equal(normalizeAssignment({ targetId: 'INT', level: 2, cbm: true }).cbm, true);
+  // 옛 기록(배정 없음)도 기본값으로
+  const old = structuredClone(s0); delete old.students[0].assignment;
+  assert.equal(mg(old).state.students[0].assignment.targetId, 'ORI');
+  // 바꾸면 이어하기 지움, 같은 값이면 그대로
+  let s = sc(s0, 's01', { sceneIndex: 1 });
+  s = setAssignment(s, 's01', { targetId: 'ORI', level: 1, companyId: 'random', cbm: false });
+  assert.ok(s.checkpoints.s01);
+  s = setAssignment(s, 's01', { targetId: 'E4', level: 2, companyId: 'blue-library' });
+  assert.equal(s.checkpoints.s01, undefined);
+  assert.equal(s.students[0].assignment.companyId, 'blue-library');
+});

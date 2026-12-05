@@ -3,8 +3,9 @@
 //
 // state = {
 //   schemaVersion,
-//   device:   { pinHash, recoveryHash, maxVolume }      ← 기기 공통 (교사)
-//   students: [{ id, nickname, characterId, level, routine[], sensory{}, timing, createdAt }]
+//   device:   { pinHash, recoveryHash, maxVolume, studentChoice }      ← 기기 공통 (교사). studentChoice = 학생 '내가 고르기' 허용
+//   students: [{ id, nickname, characterId, level, routine[], sensory{}, timing, assignment{}, createdAt }]
+//             assignment = 선생님이 정한 '오늘 연습' { targetId: 'ORI'|'E1'~'E8'|'INT', level: 1~3, companyId: 'random'|회사 id, cbm }
 //   records:  [ 판 기록 (M6) ]
 //   checkpoints: { [studentId]: 이어하기 상태 }          ← 학생별
 //   activeStudentId
@@ -44,13 +45,13 @@ export function defaultStudents(now = 0) {
     { id: 's03', nickname: '학생 3', characterId: 'student03', level: 'ga', routine: routine(['shower', 10], ['dress', 5], ['breakfast', 10]) },
     { id: 's04', nickname: '학생 4', characterId: 'student04', level: 'da', routine: routine(['wash', 10], ['dress', 15], ['breakfast', 20], ['medicine', 5], ['bag', 10]) },
     { id: 's05', nickname: '학생 5', characterId: 'student05', level: 'na', routine: routine(['wash', 5], ['hair', 10], ['dress', 10], ['breakfast', 15], ['bag', 5]) },
-  ].map((s) => ({ ...s, sensory: { ...DEFAULT_SENSORY }, timing: 'normal', createdAt: now }));
+  ].map((s) => ({ ...s, sensory: { ...DEFAULT_SENSORY }, timing: 'normal', assignment: { ...DEFAULT_ASSIGNMENT }, createdAt: now }));
 }
 
 export function createDefaultState(now = 0) {
   return {
     schemaVersion: SCHEMA_VERSION,
-    device: { pinHash: null, recoveryHash: null, maxVolume: 1 },
+    device: { pinHash: null, recoveryHash: null, maxVolume: 1, studentChoice: false },
     students: defaultStudents(now),
     records: [],
     checkpoints: {},
@@ -72,6 +73,33 @@ export const clamp = (v, lo, hi, d) => {
 
 export const CHARACTER_IDS = ['student01', 'student02', 'student03', 'student04', 'student05'];
 
+// 연습 대상 id (data/practice.js와 같은 목록 — 저장값 검사용으로 여기에도 둠)
+export const TARGET_IDS = ['ORI', 'E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8', 'INT'];
+export const DEFAULT_ASSIGNMENT = { targetId: 'ORI', level: 1, companyId: 'random', cbm: false };
+
+export function normalizeAssignment(a) {
+  const targetId = TARGET_IDS.includes(a?.targetId) ? a.targetId : DEFAULT_ASSIGNMENT.targetId;
+  return {
+    targetId,
+    level: targetId === 'ORI' ? 1 : Math.round(clamp(a?.level, 1, 3, 1)),
+    companyId: typeof a?.companyId === 'string' && a.companyId ? a.companyId : 'random',
+    cbm: targetId === 'INT' && Boolean(a?.cbm), // CBM 측정은 통합 단계에서만 (재구성안 5장)
+  };
+}
+
+/** 선생님이 오늘 연습을 정함. 바뀌면 그 학생의 이어하기는 지움 (M5 계획 검토) */
+export function setAssignment(state, studentId, assignment) {
+  const next = normalizeAssignment(assignment);
+  let changed = false;
+  const students = state.students.map((s) => {
+    if (s.id !== studentId) return s;
+    changed = JSON.stringify(s.assignment) !== JSON.stringify(next);
+    return { ...s, assignment: next };
+  });
+  const out = { ...state, students };
+  return changed ? clearCheckpoint(out, studentId) : out;
+}
+
 function normalizeStudent(s, i, now) {
   const known = new Set(ROUTINE_ACTIVITIES.map((a) => a.id));
   const seenActivity = new Set();
@@ -92,6 +120,7 @@ function normalizeStudent(s, i, now) {
       sfxVolume: clamp(s?.sensory?.sfxVolume, 0, 1, 0.7),
     },
     timing: TIMINGS.includes(s?.timing) ? s.timing : 'normal',
+    assignment: normalizeAssignment(s?.assignment),
     createdAt: Number(s?.createdAt) || now,
   };
 }
@@ -128,6 +157,7 @@ export function migrate(raw, now = 0) {
       pinHash: typeof data.device?.pinHash === 'string' && data.device.pinHash ? data.device.pinHash : null,
       recoveryHash: typeof data.device?.recoveryHash === 'string' && data.device.recoveryHash ? data.device.recoveryHash : null,
       maxVolume: clamp(data.device?.maxVolume, 0, 1, 1),
+      studentChoice: Boolean(data.device?.studentChoice),
     },
     students: uniq,
     records: Array.isArray(data.records) ? data.records : [],

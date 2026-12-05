@@ -1,0 +1,84 @@
+import { world } from '../../data/index.js';
+import { IMPLEMENTED_SCENES, IMPLEMENTED_FEATURES } from '../../data/practice.js';
+import { resolvePractice, stageIdOf, stageStatus, targetsOf } from '../../engine/practice.js';
+import BigButton from '../../ui/BigButton.jsx';
+import { josa } from '../../engine/korean.js';
+import './practiceHome.css';
+
+// 학생 첫 화면 (M5 계획·검토): 지금 학생 이름·캐릭터 + 학생 바꾸기, 오늘의 연습 큰 버튼, 오늘 출근할 회사 예고,
+// 선생님이 허용하면 '내가 고르기'(준비 중 항목은 아예 숨김)
+const impl = { implementedScenes: IMPLEMENTED_SCENES, implementedFeatures: IMPLEMENTED_FEATURES };
+const readyLevel = (t, preferred) => {
+  const ok = (lv) => { const st = world.stages.find((s) => s.id === stageIdOf(t.id, lv)); return st && stageStatus(st, impl) === 'ready'; };
+  if (ok(preferred)) return preferred;
+  return [1, 2, 3].find(ok) ?? null;
+};
+
+export default function PracticeHome({ student, seed, studentChoice, onStart, onSwitchStudent, onCard, devButtons }) {
+  const a = student.assignment;
+  const targets = targetsOf(world.practice);
+  const target = targets.find((t) => t.id === a.targetId) ?? targets[0];
+  const level = target.id === 'ORI' ? 1 : a.level;
+  const L = target.levels[level];
+  const runnable = readyLevel(target, level) === level;
+  const { companyId } = runnable ? resolvePractice(world, a, seed) : { companyId: null };
+  const company = world.companies.find((c) => c.id === companyId);
+  const choices = studentChoice ? targets.filter((t) => t.id !== target.id && readyLevel(t, 1)) : [];
+
+  return (
+    <main className="practice-home">
+      <header className="practice-home__me">
+        <img src={`/images/characters/poses/${student.characterId}-portrait-v2.png`} alt="" className="practice-home__face" />
+        <div>
+          <b>{student.nickname}</b>
+          <small>오늘도 출근 연습을 해요</small>
+        </div>
+        <BigButton size="sub" variant="ghost" ariaLabel="학생 바꾸기" onPress={onSwitchStudent}>학생 바꾸기</BigButton>
+      </header>
+
+      <section className="practice-home__today">
+        <p className="practice-home__kicker">오늘의 연습</p>
+        <BigButton
+          ariaLabel={`오늘의 연습 시작: ${target.name} ${target.id === 'ORI' ? '' : `${level}단계`} ${L.easy}`}
+          disabled={!runnable}
+          onPress={() => onStart({ ...a, targetId: target.id, level }, companyId)}
+          data-testid="start-today"
+        >
+          <span className="practice-home__big">
+            <span className="practice-home__icon">{target.icon}</span>
+            <span>
+              <b>{target.name}{target.id === 'ORI' ? '' : ` · ${level}단계`}</b>
+              <small>{L.easy}</small>
+            </span>
+          </span>
+        </BigButton>
+        {company && <p className="practice-home__company">🏢 오늘은 <b>{josa(company.name, '으로/로')}</b> 출근해요 <small>· {company.job}</small></p>}
+        {!runnable && <p className="practice-home__company">이 연습은 준비 중이에요. 선생님께 말해 주세요.</p>}
+      </section>
+
+      <div className="practice-home__actions">
+        <BigButton size="sub" variant="ghost" ariaLabel="내 출근 카드 보기" onPress={onCard}>내 카드 보기</BigButton>
+      </div>
+
+      {choices.length > 0 && (
+        <section className="practice-home__choose" aria-label="내가 고르기">
+          <p className="practice-home__kicker">내가 고르기</p>
+          <div className="practice-home__cards">
+            {choices.map((t) => {
+              const lv = readyLevel(t, 1);
+              return (
+                <button key={t.id} type="button" className="practice-home__card" onClick={() => onStart({ ...a, targetId: t.id, level: lv, cbm: false }, null)}
+                  aria-label={`${t.name} 연습하기`}>
+                  <span className="practice-home__icon">{t.icon}</span>
+                  <b>{t.name}</b>
+                  <small>{t.levels[lv].easy}</small>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      {devButtons}
+    </main>
+  );
+}

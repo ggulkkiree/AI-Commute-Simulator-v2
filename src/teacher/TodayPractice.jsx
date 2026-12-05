@@ -1,0 +1,94 @@
+import { world } from '../data/index.js';
+import { IMPLEMENTED_SCENES, IMPLEMENTED_FEATURES, unlockRule } from '../data/practice.js';
+import { stageIdOf, stageStatus, targetsOf } from '../engine/practice.js';
+import { unlockProgress } from '../engine/scoring.js';
+import { supportLevels } from '../data/supportLevels.js';
+
+// 선생님 '오늘 연습' 배정 카드 (M5 계획·검토: 3번 눌러 10초 안에)
+// 연습 대상 → 레벨 → (회사) → 끝. 준비 중인 레벨은 흐리게, 못 누름. 통합 단계에서만 CBM 측정 체크.
+const impl = { implementedScenes: IMPLEMENTED_SCENES, implementedFeatures: IMPLEMENTED_FEATURES };
+const stageOf = (targetId, level) => world.stages.find((s) => s.id === stageIdOf(targetId, level));
+const ready = (targetId, level) => { const st = stageOf(targetId, level); return st && stageStatus(st, impl) === 'ready'; };
+const anyReady = (t) => Object.keys(t.levels).some((lv) => ready(t.id, Number(lv)));
+
+export default function TodayPractice({ student, records = [], onAssign, onNextStudent, studentChoice, onStudentChoice }) {
+  const a = student.assignment;
+  const targets = targetsOf(world.practice);
+  const target = targets.find((t) => t.id === a.targetId) ?? targets[0];
+  const history = records.filter((r) => r.studentId === student.id);
+  const progress = unlockProgress(history, unlockRule);
+  const companyName = (id) => world.companies.find((c) => c.id === id)?.name ?? id;
+  const set = (patch) => onAssign({ ...a, ...patch });
+
+  const pickTarget = (t) => {
+    // 그 대상에서 지금 레벨이 준비 중이면 실행 가능한 가장 낮은 레벨로
+    const lv = ready(t.id, a.level) ? a.level : Number(Object.keys(t.levels).find((l) => ready(t.id, Number(l))) ?? 1);
+    set({ targetId: t.id, level: t.id === 'ORI' ? 1 : lv, cbm: t.id === 'INT' ? a.cbm : false });
+  };
+
+  return (
+    <section className="today" aria-label="오늘 연습">
+      <div className="today__head">
+        <h3>오늘 연습 · {student.nickname}</h3>
+        <p className="today__meta">
+          지원 수준 <b>{supportLevels[student.level]?.name}</b>
+          {' · '}오픈월드 입장 {Math.min(progress.passes, unlockRule.passes)}/{unlockRule.passes}
+          {progress.companies.length ? ` (${progress.companies.map(companyName).join(', ')})` : ''}
+          {progress.unlocked ? ' · 입장 가능' : ''}
+        </p>
+        {onNextStudent && <button type="button" className="today__next" onClick={onNextStudent}>다음 학생 →</button>}
+      </div>
+
+      <div className="today__targets" role="radiogroup" aria-label="연습 고르기">
+        {targets.map((t) => {
+          const ok = anyReady(t);
+          return (
+            <button key={t.id} type="button" role="radio" aria-checked={t.id === a.targetId} disabled={!ok}
+              className={`today__target ${t.id === a.targetId ? 'is-on' : ''}`} onClick={() => pickTarget(t)}
+              title={ok ? t.name : `${t.name} (준비 중)`}>
+              <span className="today__icon">{t.icon}</span>
+              <span className="today__name">{t.id !== 'ORI' && t.id !== 'INT' ? `${t.id} ` : ''}{t.name}</span>
+              {!ok && <small>준비 중</small>}
+            </button>
+          );
+        })}
+      </div>
+
+      {target.id !== 'ORI' && (
+        <div className="today__levels" role="radiogroup" aria-label="레벨 고르기">
+          {[1, 2, 3].map((lv) => {
+            const L = target.levels[lv];
+            const ok = ready(target.id, lv);
+            return (
+              <button key={lv} type="button" role="radio" aria-checked={a.level === lv} disabled={!ok}
+                className={`today__level ${a.level === lv ? 'is-on' : ''}`} onClick={() => set({ level: lv })}>
+                <b>{lv}단계</b> · {L.easy}{!ok && <small> (준비 중)</small>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="today__row">
+        <label className="today__company">
+          회사
+          <select value={a.companyId} onChange={(e) => set({ companyId: e.target.value })} aria-label="회사 고르기">
+            <option value="random">랜덤 (매번 바뀜)</option>
+            {world.companyPool.map((id) => <option key={id} value={id}>{companyName(id)}</option>)}
+          </select>
+        </label>
+        {target.id === 'INT' && (
+          <label className="today__check">
+            <input type="checkbox" checked={a.cbm} onChange={(e) => set({ cbm: e.target.checked })} />
+            CBM 측정 판
+            {a.cbm && student.level !== 'ga' && <small className="today__warn"> 지금 {supportLevels[student.level]?.name} 수준이에요. CBM은 같은 지원 수준으로 계속 재야 그래프가 의미 있어요.</small>}
+          </label>
+        )}
+        <label className="today__check">
+          <input type="checkbox" checked={Boolean(studentChoice)} onChange={(e) => onStudentChoice?.(e.target.checked)} />
+          학생이 직접 고르기 허용 (모든 학생)
+        </label>
+      </div>
+    </section>
+  );
+}

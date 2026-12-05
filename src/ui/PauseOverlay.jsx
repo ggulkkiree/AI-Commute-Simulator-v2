@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { startTicker } from './ticker.js';
 import './pause.css';
 
 // 잠시 쉬기 화면 (M2 검토 반영: 일시정지 + 선생님 메뉴 입구를 하나로)
@@ -32,29 +33,24 @@ function HoldButton({ onHold }) {
   const timer = useRef(null);
   const start = useRef(0);
 
+  // rAF가 멈춘 창·웹뷰에서도 진행되도록 공용 틱 사용 (ui/ticker.js)
   const stop = () => {
-    cancelAnimationFrame(timer.current);
+    timer.current?.();
     timer.current = null;
     setProgress(0);
-  };
-  const tick = () => {
-    const p = Math.min(1, (performance.now() - start.current) / HOLD_MS);
-    setProgress(p);
-    if (p >= 1) {
-      stop();
-      onHold?.();
-      return;
-    }
-    timer.current = requestAnimationFrame(tick);
   };
   const begin = (e) => {
     if (e.isPrimary === false) return;
     try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* 무시 */ }
     start.current = performance.now();
-    timer.current = requestAnimationFrame(tick);
+    timer.current?.();
+    timer.current = startTicker(() => {
+      const p = Math.min(1, (performance.now() - start.current) / HOLD_MS);
+      setProgress(p);
+      if (p >= 1) { stop(); onHold?.(); }
+    });
   };
-  useEffect(() => () => cancelAnimationFrame(timer.current), []);
-
+  useEffect(() => () => timer.current?.(), []);
   const deg = Math.round(progress * 360);
   return (
     <button

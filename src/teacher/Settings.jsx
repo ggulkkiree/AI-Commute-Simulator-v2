@@ -7,6 +7,7 @@ import { downloadBackup, readBackupFile } from '../storage/backup.js';
 import { tryPlanCommute } from '../engine/commutePlan.js';
 import { formatClock } from '../engine/clock.js';
 import { world } from '../data/index.js';
+import TodayPractice from './TodayPractice.jsx';
 import './settings.css';
 
 // 선생님 설정 (M2): 학생별 가/나/다, 나의 아침 루틴, 감각 설정, 타이밍 여유
@@ -14,7 +15,7 @@ import './settings.css';
 const TIMING_LABEL = { normal: '보통', slow: '느리게', unlimited: '제한 없음' };
 
 export default function Settings({ onClose }) {
-  const { state, updateStudent, addStudent, persistent, replaceState } = useAppState();
+  const { state, updateStudent, addStudent, persistent, replaceState, setAssignment, setDevice } = useAppState();
   const [sid, setSid] = useState(state?.activeStudentId ?? state?.students[0]?.id);
   const [pending, setPending] = useState(null);
   if (!state) return null;
@@ -59,6 +60,15 @@ export default function Settings({ onClose }) {
             + 학생 추가
           </button>
         </div>
+
+        <TodayPractice
+          student={s}
+          records={state.records}
+          onAssign={(a) => setAssignment(s.id, a)}
+          onNextStudent={() => { const i = state.students.findIndex((x) => x.id === s.id); setSid(state.students[(i + 1) % state.students.length].id); }}
+          studentChoice={state.device.studentChoice}
+          onStudentChoice={(v) => setDevice({ studentChoice: v })}
+        />
 
         <div className="settings__grid">
           <section>

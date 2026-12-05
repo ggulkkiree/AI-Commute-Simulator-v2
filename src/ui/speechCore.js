@@ -1,5 +1,8 @@
 // 음성 안내 핵심 로직 (DOM 없이 테스트 가능한 부분)
 
+/** iOS 오디오 잠금 해제용 아주 짧은 무음 wav (data URI) */
+export const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+
 /** 말하는 중 표시를 강제로 끄는 안전 타임아웃 (안드로이드 onend 누락 대비) */
 export function speechTimeoutMs(text, rate = 1) {
   const chars = String(text ?? '').replace(/\s+/g, '').length;

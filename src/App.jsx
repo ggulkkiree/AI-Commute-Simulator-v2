@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Stage from './ui/Stage.jsx';
 import Hud from './ui/Hud.jsx';
 import PauseOverlay from './ui/PauseOverlay.jsx';
@@ -15,7 +15,7 @@ import Settings from './teacher/Settings.jsx';
 import TeacherGate from './teacher/TeacherGate.jsx';
 import { world } from './data/index.js';
 import { routineTotal } from './engine/records.js';
-import { planCommute } from './engine/commutePlan.js';
+import { tryPlanCommute } from './engine/commutePlan.js';
 import { formatClock } from './engine/clock.js';
 import { supportLevels } from './data/supportLevels.js';
 
@@ -31,11 +31,16 @@ export default function App() {
 
 // 학생별 감각 설정을 음성·무대에 적용
 function WithStudentSettings() {
-  const { active } = useAppState();
+  const { active, state } = useAppState();
   const sensory = active?.sensory;
   const level = active ? supportLevels[active.level] : null;
   return (
-    <SpeechProvider rate={sensory?.speechRate ?? 1} volume={sensory?.voiceVolume ?? 1} auto={level ? level.tts !== 'onDemand' : true}>
+    <SpeechProvider
+      rate={sensory?.speechRate ?? 1}
+      volume={sensory?.voiceVolume ?? 1}
+      maxVolume={state?.device.maxVolume ?? 1}
+      auto={level ? level.tts !== 'onDemand' : true}
+    >
       <Shell />
     </SpeechProvider>
   );
@@ -53,16 +58,17 @@ function Shell() {
   const go = (next) => { guardInput(400); setScreen(next); };
 
   // 이 학생의 출근 카드 미리보기 (방식 A, 출근 9:00 예시)
-  const plan = useMemo(() => {
-    if (!active) return null;
-    try {
-      return planCommute(world, { companyId: 'sunshine-bakery', startTime: 9 * 60, routineMinutes: routineTotal(active.routine) });
-    } catch {
-      return null;
-    }
-  }, [active]);
+  const planResult = useMemo(() => (
+    active ? tryPlanCommute(world, { companyId: 'sunshine-bakery', startTime: 9 * 60, routineMinutes: routineTotal(active.routine) }) : null
+  ), [active]);
+  const plan = planResult?.ok ? planResult.plan : null;
 
   const inGame = !['start', 'select'].includes(screen);
+
+  // 백업 복원 등으로 선택된 학생이 사라지면 학생 선택으로 (빈 화면 방지)
+  useEffect(() => {
+    if (inGame && state && !active && !settingsOpen) { guardInput(400); setScreen('select'); }
+  }, [inGame, state, active, settingsOpen]);
 
   return (
     <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast}>
@@ -87,6 +93,7 @@ function Shell() {
           <p className="title-screen__body" style={{ marginBottom: '1.6em' }}>버튼을 누르면 소리가 함께 나와요.</p>
           <BigButton
             ariaLabel="시작하기"
+            pressOn="click"
             disabled={!state}
             onPress={() => {
               speech.unlock(); // iOS: 이 동기 핸들러 안에서 음성·오디오 잠금 해제
@@ -106,7 +113,7 @@ function Shell() {
           <p className="title-screen__kicker">{active.nickname} · 지원 수준 {supportLevels[active.level].name}</p>
           <h1 className="title-screen__title">오늘도 출근해요</h1>
           <p className="title-screen__body" style={{ marginBottom: '1.4em' }}>
-            {plan ? `내 준비 시간은 ${plan.routineMinutes}분이에요. ${formatClock(plan.wakeUp)}에 일어나요.` : '출근 계획을 만들 수 없어요.'}
+            {plan ? `내 준비 시간은 ${plan.routineMinutes}분이에요. ${formatClock(plan.wakeUp)}에 일어나요.` : '오늘 출근 계획은 선생님이 확인하고 있어요.'}
           </p>
           <div style={{ display: 'flex', gap: '1.25em' }}>
             <BigButton variant="ghost" ariaLabel="내 출근 카드 보기" onPress={() => setCardOpen(true)}>내 카드 보기</BigButton>

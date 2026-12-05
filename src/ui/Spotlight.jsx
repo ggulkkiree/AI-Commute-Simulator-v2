@@ -11,22 +11,43 @@ import './spotlight.css';
 // target: CSS 선택자(무대 안) 또는 요소
 const OUTSIDE_COOLDOWN = 2000;
 
-export default function Spotlight({ target, message, onOutsidePress, dim = 0.6, padding = 12 }) {
+const SUBTITLE_SHARE = 0.13; // 무대 아래 13%는 자막 자리 → 말풍선이 겹치지 않게
+
+export default function Spotlight({ target, message, onOutsidePress, dim = 0.6, paddingEm = 0.75 }) {
   const ref = useRef(null);
   const [geo, setGeo] = useState(null);
   const lastOutside = useRef(-Infinity);
   const [nudge, setNudge] = useState(0);
 
+  const findTarget = useCallback((host) => (typeof target === 'string' ? host.querySelector(target) : target), [target]);
+
   const measure = useCallback(() => {
     const host = ref.current?.closest('.stage');
     if (!host) return;
-    const el = typeof target === 'string' ? host.querySelector(target) : target;
-    if (!el) { setGeo(null); return; }
+    const el = findTarget(host);
+    if (!el) { setGeo((g) => (g === null ? g : null)); return; }
     const sr = host.getBoundingClientRect();
     const tr = el.getBoundingClientRect();
-    const hole = holeRect(tr, sr, padding);
-    setGeo({ hole, w: sr.width, h: sr.height, place: bubblePlacement(hole, sr.height) });
-  }, [target, padding]);
+    // 여유도 글자 크기(em) 비례 → 화면 크기가 달라도 같은 비율 (BigButton 미끄러짐 허용과 단위 맞춤)
+    const pad = (parseFloat(getComputedStyle(host).fontSize) || 16) * paddingEm;
+    const hole = holeRect(tr, sr, pad);
+    const next = { hole, w: sr.width, h: sr.height, place: bubblePlacement(hole, sr.height * (1 - SUBTITLE_SHARE)) };
+    setGeo((g) => (g && g.w === next.w && g.h === next.h && g.place === next.place
+      && g.hole.left === hole.left && g.hole.top === hole.top && g.hole.width === hole.width && g.hole.height === hole.height ? g : next));
+  }, [findTarget, paddingEm]);
+
+  // 키보드·스위치 탐색: 대상과 구석 일시정지 말고는 포커스가 가지 않게
+  useEffect(() => {
+    const host = ref.current?.closest('.stage');
+    if (!host) return undefined;
+    const onFocus = (e) => {
+      const el = findTarget(host);
+      if (!el || el.contains(e.target) || e.target.closest?.('.hud__pause') || e.target.closest?.('.pause, .gate, .settings')) return;
+      el.focus?.();
+    };
+    host.addEventListener('focusin', onFocus);
+    return () => host.removeEventListener('focusin', onFocus);
+  }, [findTarget]);
 
   useLayoutEffect(() => { measure(); }, [measure]);
   useEffect(() => {
@@ -55,6 +76,8 @@ export default function Spotlight({ target, message, onOutsidePress, dim = 0.6, 
 
   return (
     <div ref={ref} className="spotlight" aria-hidden={geo ? undefined : true}>
+      {/* 대상을 찾기 전에도 화면 전체를 막아 엉뚱한 곳이 눌리지 않게 */}
+      {!geo && <div className="spotlight__blocker" style={{ inset: 0 }} onPointerDown={(e) => e.preventDefault()} />}
       {geo && (
         <>
           <svg className="spotlight__veil" width={geo.w} height={geo.h} aria-hidden="true">

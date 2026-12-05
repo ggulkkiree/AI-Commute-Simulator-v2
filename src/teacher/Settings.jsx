@@ -3,6 +3,10 @@ import { useAppState } from '../storage/useAppState.jsx';
 import { ROUTINE_ACTIVITIES, routineTotal } from '../engine/records.js';
 import { supportLevels } from '../data/supportLevels.js';
 import BigButton from '../ui/BigButton.jsx';
+import { downloadBackup, readBackupFile } from '../storage/backup.js';
+import { tryPlanCommute } from '../engine/commutePlan.js';
+import { formatClock } from '../engine/clock.js';
+import { world } from '../data/index.js';
 import './settings.css';
 
 // 선생님 설정 (M2): 학생별 가/나/다, 나의 아침 루틴, 감각 설정, 타이밍 여유
@@ -10,8 +14,9 @@ import './settings.css';
 const TIMING_LABEL = { normal: '보통', slow: '느리게', unlimited: '제한 없음' };
 
 export default function Settings({ onClose }) {
-  const { state, updateStudent, addStudent, persistent } = useAppState();
+  const { state, updateStudent, addStudent, persistent, replaceState } = useAppState();
   const [sid, setSid] = useState(state?.activeStudentId ?? state?.students[0]?.id);
+  const [pending, setPending] = useState(null);
   if (!state) return null;
   const s = state.students.find((x) => x.id === sid) ?? state.students[0];
 
@@ -100,6 +105,12 @@ export default function Settings({ onClose }) {
           <section>
             <h3>나의 아침 루틴 <span className="settings__total">합계 {routineTotal(s.routine)}분</span></h3>
             <p className="settings__help">이 학생이 실제로 하는 활동만 켜고 시간을 맞춰 주세요. 출근 카드의 기상 시각이 여기서 계산돼요.</p>
+            {(() => {
+              const r = tryPlanCommute(world, { companyId: 'sunshine-bakery', startTime: 9 * 60, routineMinutes: routineTotal(s.routine) });
+              return r.ok
+                ? <p className="settings__help">예: 햇살 베이커리 9:00 출근이면 <b>{formatClock(r.plan.wakeUp)} 기상 · {formatClock(r.plan.leaveHome)} 출발</b></p>
+                : <p className="settings__warn" role="alert">{r.reason}</p>;
+            })()}
             <ul className="settings__routine">
               {ROUTINE_ACTIVITIES.map((a) => {
                 const item = s.routine.find((r) => r.activityId === a.id);
@@ -121,6 +132,44 @@ export default function Settings({ onClose }) {
             </ul>
           </section>
         </div>
+
+        <section className="settings__backup">
+          <h3>기록 백업</h3>
+          <p className="settings__help">
+            태블릿 브라우저는 오래 쓰지 않으면 저장된 기록을 지울 수 있어요. 주마다 한 번 백업 파일을 저장해 두세요.
+            복원하면 지금 기기의 학생·기록이 백업 내용으로 바뀌어요(선생님 PIN은 그대로).
+          </p>
+          <div className="settings__backup-row">
+            <BigButton size="sub" variant="ghost" ariaLabel="백업 파일 저장" onPress={() => downloadBackup(state)}>백업 파일 저장</BigButton>
+            <label className="settings__file">
+              백업 파일에서 복원
+              <input
+                type="file"
+                accept="application/json,.json"
+                aria-label="백업 파일 고르기"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f) setPending(await readBackupFile(f));
+                }}
+              />
+            </label>
+          </div>
+          {pending && !pending.ok && <p className="settings__warn" role="alert">{pending.reason}</p>}
+          {pending?.ok && (
+            <div className="settings__confirm" role="alert">
+              <p>
+                학생 {pending.summary.students}명, 기록 {pending.summary.records}개가 들어 있는 백업이에요.
+                {pending.summary.exportedAt ? ` (저장한 날: ${new Date(pending.summary.exportedAt).toLocaleDateString('ko-KR')})` : ''}
+                {' '}지금 기기의 학생·기록을 이 백업으로 바꿀까요?
+              </p>
+              <div className="settings__backup-row">
+                <BigButton size="sub" variant="danger" ariaLabel="백업으로 바꾸기" onPress={() => { replaceState(pending.state); setPending(null); }}>백업으로 바꾸기</BigButton>
+                <BigButton size="sub" variant="ghost" ariaLabel="복원 취소" onPress={() => setPending(null)}>취소</BigButton>
+              </div>
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

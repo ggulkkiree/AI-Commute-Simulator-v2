@@ -24,11 +24,13 @@ export function AppStateProvider({ children }) {
   const updateStudent = useCallback((id, patch) => setState((s) => upd(s, id, patch)), []);
   const addStudent = useCallback((nickname) => setState((s) => add(s, nickname, Date.now())), []);
   const setDevice = useCallback((patch) => setState((s) => ({ ...s, device: { ...s.device, ...patch } })), []);
+  /** 백업 복원: 기기 PIN은 지금 기기 것을 유지 (백업 파일로 잠금이 풀리거나 바뀌지 않게) */
+  const replaceState = useCallback((next) => setState((s) => ({ ...next, device: { ...next.device, pinHash: s.device.pinHash, recoveryHash: s.device.recoveryHash }, activeStudentId: null })), []);
 
   const value = useMemo(() => {
     const active = state?.students.find((s) => s.id === state.activeStudentId) ?? null;
-    return { state, active, persistent, problems, selectStudent, updateStudent, addStudent, setDevice };
-  }, [state, persistent, problems, selectStudent, updateStudent, addStudent, setDevice]);
+    return { state, active, persistent, problems, selectStudent, updateStudent, addStudent, setDevice, replaceState };
+  }, [state, persistent, problems, selectStudent, updateStudent, addStudent, setDevice, replaceState]);
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }

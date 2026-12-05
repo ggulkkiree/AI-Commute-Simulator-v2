@@ -63,18 +63,27 @@ export function routineTotal(r = []) {
   return r.reduce((s, x) => s + (Number(x.minutes) || 0), 0);
 }
 
-const clamp = (v, lo, hi, d) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : d);
+// 주의: Number(null) === 0, Number('') === 0, Number(false) === 0 → 빈 값이 0(무음)이 되지 않도록 먼저 거른다 (M2 결과 검토)
+export const clamp = (v, lo, hi, d) => {
+  if (v === null || v === undefined || v === '' || typeof v === 'boolean') return d;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
+};
+
+export const CHARACTER_IDS = ['student01', 'student02', 'student03', 'student04', 'student05'];
 
 function normalizeStudent(s, i, now) {
   const known = new Set(ROUTINE_ACTIVITIES.map((a) => a.id));
+  const seenActivity = new Set();
+  const nick = String(s?.nickname ?? '').trim().slice(0, 20);
   return {
     id: String(s?.id ?? `s${String(i + 1).padStart(2, '0')}`),
-    nickname: String(s?.nickname ?? `학생 ${i + 1}`).slice(0, 20),
-    characterId: String(s?.characterId ?? 'student01'),
+    nickname: nick || `학생 ${i + 1}`,
+    characterId: CHARACTER_IDS.includes(s?.characterId) ? s.characterId : CHARACTER_IDS[i % CHARACTER_IDS.length],
     level: LEVELS.includes(s?.level) ? s.level : 'na',
     routine: (Array.isArray(s?.routine) ? s.routine : [])
-      .filter((x) => known.has(x?.activityId))
-      .map((x) => ({ activityId: x.activityId, minutes: clamp(x.minutes, 1, 60, 5) })),
+      .filter((x) => known.has(x?.activityId) && !seenActivity.has(x.activityId) && seenActivity.add(x.activityId))
+      .map((x) => ({ activityId: x.activityId, minutes: Math.round(clamp(x.minutes, 1, 60, 5)) })),
     sensory: {
       reduceMotion: Boolean(s?.sensory?.reduceMotion),
       highContrast: Boolean(s?.sensory?.highContrast),
@@ -126,6 +135,33 @@ export function migrate(raw, now = 0) {
     activeStudentId: ids.has(data.activeStudentId) ? data.activeStudentId : null,
   };
   return { state, migrated: from !== SCHEMA_VERSION, problems };
+}
+
+/** 백업 파일 내용 만들기 (JSON 전체 백업, M2 검토 반영) */
+export const BACKUP_APP = 'haessal-commute-v3';
+export function makeBackup(state, now = 0) {
+  return { app: BACKUP_APP, exportedAt: now, schemaVersion: SCHEMA_VERSION, state };
+}
+
+/** 백업 파일 읽기: 우리 앱 백업이 아니면 거절, 맞으면 현재 스키마로 고쳐서 돌려줌
+ *  (기기 PIN은 복원할 때 지금 기기 값을 유지한다: useAppState.replaceState) */
+export function readBackup(obj, now = 0) {
+  if (!obj || typeof obj !== 'object' || obj.app !== BACKUP_APP || !obj.state) {
+    return { ok: false, reason: '햇살시 출근 시뮬레이터 백업 파일이 아니에요.' };
+  }
+  const { state, problems } = migrate(obj.state, now);
+  return {
+    ok: true,
+    state,
+    problems,
+    summary: { students: state.students.length, records: state.records.length, exportedAt: obj.exportedAt ?? null },
+  };
+}
+
+/** 백업 파일 이름: haessal-backup-2026-12-05.json */
+export function backupFileName(date = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `haessal-backup-${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}.json`;
 }
 
 /** 학생 하나 고치기 (불변) */

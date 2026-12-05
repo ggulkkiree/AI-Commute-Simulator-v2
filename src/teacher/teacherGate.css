@@ -13,6 +13,8 @@
   background: var(--paper);
   text-align: center;
 }
+.gate__top { display: flex; justify-content: space-between; align-items: center; }
+.gate__back { font-size: 1em; min-height: 3.2em; }
 .gate__kicker { margin: 0; color: var(--brand-deep); font-weight: 800; }
 .gate__title { margin: .2em 0 .6em; font-size: 1.5em; }
 .gate__dots { display: flex; justify-content: center; gap: .8em; }

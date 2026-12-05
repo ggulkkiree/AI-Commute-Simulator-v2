@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDefaultState, migrate, routineTotal, updateStudent, addStudent, SCHEMA_VERSION } from '../../src/engine/records.js';
-import { planCommute } from '../../src/engine/commutePlan.js';
+import { createDefaultState, migrate, routineTotal, updateStudent, addStudent, SCHEMA_VERSION, makeBackup, readBackup, backupFileName } from '../../src/engine/records.js';
+import { planCommute, tryPlanCommute } from '../../src/engine/commutePlan.js';
+import { clamp } from '../../src/engine/records.js';
 import { world } from '../../src/data/index.js';
 
 test('기본 상태: 학생 5명, 학생마다 설정이 따로 있다', () => {
@@ -69,6 +70,26 @@ test('학생 추가: 겹치지 않는 id', () => {
   assert.equal(new Set(s.students.map((x) => x.id)).size, 6);
 });
 
+test('백업: 만들고 읽으면 학생·설정이 그대로 돌아온다', () => {
+  const s0 = updateStudent(createDefaultState(1), 's03', { level: 'da' });
+  const json = JSON.parse(JSON.stringify(makeBackup(s0, 123)));
+  const r = readBackup(json, 456);
+  assert.equal(r.ok, true);
+  assert.equal(r.state.students.find((s) => s.id === 's03').level, 'da');
+  assert.equal(r.summary.students, 5);
+  assert.equal(r.summary.exportedAt, 123);
+});
+
+test('백업: 다른 파일은 거절', () => {
+  assert.equal(readBackup({ hello: 1 }).ok, false);
+  assert.equal(readBackup(null).ok, false);
+  assert.equal(readBackup({ app: 'other', state: {} }).ok, false);
+});
+
+test('백업 파일 이름', () => {
+  assert.equal(backupFileName(new Date(2026, 11, 5)), 'haessal-backup-2026-12-05.json');
+});
+
 test('출근 계획(방식 A): 실제 버스 시각에 맞춰 기상·출발 시각을 정한다', () => {
   const p = planCommute(world, { companyId: 'sunshine-bakery', startTime: 9 * 60, routineMinutes: 50 });
   // 회사에 출근 시각 - 여유(10분)보다 늦게 도착하면 안 된다
@@ -88,6 +109,37 @@ test('출근 계획: 준비 시간이 긴 학생은 더 일찍 일어난다', ()
   assert.equal(a.wakeUp - b.wakeUp, 30);
 });
 
-test('출근 계획: 첫차보다 이른 출근은 오류', () => {
+test('출근 계획: 첫차보다 이른 출근은 쉬운 말 안내로', () => {
   assert.throws(() => planCommute(world, { companyId: 'sunshine-bakery', startTime: 5 * 60, routineMinutes: 30 }));
+  const r = tryPlanCommute(world, { companyId: 'sunshine-bakery', startTime: 5 * 60, routineMinutes: 30 });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'noBus');
+  assert.match(r.reason, /출근 시각/);
+});
+
+test('출근 계획: 준비 시간이 너무 길면 새벽 기상 대신 안내', () => {
+  const r = tryPlanCommute(world, { companyId: 'sunshine-bakery', startTime: 7 * 60 + 30, routineMinutes: 300 });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'tooEarly');
+});
+
+test('빈 값이 무음(0)이 되지 않는다', () => {
+  assert.equal(clamp(null, 0, 1, 1), 1);
+  assert.equal(clamp('', 0, 1, 0.7), 0.7);
+  assert.equal(clamp(false, 0, 1, 1), 1);
+  assert.equal(clamp(0, 0, 1, 1), 0); // 진짜 0은 0
+  const { state } = migrate({ schemaVersion: 1, device: { maxVolume: null }, students: [{ id: 'a', sensory: { voiceVolume: null, sfxVolume: '', speechRate: null }, routine: [{ activityId: 'wash', minutes: null }] }] });
+  assert.equal(state.device.maxVolume, 1);
+  assert.equal(state.students[0].sensory.voiceVolume, 1);
+  assert.equal(state.students[0].sensory.sfxVolume, 0.7);
+  assert.equal(state.students[0].sensory.speechRate, 1);
+  assert.equal(state.students[0].routine[0].minutes, 5);
+});
+
+test('별명 공백·같은 활동 중복·없는 캐릭터를 고친다', () => {
+  const { state } = migrate({ schemaVersion: 1, students: [{ id: 'a', nickname: '   ', characterId: 'ghost', routine: [{ activityId: 'wash', minutes: 5 }, { activityId: 'wash', minutes: 9 }] }] });
+  const s = state.students[0];
+  assert.equal(s.nickname, '학생 1');
+  assert.equal(s.characterId, 'student01');
+  assert.equal(s.routine.length, 1);
 });

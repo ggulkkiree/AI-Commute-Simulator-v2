@@ -43,10 +43,17 @@ test('실행 가능 여부는 만들어진 장면·기능으로 자동 판정 (�
   assert.equal(st('ORI'), 'ready');
 });
 
-test('건너뛴 장면이 있으면 전체 시퀀스가 아님 (오픈월드 해금에 안 셈)', () => {
+test('레벨에 고정된 회사는 배정이 랜덤이어도 그대로, 선생님이 지정하면 그 회사', () => {
+  assert.equal(resolvePractice(world, { targetId: 'E4', level: 1, companyId: 'random' }, 'x').companyId, 'sunshine-bakery');
+  assert.equal(resolvePractice(world, { targetId: 'E4', level: 1, companyId: 'blue-library' }, 'x').companyId, 'blue-library');
+});
+
+test('필수 장면을 건너뛰면 전체 시퀀스가 아님 (오픈월드 해금에 안 셈)', () => {
   const r = runnableSequence(world.stages.find((s) => s.id === 'INT-L1'), IMPLEMENTED_SCENES);
   assert.deepEqual(r.skipped, ['card']);
-  assert.equal(r.isFullSequence, false);
+  assert.equal(r.isFullSequence, true); // 아직 없는 optional 장면만 건너뜀 → 전체로 봄
+  const int2 = runnableSequence(world.stages.find((s) => s.id === 'INT-L2'), IMPLEMENTED_SCENES);
+  assert.equal(int2.isFullSequence, false); // 필수 장면(카드·날씨)이 없으면 전체 아님
   assert.deepEqual(r.executed.map((x) => x.scene), ['walk', 'busStop', 'busRide', 'result']);
 });
 

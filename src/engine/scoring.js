@@ -1,26 +1,30 @@
-// 자동 채점 (M5 계획·검토 반영) — 순수 함수
+// 자동 채점 (M5 계획·결과 검토 반영) — 순수 함수
 // 장면 요약 → 표준 결과 { errors[], help } → 장면 점수 → 영역 점수(최저) → 판 점수·무오류
 //
 // 오류 등급 (학생 행동):  critical(안전·도착 실패) | task(판단·절차 실패) | allowed(스스로 고침·미세 조작, 감점 없음)
-// 도움 수준 (시뮬레이터 개입): hints(힌트·되묻기·자동 멈춤 횟수), revealed(정답 강조)
+// 도움 수준 (시뮬레이터 개입): hints(힌트·되묻기·자동 멈춤·길 이탈 안내 횟수), revealed(정답 강조), reasons(무슨 도움이었나 → 결과 문구)
 // 장면 점수 (루브릭 0~3):
 //   critical → 0 / revealed 또는 task 또는 도움 2번 이상 → 1 / 도움 1번 → 2 / 그 밖(allowed만) → 3
-// 무오류(errorFree) = critical·task 0 이고 도움 0 (allowed는 괜찮음)
-export const SCORING_VERSION = 1;
+// 무오류(errorFree) = 채점된 장면이 1개 이상 + critical·task 0 + 채점 장면의 도움 0 (allowed는 괜찮음)
+export const SCORING_VERSION = 2;
 
 const E = (grade, code, n = 1) => ({ grade, code, n });
 
 /** 걷기 요약 → 결과 */
 export function fromWalk(s) {
   const errors = [];
-  if (s.status && s.status !== 'arrived') errors.push(E('critical', 'notArrived'));
+  const reasons = [];
+  if (s.status !== 'arrived') errors.push(E('critical', 'notArrived'));      // 상태가 빠져도 도착으로 보지 않음
   if (s.signalViolations?.length) errors.push(E('critical', 'redLight', s.signalViolations.length));
   if (s.wrongStopVisits > 0) errors.push(E('task', 'wrongSide', s.wrongStopVisits));
-  if (s.offPathHints === 1) errors.push(E('allowed', 'offPathOnce'));
+  if (s.offPathHints === 1) errors.push(E('allowed', 'offPathOnce'));        // 손이 한 번 삐끗한 것은 감점 없음
   let hints = s.hintsUsed ?? 0;
-  if (s.offPathHints >= 2) hints += s.offPathHints;           // 길 이탈 안내가 2번 이상이면 도움으로
-  if (s.signalAutoStops > 0) { hints += 1; errors.push(E('allowed', 'autoStop', s.signalAutoStops)); } // 자동 멈춤(시뮬레이터가 멈춰 줌)은 판에서 1번의 도움으로 (기록용 표시는 allowed)
-  return { errors, help: { hints, revealed: 0 } };
+  if (hints > 0) reasons.push('helped');
+  // 길 이탈 안내는 2번째부터 도움으로 (2번 → 2점, 3번 이상 → 1점: 점수 절벽 방지)
+  if (s.offPathHints >= 2) { hints += s.offPathHints - 1; reasons.push('offPath'); }
+  // 빨간불 자동 멈춤은 시뮬레이터가 대신 멈춰 준 것 → 멈춘 횟수만큼 도움 (보행 안전 핵심 행동)
+  if (s.signalAutoStops > 0) { hints += s.signalAutoStops; reasons.unshift('autoStop'); }
+  return { errors, help: { hints, revealed: 0, reasons } };
 }
 
 /** 정류장 요약 → 결과 (errors 총합은 중복이라 쓰지 않음) */
@@ -30,7 +34,8 @@ export function fromBusStop(s) {
   else if (!s.boarded) errors.push(E('critical', 'notBoarded'));
   if (s.missedTarget > 0) errors.push(E('task', 'missedBus', s.missedTarget));
   if (s.restarts > 0 && !(s.wrongBoards > 0) && !(s.missedTarget > 0)) errors.push(E('task', 'restart', s.restarts));
-  return { errors, help: { hints: (s.hints ?? 0) + (s.asks ?? 0), revealed: s.revealed ? 1 : 0 } };
+  const hints = (s.hints ?? 0) + (s.asks ?? 0);
+  return { errors, help: { hints, revealed: s.revealed ? 1 : 0, reasons: hints || s.revealed ? ['checkBus'] : [] } };
 }
 
 /** 버스 안 요약 → 결과 */
@@ -43,7 +48,7 @@ export function fromBusRide(s) {
   const uncorrected = (s.wrongBells ?? 0) - (s.selfCorrected ?? 0);
   if (uncorrected > 0 && s.status === 'arrived') errors.push(E('task', 'wrongBell', uncorrected));
   if (s.selfCorrected > 0) errors.push(E('allowed', 'bellSelfCorrected', s.selfCorrected));
-  return { errors, help: { hints: s.hints ?? 0, revealed: 0 } };
+  return { errors, help: { hints: s.hints ?? 0, revealed: 0, reasons: s.hints ? ['checkStop'] : [] } };
 }
 
 export const ADAPTERS = { walk: fromWalk, busStop: fromBusStop, busRide: fromBusRide };
@@ -59,50 +64,63 @@ export function sceneScore({ errors, help }) {
 /**
  * 판 채점
  * @param scenes [{ scene, rubricArea, summary }]  실제로 한 장면들 (result 제외)
- * @returns { sceneScores, areaScores, total, errors, errorFree, scoringVersion }
+ * @returns { sceneScores, areaScores, total, errors, helpReasons, errorFree, scoringVersion, unscoredScenes }
  */
 export function scoreRun(scenes) {
   const sceneScores = [];
   const errors = [];
+  const helpReasons = [];
+  const unscoredScenes = [];
   let anyHelp = false;
   for (const x of scenes) {
     const adapt = ADAPTERS[x.scene];
-    if (!adapt || !x.summary) continue;
+    if (!adapt || !x.summary) {
+      // 채점 영역이 있는데 채점기가 없으면 기록해 둠 (새 장면을 만들고 어댑터 등록을 빠뜨린 경우를 찾게)
+      if (x.rubricArea) unscoredScenes.push(x.scene);
+      continue;
+    }
     const r = adapt(x.summary);
     const score = sceneScore(r);
     sceneScores.push({ scene: x.scene, area: x.rubricArea ?? null, score, hints: r.help.hints, revealed: r.help.revealed });
-    for (const e of r.errors) errors.push({ ...e, scene: x.scene, area: x.rubricArea ?? null });
+    if (!x.rubricArea) continue; // 오리엔테이션 등 채점하지 않는 장면은 오류·도움도 세지 않음
+    for (const e of r.errors) errors.push({ ...e, scene: x.scene, area: x.rubricArea });
+    for (const c of r.help.reasons ?? []) if (!helpReasons.includes(c)) helpReasons.push(c);
     if (r.help.hints > 0 || r.help.revealed > 0) anyHelp = true;
   }
   // 영역 점수 = 그 영역 장면들 중 가장 낮은 점수 (출근은 약한 고리에서 실패하므로)
   const areaScores = {};
   for (const s of sceneScores) {
-    if (!s.area) continue; // 오리엔테이션 등 채점하지 않는 장면
+    if (!s.area) continue;
     areaScores[s.area] = Math.min(areaScores[s.area] ?? 3, s.score);
   }
   const areas = Object.values(areaScores);
   const total = areas.length ? Math.round((areas.reduce((a, b) => a + b, 0) / (areas.length * 3)) * 100) : null;
-  const errorFree = !errors.some((e) => e.grade === 'critical' || e.grade === 'task') && !anyHelp;
-  return { sceneScores, areaScores, total, errors, errorFree, scoringVersion: SCORING_VERSION };
+  const errorFree = areas.length > 0 && unscoredScenes.length === 0
+    && !errors.some((e) => e.grade === 'critical' || e.grade === 'task') && !anyHelp;
+  return { sceneScores, areaScores, total, errors, helpReasons, errorFree, unscoredScenes, scoringVersion: SCORING_VERSION };
 }
 
 /**
  * 오픈월드 해금 진행 (통합 단계 무오류 판 세기)
- * @param history 학생 기록 [{ targetId, level, support, companyId, errorFree, isFullSequence }]
+ * - 기록 순서와 상관없이 시각(at) 순으로 봄
+ * - 한 번 조건을 채우면 뒤에 실수해도 다시 잠기지 않음 (unlocked 유지)
+ * - 선생님이 '기록에서 제외'한 판(excluded), 필수 장면을 건너뛴 판(isFullSequence=false)은 아예 세지 않음
+ * @param history 학생 기록 [{ at, targetId, level, support, companyId, errorFree, isFullSequence, excluded }]
  * @param rule    practice.unlockRule
  * @returns { passes, companies: [...], unlocked }
  */
 export function unlockProgress(history, rule) {
-  const ok = history.filter((h) => h.targetId === rule.targetId && h.level >= rule.minLevel
-    && rule.support.includes(h.support) && h.errorFree && (!rule.requireFullSequence || h.isFullSequence));
-  let counted = ok;
-  if (rule.mode === 'consecutive') {
-    // 연속: 조건에 맞는 통합 판들 중 마지막 실패 이후의 무오류만
-    const tries = history.filter((h) => h.targetId === rule.targetId && h.level >= rule.minLevel && rule.support.includes(h.support));
-    const lastFail = tries.map((h) => h.errorFree && (!rule.requireFullSequence || h.isFullSequence)).lastIndexOf(false);
-    counted = tries.slice(lastFail + 1);
+  const tries = [...history]
+    .filter((h) => !h.excluded && h.targetId === rule.targetId && h.level >= rule.minLevel && rule.support.includes(h.support)
+      && (!rule.requireFullSequence || h.isFullSequence))
+    .sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
+  const need = (list) => list.length >= rule.passes && new Set(list.map((h) => h.companyId)).size >= (rule.distinctCompanies ?? 1);
+  let counted = [];
+  let unlocked = false;
+  for (const h of tries) {
+    if (h.errorFree) counted.push(h);
+    else if (rule.mode === 'consecutive') counted = []; // 연속: 실수하면 처음부터
+    if (need(counted)) unlocked = true;
   }
-  const companies = [...new Set(counted.map((h) => h.companyId))];
-  const unlocked = counted.length >= rule.passes && companies.length >= (rule.distinctCompanies ?? 1);
-  return { passes: counted.length, companies, unlocked };
+  return { passes: counted.length, companies: [...new Set(counted.map((h) => h.companyId))], unlocked };
 }

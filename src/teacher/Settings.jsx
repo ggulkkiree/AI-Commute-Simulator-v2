@@ -16,7 +16,7 @@ import './settings.css';
 const TIMING_LABEL = { normal: '보통', slow: '느리게', unlimited: '제한 없음' };
 
 export default function Settings({ onClose }) {
-  const { state, updateStudent, addStudent, persistent, replaceState, setAssignment, setDevice } = useAppState();
+  const { state, updateStudent, addStudent, persistent, replaceState, setAssignment, setDevice, setRecordExcluded } = useAppState();
   const [sid, setSid] = useState(state?.activeStudentId ?? state?.students[0]?.id);
   const [pending, setPending] = useState(null);
   if (!state) return null;
@@ -146,7 +146,7 @@ export default function Settings({ onClose }) {
 
         <section className="settings__records">
           <h3>최근 연습 기록 · {s.nickname}</h3>
-          <RecentRecords records={state.records.filter((r) => r.studentId === s.id)} />
+          <RecentRecords records={state.records.filter((r) => r.studentId === s.id)} onExclude={(at, v) => setRecordExcluded(s.id, at, v)} />
         </section>
 
         <section className="settings__backup">

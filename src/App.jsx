@@ -83,7 +83,7 @@ function DwellDemo({ timing, paused, onDone }) {
 
 function Shell() {
   const speech = useSpeech();
-  const { state, active, saveCheckpoint, clearCheckpoint, selectStudent, addRecord } = useAppState();
+  const { state, active, saveCheckpoint, clearCheckpoint, selectStudent, addRecord, setAssignment } = useAppState();
   const [screen, setScreen] = useState('start');
   const [paused, setPaused] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
@@ -126,6 +126,7 @@ function Shell() {
     const seq = runnableSequence(resolved.stage, IMPLEMENTED_SCENES);
     const p = {
       stageId: resolved.stage.id, targetId: resolved.stage.targetId, level: resolved.stage.level, companyId: resolved.companyId, seed,
+      assignedCompanyId: (companyId ?? assignment.companyId) || 'random',
       cbm: Boolean(assignment.cbm), scenes: seq.executed.filter((x) => x.scene !== 'result'), index: 0, summaries: [],
       skipped: seq.skipped, isFullSequence: seq.isFullSequence, startedAt: Date.now(),
     };
@@ -149,16 +150,27 @@ function Shell() {
       ...score,
     };
     addRecord(record);
-    setLastResult({ record, assignment: { targetId: p.targetId, level: p.level, companyId: 'random', cbm: p.cbm } });
+    // 한 번 더: 선생님이 정한 회사는 그대로, CBM 측정은 한 판으로 끝 (같은 판을 반복하면 측정이 아님 — M5 결과 검토)
+    if (p.cbm) setAssignment(active.id, { ...active.assignment, cbm: false });
+    setLastResult({ record, assignment: { targetId: p.targetId, level: p.level, companyId: p.assignedCompanyId ?? 'random', cbm: false } });
     setPractice(null);
     go('result');
   }
 
-  // 이 학생의 출근 카드 미리보기 (방식 A, 출근 9:00 예시)
-  const planResult = useMemo(() => (
-    active ? tryPlanCommute(world, { companyId: 'sunshine-bakery', startTime: 9 * 60, routineMinutes: routineTotal(active.routine) }) : null
-  ), [active]);
-  const plan = planResult?.ok ? planResult.plan : null;
+  // 나의 출근 카드: 판 중이면 그 판의 계획, 홈이면 오늘 연습으로 출근할 회사(홈 예고와 같은 회사 — M5 결과 검토)
+  const homeCompanyId = useMemo(() => {
+    if (!active) return null;
+    try { return resolvePractice(world, active.assignment, homeSeed).companyId; } catch { return world.companyPool[0]; }
+  }, [active, homeSeed]);
+  const planResult = useMemo(() => {
+    if (!active || !homeCompanyId) return null;
+    const c = world.companies.find((x) => x.id === homeCompanyId);
+    const [h, m] = c.startTimes[0].split(':').map(Number);
+    return tryPlanCommute(world, { companyId: homeCompanyId, startTime: h * 60 + m, routineMinutes: routineTotal(active.routine) });
+  }, [active, homeCompanyId]);
+  const plan = run && practice ? run.plan : planResult?.ok ? planResult.plan : null;
+  const cardCompany = world.companies.find((c) => c.id === (run && practice ? run.companyId : homeCompanyId));
+  const stopName = (id) => world.stops.find((s) => s.id === id)?.name ?? '';
 
   const inGame = !['start', 'select'].includes(screen);
 
@@ -225,7 +237,8 @@ function Shell() {
               ariaLabel="이어서 하기"
               onPress={() => {
                 setRun(resumeCp.runSpec);
-                if (resumeCp.practice) setPractice(resumeCp.practice);
+                // 걸린 시간에는 쉬었던 시간(저장 후 다시 열기까지)을 넣지 않음
+                if (resumeCp.practice) setPractice({ ...resumeCp.practice, startedAt: Date.now() - Math.max(0, (resumeCp.savedAt ?? Date.now()) - resumeCp.practice.startedAt) });
                 setBoardClock(resumeCp.boardClock ?? null);
                 setGameClock(resumeCp.clock);
                 setRestore(resumeCp.sceneState);
@@ -381,14 +394,14 @@ function Shell() {
 
       <Modal open={cardOpen} label="나의 출근 카드" onClose={() => setCardOpen(false)}>
         <p style={{ margin: 0, color: 'var(--brand-deep)', fontWeight: 800 }}>나의 출근 카드 · {active?.nickname}</p>
-        <h2 style={{ margin: '.3em 0 .6em', fontSize: '2em' }}>햇살 베이커리 · 출근 9:00</h2>
+        <h2 style={{ margin: '.3em 0 .6em', fontSize: '2em' }}>{cardCompany?.name} · 출근 {plan ? formatClock(plan.startTime) : ''}</h2>
         {plan && (
           <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '1.2em', lineHeight: 1.9 }}>
             <li>⏰ <b>{formatClock(plan.wakeUp)}</b>에 일어나요 (나의 준비 시간 {plan.routineMinutes}분)</li>
             <li>🚪 <b>{formatClock(plan.leaveHome)}</b>에 집에서 나와요</li>
-            <li>🚏 우리 집 앞 정류장: <b>햇살아파트</b></li>
+            <li>🚏 우리 집 앞 정류장: <b>{stopName(cardCompany?.boardStopId)}</b></li>
             <li>🚌 <b>{plan.busNumber}번 · {plan.headsign} 방향</b> ({formatClock(plan.busArrival)} 도착)</li>
-            <li>🏢 햇살베이커리 앞에서 내려요 · 여유 {plan.arrivalBuffer}분 포함</li>
+            <li>🏢 <b>{stopName(cardCompany?.alightStopId)}</b>에서 내려요 · 여유 {plan.arrivalBuffer}분 포함</li>
           </ul>
         )}
       </Modal>

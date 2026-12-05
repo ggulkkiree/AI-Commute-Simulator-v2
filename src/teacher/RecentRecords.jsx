@@ -7,7 +7,7 @@ import { nextSteps } from '../data/feedback.js';
 const GRADE = { critical: '치명', task: '과업', allowed: '허용' };
 const fmt = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-export default function RecentRecords({ records, limit = 5 }) {
+export default function RecentRecords({ records, limit = 5, onExclude }) {
   const targets = targetsOf(world.practice);
   const recent = [...records].reverse().slice(0, limit);
   if (!recent.length) return <p className="settings__help">아직 연습 기록이 없어요.</p>;
@@ -17,7 +17,7 @@ export default function RecentRecords({ records, limit = 5 }) {
         const t = targets.find((x) => x.id === r.targetId);
         const company = world.companies.find((c) => c.id === r.companyId)?.name;
         return (
-          <li key={`${r.at}-${i}`} className="recent__item">
+          <li key={`${r.at}-${i}`} className={`recent__item ${r.excluded ? 'is-excluded' : ''}`}>
             <div className="recent__head">
               <span>{fmt(r.at)}</span>
               <b>{t?.icon} {t?.name}{r.targetId === 'ORI' ? '' : ` ${r.level}단계`}</b>
@@ -26,6 +26,12 @@ export default function RecentRecords({ records, limit = 5 }) {
               {r.errorFree && <span className="recent__badge">무오류</span>}
               {r.cbm && <span className="recent__badge is-cbm">CBM</span>}
               <span className="recent__time">{Math.round(r.durationSec / 6) / 10}분</span>
+              {r.excluded && <span className="recent__badge is-off">기록에서 제외됨</span>}
+              {onExclude && (
+                <button type="button" className="recent__exclude" onClick={() => onExclude(r.at, !r.excluded)}>
+                  {r.excluded ? '되돌리기' : '기록에서 제외'}
+                </button>
+              )}
             </div>
             <div className="recent__areas">
               {world.rubric.areas.filter((a) => r.areaScores[a.id] !== undefined).map((a) => (
@@ -41,7 +47,12 @@ export default function RecentRecords({ records, limit = 5 }) {
                 {r.errors.map((e, k) => <span key={k} className={`recent__err is-${e.grade}`}>{GRADE[e.grade]} · {nextSteps[e.code] ?? e.code}{e.n > 1 ? ` ×${e.n}` : ''}</span>)}
               </div>
             )}
-            {r.skippedScenes?.length > 0 && <p className="recent__skip">아직 없는 장면은 건너뜀: {r.skippedScenes.join(', ')} (오픈월드 입장 횟수에 안 셈)</p>}
+            {(r.sceneScores ?? []).some((s) => s.hints > 0 || s.revealed > 0) && (
+              <p className="recent__skip">받은 도움: {(r.helpReasons ?? []).map((c) => nextSteps[c] ?? c).join(' · ') || '힌트'} (도움 {r.sceneScores.reduce((a, s) => a + s.hints + s.revealed, 0)}번)</p>
+            )}
+            {r.skippedScenes?.length > 0 && (
+              <p className="recent__skip">아직 없는 장면은 건너뜀: {r.skippedScenes.join(', ')}{r.isFullSequence ? ' (선택 장면이라 기록은 그대로 인정)' : ' (오픈월드 입장 횟수에 안 셈)'}</p>
+            )}
           </li>
         );
       })}

@@ -48,8 +48,10 @@ export function stageStatus(stage, { implementedScenes, implementedFeatures = []
 /** 실제로 돌릴 장면과 건너뛸 장면 */
 export function runnableSequence(stage, implementedScenes) {
   const executed = stage.sequence.filter((x) => implementedScenes.includes(x.scene));
-  const skipped = stage.sequence.filter((x) => !implementedScenes.includes(x.scene)).map((x) => x.scene);
-  return { executed, skipped, isFullSequence: skipped.length === 0 };
+  const skippedSteps = stage.sequence.filter((x) => !implementedScenes.includes(x.scene));
+  const skipped = skippedSteps.map((x) => x.scene);
+  // 전체 시퀀스 = 필수 장면을 모두 했음 (아직 없는 optional 장면만 건너뛴 판은 전체로 봄 — M5 결과 검토)
+  return { executed, skipped, isFullSequence: skippedSteps.every((x) => x.optional) };
 }
 
 /**
@@ -65,6 +67,7 @@ export function resolvePractice(world, assignment, seed) {
   let companyId = stage.companyId;
   // 선생님이 회사를 정했으면 그 회사 (출근 가능한 회사일 때만), 레벨이 랜덤이면 시드로
   if (assignment.companyId && assignment.companyId !== 'random' && pool.includes(assignment.companyId)) companyId = assignment.companyId;
-  else if (stage.companyId === 'random' || assignment.companyId === 'random') companyId = pick(createRng(`${seed}:company`), pool);
+  // 배정이 'random'이어도 레벨에 고정된 회사는 그대로 (M5 결과 검토)
+  else if (stage.companyId === 'random') companyId = pick(createRng(`${seed}:company`), pool);
   return { stage, companyId };
 }

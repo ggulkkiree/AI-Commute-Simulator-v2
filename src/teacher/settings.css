@@ -109,3 +109,7 @@
 .recent__err.is-task { color: #b35400; border-color: #f3c08c; background: #fff6ea; }
 .recent__err.is-allowed { color: #5b6476; border-color: #d0d5de; background: #f6f7f9; }
 .recent__skip { margin: .3em 0 0; font-size: .78em; color: #8a7a66; }
+.recent__item.is-excluded { opacity: .55; }
+.recent__badge.is-off { background: #8a7a66; }
+.recent__exclude { margin-left: auto; font: inherit; font-size: .8em; border: .1em solid #c9bda9; background: #fff; border-radius: .5em; padding: .1em .6em; cursor: pointer; }
+.today__common { margin-top: .6em; padding-top: .5em; border-top: .1em dashed #e2cfb2; font-size: .9em; color: #5b6476; }

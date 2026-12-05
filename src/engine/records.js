@@ -248,3 +248,7 @@ export function addRecord(state, record) {
 }
 
 export const recordsOf = (state, studentId) => state.records.filter((r) => r.studentId === studentId);
+/** 선생님이 기록을 '제외'(시범·잘못 누른 판) 또는 되돌리기 — 지우지 않고 표시만 (해금·CBM에서 빠짐) */
+export function setRecordExcluded(state, studentId, at, excluded) {
+  return { ...state, records: state.records.map((r) => (r.studentId === studentId && r.at === at ? { ...r, excluded: Boolean(excluded) } : r)) };
+}

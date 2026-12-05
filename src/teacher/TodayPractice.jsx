@@ -56,7 +56,7 @@ export default function TodayPractice({ student, records = [], onAssign, onNextS
 
       {target.id !== 'ORI' && (
         <div className="today__levels" role="radiogroup" aria-label="레벨 고르기">
-          {[1, 2, 3].map((lv) => {
+          {Object.keys(target.levels).map(Number).map((lv) => {
             const L = target.levels[lv];
             const ok = ready(target.id, lv);
             return (
@@ -84,9 +84,11 @@ export default function TodayPractice({ student, records = [], onAssign, onNextS
             {a.cbm && student.level !== 'ga' && <small className="today__warn"> 지금 {supportLevels[student.level]?.name} 수준이에요. CBM은 같은 지원 수준으로 계속 재야 그래프가 의미 있어요.</small>}
           </label>
         )}
+      </div>
+      <div className="today__common">
         <label className="today__check">
           <input type="checkbox" checked={Boolean(studentChoice)} onChange={(e) => onStudentChoice?.(e.target.checked)} />
-          학생이 직접 고르기 허용 (모든 학생)
+          <b>교실 공통 설정</b> · 모든 학생이 홈에서 '내가 고르기'로 다른 연습도 고를 수 있어요
         </label>
       </div>
     </section>

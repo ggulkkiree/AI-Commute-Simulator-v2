@@ -1,0 +1,26 @@
+.gate {
+  position: absolute;
+  inset: 0;
+  z-index: 63;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 14, 22, .78);
+}
+.gate__panel {
+  width: 40%;
+  padding: 1.6em 2em;
+  border-radius: var(--radius);
+  background: var(--paper);
+  text-align: center;
+}
+.gate__kicker { margin: 0; color: var(--brand-deep); font-weight: 800; }
+.gate__title { margin: .2em 0 .6em; font-size: 1.5em; }
+.gate__dots { display: flex; justify-content: center; gap: .8em; }
+.gate__dots span { width: 1.1em; height: 1.1em; border-radius: 50%; border: .15em solid var(--ink-soft); }
+.gate__dots span.is-on { background: var(--ink); border-color: var(--ink); }
+.gate__msg { min-height: 1.6em; margin: .5em 0; color: #b42318; font-weight: 700; }
+.gate__pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8em; }
+.gate__pad .big-btn { min-width: 0; width: 100%; font-size: 1.3em; min-height: 2.9em; }
+.gate__forgot { margin-top: .9em; background: none; color: var(--ink-soft); text-decoration: underline; min-height: 2.8em; font-weight: 700; }
+.gate__recovery { font-size: 3em; font-weight: 900; letter-spacing: .25em; margin: .2em 0; }
+.gate__help { color: var(--ink-soft); line-height: 1.6; margin: 0 0 1em; }

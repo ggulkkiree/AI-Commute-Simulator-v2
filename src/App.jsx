@@ -12,6 +12,7 @@ import { guardInput } from './ui/inputGuard.js';
 import { AppStateProvider, useAppState } from './storage/useAppState.jsx';
 import StudentSelect from './scenes/StudentSelect.jsx';
 import Settings from './teacher/Settings.jsx';
+import TeacherGate from './teacher/TeacherGate.jsx';
 import { world } from './data/index.js';
 import { routineTotal } from './engine/records.js';
 import { planCommute } from './engine/commutePlan.js';
@@ -47,6 +48,7 @@ function Shell() {
   const [paused, setPaused] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [gateOpen, setGateOpen] = useState(false);
 
   const go = (next) => { guardInput(400); setScreen(next); };
 
@@ -163,8 +165,14 @@ function Shell() {
         open={paused}
         onResume={() => { guardInput(400); setPaused(false); }}
         onSwitchStudent={() => { setPaused(false); go('select'); speech.say('내 이름을 골라요.'); }}
-        onTeacher={() => { setPaused(false); setSettingsOpen(true); }}
+        onTeacher={() => { setPaused(false); setGateOpen(true); }}
       />
+      {gateOpen && (
+        <TeacherGate
+          onUnlock={() => { guardInput(400); setGateOpen(false); setSettingsOpen(true); }}
+          onCancel={() => { guardInput(400); setGateOpen(false); }}
+        />
+      )}
       {settingsOpen && <Settings onClose={() => { guardInput(400); setSettingsOpen(false); }} />}
     </Stage>
   );

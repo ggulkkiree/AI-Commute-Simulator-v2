@@ -31,13 +31,13 @@ test('저장 값이 없으면 새로 시작, 깨진 값이면 기본값으로', 
 test('알 수 없는 값은 고쳐서 읽는다', () => {
   const { state } = migrate({
     schemaVersion: 1,
-    device: { pin: '12a4', maxVolume: 5 },
+    device: { pinHash: 42, maxVolume: 5 },
     students: [{ id: 'x', nickname: 'A', level: 'zz', routine: [{ activityId: 'nope', minutes: 3 }, { activityId: 'wash', minutes: 999 }], sensory: { speechRate: 0.2 }, timing: 'fast' }],
     checkpoints: { x: { scene: 'busStop' }, ghost: { scene: 'x' } },
     activeStudentId: 'ghost',
   });
   const s = state.students[0];
-  assert.equal(state.device.pin, null);
+  assert.equal(state.device.pinHash, null);
   assert.equal(state.device.maxVolume, 1);
   assert.equal(s.level, 'na');
   assert.deepEqual(s.routine, [{ activityId: 'wash', minutes: 60 }]);

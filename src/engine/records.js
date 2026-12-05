@@ -3,7 +3,7 @@
 //
 // state = {
 //   schemaVersion,
-//   device:   { pin, maxVolume }                       ← 기기 공통 (교사)
+//   device:   { pinHash, recoveryHash, maxVolume }      ← 기기 공통 (교사)
 //   students: [{ id, nickname, characterId, level, routine[], sensory{}, timing, createdAt }]
 //   records:  [ 판 기록 (M6) ]
 //   checkpoints: { [studentId]: 이어하기 상태 }          ← 학생별
@@ -50,7 +50,7 @@ export function defaultStudents(now = 0) {
 export function createDefaultState(now = 0) {
   return {
     schemaVersion: SCHEMA_VERSION,
-    device: { pin: null, maxVolume: 1 },
+    device: { pinHash: null, recoveryHash: null, maxVolume: 1 },
     students: defaultStudents(now),
     records: [],
     checkpoints: {},
@@ -115,7 +115,9 @@ export function migrate(raw, now = 0) {
   const state = {
     schemaVersion: SCHEMA_VERSION,
     device: {
-      pin: typeof data.device?.pin === 'string' && /^\d{4}$/.test(data.device.pin) ? data.device.pin : null,
+      // PIN은 해시로만 저장 (engine/teacherLock.js)
+      pinHash: typeof data.device?.pinHash === 'string' && data.device.pinHash ? data.device.pinHash : null,
+      recoveryHash: typeof data.device?.recoveryHash === 'string' && data.device.recoveryHash ? data.device.recoveryHash : null,
       maxVolume: clamp(data.device?.maxVolume, 0, 1, 1),
     },
     students: uniq,

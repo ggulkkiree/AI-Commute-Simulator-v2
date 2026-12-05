@@ -355,57 +355,65 @@ export default function WalkScene({
   }, [g, map, pos, sigStates, signalMode]);
   const tapNodes = mode === 'tap' && !done ? tapTargets(g, pos) : [];
 
+  // 화면 영역 분리 (M6 검토): [상단 바] / [지도 | 옆 패널] / [하단 자막] — 상단 바·자막·위젯이 지도를 가리지 않게
   return (
     <div
       className={`walk-scene walk-scene--${mode}`}
       data-testid="walk-scene"
       data-pos={pos.node ?? `${pos.edgeId}:${Math.round(pos.d)}`}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
     >
-      <MapView
-        map={map}
-        stops={stops}
-        svgRef={svgRef}
-        signalState={sigStates}
-        character={character}
-        characterImg={characterImg}
-        targetNodeId={targetNode}
-        footsteps={footsteps}
-        tapNodes={tapNodes}
-        onTapNode={onTapNode}
-      />
-      <SignalWidget items={nearSignals} showRed={showRedRemain(signalMode)} />
-      {wrongStop && (
-        <div className="walk-scene__compare" role="status">
-          <div className="walk-scene__compare-card is-here"><small>여기</small><b>{wrongStop.here.name}</b><span>{wrongStop.here.toward}</span></div>
-          <div className="walk-scene__compare-vs">≠</div>
-          <div className="walk-scene__compare-card is-target"><small>내가 갈 곳</small><b>{wrongStop.target?.name}</b><span>{wrongStop.target?.toward}</span></div>
-        </div>
-      )}
-      <div className="walk-scene__goal" aria-live="polite">
-        <span className="walk-scene__goal-icon">🚌</span>
-        <span>
-          <b>{targetStop?.name} 정류장</b>
-          <small>{targetStop?.toward}</small>
-        </span>
-      </div>
-      <button
-        type="button"
-        className="walk-scene__mode"
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => {
-          if (isInputGuarded()) return;
-          fingerRef.current = null; tapRef.current = null; waitingRef.current = null; cameRef.current = null;
-          statsRef.current.modeSwitches += 1;
-          setMode((m) => (m === 'tap' ? 'drag' : 'tap'));
-        }}
-        aria-label={mode === 'tap' ? '지금은 누르며 걷기. 끌며 걷기로 바꾸기' : '지금은 끌며 걷기. 누르며 걷기로 바꾸기'}
+      <div
+        className="walk-scene__map"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
       >
-        <small>지금</small> {mode === 'tap' ? '⭕ 누르며 걷기' : '👆 끌며 걷기'} <small>· 바꾸기</small>
-      </button>
+        <MapView
+          map={map}
+          stops={stops}
+          svgRef={svgRef}
+          signalState={sigStates}
+          character={character}
+          characterImg={characterImg}
+          targetNodeId={targetNode}
+          footsteps={footsteps}
+          tapNodes={tapNodes}
+          onTapNode={onTapNode}
+        />
+        {wrongStop && (
+          <div className="walk-scene__compare" role="status">
+            <div className="walk-scene__compare-card is-here"><small>여기</small><b>{wrongStop.here.name}</b><span>{wrongStop.here.toward}</span></div>
+            <div className="walk-scene__compare-vs">≠</div>
+            <div className="walk-scene__compare-card is-target"><small>내가 갈 곳</small><b>{wrongStop.target?.name}</b><span>{wrongStop.target?.toward}</span></div>
+          </div>
+        )}
+      </div>
+      <aside className="walk-scene__side">
+        <div className="walk-scene__goal" aria-live="polite" data-spot="walk-goal">
+          <span className="walk-scene__goal-icon">🚌</span>
+          <span>
+            <small>가야 할 곳</small>
+            <b>{targetStop?.name} 정류장</b>
+            <small className="walk-scene__toward">{targetStop?.toward}</small>
+          </span>
+        </div>
+        <div data-spot="walk-signal"><SignalWidget items={nearSignals} showRed={showRedRemain(signalMode)} /></div>
+        <button
+          type="button"
+          className="walk-scene__mode"
+          data-spot="walk-mode"
+          onClick={() => {
+            if (isInputGuarded()) return;
+            fingerRef.current = null; tapRef.current = null; waitingRef.current = null; cameRef.current = null;
+            statsRef.current.modeSwitches += 1;
+            setMode((m) => (m === 'tap' ? 'drag' : 'tap'));
+          }}
+          aria-label={mode === 'tap' ? '지금은 누르며 걷기. 끌며 걷기로 바꾸기' : '지금은 끌며 걷기. 누르며 걷기로 바꾸기'}
+        >
+          <small>지금</small> {mode === 'tap' ? '⭕ 누르며 걷기' : '👆 끌며 걷기'} <small>· 바꾸기</small>
+        </button>
+      </aside>
     </div>
   );
 }

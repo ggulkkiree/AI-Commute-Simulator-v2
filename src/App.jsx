@@ -130,6 +130,8 @@ function Shell() {
       const prevStop = [...p.summaries].reverse().find((x) => x.scene === 'busStop');
       setBoardClock(prevStop?.summary?.clock ?? r.plan.busArrival);
     }
+    // 버스 안 연습만 할 때(정류장 장면 없음): 탑승 컷에 '내릴 곳'을 먼저 보여 줌 (M6 검토 — 작업기억 부담 줄이기)
+    if (step.scene === 'busRide' && !p.summaries.some((x) => x.scene === 'busStop')) { go('boardCut'); return; }
     go(step.scene);
   }
   function startPractice(assignment, companyId) {
@@ -379,8 +381,26 @@ function Shell() {
         />
       )}
 
-      {screen === 'cut' && (
-        <CutScene
+      {screen === 'boardCut' && run && active && (() => {
+        const c = world.companies.find((x) => x.id === run.companyId);
+        const r = world.routes.find((x) => x.id === c.routeId);
+        const alight = world.stops.find((x) => x.id === c.alightStopId)?.name;
+        return (
+          <CutScene
+            bg="/images/scenes/bus-ride-clean-v1.png"
+            bgPosition="center"
+            character={`/images/characters/poses/${active.characterId}-seated-bus-v2.png`}
+            characterStyle={{ left: '12%', height: '80%' }}
+            tag={`${r.number}번 버스 안`}
+            title={`${r.number}번 버스를 탔어요`}
+            body={`내릴 곳: ${alight}. 전광판의 '이번 정류장'을 잘 봐요.`}
+            actionLabel="출발"
+            onAction={() => go('busRide')}
+          />
+        );
+      })()}
+
+      {screen === 'cut' && (        <CutScene
           bg="/images/scenes/bus-stop-clean-v1.png"
           bgPosition="8% 60%"
           character={`/images/characters/poses/${active?.characterId ?? 'student01'}-standing-workwear-v2.png`}

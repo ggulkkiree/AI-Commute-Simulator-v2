@@ -98,9 +98,9 @@ export const environments = [
     id: 'E6', name: '회사 찾아가기', icon: '🏢', rubricAreas: ['walk'],
     taskAnalysis: ['내린 곳 정류장 이름 확인', '회사 방향 랜드마크 찾기', '인도·횡단보도로 걷기', '회사 간판 확인', '회사 입구 찾기'],
     levels: {
-      1: { title: '간판 보고 찾기', easy: '회사 간판을 찾아요', order: 2, companyId: 'sunshine-bakery', random: sunny, street: { level: 1 },
+      1: { title: '간판 보고 찾기', easy: '회사 간판을 찾아요', order: 2, rounds: 2, companyId: 'sunshine-bakery', random: sunny, street: { level: 1 },
         sequence: [{ scene: 'walk', rubricArea: 'walk', params: { from: 'alight', to: 'company' } }, { scene: 'result' }] },
-      2: { title: '갈림길이 많은 길', easy: '랜드마크를 보고 가요', order: 3, companyId: 'random', random: sunny, street: { level: 3 },
+      2: { title: '갈림길이 많은 길', easy: '랜드마크를 보고 가요', order: 3, rounds: 2, companyId: 'random', random: sunny, street: { level: 3 },
         sequence: [{ scene: 'walk', rubricArea: 'walk', params: { from: 'alight', to: 'company' } }, { scene: 'result' }] },
       3: { title: '처음 가는 동네', easy: '지도 앱으로 찾아가요', order: 5, companyId: 'random', random: sunny, street: { level: 4 },
         sequence: [{ scene: 'mapApp', rubricArea: 'walk' }, { scene: 'walk', rubricArea: 'walk', params: { from: 'alight', to: 'company' } }, { scene: 'result' }] },
@@ -180,7 +180,7 @@ export const unlockRule = {
 
 // 지금 만들어져 있는 장면 (M6~M8에서 늘어남) — 레벨 실행 가능 여부를 자동 판정
 export const IMPLEMENTED_SCENES = ['walk', 'busStop', 'busRide', 'result'];
-export const IMPLEMENTED_FEATURES = []; // 'vehicles'(차량 통행), 'companyMaps'(회사 동네 지도)
+export const IMPLEMENTED_FEATURES = ['companyMaps']; // 'vehicles'(차량 통행, M8), 'companyMaps'(회사 동네 지도 — M7: 햇살베이커리 앞·별빛동)
 
 // 정류장에 함께 오는 버스 묶음 (회사 버스 외에 섞을 버스)
 export const busPools = {

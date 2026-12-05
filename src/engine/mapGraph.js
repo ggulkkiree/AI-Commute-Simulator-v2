@@ -80,7 +80,11 @@ export function validateMap(map, { stops = [] } = {}) {
   const unreached = map.nodes.filter((n) => !seen.has(n.id));
   if (unreached.length) err(`이어지지 않은 노드: ${unreached.map((n) => n.id).join(', ')}`);
   // 장소
-  if (!ids.has(map.places?.home)) err('집 노드 없음');
+  // 집 지도는 home, 회사 동네 지도(E6)는 start(내린 정류장)·company(회사 입구)
+  if (map.places?.start || map.places?.company) {
+    if (!ids.has(map.places.start)) err('출발(내린 정류장) 노드 없음');
+    if (!ids.has(map.places.company)) err('회사 입구 노드 없음');
+  } else if (!ids.has(map.places?.home)) err('집 노드 없음');
   const stopById = new Map(stops.map((s) => [s.id, s]));
   for (const [stopId, nodeId] of Object.entries(map.places?.stops ?? {})) {
     if (!ids.has(nodeId)) err(`정류장 '${stopId}'의 노드 '${nodeId}' 없음`);

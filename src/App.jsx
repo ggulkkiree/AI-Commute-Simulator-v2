@@ -21,6 +21,8 @@ import MapView from './scenes/walk/MapView.jsx';
 import WalkScene from './scenes/walk/WalkScene.jsx';
 import { haessalDong } from './data/world/maps/haessalDong.js';
 import { haessalDongTutorial } from './data/world/maps/haessalDongTutorial.js';
+import { bakeryStreet } from './data/world/maps/bakeryStreet.js';
+import { libraryStreet } from './data/world/maps/libraryStreet.js';
 import PracticeHome from './scenes/home/PracticeHome.jsx';
 import ResultScreen from './scenes/result/ResultScreen.jsx';
 import { resolvePractice, runnableSequence } from './engine/practice.js';
@@ -29,7 +31,7 @@ import { scoreRun } from './engine/scoring.js';
 import { coach as coachScript } from './data/orientationCoach.js';
 import { initCoach, currentStep, coachEvent, coachTap, coachHolds, stepMessage } from './engine/coach.js';
 
-const MAPS = { [haessalDong.id]: haessalDong, [haessalDongTutorial.id]: haessalDongTutorial };
+const MAPS = { [haessalDong.id]: haessalDong, [haessalDongTutorial.id]: haessalDongTutorial, [bakeryStreet.id]: bakeryStreet, [libraryStreet.id]: libraryStreet };
 // 개발 메뉴(부품 확인·지도 미리보기 등): 개발 서버에서 주소에 ?dev 를 붙였을 때만
 const DEV_MENU = import.meta.env.DEV && new URLSearchParams(location.search).has('dev');
 import { signalModeFor } from './engine/signals.js';
@@ -114,6 +116,15 @@ function Shell() {
   const onCoachEvent = (ev) => setCoach((c) => (c ? coachEvent(c, ev) : c));
   const coachMsg = coachStep ? stepMessage(coachStep, active?.level) : null;
   useEffect(() => { if (coachMsg) speech.say(coachMsg, { force: true }); }, [coachStep?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 걷기 장면의 지도: 집→정류장은 햇살동(또는 오리엔테이션 지도), 내린 정류장→회사(E6)는 회사 정류장의 동네 지도
+  const runCompany = run ? world.companies.find((c) => c.id === run.companyId) : null;
+  const curStep = practice ? practice.scenes[practice.index] : null;
+  const walkToCompany = curStep?.scene === 'walk' && curStep?.params?.from === 'alight';
+  const walkMap = walkToCompany
+    ? MAPS[world.stops.find((s) => s.id === runCompany?.alightStopId)?.map?.mapId] ?? haessalDong
+    : MAPS[curStep?.params?.map] ?? haessalDong;
+  const lastRideClock = practice ? [...practice.summaries].reverse().find((x) => x.scene === 'busRide')?.summary?.clock ?? null : null;
 
   // ── 연습 실행기 ──
   const stageOfRun = run ? world.stages.find((s) => s.id === run.stageId) : null;
@@ -362,11 +373,12 @@ function Shell() {
       {screen === 'walk' && run && active && (
         <WalkScene
           key={"scene-walk-" + (practice?.index ?? 0)}
-          map={MAPS[sceneStep?.params?.map] ?? haessalDong}
+          map={walkMap}
+          companyGoal={walkToCompany ? { name: runCompany.name, job: runCompany.job } : null}
           chooseSide={Boolean(sceneStep?.params?.chooseSide)}
           stops={world.stops}
           support={supportLevels[active.level]}
-          startClock={run.plan.leaveHome}
+          startClock={walkToCompany ? (lastRideClock ?? run.plan.startTime - run.plan.arrivalBuffer - (runCompany.walkMinutes?.stopToCompany ?? 3)) : run.plan.leaveHome}
           paused={paused || cardOpen || gateOpen || settingsOpen || coachHold}
           onCoachEvent={onCoachEvent}
           characterImg={`/images/characters/poses/${active.characterId ?? 'student01'}-portrait-v2.png`}

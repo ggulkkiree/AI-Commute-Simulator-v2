@@ -5,6 +5,7 @@ import { pointOf, tapTargets, dragStep, stepToward, distanceToPath } from '../..
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import { isInputGuarded } from '../../ui/inputGuard.js';
 import { startTicker } from '../../ui/ticker.js';
+import { josa } from '../../engine/korean.js';
 import { signalStates, crossingDecision, showRedRemain } from '../../engine/signals.js';
 import SignalWidget from './SignalWidget.jsx';
 import './walkScene.css';
@@ -41,6 +42,7 @@ const ARROWS = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '→' : '←
 export default function WalkScene({
   map, stops, support, startClock, paused, characterImg, hintSignal = 0,
   targetStopId, signalMode = 'auto', onClock, onFinish, onCoachEvent, chooseSide = false,
+  companyGoal = null, // E6 회사 찾아가기: { name, job } — 내린 정류장(places.start)에서 회사 입구(places.company)까지
 }) {
   // 오리엔테이션 코치에게 알리는 장면 이벤트 (M6) — 같은 이벤트는 한 번만
   const coachRef = useRef(onCoachEvent); coachRef.current = onCoachEvent;
@@ -49,8 +51,10 @@ export default function WalkScene({
   const speech = useSpeech();
   const g = useMemo(() => buildGraph(map), [map]);
   const mpu = useMemo(() => minutesPerUnit(map), [map]);
-  const targetNode = map.places.stops[targetStopId];
-  const targetStop = stops.find((s) => s.id === targetStopId);
+  const startNode = companyGoal ? map.places.start : map.places.home;
+  const targetNode = companyGoal ? map.places.company : map.places.stops[targetStopId];
+  const targetStop = companyGoal ? null : stops.find((s) => s.id === targetStopId);
+  const goalName = companyGoal ? companyGoal.name : `${targetStop?.name ?? ''} 정류장`;
   const stopAtNode = useMemo(() => {
     const m = new Map();
     for (const [sid, nid] of Object.entries(map.places.stops)) m.set(nid, stops.find((s) => s.id === sid));
@@ -59,7 +63,7 @@ export default function WalkScene({
   const guide = support?.walk?.guide ?? 'destinationOnly';
 
   const [mode, setMode] = useState(support?.walk?.tapMode ? 'tap' : 'drag');
-  const [pos, setPos] = useState({ node: map.places.home });
+  const [pos, setPos] = useState({ node: startNode });
   const [walked, setWalked] = useState(0);
   const [done, setDone] = useState(false);
 
@@ -69,7 +73,7 @@ export default function WalkScene({
   const tapRef = useRef(null);         // 누른 목적 교차점
   const walkedRef = useRef(0);
   const statsRef = useRef({ wrongStopVisits: 0, offPathHints: 0, hintsUsed: 0, modeSwitches: 0, signalWaits: 0, signalAutoStops: 0, signalViolations: [], waitMinutes: 0 });
-  const lastNodeRef = useRef(map.places.home);
+  const lastNodeRef = useRef(startNode);
   const hintSaidRef = useRef(null);
   const offPathAtRef = useRef(-Infinity); // 장면 시간(초) 기준
   const svgRef = useRef(null);
@@ -108,10 +112,10 @@ export default function WalkScene({
   // 처음 안내
   useEffect(() => { emit('walk:start'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const where = targetStop ? `${targetStop.name} 정류장, ${targetStop.toward}` : '정류장';
+    const where = companyGoal ? `회사 ${companyGoal.name}` : targetStop ? `${targetStop.name} 정류장, ${targetStop.toward}` : '정류장';
     speech.say(mode === 'tap'
-      ? `${where}으로 걸어가요. 동그라미를 누르면 거기까지 걸어가요.`
-      : `${where}으로 걸어가요. 가고 싶은 쪽으로 손가락을 대고 있어요.`, { id: 'walk.start' });
+      ? `${josa(where, '으로/로')} 걸어가요. 동그라미를 누르면 거기까지 걸어가요.`
+      : `${josa(where, '으로/로')} 걸어가요. 가고 싶은 쪽으로 손가락을 대고 있어요.`, { id: 'walk.start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -191,11 +195,11 @@ export default function WalkScene({
       fingerRef.current = null; tapRef.current = null;
       setDone(true);
       emit('walk:arrived');
-      speech.say(`${targetStop?.name ?? ''} 정류장에 도착했어요.`, { force: true });
+      speech.say(`${goalName}에 도착했어요.`, { force: true });
       return;
     }
     const other = stopAtNode.get(id);
-    if (other) {
+    if (other && !companyGoal) {
       statsRef.current.wrongStopVisits += 1;
       setWrongStop({ here: other, target: targetStop });
       fingerRef.current = null; tapRef.current = null;
@@ -273,7 +277,7 @@ export default function WalkScene({
   useEffect(() => {
     if (!done || finished.current) return undefined;
     finished.current = true;
-    const optimal = shortestPath(g, map.places.home, targetNode)?.length ?? walkedRef.current;
+    const optimal = shortestPath(g, startNode, targetNode)?.length ?? walkedRef.current;
     const t = setTimeout(() => onFinish?.({
       status: 'arrived',
       stopId: targetStopId,
@@ -295,7 +299,7 @@ export default function WalkScene({
     const path = shortestPath(g, here, targetNode);
     const next = path?.nodes[1] ? g.node.get(path.nodes[1]) : null;
     if (next?.hint) speech.say(next.hint, { force: true });
-    else speech.say(`주황색 동그라미가 ${targetStop?.name ?? ''} 정류장이에요. 인도를 따라가요.`, { force: true });
+    else speech.say(`주황색 동그라미가 ${goalName}이에요. 인도를 따라가요.`, { force: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hintSignal]);
 
@@ -416,11 +420,11 @@ export default function WalkScene({
       </div>
       <aside className="walk-scene__side">
         <div className="walk-scene__goal" aria-live="polite" data-spot="walk-goal" style={chooseSide && support?.id === 'da' ? { borderColor: MATCH, borderWidth: '.3em' } : undefined}>
-          <span className="walk-scene__goal-icon">🚌</span>
+          <span className="walk-scene__goal-icon">{companyGoal ? '🏢' : '🚌'}</span>
           <span>
             <small>가야 할 곳</small>
-            <b>{targetStop?.name} 정류장</b>
-            <small className="walk-scene__toward">{targetStop?.toward}</small>
+            <b>{goalName}</b>
+            <small className="walk-scene__toward">{companyGoal ? companyGoal.job : targetStop?.toward}</small>
           </span>
         </div>
         <div data-spot="walk-signal"><SignalWidget items={nearSignals} showRed={showRedRemain(signalMode)} /></div>

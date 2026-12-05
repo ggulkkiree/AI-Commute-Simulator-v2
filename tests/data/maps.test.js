@@ -78,3 +78,16 @@ test('무결성 검사가 잘못된 지도를 잡아낸다', () => {
   assert.ok(errors.some((e) => e.includes('노드 없음')));
   assert.ok(errors.some((e) => e.includes("신호 'ghost'")));
 });
+
+test('회사 동네 지도(E6): 무결성, 교차로 4개 이상, 내린 정류장 → 회사 경로, 비슷한 간판 함정 건물 (M7)', async () => {
+  const { bakeryStreet } = await import('../../src/data/world/maps/bakeryStreet.js');
+  const { libraryStreet } = await import('../../src/data/world/maps/libraryStreet.js');
+  for (const m of [bakeryStreet, libraryStreet]) {
+    assert.deepEqual(validateMap(m, { stops: world.stops }), [], m.id);
+    assert.ok(intersections(m) >= 4, m.id);
+    assert.ok(shortestPath(buildGraph(m), m.places.start, m.places.company), m.id);
+    assert.ok(m.buildings.some((b) => b.trap) && m.buildings.some((b) => b.company), m.id);
+    // 정류장 데이터의 지도 연결과 같은 지도 id
+    for (const sid of Object.keys(m.places.stops)) assert.equal(world.stops.find((s) => s.id === sid).map.mapId, m.id);
+  }
+});

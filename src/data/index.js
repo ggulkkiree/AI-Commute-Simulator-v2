@@ -59,6 +59,8 @@ export function validateWorld(w = world) {
       const d = r.directions?.[dirName];
       if (!d) { err(`노선 '${r.id}': ${dirName} 없음`); continue; }
       for (const sid of d.stopIds) if (!stopMap.has(sid)) err(`노선 '${r.id}' ${dirName}: 정류장 '${sid}' 없음`);
+      // 엔진 전제: 한 방향에 같은 정류장이 두 번 나오지 않는다 (순환·회차 노선 미지원)
+      if (new Set(d.stopIds).size !== d.stopIds.length) err(`노선 '${r.id}' ${dirName}: 같은 정류장이 두 번 나옴`);
       if (d.segmentMinutes.length !== d.stopIds.length - 1) err(`노선 '${r.id}' ${dirName}: 구간 시간 개수가 정류장 수 - 1과 다름`);
       if (d.segmentMinutes.some((m) => !(m > 0))) err(`노선 '${r.id}' ${dirName}: 구간 시간은 0보다 커야 함`);
       const last = stopMap.get(d.stopIds.at(-1));

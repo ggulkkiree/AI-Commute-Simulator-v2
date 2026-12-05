@@ -15,7 +15,8 @@ const SUBTITLE_SHARE = 0.13; // 무대 아래 13%는 자막 자리 → 말풍선
 
 // blocking=false: 막 없이 어둡게+말풍선만(대상 밖도 조작 가능 — 끌기 단계 등, M6 검토)
 // onHolePress: 밝힌 자리를 누르면 호출(누르는 버튼이 아닌 대상 — 표지판·전광판 — 을 '봤어요'로 넘길 때)
-export default function Spotlight({ target, message, onOutsidePress, onHolePress, blocking = true, dim = 0.6, paddingEm = 0.75 }) {
+// actionLabel/onAction: 말풍선 안 버튼 ([다음]) — 보기만 하는 단계는 이 버튼으로 넘김 (M6 결과 검토: 표지판·전광판을 누르는 습관 방지)
+export default function Spotlight({ target, message, onOutsidePress, onHolePress, blocking = true, dim = 0.6, paddingEm = 0.75, actionLabel, onAction }) {
   const ref = useRef(null);
   const [geo, setGeo] = useState(null);
   const lastOutside = useRef(-Infinity);
@@ -114,6 +115,9 @@ export default function Spotlight({ target, message, onOutsidePress, onHolePress
               role="status"
             >
               {message}
+              {actionLabel && (
+                <button type="button" className="spotlight__action" onClick={onAction}>{actionLabel}</button>
+              )}
             </div>
           )}
         </>

@@ -42,6 +42,7 @@ const ARROWS = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '→' : '←
 export default function WalkScene({
   map, stops, support, startClock, paused, characterImg, hintSignal = 0,
   targetStopId, signalMode = 'auto', onClock, onFinish, onCoachEvent, chooseSide = false,
+  quietStart = false, // 오리엔테이션: 장면 시작 음성 대신 코치 안내만 (시작 안내가 덮이지 않게)
   companyGoal = null, // E6 회사 찾아가기: { name, job } — 내린 정류장(places.start)에서 회사 입구(places.company)까지
 }) {
   // 오리엔테이션 코치에게 알리는 장면 이벤트 (M6) — 같은 이벤트는 한 번만
@@ -90,6 +91,8 @@ export default function WalkScene({
   const lookRef = useRef(null);         // 신호 없는 횡단보도: { edgeId, until } 잠깐 멈춰 좌우 보기
   const lookedRef = useRef(new Set());
   const [extraMin, setExtraMin] = useState(0);
+  const [cueOn, setCueOn] = useState(false); // 다 수준 길 건너편 고르기의 늦게 켜는 단서
+  const cueRef = useRef(false);
   const [wrongStop, setWrongStop] = useState(null); // 반대편 정류장 표지 비교 카드
   // 정류장·이정표·횡단보도 앞 노드는 빠르게 끌어도 지나치지 않고 한 번 멈춤 (M4 결과 검토)
   const stopNodes = useMemo(() => new Set(map.nodes.filter((n) => n.hint || stopAtNode.has(n.id)
@@ -113,7 +116,7 @@ export default function WalkScene({
   useEffect(() => { emit('walk:start'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const where = companyGoal ? `회사 ${companyGoal.name}` : targetStop ? `${targetStop.name} 정류장, ${targetStop.toward}` : '정류장';
-    speech.say(mode === 'tap'
+    if (!quietStart) speech.say(mode === 'tap'
       ? `${josa(where, '으로/로')} 걸어가요. 동그라미를 누르면 거기까지 걸어가요.`
       : `${josa(where, '으로/로')} 걸어가요. 가고 싶은 쪽으로 손가락을 대고 있어요.`, { id: 'walk.start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -201,6 +204,7 @@ export default function WalkScene({
     const other = stopAtNode.get(id);
     if (other && !companyGoal) {
       statsRef.current.wrongStopVisits += 1;
+      setCueOn(true);
       setWrongStop({ here: other, target: targetStop });
       fingerRef.current = null; tapRef.current = null;
       const sign = `여기는 ${other.name} 정류장, ${other.toward}이에요.`;
@@ -223,6 +227,7 @@ export default function WalkScene({
       last = t;
       const step = SPEED * dt;
       sceneTRef.current += dt;
+      if (sceneTRef.current > 25 && !cueRef.current) { cueRef.current = true; setCueOn(true); }
       statesRef.current = signalStates(map, sceneTRef.current);
       const key = Object.entries(statesRef.current).map(([id, s]) => id + s.phase + Math.ceil(s.remain)).join('|');
       if (key !== sigKeyRef.current) { sigKeyRef.current = key; setSigStates(statesRef.current); }
@@ -359,17 +364,19 @@ export default function WalkScene({
 
   const character = pointOf(g, pos);
   // 길 건너편 고르기(E3 Lv.2, M6 검토): 목적지 동그라미를 숨기고 정류장 방면을 보고 스스로 고름
-  //   다 = 목적지 카드와 같은 색 배지로 짝짓기, 나 = 방면 글자를 크게, 가 = 기본 표지만
+  //   나·다 = 방면 글자를 크게, 가 = 기본 표지만
+  //   다 = 반대편 정류장에 다녀왔거나 25초 넘게 망설이면 그때 목적지 카드와 같은 색 짝짓기 단서를 켬
+  //        (처음부터 켜면 방면을 읽지 않고 색만 맞추게 됨 — M6 결과 검토)
   const MATCH = '#e56f00';
   const stopStyle = useMemo(() => {
     if (!chooseSide) return {};
     const out = {};
     for (const [sid] of Object.entries(map.places.stops)) {
-      if (support?.id === 'da') out[sid] = { color: sid === targetStopId ? MATCH : '#8a94a8' };
-      else if (support?.id === 'na') out[sid] = { big: true };
+      if (support?.id === 'da' && cueOn) out[sid] = { big: true, color: sid === targetStopId ? MATCH : '#8a94a8' };
+      else if (support?.id === 'da' || support?.id === 'na') out[sid] = { big: true };
     }
     return out;
-  }, [chooseSide, map, support, targetStopId]);
+  }, [chooseSide, map, support, targetStopId, cueOn]);
   // 지금 서 있거나 다가가는 교차점의 보행 신호 (큰 신호등 위젯)
   const nearSignals = useMemo(() => {
     if (signalMode === 'off') return []; // 오리엔테이션: 신호 판단이 없으니 신호등도 크게 보여 주지 않음
@@ -419,7 +426,7 @@ export default function WalkScene({
         )}
       </div>
       <aside className="walk-scene__side">
-        <div className="walk-scene__goal" aria-live="polite" data-spot="walk-goal" style={chooseSide && support?.id === 'da' ? { borderColor: MATCH, borderWidth: '.3em' } : undefined}>
+        <div className="walk-scene__goal" aria-live="polite" data-spot="walk-goal" style={chooseSide && support?.id === 'da' && cueOn ? { borderColor: MATCH, borderWidth: '.3em' } : undefined}>
           <span className="walk-scene__goal-icon">{companyGoal ? '🏢' : '🚌'}</span>
           <span>
             <small>가야 할 곳</small>

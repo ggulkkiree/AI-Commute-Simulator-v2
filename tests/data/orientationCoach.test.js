@@ -6,7 +6,7 @@ import { coach } from '../../src/data/orientationCoach.js';
 export const SPOTS = ['walk-target', 'walk-me', 'walk-signal', 'walk-goal', 'walk-mode', 'stop-sign', 'stop-bit', 'bus-led', 'btn-board', 'btn-pass', 'card',
   'ride-led', 'bell', 'door-card', 'hud-repeat', 'hud-hint'];
 export const EVENTS = ['walk:start', 'walk:dragStart', 'walk:tapNode', 'walk:moveStart', 'walk:nearCrossing', 'walk:crossed', 'walk:nearStop', 'walk:arrived',
-  'busStop:sign', 'busStop:approaching', 'busStop:dwelling', 'busStop:wrongBusDwelling', 'busStop:targetBusDwelling', 'busStop:boarding', 'busStop:cardTap', 'busStop:boarded',
+  'busStop:sign', 'busStop:approaching', 'busStop:dwelling', 'busStop:wrongBusDwelling', 'busStop:targetBusDwelling', 'busStop:passed', 'busStop:boarding', 'busStop:cardTap', 'busStop:boarded',
   'busRide:riding', 'busRide:nextIsTarget', 'busRide:thisIsTarget', 'busRide:bellPressed', 'busRide:stopped', 'busRide:cardTap', 'busRide:alighted'];
 
 const steps = Object.entries(coach).flatMap(([scene, list]) => list.map((s) => ({ scene, ...s })));

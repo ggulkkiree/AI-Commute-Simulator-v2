@@ -46,6 +46,7 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
     const emit = (ev) => coachRef.current?.(ev);
     if (s.phase === 'approaching') emit('busStop:approaching');
     if (s.phase === 'dwelling') { emit('busStop:dwelling'); emit(bus?.target ? 'busStop:targetBusDwelling' : 'busStop:wrongBusDwelling'); }
+    if (s.phase === 'departing') emit('busStop:passed');
     if (s.phase === 'boardingCard') emit('busStop:boarding');
     if (s.phase === 'boarded') emit('busStop:boarded');
     // eslint-disable-next-line react-hooks/exhaustive-deps

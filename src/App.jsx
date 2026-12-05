@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Stage from './ui/Stage.jsx';
 import Hud from './ui/Hud.jsx';
 import PauseOverlay from './ui/PauseOverlay.jsx';
@@ -105,6 +105,7 @@ function Shell() {
   const [homeSeed, setHomeSeed] = useState(() => newSeed()); // 학생 홈에서 보여 준 회사 = 실제로 시작할 회사
   const [lastResult, setLastResult] = useState(null);
   const [coach, setCoach] = useState(null); // 오리엔테이션 코치 (장면마다 새로)
+  const [roundCut, setRoundCut] = useState(null); // 라운드 전환 카드
   const inBus = (screen === 'busStop' || screen === 'busRide' || screen === 'walk') && run;
 
   const go = (next) => { guardInput(400); setScreen(next); };
@@ -115,7 +116,12 @@ function Shell() {
   const coachHold = Boolean(guided && coach && coachHolds(coach));
   const onCoachEvent = (ev) => setCoach((c) => (c ? coachEvent(c, ev) : c));
   const coachMsg = coachStep ? stepMessage(coachStep, active?.level) : null;
-  useEffect(() => { if (coachMsg) speech.say(coachMsg, { force: true }); }, [coachStep?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const introRef = useRef(null); // 오리엔테이션 시작 안내를 첫 코치 문구 앞에 붙여 읽음 (잘리지 않게 — M6 결과 검토)
+  useEffect(() => {
+    if (!coachMsg) return;
+    const intro = introRef.current; introRef.current = null;
+    speech.say(intro ? `${intro} ${coachMsg}` : coachMsg, { force: true });
+  }, [coachStep?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 걷기 장면의 지도: 집→정류장은 햇살동(또는 오리엔테이션 지도), 내린 정류장→회사(E6)는 회사 정류장의 동네 지도
   const runCompany = run ? world.companies.find((c) => c.id === run.companyId) : null;
@@ -135,10 +141,15 @@ function Shell() {
     // 새 라운드: 새 시드로 판을 다시 만듦 (출근 시간·버스 순서가 바뀜 — 외우기 방지)
     let r = r0;
     const prev = p.scenes[p.index - 1];
-    if (prev && step.round !== prev.round) {
+    if (prev && step.round !== prev.round && !p.roundCutShown?.includes(step.round)) {
       r = buildRun(world, { stageId: p.stageId, student: active, seed: `${p.seed}:r${step.round}`, companyId: p.companyId });
       setRun(r);
-      speech.say(`한 번 더 해요. ${step.round}번째예요.`, { force: true });
+      // 라운드 전환 카드: '틀려서 처음부터'로 오해하지 않게 앞 라운드를 마쳤다고 먼저 알려 줌 (M6 결과 검토)
+      const np = { ...p, roundCutShown: [...(p.roundCutShown ?? []), step.round] };
+      setPractice(np);
+      setRoundCut({ p: np, r, done: step.round - 1, next: step.round, total: p.rounds });
+      go('roundCut');
+      return;
     }
     const st = world.stages.find((x) => x.id === p.stageId);
     setCoach(st?.guided ? initCoach(coachScript[step.scene] ?? []) : null);
@@ -168,7 +179,7 @@ function Shell() {
     };
     setRun(r); setPractice(p); setHomeSeed(newSeed());
     enterScene(p, r);
-    if (resolved.stage.guided) speech.say('실패 없는 연습이에요. 밝게 보이는 곳을 따라 해 봐요.', { force: true });
+    if (resolved.stage.guided) introRef.current = '실패 없는 연습이에요. 밝게 보이는 곳을 따라 해 봐요.';
     // 통합 단계에서 출근 카드 장면(M7 전)을 건너뛰면: 시작할 때 '나의 출근 카드'를 한 번 보여 주고 확인하면 출발 (M6 검토)
     else if (resolved.stage.targetId === 'INT' && seq.skipped.includes('card')) { setCardOpen(true); speech.say('오늘의 출근 카드를 확인해요.', { force: true }); }
   }
@@ -376,6 +387,7 @@ function Shell() {
           map={walkMap}
           companyGoal={walkToCompany ? { name: runCompany.name, job: runCompany.job } : null}
           chooseSide={Boolean(sceneStep?.params?.chooseSide)}
+          quietStart={guided}
           stops={world.stops}
           support={supportLevels[active.level]}
           startClock={walkToCompany ? (lastRideClock ?? run.plan.startTime - run.plan.arrivalBuffer - (runCompany.walkMinutes?.stopToCompany ?? 3)) : run.plan.leaveHome}
@@ -402,6 +414,19 @@ function Shell() {
           characterImg={`/images/characters/poses/${active?.characterId ?? 'student01'}-portrait-v2.png`}
           targetNodeId="stopA"
           signalState={{ 'sig-main': { phase: 'red' }, 'sig-side-n': { phase: 'green' }, 'sig-side-s': { phase: 'flash' }, 'sig-west': { phase: 'red' } }}
+        />
+      )}
+
+      {screen === 'roundCut' && roundCut && (
+        <CutScene
+          bg="/images/scenes/bus-stop-clean-v1.png"
+          bgPosition="8% 60%"
+          character={`/images/characters/poses/${active?.characterId ?? 'student01'}-standing-workwear-v2.png`}
+          tag={`${roundCut.next}/${roundCut.total}`}
+          title={`${roundCut.done}번째를 마쳤어요!`}
+          body={`이제 ${roundCut.next}번째예요. (${roundCut.total}번 중 ${roundCut.next}번째) 출근 시간과 버스가 바뀌었어요.`}
+          actionLabel="다음 연습"
+          onAction={() => enterScene(roundCut.p, roundCut.r)}
         />
       )}
 
@@ -479,7 +504,9 @@ function Shell() {
             target={coachStep.target}
             message={coachMsg}
             blocking={Boolean(coachStep.block)}
-            onHolePress={coachStep.advance?.tap ? () => setCoach((c) => coachTap(c)) : undefined}
+            dim={coachStep.block ? 0.6 : 0.2}
+            actionLabel={coachStep.advance?.tap ? '다음' : undefined}
+            onAction={() => setCoach((c) => coachTap(c))}
             onOutsidePress={() => speech.say(coachMsg, { force: true })}
           />
         ) : (

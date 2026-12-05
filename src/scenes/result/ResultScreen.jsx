@@ -50,6 +50,12 @@ export default function ResultScreen({ record, onAgain, onHome }) {
         </ul>
       )}
 
+      {record.roundScores?.length > 1 && (
+        <p className="result__rounds" aria-label={`라운드별: ${record.roundScores.map((r) => `${r.round}번째 ${r.errorFree ? '실수 없음' : '다시 볼 점 있음'}`).join(', ')}`}>
+          {record.roundScores.map((r) => <span key={r.round} className={r.errorFree ? 'is-ok' : 'is-retry'}>{r.round}번째 {r.errorFree ? '○' : '△'}</span>)}
+        </p>
+      )}
+
       <div className="result__notes">
         {fb.good && <p className="result__good">👍 {fb.good}</p>}
         {fb.next && <p className="result__next">👀 {fb.next}</p>}

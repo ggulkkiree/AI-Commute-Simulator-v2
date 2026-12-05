@@ -131,7 +131,7 @@ export const coach = {
       when: 'busStop:wrongBusDwelling',
       target: '[data-spot="btn-pass"]',
       message: '200번이 아니에요. 보내기를 눌러요.',
-      advance: { event: 'busStop:approaching' }, // 실제 버튼을 눌러야 다음 버스가 옴 (Claude 수정: tap이면 막이 버튼을 가림)
+      advance: { event: 'busStop:passed' }, // 보내기를 누르면 바로 다음으로 (M6 결과 검토)
       block: true,
       levels: {
         na: '다른 버스예요. 보내기를 눌러요.',
@@ -179,7 +179,7 @@ export const coach = {
       id: 'ride-1',
       when: 'busRide:riding',
       target: '[data-spot="ride-led"]',
-      message: '전광판에서 내릴 정류장을 봐요.',
+      message: '위쪽 화면에서 지금 정류장 이름을 봐요.',
       advance: { tap: true },
       block: true,
       levels: {
@@ -193,7 +193,7 @@ export const coach = {
       target: '[data-spot="ride-led"]',
       message: '다음이 내릴 곳이에요. 아직 기다려요.',
       advance: { event: 'busRide:thisIsTarget' },
-      block: true,
+      block: false, // 기다리는 단계는 어둡게 막지 않음 (누르는 단계와 구분 — M6 결과 검토)
       levels: {
         na: '아직이에요. 조금 더 기다려요.',
         da: '아직이에요. 기다려요.',

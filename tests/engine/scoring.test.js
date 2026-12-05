@@ -122,3 +122,14 @@ test('오픈월드 해금: 통합 Lv.2 이상·가 수준·전체 시퀀스·무
   // 선생님이 제외한 판은 안 셈
   assert.equal(unlockProgress([pass('a'), pass('b', { excluded: true }), pass('a'), pass('b')], unlockRule).passes, 3);
 });
+
+test('여러 라운드: 라운드 안은 최저점, 라운드끼리는 평균 — 1라운드 실수 후 교정이 묻히지 않음 (M6 결과 검토)', () => {
+  const r = scoreRun([
+    { scene: 'busStop', rubricArea: 'board', round: 1, summary: { ...stopOk, wrongBoards: 1 } },
+    { scene: 'busStop', rubricArea: 'board', round: 2, summary: stopOk },
+    { scene: 'busStop', rubricArea: 'board', round: 3, summary: stopOk },
+  ]);
+  assert.equal(r.areaScores.board, 2);            // (0+3+3)/3 = 2
+  assert.deepEqual(r.roundScores.map((x) => x.errorFree), [false, true, true]);
+  assert.equal(r.errorFree, false);               // 판 전체 무오류는 모든 라운드가 무오류일 때만
+});

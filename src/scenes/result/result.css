@@ -12,3 +12,6 @@
 .result__good { color: #8ff0b6; }
 .result__next { color: #ffe08a; }
 .result__actions { display: flex; gap: 1.2em; margin-top: .4em; }
+.result__rounds { display: flex; gap: 1em; margin: 0; font-size: 1.2em; font-weight: 800; }
+.result__rounds .is-ok { color: #8ff0b6; }
+.result__rounds .is-retry { color: #ffe08a; }

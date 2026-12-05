@@ -6,7 +6,7 @@
 // 장면 점수 (루브릭 0~3):
 //   critical → 0 / revealed 또는 task 또는 도움 2번 이상 → 1 / 도움 1번 → 2 / 그 밖(allowed만) → 3
 // 무오류(errorFree) = 채점된 장면이 1개 이상 + critical·task 0 + 채점 장면의 도움 0 (allowed는 괜찮음)
-export const SCORING_VERSION = 2;
+export const SCORING_VERSION = 3; // 3: 여러 라운드는 라운드 평균
 
 const E = (grade, code, n = 1) => ({ grade, code, n });
 
@@ -81,23 +81,37 @@ export function scoreRun(scenes) {
     }
     const r = adapt(x.summary);
     const score = sceneScore(r);
-    sceneScores.push({ scene: x.scene, area: x.rubricArea ?? null, score, hints: r.help.hints, revealed: r.help.revealed });
+    sceneScores.push({ scene: x.scene, area: x.rubricArea ?? null, round: x.round ?? 1, score, hints: r.help.hints, revealed: r.help.revealed });
     if (!x.rubricArea) continue; // 오리엔테이션 등 채점하지 않는 장면은 오류·도움도 세지 않음
-    for (const e of r.errors) errors.push({ ...e, scene: x.scene, area: x.rubricArea });
+    for (const e of r.errors) errors.push({ ...e, scene: x.scene, area: x.rubricArea, round: x.round ?? 1 });
     for (const c of r.help.reasons ?? []) if (!helpReasons.includes(c)) helpReasons.push(c);
     if (r.help.hints > 0 || r.help.revealed > 0) anyHelp = true;
   }
-  // 영역 점수 = 그 영역 장면들 중 가장 낮은 점수 (출근은 약한 고리에서 실패하므로)
-  const areaScores = {};
+  // 영역 점수: 한 라운드 안에서는 가장 낮은 점수(출근은 약한 고리에서 실패) → 라운드가 여러 개면 라운드 평균(반올림)
+  //   (M6 결과 검토: '1라운드 실수 → 2·3라운드 교정'이 최저점에 묻히지 않게)
+  const byRound = new Map();
   for (const s of sceneScores) {
     if (!s.area) continue;
-    areaScores[s.area] = Math.min(areaScores[s.area] ?? 3, s.score);
+    const r = byRound.get(s.round) ?? {};
+    r[s.area] = Math.min(r[s.area] ?? 3, s.score);
+    byRound.set(s.round, r);
   }
+  const areaScores = {};
+  const areaIds = [...new Set([...byRound.values()].flatMap((r) => Object.keys(r)))];
+  for (const a of areaIds) {
+    const vals = [...byRound.values()].filter((r) => r[a] !== undefined).map((r) => r[a]);
+    areaScores[a] = Math.round(vals.reduce((x, y) => x + y, 0) / vals.length);
+  }
+  const roundScores = [...byRound.entries()].sort((x, y) => x[0] - y[0]).map(([round, r]) => ({
+    round, areaScores: r,
+    errorFree: !errors.some((e) => e.round === round && (e.grade === 'critical' || e.grade === 'task'))
+      && !sceneScores.some((s) => s.round === round && s.area && (s.hints > 0 || s.revealed > 0)),
+  }));
   const areas = Object.values(areaScores);
   const total = areas.length ? Math.round((areas.reduce((a, b) => a + b, 0) / (areas.length * 3)) * 100) : null;
   const errorFree = areas.length > 0 && unscoredScenes.length === 0
     && !errors.some((e) => e.grade === 'critical' || e.grade === 'task') && !anyHelp;
-  return { sceneScores, areaScores, total, errors, helpReasons, errorFree, unscoredScenes, scoringVersion: SCORING_VERSION };
+  return { sceneScores, areaScores, roundScores, total, errors, helpReasons, errorFree, unscoredScenes, scoringVersion: SCORING_VERSION };
 }
 
 /**

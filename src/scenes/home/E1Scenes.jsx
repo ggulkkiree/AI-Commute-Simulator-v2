@@ -11,6 +11,9 @@ import './home.css';
 
 // E1 전날 준비 장면 (M7): 출근 안내 카드(방식 A) → 알람 맞추기 → 가방 챙기기
 // 엔진: src/engine/homeE1.js (Antigravity 작성, Claude 검토·테스트) — 화면은 상태를 그리고 액션만 보냄
+// 화면에도 글자로 (음소거·청각 지원 — M7 결과 검토)
+export const FeedbackNote = ({ text }) => (text ? <p className="home-note is-info" role="status">{text}</p> : null);
+export const WEATHER_ICON = { sunny: '☀️', rain: '🌧️', hot: '🥵', cold: '🥶', dust: '😷', snow: '❄️' };
 export const ITEM_EMOJI = {
   'transit-card': '💳', phone: '📱', umbrella: '☂️', mask: '😷', coat: '🧥', fan: '🪭', water: '💧', boots: '👢',
   'name-tag': '🪪', apron: '🧑‍🍳', 'work-gloves': '🧤', game: '🎮', snack: '🍪', pillow: '🛏️', doll: '🧸',
@@ -19,7 +22,7 @@ export const ITEM_EMOJI = {
 // 공통: 피드백 음성, 힌트 버튼, 끝나면 잠깐 뒤 onFinish
 function useSceneShell(state, dispatch, { hintSignal, summary, onFinish, speechKey }) {
   const speech = useSpeech();
-  useEffect(() => { if (state.feedback) speech.say(state.feedback, { force: true }); }, [state.feedback, state.wrongAttempts]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (state.feedback) speech.say(state.feedback, { force: true }); }, [state.feedback, state.wrongAttempts, state.asks]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastHint = useRef(hintSignal);
   useEffect(() => {
     if (hintSignal === lastHint.current) return;
@@ -49,11 +52,12 @@ export function CardScene({ plan, routine, company, level, seed, hintSignal, onF
         <p className="work-card__kicker">나의 출근 안내 카드 · 내일</p>
         <h2 className="work-card__title">🏢 {company.name}</h2>
         <ul className="work-card__rows">
-          <li className={s.hintTarget ? 'is-clue' : ''}><span>출근 시각</span><b>{fmt(plan.startTime)}</b></li>
+          <li><span>출근 시각</span><b>{fmt(plan.startTime)}</b></li>
           <li className={s.hintTarget ? 'is-clue' : ''}><span>집에서 나갈 시각</span><b>{fmt(s.leaveHome)}</b></li>
           <li className={s.hintTarget ? 'is-clue' : ''}><span>나의 준비 시간</span><b>{s.prepMinutes}분</b></li>
         </ul>
         {level !== 'ga' && <p className="work-card__tip">나갈 시각에서 준비 시간만큼 빼요.</p>}
+        <FeedbackNote text={s.feedback} />
       </section>
       <section className="home-choices" aria-label="일어날 시각 고르기">
         <p className="home-choices__q">⏰ 몇 시에 일어날까요?</p>
@@ -92,19 +96,24 @@ export function CardBScene({ plan, routine, company, level, seed, hintSignal, on
             return (
               <button key={slotId} type="button" className={`timeline__slot ${b ? 'is-filled' : ''} ${s.revealed && !b ? 'is-reveal' : ''}`}
                 aria-label={b ? `${b.label} ${b.minutes}분 놓음` : `${i + 1}번째 칸${s.revealed ? `: ${SLOT_NAME[slotId]}` : ''}`}
-                onClick={() => { if (picked) { dispatch({ type: 'PLACE_BLOCK', blockId: picked, slotIndex: i }); setPicked(null); } }}>
+                onClick={() => {
+                  if (picked) { dispatch({ type: 'PLACE_BLOCK', blockId: picked, slotIndex: i }); setPicked(null); return; }
+                  if (b) { setPicked(b.id); return; } // 놓은 블록을 다시 집어 다른 칸에 놓기
+                  speech.say('먼저 아래 블록을 눌러요.', { force: true });
+                }}>
                 {b ? <><b>{b.label}</b><span>{b.minutes}분</span></> : <span>{s.revealed ? SLOT_NAME[slotId] : '여기'}</span>}
               </button>
             );
           })}
           <div className="timeline__end">🏢<br />{fmt(plan.startTime)}</div>
         </div>
+        <FeedbackNote text={s.feedback} />
         {s.timelineReady && <p className="timeline__wake">⏰ 일어날 시각은 <b>{fmt(s.correctWake)}</b>이에요.</p>}
       </section>
       <section className="home-choices">
         <div className="timeline__blocks">
           {s.blocks.filter((b) => !s.placed.includes(b.id)).map((b) => (
-            <button key={b.id} type="button" className={`item-card ${picked === b.id ? 'is-packed' : ''}`} aria-pressed={picked === b.id} onClick={() => setPicked(b.id)}>
+            <button key={b.id} type="button" className={`item-card ${picked === b.id ? 'is-packed' : ''}`} aria-pressed={picked === b.id} onClick={() => setPicked((cur) => (cur === b.id ? null : b.id))}>
               <b>{b.label}</b><span>{b.minutes}분</span>
             </button>
           ))}
@@ -130,11 +139,12 @@ export function CardCScene({ plan, routine, company, level, seed, hintSignal, on
     <main className="home-scene home-scene--cardc">
       <section className="phone phone--map" aria-label="지도 앱">
         <p className="phone__app">🗺️ 지도 · 길찾기</p>
+        <FeedbackNote text={s.feedback} />
         <p className="mapapp__route">🏠 우리 집 → 🏢 {company.name}</p>
         <ul className="mapapp__legs">
           <li>🚶 걷기 <b>{m.walkMinutes}분</b></li>
           <li>🚌 <b>{m.busNumber}번</b> {m.headsign} 방면 <b>{m.busMinutes}분</b></li>
-          <li className="mapapp__total">모두 <b>{m.walkMinutes + m.busMinutes}분</b></li>
+          <li className="mapapp__total">모두 <b>{s.correctTravel}분</b></li>
         </ul>
       </section>
       <section className="home-choices">
@@ -148,7 +158,7 @@ export function CardCScene({ plan, routine, company, level, seed, hintSignal, on
           </>
         ) : (
           <>
-            <p className="home-choices__q">🚪 출근 {fmt(plan.startTime)}, 여유 10분 — 집에서 몇 시에 나가요?</p>
+            <p className="home-choices__q">🚪 출근 {fmt(plan.startTime)}, 여유 {plan.arrivalBuffer ?? 10}분 — 집에서 몇 시에 나가요?</p>
             <div className="home-choices__row">{s.leaveOptions.map((t) => pickBtn(t, false, fmt(t), () => dispatch({ type: 'SUBMIT', leave: t }), t === s.correctLeave))}</div>
           </>
         )}
@@ -180,6 +190,7 @@ export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinis
         <button type="button" className={`phone__switch ${s.enabled ? 'is-on' : ''}`} role="switch" aria-checked={s.enabled} onClick={() => dispatch({ type: 'TOGGLE_ENABLED' })}>
           <span className="phone__knob" /> {s.enabled ? '켜짐' : '꺼짐'}
         </button>
+        <FeedbackNote text={s.feedback} />
         <BigButton ariaLabel="알람 저장" onPress={() => dispatch({ type: 'SAVE' })}>저장</BigButton>
       </section>
     </main>
@@ -194,7 +205,7 @@ export function BagScene({ items, company, weather, level, seed, hintSignal, onF
   const required = new Set([...s.essentialIds, ...s.companyIds, ...s.weatherReqIds]);
   return (
     <main className="home-scene home-scene--bag">
-      <p className="home-banner">🌤️ 내일 날씨: <b>{weather?.name ?? '맑음'}</b> · 🏢 {company.name}{s.hintTarget ? ` · 준비물: ${company.requiredItems.map((id) => items.find((x) => x.id === id)?.name).join(', ')}` : ''}</p>
+      <p className="home-banner">{WEATHER_ICON[weather?.id] ?? '☀️'} 내일 날씨: <b>{weather?.name ?? '맑음'}</b> · 🏢 {company.name}{s.hintTarget ? ` · 준비물: ${s.companyIds.map((id) => items.find((x) => x.id === id)?.name ?? id).join(', ')}` : ''}</p>
       <div className="bag">
         <section className="bag__shelf" aria-label="방에 있는 물건">
           {s.pool.filter((it) => !s.packed.includes(it.id)).map((it) => (
@@ -205,6 +216,7 @@ export function BagScene({ items, company, weather, level, seed, hintSignal, onF
         </section>
         <section className="bag__bag" aria-label="가방">
           <p className="bag__title">🎒 가방</p>
+          <FeedbackNote text={s.feedback} />
           <div className="bag__items">
             {s.packed.map((id) => {
               const it = s.pool.find((x) => x.id === id);

@@ -1,0 +1,41 @@
+import { useAppState } from '../storage/useAppState.jsx';
+import { useSpeech } from '../ui/useSpeech.jsx';
+import { guardInput } from '../ui/inputGuard.js';
+import { createPressGate } from '../ui/inputGuard.js';
+import './studentSelect.css';
+
+// 학생 선택: PIN 없이 누구나 (M2 검토: 학생 선택은 교사 잠금과 분리)
+const gate = createPressGate(700);
+
+export default function StudentSelect({ onSelected }) {
+  const { state, selectStudent } = useAppState();
+  const speech = useSpeech();
+  if (!state) return null;
+  return (
+    <section className="student-select" aria-label="내 이름 고르기">
+      <p className="student-select__kicker">출근 연습</p>
+      <h1 className="student-select__title">내 이름을 골라요</h1>
+      <ul className="student-select__list">
+        {state.students.map((s) => (
+          <li key={s.id}>
+            <button
+              type="button"
+              className="student-select__card"
+              aria-label={`${s.nickname} 고르기`}
+              onClick={() => {
+                if (!gate()) return;
+                selectStudent(s.id);
+                guardInput(400);
+                speech.say(`${s.nickname}, 반가워요.`);
+                onSelected?.(s);
+              }}
+            >
+              <img src={`/images/characters/poses/${s.characterId}-portrait-v2.png`} alt="" draggable="false" />
+              <span className="student-select__name">{s.nickname}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

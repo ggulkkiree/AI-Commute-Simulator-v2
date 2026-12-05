@@ -1,0 +1,145 @@
+// 저장 데이터 스키마 (M2 검토 반영: 학생별 설정 분리, schemaVersion, 마이그레이션)
+// 순수 함수만. 실제 저장은 src/storage/localStore.js
+//
+// state = {
+//   schemaVersion,
+//   device:   { pin, maxVolume }                       ← 기기 공통 (교사)
+//   students: [{ id, nickname, characterId, level, routine[], sensory{}, timing, createdAt }]
+//   records:  [ 판 기록 (M6) ]
+//   checkpoints: { [studentId]: 이어하기 상태 }          ← 학생별
+//   activeStudentId
+// }
+
+export const SCHEMA_VERSION = 1;
+
+/** 아침 준비 활동 목록 (나의 아침 루틴에서 고름) */
+export const ROUTINE_ACTIVITIES = [
+  { id: 'wash', name: '세수·양치', defaultMinutes: 5 },
+  { id: 'shower', name: '샤워', defaultMinutes: 15 },
+  { id: 'dress', name: '옷 입기', defaultMinutes: 10 },
+  { id: 'breakfast', name: '아침 먹기', defaultMinutes: 15 },
+  { id: 'medicine', name: '약 먹기', defaultMinutes: 2 },
+  { id: 'bag', name: '가방 챙기기', defaultMinutes: 5 },
+  { id: 'hair', name: '머리 정리', defaultMinutes: 5 },
+];
+
+export const LEVELS = ['ga', 'na', 'da'];
+export const TIMINGS = ['normal', 'slow', 'unlimited'];
+
+export const DEFAULT_SENSORY = {
+  reduceMotion: false,
+  highContrast: false,
+  speechRate: 1,      // 0.7 ~ 1.0
+  voiceVolume: 1,     // 0 ~ 1
+  sfxVolume: 0.7,     // 0 ~ 1 (효과음 따로: 청각 과민 대응)
+};
+
+const routine = (...pairs) => pairs.map(([activityId, minutes]) => ({ activityId, minutes }));
+
+/** 기본 학생 5명 (v2 캐릭터 그림 재사용). 실명 대신 별명 */
+export function defaultStudents(now = 0) {
+  return [
+    { id: 's01', nickname: '학생 1', characterId: 'student01', level: 'na', routine: routine(['wash', 5], ['shower', 15], ['dress', 10], ['breakfast', 15], ['bag', 5]) },
+    { id: 's02', nickname: '학생 2', characterId: 'student02', level: 'na', routine: routine(['wash', 5], ['dress', 10], ['breakfast', 10], ['bag', 5]) },
+    { id: 's03', nickname: '학생 3', characterId: 'student03', level: 'ga', routine: routine(['shower', 10], ['dress', 5], ['breakfast', 10]) },
+    { id: 's04', nickname: '학생 4', characterId: 'student04', level: 'da', routine: routine(['wash', 10], ['dress', 15], ['breakfast', 20], ['medicine', 5], ['bag', 10]) },
+    { id: 's05', nickname: '학생 5', characterId: 'student05', level: 'na', routine: routine(['wash', 5], ['hair', 10], ['dress', 10], ['breakfast', 15], ['bag', 5]) },
+  ].map((s) => ({ ...s, sensory: { ...DEFAULT_SENSORY }, timing: 'normal', createdAt: now }));
+}
+
+export function createDefaultState(now = 0) {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    device: { pin: null, maxVolume: 1 },
+    students: defaultStudents(now),
+    records: [],
+    checkpoints: {},
+    activeStudentId: null,
+  };
+}
+
+/** 아침 루틴 합계(분) */
+export function routineTotal(r = []) {
+  return r.reduce((s, x) => s + (Number(x.minutes) || 0), 0);
+}
+
+const clamp = (v, lo, hi, d) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : d);
+
+function normalizeStudent(s, i, now) {
+  const known = new Set(ROUTINE_ACTIVITIES.map((a) => a.id));
+  return {
+    id: String(s?.id ?? `s${String(i + 1).padStart(2, '0')}`),
+    nickname: String(s?.nickname ?? `학생 ${i + 1}`).slice(0, 20),
+    characterId: String(s?.characterId ?? 'student01'),
+    level: LEVELS.includes(s?.level) ? s.level : 'na',
+    routine: (Array.isArray(s?.routine) ? s.routine : [])
+      .filter((x) => known.has(x?.activityId))
+      .map((x) => ({ activityId: x.activityId, minutes: clamp(x.minutes, 1, 60, 5) })),
+    sensory: {
+      reduceMotion: Boolean(s?.sensory?.reduceMotion),
+      highContrast: Boolean(s?.sensory?.highContrast),
+      speechRate: clamp(s?.sensory?.speechRate, 0.7, 1, 1),
+      voiceVolume: clamp(s?.sensory?.voiceVolume, 0, 1, 1),
+      sfxVolume: clamp(s?.sensory?.sfxVolume, 0, 1, 0.7),
+    },
+    timing: TIMINGS.includes(s?.timing) ? s.timing : 'normal',
+    createdAt: Number(s?.createdAt) || now,
+  };
+}
+
+/**
+ * 저장된 값을 현재 스키마로 바꾼다. 알 수 없는 값·깨진 값은 기본값으로 고친다.
+ * 반환: { state, migrated: boolean, problems: string[] }
+ */
+export function migrate(raw, now = 0) {
+  const problems = [];
+  if (!raw || typeof raw !== 'object') {
+    return { state: createDefaultState(now), migrated: true, problems: raw == null ? [] : ['저장 값이 객체가 아님 → 새로 시작'] };
+  }
+  let data = { ...raw };
+  const from = Number(data.schemaVersion) || 0;
+  if (from > SCHEMA_VERSION) problems.push(`더 새로운 버전(${from})의 기록 → 아는 부분만 읽음`);
+  // v0(버전 없음) → v1: settings 하나로 되어 있던 것을 학생별로 옮김 (미래 대비 예시)
+  if (from < 1 && data.settings && Array.isArray(data.students)) {
+    data.students = data.students.map((s) => ({ ...s, level: s.level ?? data.settings.level, sensory: s.sensory ?? data.settings.sensory }));
+  }
+  const students = Array.isArray(data.students) && data.students.length
+    ? data.students.map((s, i) => normalizeStudent(s, i, now))
+    : (problems.push('학생 목록이 없음 → 기본 학생'), defaultStudents(now));
+  // id 중복 제거
+  const seen = new Set();
+  const uniq = students.filter((s) => (seen.has(s.id) ? (problems.push(`학생 id 중복 ${s.id}`), false) : seen.add(s.id)));
+  const ids = new Set(uniq.map((s) => s.id));
+  const checkpoints = {};
+  for (const [k, v] of Object.entries(data.checkpoints ?? {})) if (ids.has(k)) checkpoints[k] = v;
+  const state = {
+    schemaVersion: SCHEMA_VERSION,
+    device: {
+      pin: typeof data.device?.pin === 'string' && /^\d{4}$/.test(data.device.pin) ? data.device.pin : null,
+      maxVolume: clamp(data.device?.maxVolume, 0, 1, 1),
+    },
+    students: uniq,
+    records: Array.isArray(data.records) ? data.records : [],
+    checkpoints,
+    activeStudentId: ids.has(data.activeStudentId) ? data.activeStudentId : null,
+  };
+  return { state, migrated: from !== SCHEMA_VERSION, problems };
+}
+
+/** 학생 하나 고치기 (불변) */
+export function updateStudent(state, studentId, patch) {
+  return {
+    ...state,
+    students: state.students.map((s, i) => (s.id === studentId ? normalizeStudent({ ...s, ...patch, sensory: { ...s.sensory, ...(patch.sensory ?? {}) } }, i, s.createdAt) : s)),
+  };
+}
+
+/** 학생 추가 */
+export function addStudent(state, nickname, now = 0) {
+  let n = state.students.length + 1;
+  let id = `s${String(n).padStart(2, '0')}`;
+  const ids = new Set(state.students.map((s) => s.id));
+  while (ids.has(id)) id = `s${String(++n).padStart(2, '0')}`;
+  const s = normalizeStudent({ id, nickname, characterId: `student0${((n - 1) % 5) + 1}`, routine: defaultStudents()[0].routine }, n - 1, now);
+  return { ...state, students: [...state.students, s] };
+}

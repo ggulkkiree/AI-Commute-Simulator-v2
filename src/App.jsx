@@ -1,20 +1,40 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Stage from './ui/Stage.jsx';
 import Hud from './ui/Hud.jsx';
 import PauseOverlay from './ui/PauseOverlay.jsx';
 import BigButton from './ui/BigButton.jsx';
 import Subtitle from './ui/Subtitle.jsx';
-import { SpeechProvider, useSpeech } from './ui/useSpeech.jsx';
-import { guardInput } from './ui/inputGuard.js';
+import Modal from './ui/Modal.jsx';
 import CutScene from './ui/CutScene.jsx';
 import Spotlight from './ui/Spotlight.jsx';
-import Modal from './ui/Modal.jsx';
+import { SpeechProvider, useSpeech } from './ui/useSpeech.jsx';
+import { guardInput } from './ui/inputGuard.js';
+import { AppStateProvider, useAppState } from './storage/useAppState.jsx';
+import StudentSelect from './scenes/StudentSelect.jsx';
+import Settings from './teacher/Settings.jsx';
+import { world } from './data/index.js';
+import { routineTotal } from './engine/records.js';
+import { planCommute } from './engine/commutePlan.js';
+import { formatClock } from './engine/clock.js';
+import { supportLevels } from './data/supportLevels.js';
 
 // v3 뼈대: 화면 전환은 라우터 없이 상태로 한다 (ARCHITECTURE.md).
-// M2 진행 중: 무대·상단 바·잠시 쉬기·큰 버튼·음성/자막. 장면들은 이후 마일스톤에서 붙는다.
+// M2 진행 중: 시작 → 학생 선택 → (부품 확인 화면). 장면들은 이후 마일스톤에서 붙는다.
 export default function App() {
   return (
-    <SpeechProvider rate={1} volume={1} auto>
+    <AppStateProvider>
+      <WithStudentSettings />
+    </AppStateProvider>
+  );
+}
+
+// 학생별 감각 설정을 음성·무대에 적용
+function WithStudentSettings() {
+  const { active } = useAppState();
+  const sensory = active?.sensory;
+  const level = active ? supportLevels[active.level] : null;
+  return (
+    <SpeechProvider rate={sensory?.speechRate ?? 1} volume={sensory?.voiceVolume ?? 1} auto={level ? level.tts !== 'onDemand' : true}>
       <Shell />
     </SpeechProvider>
   );
@@ -22,19 +42,34 @@ export default function App() {
 
 function Shell() {
   const speech = useSpeech();
+  const { state, active } = useAppState();
   const [screen, setScreen] = useState('start');
   const [paused, setPaused] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const go = (next) => { guardInput(400); setScreen(next); };
 
+  // 이 학생의 출근 카드 미리보기 (방식 A, 출근 9:00 예시)
+  const plan = useMemo(() => {
+    if (!active) return null;
+    try {
+      return planCommute(world, { companyId: 'sunshine-bakery', startTime: 9 * 60, routineMinutes: routineTotal(active.routine) });
+    } catch {
+      return null;
+    }
+  }, [active]);
+
+  const inGame = !['start', 'select'].includes(screen);
+
   return (
-    <Stage>
-      {screen !== 'start' && (
+    <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast}>
+      {inGame && (
         <Hud
-          clock={8 * 60 + 40}
-          startTime={8 * 60 + 30}
-          targetTime={9 * 60 + 30}
+          clock={plan ? plan.wakeUp : null}
+          startTime={plan ? plan.wakeUp : null}
+          targetTime={plan ? plan.startTime : null}
+          timing={active?.timing}
           speaking={speech.speaking}
           onRepeat={speech.repeat}
           onHint={() => speech.say('힌트는 장면이 생기면 연결돼요.', { force: true })}
@@ -50,11 +85,11 @@ function Shell() {
           <p className="title-screen__body" style={{ marginBottom: '1.6em' }}>버튼을 누르면 소리가 함께 나와요.</p>
           <BigButton
             ariaLabel="시작하기"
+            disabled={!state}
             onPress={() => {
-              // iOS: 이 동기 핸들러 안에서 음성·오디오 잠금 해제
-              speech.unlock();
-              go('demo');
-              speech.say('안녕하세요. 오늘도 햇살 베이커리로 출근해요. 소리가 잘 들리는지 확인해 주세요.');
+              speech.unlock(); // iOS: 이 동기 핸들러 안에서 음성·오디오 잠금 해제
+              go('select');
+              speech.say('내 이름을 골라요.');
             }}
           >
             시작하기
@@ -62,17 +97,18 @@ function Shell() {
         </main>
       )}
 
-      {screen === 'demo' && (
+      {screen === 'select' && <StudentSelect onSelected={() => go('home')} />}
+
+      {screen === 'home' && active && (
         <main className="title-screen">
-          <p className="title-screen__kicker">M2 공통 부품 확인</p>
-          <h1 className="title-screen__title">소리가 들리나요?</h1>
-          <div style={{ display: 'flex', gap: '1.25em', marginTop: '1.2em' }}>
-            <BigButton variant="ghost" ariaLabel="안 들려요" onPress={() => speech.say('자막으로도 안내가 나와요. 선생님께 소리 설정을 확인해 달라고 말해요.', { force: true })}>
-              안 들려요
-            </BigButton>
-            <BigButton ariaLabel="잘 들려요" onPress={() => { go('cut'); speech.say('좋아요. 정류장에 도착했어요.'); }}>
-              잘 들려요
-            </BigButton>
+          <p className="title-screen__kicker">{active.nickname} · 지원 수준 {supportLevels[active.level].name}</p>
+          <h1 className="title-screen__title">오늘도 출근해요</h1>
+          <p className="title-screen__body" style={{ marginBottom: '1.4em' }}>
+            {plan ? `내 준비 시간은 ${plan.routineMinutes}분이에요. ${formatClock(plan.wakeUp)}에 일어나요.` : '출근 계획을 만들 수 없어요.'}
+          </p>
+          <div style={{ display: 'flex', gap: '1.25em' }}>
+            <BigButton variant="ghost" ariaLabel="내 출근 카드 보기" onPress={() => setCardOpen(true)}>내 카드 보기</BigButton>
+            <BigButton ariaLabel="부품 확인으로" onPress={() => { go('cut'); speech.say('정류장에 도착했어요.'); }}>다음</BigButton>
           </div>
         </main>
       )}
@@ -81,7 +117,7 @@ function Shell() {
         <CutScene
           bg="/images/scenes/bus-stop-clean-v1.png"
           bgPosition="8% 60%"
-          character="/images/characters/poses/student01-standing-workwear-v2.png"
+          character={`/images/characters/poses/${active?.characterId ?? 'student01'}-standing-workwear-v2.png`}
           tag="M2 부품 확인 · 캐릭터 컷"
           title="정류장에 도착했어요"
           body="다음 화면에서 눌러야 할 곳만 밝게 보여 줄게요."
@@ -96,7 +132,7 @@ function Shell() {
             <p className="title-screen__kicker">M2 부품 확인 · 스포트라이트</p>
             <div style={{ display: 'flex', gap: '1.25em', marginTop: '1em' }}>
               <BigButton variant="ghost" ariaLabel="보내요" onPress={() => speech.say('지금은 밝은 버튼만 누를 수 있어요.', { force: true })}>✋ 보내요</BigButton>
-              <BigButton ariaLabel="타요" data-spot="board" onPress={() => { go('demo'); speech.say('잘했어요. 스포트라이트 확인 끝.'); }}>🚌 타요</BigButton>
+              <BigButton ariaLabel="타요" data-spot="board" onPress={() => { go('home'); speech.say('잘했어요.'); }}>🚌 타요</BigButton>
             </div>
           </main>
           <Spotlight
@@ -108,9 +144,17 @@ function Shell() {
       )}
 
       <Modal open={cardOpen} label="나의 출근 카드" onClose={() => setCardOpen(false)}>
-        <p style={{ margin: 0, color: 'var(--brand-deep)', fontWeight: 800 }}>나의 출근 카드</p>
-        <h2 style={{ margin: '.3em 0 .8em', fontSize: '2em' }}>햇살 베이커리</h2>
-        <p style={{ fontSize: '1.25em', margin: 0 }}>200번 · 햇살마을 방향 / 우리 집 앞 정류장: 햇살아파트</p>
+        <p style={{ margin: 0, color: 'var(--brand-deep)', fontWeight: 800 }}>나의 출근 카드 · {active?.nickname}</p>
+        <h2 style={{ margin: '.3em 0 .6em', fontSize: '2em' }}>햇살 베이커리 · 출근 9:00</h2>
+        {plan && (
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '1.2em', lineHeight: 1.9 }}>
+            <li>⏰ <b>{formatClock(plan.wakeUp)}</b>에 일어나요 (나의 준비 시간 {plan.routineMinutes}분)</li>
+            <li>🚪 <b>{formatClock(plan.leaveHome)}</b>에 집에서 나와요</li>
+            <li>🚏 우리 집 앞 정류장: <b>햇살아파트</b></li>
+            <li>🚌 <b>{plan.busNumber}번 · {plan.headsign} 방향</b> ({formatClock(plan.busArrival)} 도착)</li>
+            <li>🏢 햇살베이커리 앞에서 내려요 · 여유 {plan.arrivalBuffer}분 포함</li>
+          </ul>
+        )}
       </Modal>
 
       <Subtitle text={speech.lastText} speaking={speech.speaking} />
@@ -118,9 +162,10 @@ function Shell() {
       <PauseOverlay
         open={paused}
         onResume={() => { guardInput(400); setPaused(false); }}
-        onSwitchStudent={() => { setPaused(false); go('start'); }}
-        onTeacher={() => { setPaused(false); speech.say('선생님 설정은 교사 잠금 작업에서 연결돼요.', { force: true }); }}
+        onSwitchStudent={() => { setPaused(false); go('select'); speech.say('내 이름을 골라요.'); }}
+        onTeacher={() => { setPaused(false); setSettingsOpen(true); }}
       />
+      {settingsOpen && <Settings onClose={() => { guardInput(400); setSettingsOpen(false); }} />}
     </Stage>
   );
 }

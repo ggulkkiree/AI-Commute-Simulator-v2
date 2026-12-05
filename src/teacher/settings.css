@@ -1,0 +1,60 @@
+/* 교사 화면: 학생 화면보다 촘촘해도 됨 */
+.settings {
+  position: absolute;
+  inset: 0;
+  z-index: 62;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 14, 22, .7);
+}
+.settings__panel {
+  width: 92%;
+  height: 90%;
+  overflow: auto;
+  padding: 1.4em 1.8em;
+  border-radius: var(--radius);
+  background: var(--paper);
+  font-size: .95em;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.settings__head { display: flex; justify-content: space-between; align-items: center; }
+.settings__kicker { margin: 0; color: var(--brand-deep); font-weight: 800; }
+.settings__title { margin: .1em 0 .4em; font-size: 1.8em; }
+.settings__warn { background: #fff4e5; border: 1px solid #f5c26b; border-radius: .8em; padding: .7em 1em; font-weight: 700; }
+.settings__students { display: flex; flex-wrap: wrap; gap: .6em; margin: .6em 0 1em; }
+.settings__student {
+  min-height: 3.2em;
+  padding: 0 1.1em;
+  border-radius: 999px;
+  background: #f0f1f4;
+  font-weight: 800;
+  border: .15em solid transparent;
+}
+.settings__student[aria-selected="true"] { border-color: var(--brand); background: #fff2e4; color: var(--brand-deep); }
+.settings__student--add { background: none; border: .15em dashed var(--line); }
+.settings__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2em; }
+.settings h3 { margin: 1em 0 .4em; font-size: 1.15em; }
+.settings__help { margin: .2em 0 .6em; color: var(--ink-soft); }
+.settings__input { font: inherit; font-size: 1.1em; padding: .6em .8em; border-radius: .7em; border: 1px solid var(--line); width: 100%; }
+.settings__seg { display: flex; gap: .5em; }
+.settings__seg button {
+  flex: 1;
+  min-height: 3.4em;
+  border-radius: .9em;
+  background: #f0f1f4;
+  font-weight: 800;
+  border: .15em solid transparent;
+}
+.settings__seg button[aria-pressed="true"] { background: #fff2e4; border-color: var(--brand); color: var(--brand-deep); }
+.settings__check { display: flex; align-items: center; gap: .6em; min-height: 2.6em; font-weight: 700; }
+.settings__check input { width: 1.4em; height: 1.4em; }
+.settings__range { display: flex; flex-direction: column; gap: .3em; margin: .5em 0; font-weight: 700; }
+.settings__range input { width: 100%; }
+.settings__total { margin-left: .5em; color: var(--brand-deep); }
+.settings__routine { list-style: none; margin: 0; padding: 0; }
+.settings__routine li { display: flex; justify-content: space-between; align-items: center; padding: .3em 0; border-bottom: 1px solid var(--line); }
+.settings__routine li.is-off { opacity: .55; }
+.settings__stepper { display: flex; align-items: center; gap: .8em; }
+.settings__stepper .big-btn { font-size: .9em; min-height: 3.2em; min-width: 3.2em; }
+.settings__stepper b { min-width: 3.4em; text-align: center; font-size: 1.15em; }

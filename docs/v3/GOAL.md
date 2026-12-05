@@ -40,8 +40,8 @@
 ### M0. 준비
 - [x] v3 개발 브랜치(`v3-dev`) 만들고 현재 기획 문서와 시제품을 커밋
 - [x] v3 앱의 새 폴더 구조 정하기 (v2 코드는 참고용으로만, 새로 짓기) → [ARCHITECTURE.md](./ARCHITECTURE.md)
-- [ ] v2 코드를 `legacy/v2/`로 옮기고 v3 뼈대(빈 폴더·App·테스트 실행) 만들기
-- [ ] 테스트 실행 환경 확인 (`npm test`, `npm run build`)
+- [x] v2 코드를 `legacy/v2/`로 옮기고 v3 뼈대(빈 폴더·App·테스트 실행) 만들기
+- [x] 테스트 실행 환경 확인 (`npm test`, `npm run build`)
 
 ### M1. 데이터와 세계관 (기획서 14·15장)
 - [ ] 데이터 파일: 도시, 정류장, 버스 노선, 회사, 사람, 사건, 단계, 루브릭 (ARCHITECTURE "검토 반영" 스키마: 상·하행 노선, arsId·방면·짝 정류장, 장면 시퀀스 단계, 선언적 사건 효과)
@@ -145,3 +145,4 @@ Claude 혼자 만들면 자기 생각에만 빠질 수 있으므로, **Antigravi
 - 2026-12-05: GOAL 문서 작성
 - 2026-12-05: [M0] `v3-dev` 브랜치 생성, 기획서·GOAL·정류장 시제품·검토 스크립트 커밋 (f44c5be). 다음: 폴더 구조 설계 + Antigravity 계획 검토
 - 2026-12-05: [M0] ARCHITECTURE.md 작성 → Antigravity 계획 검토(reviews/M0-architecture-review.md). 반영: 상·하행 노선과 짝 정류장, arsId·방면 등 현실 필드, 장면 시퀀스 단계, 선언적 사건 효과, storage를 엔진 밖으로, RunSpec 스냅샷·JSON 백업, 장면 reducer, 교사 잠금·터치 가드레일·음성 폴백·일시정지·이어하기·PWA(마일스톤에 항목 추가). 보류: 보상 표현(선생님 확인), 지도 템플릿(M9에서 검토)
+- 2026-12-05: [M0 완료] v2 코드·문서·스크린샷·pnpm/Tailwind 설정을 `legacy/v2/`로 이동, Tailwind·PostCSS 제거. v3 뼈대(main·App·tokens/base.css·터치 가드레일 기본 CSS) + `engine/random.js`(시드 난수) 테스트 7개 통과, 빌드 통과, 브라우저에서 v3 시작 화면·시제품 정상 확인. M0 결과 검토는 M1 계획 검토와 함께 Antigravity에 묻기로 함

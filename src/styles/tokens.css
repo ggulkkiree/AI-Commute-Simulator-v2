@@ -1,0 +1,23 @@
+/* 공통 디자인 변수 (ARCHITECTURE: CSS 변수 + 파일별 BEM 접두사) */
+:root {
+  --ink: #1d2433;
+  --ink-soft: #5b6476;
+  --paper: #fffdf8;
+  --night: #121722;
+  --brand: #ff8a1f;
+  --brand-deep: #e56f00;
+  --ok: #1f9d6b;
+  --line: rgba(29, 36, 51, 0.12);
+
+  /* 한국 시내버스 표준 색 (노선 종류) */
+  --bus-trunk: #1a4fd6;    /* 간선 */
+  --bus-branch: #3a9d23;   /* 지선 */
+  --bus-express: #d6262b;  /* 광역 */
+  --bus-circular: #f2b705; /* 순환 */
+  --bus-village: #5bb434;  /* 마을 */
+  --led: #ffb020;
+
+  --radius: 22px;
+  --touch-min: 64px; /* 최소 터치 크기 */
+  --font: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}

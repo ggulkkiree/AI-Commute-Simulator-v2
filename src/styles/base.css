@@ -1,0 +1,38 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body, #root {
+  margin: 0;
+  height: 100%;
+  background: #10141c;
+  color: var(--ink);
+  font-family: var(--font);
+  overflow: hidden;
+  /* 태블릿 가드레일: 스크롤 바운스·길게 눌러 선택 막기 */
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+img { -webkit-user-drag: none; }
+
+/* 16:9 무대 (Stage.jsx가 생기면 그쪽으로 옮김) */
+.stage {
+  position: absolute; left: 50%; top: 50%;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, #2b3346, var(--night));
+  font-size: min(1.6vw, 2.85vh);
+  touch-action: none;
+}
+
+.title-screen {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; color: #fff;
+}
+.title-screen__kicker { font-weight: 800; color: var(--brand); margin: 0; font-size: 1.2em; }
+.title-screen__title { font-size: 3.4em; margin: .3em 0; }
+.title-screen__body { font-size: 1.3em; color: rgba(255,255,255,.75); margin: 0; }

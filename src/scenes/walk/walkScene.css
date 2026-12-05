@@ -1,0 +1,23 @@
+.walk-scene { position: absolute; inset: 0; background: #cfe3b8; touch-action: none; user-select: none; -webkit-user-select: none; }
+.walk-scene--drag { cursor: grab; }
+
+/* 목적지 카드 (왼쪽 아래) */
+.walk-scene__goal {
+  position: absolute; left: 1.2em; bottom: 1.2em;
+  display: flex; align-items: center; gap: .6em;
+  padding: .55em 1em; border-radius: 1em;
+  background: #fff; border: .18em solid #1a4fd6; box-shadow: 0 .3em .8em rgba(0, 0, 0, .18);
+  pointer-events: none;
+}
+.walk-scene__goal-icon { font-size: 1.8em; }
+.walk-scene__goal b { display: block; font-size: 1.15em; color: #1a4fd6; }
+.walk-scene__goal small { display: block; font-size: .95em; font-weight: 700; color: #5b6476; }
+
+/* 조작 바꾸기 (오른쪽 아래) */
+.walk-scene__mode {
+  position: absolute; right: 1.2em; bottom: 1.2em;
+  min-height: 3.2em; padding: .5em 1.1em; border-radius: 1em;
+  font: inherit; font-size: 1.05em; font-weight: 800;
+  background: #fff; color: var(--brand-deep, #b35400); border: .15em solid currentColor;
+  box-shadow: 0 .3em .8em rgba(0, 0, 0, .18); cursor: pointer;
+}

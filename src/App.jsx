@@ -18,6 +18,7 @@ import TimerGauge from './ui/TimerGauge.jsx';
 import BusStopScene from './scenes/busStop/BusStopScene.jsx';
 import BusRideScene from './scenes/busRide/BusRideScene.jsx';
 import MapView from './scenes/walk/MapView.jsx';
+import WalkScene from './scenes/walk/WalkScene.jsx';
 import { haessalDong } from './data/world/maps/haessalDong.js';
 import { buildRun, dataVersionOf } from './engine/runBuilder.js';
 import { loadCheckpoint } from './engine/records.js';
@@ -81,7 +82,7 @@ function Shell() {
   const [boardClock, setBoardClock] = useState(null);
   const [restore, setRestore] = useState(null);
   const [resumeCp, setResumeCp] = useState(null);
-  const inBus = (screen === 'busStop' || screen === 'busRide') && run;
+  const inBus = (screen === 'busStop' || screen === 'busRide' || screen === 'walk') && run;
 
   const go = (next) => { guardInput(400); setScreen(next); };
 
@@ -180,7 +181,19 @@ function Shell() {
           <div style={{ display: 'flex', gap: '1.25em' }}>
             <BigButton variant="ghost" ariaLabel="내 출근 카드 보기" onPress={() => setCardOpen(true)}>내 카드 보기</BigButton>
             <BigButton variant="ghost" ariaLabel="부품 확인으로" onPress={() => { go('cut'); speech.say('정류장에 도착했어요.'); }}>부품 확인</BigButton>
-            <BigButton variant="ghost" ariaLabel="동네 지도 보기" onPress={() => go('mapPreview')}>동네 지도</BigButton>
+            <BigButton
+              variant="ghost"
+              ariaLabel="정류장까지 걷기 연습"
+              onPress={() => {
+                const r = buildRun(world, { stageId: 'stage1', student: active, seed: newSeed() });
+                setRestore(null);
+                setRun(r);
+                setGameClock(r.plan.leaveHome);
+                go('walk');
+              }}
+            >
+              걷기 연습
+            </BigButton>
             <BigButton
               ariaLabel="정류장 연습 시작"
               onPress={() => {
@@ -237,6 +250,25 @@ function Shell() {
             setLastSummary((x) => ({ ...x, busRide: summary }));
             go('home');
             speech.say(summary.status === 'arrived' ? '버스에서 잘 내렸어요.' : '다음에는 전광판의 이번 정류장을 잘 봐요.');
+          }}
+        />
+      )}
+
+      {screen === 'walk' && run && active && (
+        <WalkScene
+          map={haessalDong}
+          stops={world.stops}
+          support={supportLevels[active.level]}
+          startClock={run.plan.leaveHome}
+          paused={paused || cardOpen || gateOpen || settingsOpen}
+          characterImg={`/images/characters/poses/${active.characterId ?? 'student01'}-portrait-v2.png`}
+          hintSignal={hintSignal}
+          targetStopId={world.companies.find((c) => c.id === run.companyId).boardStopId}
+          onClock={setGameClock}
+          onFinish={(summary) => {
+            setLastSummary({ walk: summary });
+            setGameClock(summary.clock);
+            go('busStop');
           }}
         />
       )}

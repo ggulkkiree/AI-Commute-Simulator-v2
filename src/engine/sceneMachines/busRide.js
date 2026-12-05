@@ -68,10 +68,12 @@ export function busRideReducer(s, a) {
       const at = idxOf(s, s.atStopId);
       const isTerminal = at === s.stopIds.length - 1;
       const overshoot = at - idxOf(s, s.targetStopId) >= OVERSHOOT_LIMIT;
-      if (s.bell || isTerminal || overshoot) {
-        const forced = s.bell ? null : isTerminal ? 'terminal' : 'overshoot';
-        const next = { ...s, phase: 'doorsOpen', forced };
-        return forced ? log(next, { type: 'forcedStop', reason: forced }) : next;
+      // '반드시 내려야 함'(종점·지나침 한계)은 벨을 눌렀든 안 눌렀든 계속 탈 수 없다 (M3 결과 검토: 종점 계속 타기 → NaN 버그)
+      const mustAlight = isTerminal || overshoot;
+      if (s.bell || mustAlight) {
+        const forced = mustAlight ? (isTerminal ? 'terminal' : 'overshoot') : null;
+        const next = { ...s, phase: 'doorsOpen', forced, bellStop: s.bell };
+        return mustAlight && !s.bell ? log(next, { type: 'forcedStop', reason: forced }) : next;
       }
       // 벨을 안 눌렀으면 서지 않고 지나감
       const passed = s.atStopId === s.targetStopId;
@@ -84,7 +86,12 @@ export function busRideReducer(s, a) {
     }
     case 'stayOn': { // 문이 열렸지만 계속 탐 (벨을 잘못 눌렀다가 바로잡기)
       if (s.phase !== 'doorsOpen' || s.forced) return s;
-      return log({ ...s, phase: 'riding', bell: false, departedStopId: s.atStopId, atStopId: null }, { type: 'stayOn', stopId: s.atStopId });
+      const onTarget = s.atStopId === s.targetStopId;
+      // 잘못 누른 벨을 바로잡음(자기 교정) / 내릴 곳에서 계속 탐(지나침)
+      return log(
+        { ...s, phase: 'riding', bell: false, departedStopId: s.atStopId, atStopId: null },
+        onTarget ? { type: 'passedTarget', via: 'stayOn', stopId: s.atStopId } : { type: 'stayOn', selfCorrected: true, stopId: s.atStopId },
+      );
     }
     case 'cardTapped': {
       if (s.phase !== 'alightingCard') return s;
@@ -107,20 +114,26 @@ export const isBusRideSavePoint = (s) => s.phase === 'riding';
 
 /** 이어하기 복원: 달리는 중 상태만, 그 구간 처음부터 */
 export function restoreBusRide(saved) {
-  if (!saved || saved.phase !== 'riding' || !Array.isArray(saved.stopIds)) return null;
-  if (!saved.stopIds.includes(saved.departedStopId)) return null;
-  return saved;
+  if (!saved || saved.phase !== 'riding' || !Array.isArray(saved.stopIds) || !Array.isArray(saved.segmentMinutes)) return null;
+  const i = saved.stopIds.indexOf(saved.departedStopId);
+  if (i < 0 || i >= saved.stopIds.length - 1) return null; // 종점에서는 달릴 수 없음
+  if (!Number.isFinite(saved.clock)) return null;
+  return { ...saved, bell: false, atStopId: null }; // 그 구간 처음부터, 벨은 다시
 }
 
 /** 결과 요약 (채점·기록용) */
 export function busRideSummary(s) {
   const bells = s.events.filter((e) => e.type === 'bell');
+  const stopId = s.result?.stopId ?? null;
   return {
     alighted: s.phase === 'alighted',
     status: s.result?.status ?? null,
+    alightedStopId: stopId,                                   // M4: 실제 내린 정류장에서 걷기 시작
+    stopsFromTarget: stopId ? idxOf(s, stopId) - idxOf(s, s.targetStopId) : null, // -: 일찍, +: 지나침
     trap: Boolean(s.result?.trap),
     bellCorrect: bells.some((b) => b.correct),
     wrongBells: bells.filter((b) => !b.correct).length,
+    selfCorrected: s.events.filter((e) => e.type === 'stayOn' && e.selfCorrected).length,
     passedTarget: s.events.some((e) => e.type === 'passedTarget'),
     forced: s.events.find((e) => e.type === 'forcedStop')?.reason ?? null,
     hints: s.hints,

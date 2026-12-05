@@ -81,6 +81,36 @@ test('이어하기: 달리는 중 상태만 저장·복원, JSON 왕복해도 �
   assert.equal(done.departedStopId, 'villa-front-a');
 });
 
+test('종점 직전에 벨을 눌러도 종점에서는 계속 탈 수 없다 (NaN 버그 방지)', () => {
+  let s = pass(pass(pass(pass(start())))); // 회사 정류장 지나침 → 이번 정류장 햇살마을(종점)
+  s = play(s, { type: 'bell' }, { type: 'segmentDone' }, { type: 'stopped' });
+  assert.equal(s.phase, 'doorsOpen');
+  assert.equal(s.forced, 'terminal');
+  const after = play(s, { type: 'stayOn' });
+  assert.equal(after.phase, 'doorsOpen');
+  assert.ok(Number.isFinite(after.clock));
+});
+
+test('내릴 곳에서 문이 열렸는데 계속 타면 지나침으로 기록, 잘못 누른 벨을 바로잡으면 자기 교정으로 기록', () => {
+  let s = pass(pass(start()));
+  s = play(s, { type: 'bell' }, { type: 'segmentDone' }, { type: 'stopped' }, { type: 'stayOn' }); // 햇살빌라 앞 바로잡기
+  s = play(s, { type: 'bell' }, { type: 'segmentDone' }, { type: 'stopped' }, { type: 'stayOn' }); // 햇살베이커리 앞에서 계속 탐
+  s = play(s, { type: 'segmentDone' }, { type: 'stopped' }, { type: 'alight' }, { type: 'cardTapped' });
+  const sum = busRideSummary(s);
+  assert.equal(sum.selfCorrected, 1);
+  assert.equal(sum.passedTarget, true);
+  assert.equal(sum.status, 'overshot');
+  assert.equal(sum.alightedStopId, 'village-terminal');
+  assert.equal(sum.stopsFromTarget, 1);
+});
+
+test('이어하기 복원 검사: 종점·시계 깨짐은 거절, 벨은 초기화', () => {
+  const s = pass(start());
+  assert.equal(restoreBusRide({ ...s, bell: true }).bell, false);
+  assert.equal(restoreBusRide({ ...s, departedStopId: 'village-terminal' }), null);
+  assert.equal(restoreBusRide({ ...s, clock: NaN }), null);
+});
+
 test('벨은 한 구간에 한 번만, 엉뚱한 순서 액션은 무시', () => {
   let s = play(start(), { type: 'bell' }, { type: 'bell' });
   assert.equal(s.events.filter((e) => e.type === 'bell').length, 1);

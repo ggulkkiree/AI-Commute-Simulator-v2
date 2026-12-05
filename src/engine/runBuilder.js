@@ -10,7 +10,8 @@ export const RUNSPEC_VERSION = 1;
 
 /** 데이터가 바뀌면 달라지는 값 (옛 이어하기를 버릴지 판단) */
 export function dataVersionOf(world) {
-  return hashCode(JSON.stringify([world.stops, world.routes, world.companies, world.stages]));
+  // 사건(incidents)도 포함: RunSpec이 사건 id를 가리키므로 사건 데이터가 바뀌면 옛 이어하기는 버린다 (M3 결과 검토)
+  return hashCode(JSON.stringify([world.stops, world.routes, world.companies, world.stages, world.incidents]));
 }
 
 /** 이 정류장에서 '타는 쪽'으로 서는 방향 (그 방향의 종점이 아니어야 함) */

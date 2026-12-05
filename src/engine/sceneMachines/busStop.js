@@ -25,6 +25,7 @@ export function initBusStop(run, support) {
     asks: 0,
     revealed: false,
     confirmFor: null,     // 되묻는 중인 선택 (true=타요, false=보내요)
+    askedOnBus: false,    // 이 버스에서 이미 되물었는지 (같은 버스에서 되묻기는 한 번만: M3 결과 검토)
     boardingWrong: false, // 카드 찍는 버스가 잘못 탄 버스인지
     restarts: 0,
     events: [],
@@ -65,8 +66,8 @@ export function busStopReducer(s, a) {
       if (s.phase !== 'dwelling') return s;
       const bus = currentBus(s);
       const correct = a.board === Boolean(bus.target);
-      if (!correct && s.support.askAgain && s.confirmFor !== a.board) {
-        return log({ ...s, phase: 'confirming', confirmFor: a.board, asks: s.asks + 1 }, { type: 'askAgain', board: a.board });
+      if (!correct && s.support.askAgain && !s.askedOnBus) {
+        return log({ ...s, phase: 'confirming', confirmFor: a.board, asks: s.asks + 1, askedOnBus: true }, { type: 'askAgain', board: a.board });
       }
       return applyChoice(s, a.board);
     }
@@ -85,7 +86,7 @@ export function busStopReducer(s, a) {
       if (s.phase !== 'departing') return s;
       const index = s.index + 1;
       if (index >= s.queue.length) return { ...s, phase: 'missed' }; // 안전장치: 큐가 끝남
-      return { ...s, index, phase: 'approaching' };
+      return { ...s, index, phase: 'approaching', askedOnBus: false };
     }
     case 'cardTapped': {
       if (s.phase !== 'boardingCard') return s;
@@ -98,7 +99,7 @@ export function busStopReducer(s, a) {
     case 'restartQueue': {
       if (s.phase !== 'missed' && s.phase !== 'wrongBus') return s;
       return log(
-        { ...s, phase: 'approaching', queue: a.queue, index: 0, clock: s.clock + (a.addMinutes ?? 0), restarts: s.restarts + 1, boardingWrong: false },
+        { ...s, phase: 'approaching', queue: a.queue, index: 0, clock: s.clock + (a.addMinutes ?? 0), restarts: s.restarts + 1, boardingWrong: false, askedOnBus: false },
         { type: 'restart', reason: s.phase, addMinutes: a.addMinutes ?? 0 },
       );
     }

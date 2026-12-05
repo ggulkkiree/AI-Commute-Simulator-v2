@@ -1,29 +1,35 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import BigButton from './BigButton.jsx';
 import './cardTap.css';
 
-// 교통카드 찍기 (M3 계획·검토 반영)
-// - mode: 'board'(앞문·타는 곳: "삑, 감사합니다" / 승차 완료) | 'alight'(뒷문·내리는 곳: "삑, 하차입니다" / 하차 완료)
-// - 카드를 손가락으로 끌어 단말기에 대면 찍힘. 끌기가 어려운 학생을 위해 '누르기로 찍기' 버튼도 늘 있음
-//   (tapMode=true면 누르기 버튼을 크게 앞에)
-// - onBeep(문장): 소리·자막은 부르는 쪽에서 / onDone(): 찍힌 뒤 0.9초 뒤
+// 교통카드 찍기 (M3 계획·검토 반영, M3 결과 검토로 보강)
+// - mode: 'board'(앞문·타는 곳: "삑, 감사합니다" / 승차 완료) | 'alight'(뒷문·내리는 곳: "삑, 하차입니다" / 하차 완료 · 문으로 내려요)
+// - 카드를 끌어 단말기에 '겹치면' 찍힘 (손가락 위치가 아니라 카드와 단말기가 겹치는지 + 여유)
+// - 끌기가 2번 빗나가면 '누르기로 찍기'를 안내. 누르기 버튼은 늘 있음 (tapMode면 크게 앞에)
+// - onBeep(문장)·onMiss(문장): 소리·자막은 부르는 쪽에서 / onDone(): 찍힌 뒤 0.9초 뒤
 export const CARD_TEXT = {
   board: { where: '앞문 · 타는 곳', ok: '승차 완료', beep: '삑, 감사합니다.' },
-  alight: { where: '뒷문 · 내리는 곳', ok: '하차 완료', beep: '삑, 하차입니다.' },
+  alight: { where: '뒷문 · 내리는 곳', ok: '하차 완료 · 문으로 내려요', beep: '삑, 하차입니다.' },
 };
+
+const overlaps = (a, b, slop = 16) => a.left < b.right + slop && a.right > b.left - slop && a.top < b.bottom + slop && a.bottom > b.top - slop;
 
 export default function CardTap({ mode = 'board', tapMode = false, onBeep, onDone, onMiss }) {
   const text = CARD_TEXT[mode];
   const [done, setDone] = useState(false);
   const [drag, setDrag] = useState(null); // { dx, dy }
+  const misses = useRef(0);
   const start = useRef(null);
   const terminalRef = useRef(null);
+  const cardRef = useRef(null);
+  const doneTimer = useRef(null);
+  useEffect(() => () => clearTimeout(doneTimer.current), []);
 
   const succeed = () => {
     if (done) return;
     setDone(true);
     onBeep?.(text.beep);
-    setTimeout(() => onDone?.(), 900);
+    doneTimer.current = setTimeout(() => onDone?.(), 900);
   };
 
   const down = (e) => {
@@ -39,11 +45,12 @@ export default function CardTap({ mode = 'board', tapMode = false, onBeep, onDon
   const up = (e) => {
     if (!start.current || start.current.id !== e.pointerId) return;
     start.current = null;
-    const r = terminalRef.current?.getBoundingClientRect();
-    const over = r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    const t = terminalRef.current?.getBoundingClientRect();
+    const c = cardRef.current?.getBoundingClientRect(); // 끌린 위치 그대로 (transform 반영)
     setDrag(null);
-    if (over) succeed();
-    else onMiss?.();
+    if (t && c && overlaps(c, t)) { succeed(); return; }
+    misses.current += 1;
+    onMiss?.(misses.current >= 2 ? "끌기가 어려우면 아래 '누르기로 찍기'를 눌러도 돼요." : '카드를 단말기 위에 대 주세요.');
   };
 
   return (
@@ -55,6 +62,7 @@ export default function CardTap({ mode = 'board', tapMode = false, onBeep, onDon
       {!done && (
         <div className="card-tap__controls">
           <div
+            ref={cardRef}
             className="card-tap__card"
             role="button"
             tabIndex={-1}
@@ -69,7 +77,7 @@ export default function CardTap({ mode = 'board', tapMode = false, onBeep, onDon
             <span>교통카드</span>
           </div>
           <BigButton size={tapMode ? 'main' : 'sub'} variant={tapMode ? 'primary' : 'ghost'} ariaLabel="누르기로 카드 찍기" onPress={succeed}>
-            {tapMode ? '💳 카드 대기' : '누르기로 찍기'}
+            {tapMode ? '💳 카드 찍기' : '누르기로 찍기'}
           </BigButton>
         </div>
       )}

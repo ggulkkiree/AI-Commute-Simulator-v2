@@ -192,9 +192,9 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
       {(s.phase === 'boardingCard') && (
         <CardTap
           mode="board"
-          tapMode={Boolean(support.walk?.tapMode)}
+          tapMode={Boolean(support.tapMode)}
           onBeep={(t) => speech.say(t, { force: true })}
-          onMiss={() => speech.say('카드를 단말기 위에 대 주세요.', { force: true })}
+          onMiss={(msg) => speech.say(msg, { force: true })}
           onDone={() => dispatch({ type: 'cardTapped' })}
         />
       )}

@@ -50,6 +50,20 @@ test('나 수준: 잘못 고르면 한 번 되묻고, 마음을 바꾸면 다시
   assert.equal(s.errors, 0);
 });
 
+test('나 수준: 같은 버스에서 되묻기는 한 번만 (무한 되묻기 방지)', () => {
+  let s = play(initBusStop(run, NA), { type: 'arrived' }, { type: 'choose', board: true }, { type: 'confirmAnswer', keep: false });
+  s = play(s, { type: 'choose', board: true }); // 또 잘못 고름 → 이번엔 되묻지 않고 적용
+  assert.equal(s.phase, 'boardingCard');
+  assert.equal(s.asks, 1);
+});
+
+test('나 수준: 다음 버스에서는 다시 한 번 되물을 수 있다', () => {
+  let s = play(initBusStop(run, NA), { type: 'arrived' }, { type: 'choose', board: true }, { type: 'confirmAnswer', keep: false }, { type: 'choose', board: false }, { type: 'departed' }, { type: 'arrived' });
+  s = play(s, { type: 'choose', board: false }); // 회사 버스를 보내려 함
+  assert.equal(s.phase, 'confirming');
+  assert.equal(s.asks, 2);
+});
+
 test('나 수준: 되묻기에서 그래도 타면 잘못 탄 버스', () => {
   const s = play(initBusStop(run, NA), { type: 'arrived' }, { type: 'choose', board: true }, { type: 'confirmAnswer', keep: true }, { type: 'cardTapped' });
   assert.equal(s.phase, 'wrongBus');

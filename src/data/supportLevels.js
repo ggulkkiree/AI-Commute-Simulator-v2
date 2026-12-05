@@ -16,6 +16,7 @@ export const supportLevels = {
     id: 'da', name: '다', description: '집중 지원',
     emphasize: true, compareCard: true, askAgain: true, revealAfterErrors: 1,
     tts: 'auto', speechRate: 0.85, maxChoices: 2, busCountDelta: -1,
+    tapMode: true, // 끌기 대신 누르기 조작을 앞에 (교통카드·지도 걷기 공통)
     walk: { guide: 'footsteps', offPathTolerance: 'tellNow', tapMode: true },
   },
 };

@@ -49,7 +49,7 @@ function HoldButton({ onHold }) {
   };
   const begin = (e) => {
     if (e.isPrimary === false) return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* 무시 */ }
     start.current = performance.now();
     timer.current = requestAnimationFrame(tick);
   };

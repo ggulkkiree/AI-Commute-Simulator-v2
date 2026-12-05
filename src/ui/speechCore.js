@@ -1,0 +1,32 @@
+// 음성 안내 핵심 로직 (DOM 없이 테스트 가능한 부분)
+
+/** 말하는 중 표시를 강제로 끄는 안전 타임아웃 (안드로이드 onend 누락 대비) */
+export function speechTimeoutMs(text, rate = 1) {
+  const chars = String(text ?? '').replace(/\s+/g, '').length;
+  // 한국어 TTS는 보통 초당 5~7자. 넉넉하게 초당 4자 + 3초 여유, 속도가 느릴수록 길게
+  const ms = (chars / 4) * 1000 / Math.max(0.5, rate) + 3000;
+  return Math.min(Math.round(ms), 30000);
+}
+
+/** TTS에 넘기기 전 문장 다듬기: 이모지·특수기호 제거 */
+export function cleanForSpeech(text) {
+  return String(text ?? '')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .replace(/[·•]/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** 한국어 음성 고르기: ko-KR 우선, 없으면 null(자막만) */
+export function pickKoreanVoice(voices = []) {
+  const ko = voices.filter((v) => /^ko(-|_|$)/i.test(v.lang || ''));
+  if (!ko.length) return null;
+  return ko.find((v) => v.localService) || ko[0];
+}
+
+/** 음성 속도는 0.7~1.0 사이로 */
+export function clampRate(rate) {
+  const r = Number(rate);
+  if (!Number.isFinite(r)) return 1;
+  return Math.min(1, Math.max(0.7, r));
+}

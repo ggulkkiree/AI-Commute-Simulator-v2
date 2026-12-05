@@ -1,0 +1,40 @@
+/* 자막 고정 슬롯: 무대 하단 13% */
+.subtitle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 13%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.subtitle__box {
+  margin: 0;
+  max-width: 76%;
+  display: flex;
+  align-items: center;
+  gap: .9em;
+  padding: .7em 1.4em;
+  border-radius: 1em;
+  background: rgba(14, 18, 28, .82);
+  color: #fff;
+  font-size: 1.35em;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.subtitle__text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.subtitle__wave { display: inline-flex; gap: .18em; align-items: flex-end; height: 1em; flex: none; opacity: .35; }
+.subtitle__wave i { display: block; width: .22em; height: .4em; border-radius: .1em; background: #8fb0ff; }
+.subtitle__wave--on { opacity: 1; }
+.subtitle__wave--on i { animation: subtitle-wave 1s ease-in-out infinite; }
+.subtitle__wave--on i:nth-child(2) { animation-delay: .15s; }
+.subtitle__wave--on i:nth-child(3) { animation-delay: .3s; }
+@keyframes subtitle-wave { 50% { height: 1em; } }

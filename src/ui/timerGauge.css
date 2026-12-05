@@ -1,0 +1,24 @@
+.timer-gauge {
+  position: relative;
+  width: 22em;
+  height: .9em;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .25);
+  overflow: hidden;
+}
+.timer-gauge__fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  border-radius: inherit;
+  background: #8fb0ff; /* 차분한 파랑, 빨강 금지 */
+}
+.timer-gauge__paused {
+  position: absolute;
+  right: .6em;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: .7em;
+  font-weight: 800;
+  color: #1d2433;
+}

@@ -13,6 +13,8 @@ import { AppStateProvider, useAppState } from './storage/useAppState.jsx';
 import StudentSelect from './scenes/StudentSelect.jsx';
 import Settings from './teacher/Settings.jsx';
 import TeacherGate from './teacher/TeacherGate.jsx';
+import { useSceneTimer } from './ui/useSceneTimer.js';
+import TimerGauge from './ui/TimerGauge.jsx';
 import { world } from './data/index.js';
 import { routineTotal } from './engine/records.js';
 import { tryPlanCommute } from './engine/commutePlan.js';
@@ -43,6 +45,17 @@ function WithStudentSettings() {
     >
       <Shell />
     </SpeechProvider>
+  );
+}
+
+// M3 장면 타이머 확인용: 버스 정차 시간 게이지 (일시정지·카드 보기 중 멈춤)
+function DwellDemo({ timing, paused, onDone }) {
+  const { timer } = useSceneTimer({ kind: 'dwell', timing, paused, onDone, runKey: 'demo' });
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '.4em', margin: '.6em 0' }}>
+      <TimerGauge timer={timer} />
+      <span data-testid="timer-elapsed" style={{ fontSize: '.8em', opacity: 0.5 }}>{Math.round(timer.elapsedMs / 100) / 10}s</span>
+    </div>
   );
 }
 
@@ -138,7 +151,12 @@ function Shell() {
       {screen === 'spot' && (
         <>
           <main className="title-screen">
-            <p className="title-screen__kicker">M2 부품 확인 · 스포트라이트</p>
+            <p className="title-screen__kicker">M2 부품 확인 · 스포트라이트 + M3 장면 타이머</p>
+            <DwellDemo
+              timing={active?.timing ?? 'normal'}
+              paused={paused || cardOpen || gateOpen || settingsOpen}
+              onDone={() => { go('home'); speech.say('버스가 떠났어요. 다음 버스를 기다려요.'); }}
+            />
             <div style={{ display: 'flex', gap: '1.25em', marginTop: '1em' }}>
               <BigButton variant="ghost" ariaLabel="보내요" onPress={() => speech.say('지금은 밝은 버튼만 누를 수 있어요.', { force: true })}>✋ 보내요</BigButton>
               <BigButton ariaLabel="타요" data-spot="board" onPress={() => { go('home'); speech.say('잘했어요.'); }}>🚌 타요</BigButton>

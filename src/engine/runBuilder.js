@@ -11,7 +11,7 @@ export const RUNSPEC_VERSION = 1;
 /** 데이터가 바뀌면 달라지는 값 (옛 이어하기를 버릴지 판단) */
 export function dataVersionOf(world) {
   // 사건(incidents)도 포함: RunSpec이 사건 id를 가리키므로 사건 데이터가 바뀌면 옛 이어하기는 버린다 (M3 결과 검토)
-  return hashCode(JSON.stringify([world.stops, world.routes, world.companies, world.stages, world.incidents]));
+  return hashCode(JSON.stringify([world.stops, world.routes, world.companies, world.stages, world.incidents, world.companyPool]));
 }
 
 /** 이 정류장에서 '타는 쪽'으로 서는 방향 (그 방향의 종점이 아니어야 함) */
@@ -26,14 +26,16 @@ function boardingDirection(route, stopId) {
 
 /**
  * @param world  src/data/index.js의 world
- * @param opts   { stageId, student, seed, level? }
+ * @param opts   { stageId, student, seed, level?, companyId? }  companyId: 연습 배정에서 정한 회사(resolvePractice), 없으면 단계 기본 회사
  * @returns RunSpec
  */
-export function buildRun(world, { stageId, student, seed, level = student?.level ?? 'na' }) {
+export function buildRun(world, { stageId, student, seed, level = student?.level ?? 'na', companyId: chosenCompany = null }) {
   const rng = createRng(seed);
   const stage = world.stages.find((s) => s.id === stageId);
   if (!stage) throw new Error(`단계 '${stageId}' 없음`);
-  const company = world.companies.find((c) => c.id === stage.companyId);
+  const companyIdUsed = chosenCompany ?? (stage.companyId === 'random' ? pick(createRng(`${seed}:company`), world.companyPool ?? []) : stage.companyId);
+  const company = world.companies.find((c) => c.id === companyIdUsed);
+  if (!company) throw new Error(`회사 '${companyIdUsed}' 없음`);
   const routeById = new Map(world.routes.map((r) => [r.id, r]));
   const companyRoute = routeById.get(company.routeId);
   const support = world.supportLevels[level] ?? world.supportLevels.na;
@@ -43,7 +45,9 @@ export function buildRun(world, { stageId, student, seed, level = student?.level
   const [h, m] = startTimeText.split(':').map(Number);
   const startTime = h * 60 + m;
   const weatherId = pick(rng, stage.random.weather);
-  const pool = world.incidents.filter((x) => x.stageMin <= stage.order);
+  const pool = stage.random.incidentPool
+    ? world.incidents.filter((x) => stage.random.incidentPool.includes(x.id))
+    : world.incidents.filter((x) => x.stageMin <= stage.order);
   const incidents = sample(rng, pool, stage.random.incidents ?? 0).map((x) => x.id);
 
   // 2) 노선별 출발 어긋남 (매판 도착 순서가 바뀜 → 외우기 방지)
@@ -55,7 +59,7 @@ export function buildRun(world, { stageId, student, seed, level = student?.level
 
   // 4) 정류장에 오는 버스 순서 (RunSpec이 이 판의 진실: 장면·도착 안내 전광판은 이것만 본다)
   const busStopStep = stage.sequence.find((x) => x.scene === 'busStop');
-  const count = Math.max(2, (busStopStep?.busCount ?? 3) + (support.busCountDelta ?? 0));
+  const count = Math.max(2, (busStopStep?.params?.busCount ?? 3) + (support.busCountDelta ?? 0));
   const distractorIds = shuffle(rng, world.busPools[stage.random.busPool] ?? [])
     .filter((id) => id !== company.routeId && routeById.has(id) && boardingDirection(routeById.get(id), company.boardStopId));
   const picked = [];

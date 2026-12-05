@@ -7,15 +7,15 @@ import { createDefaultState, saveCheckpoint, loadCheckpoint, clearCheckpoint } f
 const student = createDefaultState().students[0];
 
 test('같은 시드는 같은 판, JSON으로 저장해도 그대로', () => {
-  const a = buildRun(world, { stageId: 'stage1', student, seed: 'abc' });
-  const b = buildRun(world, { stageId: 'stage1', student, seed: 'abc' });
+  const a = buildRun(world, { stageId: 'INT-L1', student, seed: 'abc' });
+  const b = buildRun(world, { stageId: 'INT-L1', student, seed: 'abc' });
   assert.deepEqual(a, b);
   assert.deepEqual(JSON.parse(JSON.stringify(a)), a);
 });
 
 test('버스 큐에는 회사 버스가 정확히 한 대, 도착 순서대로, 최소 1분 간격', () => {
   for (let i = 0; i < 40; i++) {
-    const r = buildRun(world, { stageId: 'stage1', student, seed: `s${i}` });
+    const r = buildRun(world, { stageId: 'INT-L1', student, seed: `s${i}` });
     assert.equal(r.busQueue.filter((b) => b.target).length, 1);
     const target = r.busQueue.find((b) => b.target);
     assert.equal(target.number, '200');
@@ -30,16 +30,16 @@ test('버스 큐에는 회사 버스가 정확히 한 대, 도착 순서대로, 
 test('회사 버스 위치가 판마다 달라진다 (외우기 방지)', () => {
   const positions = new Set();
   for (let i = 0; i < 60; i++) {
-    const r = buildRun(world, { stageId: 'stage1', student, seed: `p${i}` });
+    const r = buildRun(world, { stageId: 'INT-L1', student, seed: `p${i}` });
     positions.add(r.busQueue.findIndex((b) => b.target));
   }
   assert.ok(positions.size >= 2, `위치 ${[...positions]}`);
 });
 
-test('출근 시간·날씨가 판마다 바뀐다 (2단계)', () => {
+test('출근 시간·날씨가 판마다 바뀐다 (통합 Lv.2)', () => {
   const times = new Set(); const weathers = new Set();
   for (let i = 0; i < 60; i++) {
-    const r = buildRun(world, { stageId: 'stage2', student, seed: `w${i}` });
+    const r = buildRun(world, { stageId: 'INT-L2', student, seed: `w${i}` });
     times.add(r.startTime); weathers.add(r.weatherId);
   }
   assert.ok(times.size >= 2);
@@ -47,16 +47,16 @@ test('출근 시간·날씨가 판마다 바뀐다 (2단계)', () => {
 });
 
 test('다 수준은 버스가 한 대 적다 (최소 2대)', () => {
-  const na = buildRun(world, { stageId: 'stage1', student, seed: 'x', level: 'na' });
-  const da = buildRun(world, { stageId: 'stage1', student, seed: 'x', level: 'da' });
+  const na = buildRun(world, { stageId: 'INT-L1', student, seed: 'x', level: 'na' });
+  const da = buildRun(world, { stageId: 'INT-L1', student, seed: 'x', level: 'da' });
   assert.equal(na.busQueue.length, 3);
   assert.equal(da.busQueue.length, 2);
-  const tut = buildRun(world, { stageId: 'tutorial', student, seed: 'x', level: 'da' });
+  const tut = buildRun(world, { stageId: 'ORI', student, seed: 'x', level: 'da' });
   assert.equal(tut.busQueue.length, 2);
 });
 
 test('섞는 버스는 이 정류장에서 탈 수 있는 방향의 버스', () => {
-  const r = buildRun(world, { stageId: 'stage3', student, seed: 't' });
+  const r = buildRun(world, { stageId: 'E4-L2', student, seed: 't' });
   for (const b of r.busQueue) {
     const route = world.routes.find((x) => x.id === b.routeId);
     const ids = route.directions[b.direction].stopIds;
@@ -65,17 +65,17 @@ test('섞는 버스는 이 정류장에서 탈 수 있는 방향의 버스', () 
   }
 });
 
-test('3단계 함정 정류장은 회사 정류장 앞에 있다, 4단계는 사건이 1개', () => {
-  const r3 = buildRun(world, { stageId: 'stage3', student, seed: 'q' });
+test('버스 안 Lv.2 함정 정류장은 회사 정류장 앞에 있다, 통합 Lv.2는 사건이 1개', () => {
+  const r3 = buildRun(world, { stageId: 'E5-L2', student, seed: 'q' });
   assert.equal(r3.trapStopId, 'villa-front-a');
-  const r4 = buildRun(world, { stageId: 'stage4', student, seed: 'q' });
+  const r4 = buildRun(world, { stageId: 'INT-L2', student, seed: 'q' });
   assert.equal(r4.incidents.length, 1);
-  const r1 = buildRun(world, { stageId: 'stage1', student, seed: 'q' });
+  const r1 = buildRun(world, { stageId: 'INT-L1', student, seed: 'q' });
   assert.deepEqual(r1.incidents, []);
 });
 
 test('회사 버스를 놓치면 배차 간격 뒤 다음 버스가 온다', () => {
-  const r = buildRun(world, { stageId: 'stage1', student, seed: 'm' });
+  const r = buildRun(world, { stageId: 'INT-L1', student, seed: 'm' });
   const t = r.busQueue.find((b) => b.target);
   const q = queueAfterMiss(world, r, t.arrivalMinute);
   const next = q.find((b) => b.target);
@@ -84,7 +84,7 @@ test('회사 버스를 놓치면 배차 간격 뒤 다음 버스가 온다', () 
 });
 
 test('이어하기: 저장·불러오기·데이터 버전이 다르면 버림·지우기', () => {
-  const run = buildRun(world, { stageId: 'stage1', student, seed: 'c' });
+  const run = buildRun(world, { stageId: 'INT-L1', student, seed: 'c' });
   let s = createDefaultState();
   s = saveCheckpoint(s, 's01', { runSpec: run, sceneIndex: 3, sceneState: {}, clock: 500, decisions: [] });
   assert.equal(loadCheckpoint(s, 's01', dataVersionOf(world)).sceneIndex, 3);

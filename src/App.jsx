@@ -189,7 +189,7 @@ function Shell() {
               variant="ghost"
               ariaLabel="정류장까지 걷기 연습"
               onPress={() => {
-                const r = buildRun(world, { stageId: 'stage1', student: active, seed: newSeed() });
+                const r = buildRun(world, { stageId: 'E3-L1', student: active, seed: newSeed() });
                 setRestore(null);
                 setRun(r);
                 setGameClock(r.plan.leaveHome);
@@ -201,7 +201,7 @@ function Shell() {
             <BigButton
               ariaLabel="정류장 연습 시작"
               onPress={() => {
-                const r = buildRun(world, { stageId: 'stage1', student: active, seed: newSeed() });
+                const r = buildRun(world, { stageId: 'INT-L1', student: active, seed: newSeed() });
                 setRestore(null);
                 setRun(r);
                 setGameClock(r.plan.atStop);

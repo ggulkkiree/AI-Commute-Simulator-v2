@@ -7,6 +7,7 @@ export const rubric = {
     { id: 'board', no: 4, name: '버스 타기' },
     { id: 'alight', no: 5, name: '버스 내리기' },
     { id: 'problem', no: 6, name: '문제 해결·연락' },
+    { id: 'work', no: 7, name: '직장 예절·직무' }, // M5: 하위 환경 E7(출근해서 일하기)·오픈월드 근무
   ],
   levels: [
     { score: 3, rule: 'noHelp', label: '시뮬레이터 도움 없이 한 번에 정확하게 수행' },

@@ -6,14 +6,20 @@ import { routes } from './world/routes.js';
 import { companies, items } from './world/companies.js';
 import { people } from './world/people.js';
 import { weather, incidents, EFFECT_TYPES, recoveries } from './world/events.js';
-import { stages, busPools } from './stages.js';
+import * as practiceModule from './practice.js';
+
+const practice = { ...practiceModule }; // 모듈 객체는 복사(structuredClone)가 안 되므로 보통 객체로
+import { expandPractice, targetsOf } from '../engine/practice.js';
 import { rubric } from './rubric.js';
 import { supportLevels } from './supportLevels.js';
 
-export const world = { city, stops, routes, companies, items, people, weather, incidents, recoveries, stages, busPools, rubric, supportLevels };
+// stages = 연습 과정(오리엔테이션·E1~E8·통합)을 레벨별로 펼친 판 설계 목록 (id: 'ORI'·'E4-L1'·'INT-L2')
+const stages = expandPractice(practice);
+export const world = { city, stops, routes, companies, items, people, weather, incidents, recoveries, stages, practice, busPools: practice.busPools, companyPool: practice.COMPANY_POOL, rubric, supportLevels };
 
 const BUS_TYPES = ['trunk', 'branch', 'express', 'circular', 'village'];
-const SCENES = ['card', 'morning', 'weatherApp', 'entryItems', 'walk', 'busStop', 'busRide', 'result'];
+// 장면 종류 (만들어진 것은 practice.IMPLEMENTED_SCENES)
+const SCENES = ['card', 'alarm', 'bag', 'mapApp', 'morning', 'weatherApp', 'entryItems', 'walk', 'busStop', 'busRide', 'contact', 'clockIn', 'work', 'clockOut', 'result'];
 
 export function validateWorld(w = world) {
   const errors = [];
@@ -103,19 +109,27 @@ export function validateWorld(w = world) {
     }
   }
 
-  // 6) 단계: 연결과 기획 정합성
+  // 6) 연습 단계(레벨): 연결과 기획 정합성
+  for (const pid of w.companyPool ?? []) if (!companyMap.has(pid)) err(`연습: 출근 가능 회사 '${pid}' 없음`);
+  for (const t of targetsOf(w.practice ?? { orientation: { levels: {} }, environments: [], integration: { levels: {} } })) {
+    if (t.id !== 'ORI') for (const lv of [1, 2, 3]) if (!t.levels[lv]) err(`연습 '${t.id}': 레벨 ${lv} 없음`);
+    for (const a of t.rubricAreas ?? []) if (!areaIds.has(a)) err(`연습 '${t.id}': 루브릭 영역 '${a}' 없음`);
+    if (!t.taskAnalysis?.length) err(`연습 '${t.id}': 과제분석 목록 없음`);
+  }
+  const incidentIds = new Set(w.incidents.map((x) => x.id));
   for (const s of w.stages) {
-    const c = companyMap.get(s.companyId);
-    if (!c) { err(`단계 '${s.id}': 회사 '${s.companyId}' 없음`); continue; }
+    const companies = s.companyId === 'random' ? (w.companyPool ?? []).map((id) => companyMap.get(id)).filter(Boolean) : [companyMap.get(s.companyId)];
+    if (!companies[0]) { err(`단계 '${s.id}': 회사 '${s.companyId}' 없음`); continue; }
+    const c = companies[0];
     for (const wid of s.random.weather) if (!weatherMap.has(wid)) err(`단계 '${s.id}': 날씨 '${wid}' 없음`);
+    for (const iid of s.random.incidentPool ?? []) if (!incidentIds.has(iid)) err(`단계 '${s.id}': 사건 '${iid}' 없음`);
     const pool = w.busPools[s.random.busPool];
     if (!pool) err(`단계 '${s.id}': 버스 묶음 '${s.random.busPool}' 없음`);
-    for (const rid of pool ?? []) {
+    for (const co of companies) for (const rid of pool ?? []) {
       const r = routeMap.get(rid);
       if (!r) { err(`단계 '${s.id}': 버스 묶음의 노선 '${rid}' 없음`); continue; }
-      const servesBoard = Object.values(r.directions).some((d) => d.stopIds.includes(c.boardStopId));
+      const servesBoard = Object.values(r.directions).some((d) => d.stopIds.includes(co.boardStopId));
       if (!servesBoard) err(`단계 '${s.id}': 섞는 버스 ${r.number}이 타는 정류장에 서지 않음`);
-      if (rid === c.routeId) err(`단계 '${s.id}': 섞는 버스에 회사 버스가 들어 있음`);
     }
     const scenes = s.sequence.map((x) => x.scene);
     for (const x of s.sequence) {
@@ -123,19 +137,23 @@ export function validateWorld(w = world) {
       if (x.rubricArea && !areaIds.has(x.rubricArea)) err(`단계 '${s.id}': 루브릭 영역 '${x.rubricArea}' 없음`);
     }
     if (scenes.at(-1) !== 'result') err(`단계 '${s.id}': 마지막 장면은 result여야 함`);
-    // 물건이 필요한 날씨가 나올 수 있으면 준비물 장면이 있어야 한다
+    // 물건이 필요한 날씨가 나올 수 있으면 날씨 준비물 장면이 있어야 한다
     const needsItems = s.random.weather.some((wid) => weatherMap.get(wid)?.effects.some((e) => e.type === 'requireItem'));
-    const hasWeatherItems = s.sequence.some((x) => x.scene === 'entryItems' && x.itemsMode === 'weather');
-    if (needsItems && !hasWeatherItems) err(`단계 '${s.id}': 물건이 필요한 날씨가 나오는데 날씨 준비물 장면이 없음`);
+    const hasWeatherItems = s.sequence.some((x) => x.scene === 'entryItems' && x.params?.itemsMode === 'weather');
+    const playsHome = s.sequence.some((x) => ['card', 'morning', 'entryItems', 'walk'].includes(x.scene) && (x.scene !== 'walk' || x.params?.from === 'home'));
+    if (needsItems && playsHome && !hasWeatherItems) err(`단계 '${s.id}': 물건이 필요한 날씨가 나오는데 날씨 준비물 장면이 없음`);
     if (hasWeatherItems && !scenes.includes('weatherApp')) err(`단계 '${s.id}': 날씨 준비물 장면 앞에 날씨 확인 장면이 없음`);
     if (s.random.incidents > 0 && s.contactRule !== 'whenLate') err(`단계 '${s.id}': 사건이 있는데 회사 연락 규칙이 없음`);
-    if (s.random.oppositeDirection && !s.sequence.some((x) => x.scene === 'walk' && x.chooseSide)) err(`단계 '${s.id}': 반대 방향 함정이 있는데 길 건너편 고르기가 없음`);
+    if (s.random.oppositeDirection && !s.sequence.some((x) => x.scene === 'walk' && x.params?.chooseSide)) err(`단계 '${s.id}': 반대 방향 함정이 있는데 길 건너편 고르기가 없음`);
     if (s.random.trapStopId) {
-      const ids = routeMap.get(c.routeId).directions[c.direction].stopIds;
-      const ti = ids.indexOf(s.random.trapStopId);
-      if (!(ti > ids.indexOf(c.boardStopId) && ti < ids.indexOf(c.alightStopId))) err(`단계 '${s.id}': 함정 정류장은 타는 곳과 내리는 곳 사이에 있어야 함`);
+      // 함정 정류장은 (그 판에 나올 수 있는 회사 중 적어도 하나에서) 타는 곳과 내리는 곳 사이
+      const ok = companies.some((co) => {
+        const ids = routeMap.get(co.routeId).directions[co.direction].stopIds;
+        const ti = ids.indexOf(s.random.trapStopId);
+        return ti > ids.indexOf(co.boardStopId) && ti < ids.indexOf(co.alightStopId);
+      });
+      if (!ok) err(`단계 '${s.id}': 함정 정류장은 타는 곳과 내리는 곳 사이에 있어야 함`);
     }
   }
-
   return errors;
 }

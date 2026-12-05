@@ -49,19 +49,19 @@ test('정류장 임시 이동 사건의 목적지에 출근 버스가 서지 않
 
 test('날씨 준비물 장면 없이 비가 나오는 단계를 잡아낸다', () => {
   const w = clone(world);
-  w.stages.find((s) => s.id === 'stage1').random.weather.push('rain');
+  w.stages.find((s) => s.id === 'INT-L1').random = { ...w.stages.find((s) => s.id === 'INT-L1').random, weather: ['sunny', 'rain'] };
   assert.ok(validateWorld(w).some((e) => e.includes('날씨 준비물 장면이 없음')));
 });
 
 test('함정 정류장이 회사 정류장 뒤에 있으면 잡아낸다', () => {
   const w = clone(world);
-  w.stages.find((s) => s.id === 'stage3').random.trapStopId = 'village-terminal';
+  w.stages.find((s) => s.id === 'E5-L2').random = { ...w.stages.find((s) => s.id === 'E5-L2').random, trapStopId: 'village-terminal' };
   assert.ok(validateWorld(w).some((e) => e.includes('함정 정류장')));
 });
 
 test('사건이 있는데 연락 규칙이 없으면 잡아낸다', () => {
   const w = clone(world);
-  w.stages.find((s) => s.id === 'stage4').contactRule = null;
+  w.stages.find((s) => s.id === 'INT-L2').contactRule = null;
   assert.ok(validateWorld(w).some((e) => e.includes('연락 규칙')));
 });
 

@@ -10,11 +10,10 @@
 //   - 횡단보도 '진입'은 canEnter(edge)로 막을 수 있지만, 이미 건너는 중이면 막지 않는다
 import { dist } from './mapGraph.js';
 
-export const ANGLE_LIMIT = Math.PI * 0.55; // 손가락 방향과 길 방향 차이가 이보다 크면 그 길로 안 감
+export const ANGLE_LIMIT = Math.PI * 0.45; // 손가락 방향과 길 방향 차이가 이보다 크면 그 길로 안 감 (예각만: 둔각이면 투영이 0이라 걸림 — M4 결과 검토)
 const MIN_PULL = 6;                         // 손가락이 이만큼은 떨어져야 움직임
 
 export const nodeOf = (g, id) => g.node.get(id);
-const otherEnd = (e, id) => (e.a === id ? e.b : e.a);
 
 /** 위치 → 지도 좌표 */
 export function pointOf(g, pos) {
@@ -62,15 +61,17 @@ function pickExit(g, nodeId, finger, cameFromEdge) {
  * @param pos      현재 위치
  * @param finger   손가락의 지도 좌표 {x,y}
  * @param maxStep  이번에 걸을 수 있는 최대 거리(지도 단위) = 걷는 속도 × 시간
- * @param opts     { canEnter(edge) → boolean, cameFrom }
- * @returns { pos, moved, blockedBy, cameFrom }
+ * @param opts     { canEnter(edge) → boolean, cameFrom, stopAt(nodeId) → boolean }
+ *                 stopAt: 이 노드에 닿으면 남은 걸음을 이월하지 않고 멈춤(정류장·이정표·횡단보도 앞 — 빠르게 끌어도 노드 이벤트를 놓치지 않게)
+ * @returns { pos, moved, blockedBy, cameFrom, passed: [이번에 지나간 노드] }
  */
-export function dragStep(g, pos, finger, maxStep, { canEnter = () => true, cameFrom = null } = {}) {
+export function dragStep(g, pos, finger, maxStep, { canEnter = () => true, cameFrom = null, stopAt = () => false } = {}) {
   let p = pos;
   let left = maxStep;
   let moved = 0;
   let blockedBy = null;
   let came = cameFrom;
+  const passed = [];
   for (let hop = 0; hop < 4 && left > 0.01; hop++) {
     if (p.node) {
       const ex = pickExit(g, p.node, finger, came);
@@ -82,6 +83,7 @@ export function dragStep(g, pos, finger, maxStep, { canEnter = () => true, cameF
     // 길 위: 손가락을 이 길에 투영한 지점 쪽으로
     const a = nodeOf(g, p.from); const b = nodeOf(g, p.to);
     const len = dist(a, b);
+    if (len === 0) { p = { node: p.to }; passed.push(p.node); break; }
     const ux = (b.x - a.x) / len; const uy = (b.y - a.y) / len;
     const proj = Math.max(0, Math.min(len, (finger.x - a.x) * ux + (finger.y - a.y) * uy));
     const want = proj - p.d;
@@ -90,12 +92,16 @@ export function dragStep(g, pos, finger, maxStep, { canEnter = () => true, cameF
     const nd = p.d + step;
     moved += Math.abs(step);
     left -= Math.abs(step);
-    if (nd >= len - 0.01) { came = p.edgeId; p = { node: p.to }; continue; }  // 앞 노드 도착 → 이월
-    if (nd <= 0.01) { came = p.edgeId; p = { node: p.from }; continue; }      // 뒤 노드로 돌아옴
+    if (nd >= len - 0.01 || nd <= 0.01) {
+      // 앞 노드 도착(또는 뒤 노드로 돌아옴) → 남은 걸음 이월, 단 멈춰야 하는 노드면 여기서 끝
+      came = p.edgeId; p = { node: nd >= len - 0.01 ? p.to : p.from }; passed.push(p.node);
+      if (stopAt(p.node)) break;
+      continue;
+    }
     p = { ...p, d: nd };
     break;
   }
-  return { pos: p, moved, blockedBy, cameFrom: came };
+  return { pos: p, moved, blockedBy, cameFrom: came, passed };
 }
 
 /** 누른 교차점 쪽으로 걷기 한 걸음 (이웃 노드·지금 길의 끝만 가능) */
@@ -118,8 +124,8 @@ export function stepToward(g, pos, targetNode, maxStep, { canEnter = () => true 
   const len = dist(nodeOf(g, p.from), nodeOf(g, p.to));
   const nd = Math.min(len, p.d + maxStep);
   const moved = nd - p.d;
-  if (nd >= len - 0.01) return { pos: { node: targetNode }, moved, arrived: true, blockedBy: null };
-  return { pos: { ...p, d: nd }, moved, arrived: false, blockedBy: null };
+  if (nd >= len - 0.01) return { pos: { node: targetNode }, moved, arrived: true, blockedBy: null, cameFrom: p.edgeId };
+  return { pos: { ...p, d: nd }, moved, arrived: false, blockedBy: null, cameFrom: p.edgeId };
 }
 
 /** 손가락이 길에서 얼마나 떨어졌나 (지금 길·이어진 길 중 가장 가까운 거리) */

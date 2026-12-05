@@ -86,3 +86,22 @@ test('손가락이 길에서 얼마나 떨어졌나', () => {
   assert.ok(distanceToPath(g, { node: 'gate' }, { x: 1040, y: 395 }) < 5);
   assert.ok(distanceToPath(g, { node: 'gate' }, { x: 1040, y: 520 }) > 100);
 });
+
+test('빠르게 끌어도 멈춰야 하는 노드(정류장·이정표)에서는 이월하지 않고 멈춘다, 지나간 노드 목록을 돌려준다 (M4 결과 검토)', () => {
+  const nearGate = { edgeId: 'e-home', from: 'home', to: 'gate', d: 140 };
+  const free = dragStep(g, nearGate, { x: 1070, y: 392 }, 30);
+  assert.deepEqual(free.passed, ['gate']);
+  const stop = dragStep(g, nearGate, { x: 1070, y: 392 }, 30, { stopAt: (id) => id === 'gate' });
+  assert.deepEqual(stop.pos, { node: 'gate' });
+});
+
+test('손가락이 길과 직각보다 더 벌어지면 그 길로 들어가지 않는다 (교차점 걸림 방지)', () => {
+  // 정문(1000,392)에서 손가락이 거의 바로 아래(집 반대쪽 아님, 차도 쪽) → 이어진 길 중 예각인 길이 없음
+  const r = dragStep(g, { node: 'gate' }, { x: 1000, y: 470 }, 8);
+  assert.equal(r.moved, 0);
+});
+
+test('누르며 걷기도 지나온 길을 알려 준다 (한 걸음 뒤로에 필요)', () => {
+  const r = stepToward(g, { node: 'gate' }, 'cwN', 10);
+  assert.equal(r.cameFrom, 'e-gate-cwN');
+});

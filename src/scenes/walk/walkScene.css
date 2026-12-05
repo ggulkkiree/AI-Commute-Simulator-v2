@@ -29,9 +29,7 @@
   background: rgba(20, 24, 30, .9); color: #fff; box-shadow: 0 .3em .8em rgba(0, 0, 0, .25); min-width: 15em;
 }
 .signal-widget__head { display: flex; flex-direction: column; gap: .2em; background: #0d0f12; border-radius: .6em; padding: .25em; }
-.signal-widget__lamp { width: 1.9em; height: 1.9em; display: grid; place-items: center; border-radius: .4em; font-size: 1.15em; filter: grayscale(1) brightness(.35); }
-.signal-widget__lamp.is-red.is-on { filter: none; background: #ff4d4d; }
-.signal-widget__lamp.is-green.is-on { filter: none; background: #2fd17a; }
+
 .signal-widget__lamp.is-flash { animation: walk-flash 1s steps(2, start) infinite; }
 .signal-widget__info { display: flex; flex-direction: column; flex: 1; }
 .signal-widget__info small { font-size: .8em; opacity: .75; }
@@ -41,3 +39,28 @@
 .signal-widget__item.is-red .signal-widget__info b { color: #ff8a8a; }
 .signal-widget__sec { font-size: 2em; font-weight: 900; min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
 .signal-widget__item.is-red .signal-widget__sec { color: #ff8a8a; }
+
+/* M4 결과 검토: 실루엣 램프, 깜빡임은 노란 경고 카드, 방향 화살표 */
+.signal-widget__lamp { width: 2em; height: 2em; display: grid; place-items: center; border-radius: .4em; background: #1a1d22; }
+.signal-widget__lamp svg { width: 1.5em; height: 1.5em; fill: #3a3f47; }
+.signal-widget__lamp.is-red.is-on svg { fill: #ff4d4d; filter: drop-shadow(0 0 .25em #ff4d4d); }
+.signal-widget__lamp.is-green.is-on svg { fill: #34e08a; filter: drop-shadow(0 0 .25em #34e08a); }
+.signal-widget__item.is-flash { background: rgba(70, 56, 8, .94); outline: .2em solid #ffd43b; }
+.signal-widget__arrow { display: inline-block; font-weight: 900; font-size: 1.3em; color: #fff; }
+
+/* 반대편 정류장 표지 비교 카드 (가운데 위) */
+.walk-scene__compare {
+  position: absolute; left: 50%; top: 18%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: .8em; padding: .8em 1em; border-radius: 1.2em;
+  background: rgba(255, 255, 255, .97); box-shadow: 0 .5em 1.4em rgba(0, 0, 0, .25); pointer-events: none;
+}
+.walk-scene__compare-card { display: flex; flex-direction: column; align-items: center; padding: .5em 1em; border-radius: .8em; border: .18em solid; min-width: 9em; }
+.walk-scene__compare-card small { font-size: .85em; font-weight: 700; color: #5b6476; }
+.walk-scene__compare-card b { font-size: 1.15em; color: #1d2433; }
+.walk-scene__compare-card span { font-size: 1.15em; font-weight: 900; }
+.walk-scene__compare-card.is-here { border-color: #d6262b; }
+.walk-scene__compare-card.is-here span { color: #d6262b; }
+.walk-scene__compare-card.is-target { border-color: #1a4fd6; }
+.walk-scene__compare-card.is-target span { color: #1a4fd6; }
+.walk-scene__compare-vs { font-size: 2em; font-weight: 900; color: #d6262b; }
+.walk-scene__mode small { font-size: .75em; font-weight: 700; opacity: .75; }

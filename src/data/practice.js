@@ -145,7 +145,7 @@ export const integration = {
         { scene: 'busRide', rubricArea: 'alight' },
         { scene: 'result' },
       ] },
-    2: { title: '헷갈리고 문제가 생기는 날', easy: '날씨·함정·돌발 상황', order: 4, companyId: 'random', random: { startTime: true, weather: ['sunny', 'rain', 'snow', 'dust'], incidents: 1, busPool: 'tricky', oppositeDirection: true, trapStopId: 'villa-front-a' }, timePlan: 'B', street: { level: 3 }, contactRule: 'whenLate',
+    2: { title: '헷갈리고 문제가 생기는 날', easy: '날씨·함정·돌발 상황', order: 4, companyId: 'random', random: { startTime: true, weather: ['sunny', 'rain', 'snow', 'dust'], incidents: 1, busPool: 'tricky', oppositeDirection: true, trapStopId: 'villa-front-a' }, timePlan: 'B', street: { level: 3 }, contactRule: 'whenLate', planned: 'timePlanB',
       sequence: [
         { scene: 'card', rubricArea: 'time', params: { timePlan: 'B' } },
         { scene: 'weatherApp', rubricArea: 'prep' },
@@ -156,7 +156,7 @@ export const integration = {
         { scene: 'clockIn', rubricArea: 'work', optional: true },
         { scene: 'result' },
       ] },
-    3: { title: '처음 가는 회사로 혼자', easy: '지도 앱으로 스스로', order: 5, companyId: 'random', random: { startTime: true, weather: ['sunny', 'rain', 'cold', 'hot'], incidents: 1, busPool: 'tricky', oppositeDirection: true }, timePlan: 'C', street: { level: 4 }, contactRule: 'whenLate',
+    3: { title: '처음 가는 회사로 혼자', easy: '지도 앱으로 스스로', order: 5, companyId: 'random', random: { startTime: true, weather: ['sunny', 'rain', 'cold', 'hot'], incidents: 1, busPool: 'tricky', oppositeDirection: true }, timePlan: 'C', street: { level: 4 }, contactRule: 'whenLate', planned: 'timePlanC',
       sequence: [
         { scene: 'mapApp', rubricArea: 'time' },
         { scene: 'card', rubricArea: 'time', params: { timePlan: 'C' } },
@@ -179,7 +179,7 @@ export const unlockRule = {
 };
 
 // 지금 만들어져 있는 장면 (M6~M8에서 늘어남) — 레벨 실행 가능 여부를 자동 판정
-export const IMPLEMENTED_SCENES = ['walk', 'busStop', 'busRide', 'card', 'alarm', 'bag', 'result'];
+export const IMPLEMENTED_SCENES = ['walk', 'busStop', 'busRide', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'result'];
 export const IMPLEMENTED_FEATURES = ['companyMaps']; // + 'timePlanB'(시간 블록 화면), 'timePlanC'(지도 앱 화면)는 화면이 생기면 // 'vehicles'(차량 통행, M8), 'companyMaps'(회사 동네 지도 — M7: 햇살베이커리 앞·별빛동)
 
 // 정류장에 함께 오는 버스 묶음 (회사 버스 외에 섞을 버스)

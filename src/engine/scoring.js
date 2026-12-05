@@ -53,7 +53,8 @@ export function fromBusRide(s) {
 
 // 집 준비 장면(E1·E2) 채점 어댑터는 엔진 파일에서 (Antigravity 작성, 같은 결과 형식)
 import { fromCard, fromAlarm, fromBag } from './homeE1.js';
-export const ADAPTERS = { walk: fromWalk, busStop: fromBusStop, busRide: fromBusRide, card: fromCard, alarm: fromAlarm, bag: fromBag };
+import { fromMorning, fromWeatherApp, fromEntryItems } from './homeE2.js';
+export const ADAPTERS = { walk: fromWalk, busStop: fromBusStop, busRide: fromBusRide, card: fromCard, alarm: fromAlarm, bag: fromBag, morning: fromMorning, weatherApp: fromWeatherApp, entryItems: fromEntryItems };
 
 /** 결과 하나 → 장면 점수 0~3 */
 export function sceneScore({ errors, help }) {

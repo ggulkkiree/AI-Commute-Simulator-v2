@@ -42,3 +42,20 @@
 .item-card__icon { font-size: 1.8em; }
 .item-card.is-packed { background: #fff6e8; border-color: #f0c38e; }
 .item-card.is-reveal { border-color: #ff8a1f; box-shadow: 0 0 0 .2em rgba(255, 138, 31, .35); }
+
+/* E2 아침 준비 (M7) */
+.morning { background: #fff; border-radius: 1.4em; padding: 1.2em 1.6em; min-width: 26em; display: flex; flex-direction: column; align-items: center; gap: .8em; box-shadow: 0 .4em 1.2em rgba(0,0,0,.12); }
+.morning__clock { margin: 0; font-size: 2em; font-weight: 900; }
+.morning__clock small { font-size: .5em; color: #5b6476; }
+.morning__routine { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4em; justify-content: center; }
+.morning__routine li { background: #f3ede2; border-radius: .6em; padding: .25em .7em; font-weight: 700; }
+.morning__choices { display: flex; flex-direction: column; gap: .5em; align-items: stretch; }
+.morning__cuts { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5em; }
+.morning__saved { margin: 0; font-size: 1.1em; }
+.home-note { margin: 0; padding: .35em .8em; border-radius: .6em; font-weight: 800; background: #eef4ff; color: #1d3c8a; }
+.home-note.is-warn { background: #fff3c4; color: #8a5a00; }
+.home-note.is-error { background: #ffe1e1; color: #a1161b; }
+.home-note.is-success { background: #dff7e8; color: #136b3a; }
+.phone--weather { width: 16em; }
+.weather__now { margin: 0; display: flex; align-items: center; gap: .4em; font-size: 1.6em; }
+.weather__icon { font-size: 2em; }

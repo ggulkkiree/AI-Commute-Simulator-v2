@@ -26,6 +26,7 @@ import { libraryStreet } from './data/world/maps/libraryStreet.js';
 import PracticeHome from './scenes/home/PracticeHome.jsx';
 import ResultScreen from './scenes/result/ResultScreen.jsx';
 import { CardScene, AlarmScene, BagScene } from './scenes/home/E1Scenes.jsx';
+import { MorningScene, WeatherAppScene, EntryItemsScene } from './scenes/home/E2Scenes.jsx';
 import { resolvePractice, runnableSequence } from './engine/practice.js';
 import { IMPLEMENTED_SCENES } from './data/practice.js';
 import { scoreRun } from './engine/scoring.js';
@@ -107,7 +108,7 @@ function Shell() {
   const [lastResult, setLastResult] = useState(null);
   const [coach, setCoach] = useState(null); // 오리엔테이션 코치 (장면마다 새로)
   const [roundCut, setRoundCut] = useState(null); // 라운드 전환 카드
-  const inBus = ['busStop', 'busRide', 'walk', 'card', 'alarm', 'bag'].includes(screen) && run;
+  const inBus = ['busStop', 'busRide', 'walk', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems'].includes(screen) && run;
 
   const go = (next) => { guardInput(400); setScreen(next); };
 
@@ -432,6 +433,18 @@ function Shell() {
       )}
       {screen === 'bag' && run && active && (
         <BagScene key={`scene-bag-${practice?.index ?? 0}`} items={world.items} company={withCompanyItems(runCompany)} weather={world.weather.find((w) => w.id === run.weatherId)} level={active.level} seed={`${run.seed}:bag`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+      )}
+
+      {/* E2 아침 준비 장면 (M7) */}
+      {screen === 'morning' && run && active && (
+        <MorningScene key={`scene-morning-${practice?.index ?? 0}`} plan={run.plan} routine={active.routine} company={runCompany} level={active.level}
+          overslept={run.incidents?.includes('oversleep')} seed={`${run.seed}:morning`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+      )}
+      {screen === 'weatherApp' && run && active && (
+        <WeatherAppScene key={`scene-weather-${practice?.index ?? 0}`} weather={world.weather.find((w) => w.id === run.weatherId)} items={world.items} level={active.level} seed={`${run.seed}:weather`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+      )}
+      {screen === 'entryItems' && run && active && (
+        <EntryItemsScene key={`scene-entry-${practice?.index ?? 0}`} company={withCompanyItems(runCompany)} weather={world.weather.find((w) => w.id === run.weatherId)} items={world.items} level={active.level} seed={`${run.seed}:entry`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
 
       {screen === 'roundCut' && roundCut && (

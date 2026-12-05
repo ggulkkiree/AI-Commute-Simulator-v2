@@ -42,7 +42,8 @@ export const environments = [
       2: { title: '시간 블록 놓기', easy: '준비 시간을 끌어 놓아요', order: 3, companyId: 'random', random: sunny, timePlan: 'B', street: { level: 0 }, planned: 'timePlanB',
         sequence: [{ scene: 'card', rubricArea: 'time', params: { timePlan: 'B' } }, { scene: 'alarm', rubricArea: 'time' }, { scene: 'bag', rubricArea: 'prep', params: { distractors: 3 } }, { scene: 'result' }] },
       3: { title: '지도 앱으로 계산하기', easy: '휴대폰 지도 앱을 봐요', order: 5, companyId: 'random', random: sunny, timePlan: 'C', street: { level: 0 }, planned: 'timePlanC',
-        sequence: [{ scene: 'mapApp', rubricArea: 'time' }, { scene: 'card', rubricArea: 'time', params: { timePlan: 'C' } }, { scene: 'alarm', rubricArea: 'time' }, { scene: 'bag', rubricArea: 'prep', params: { distractors: 3 } }, { scene: 'result' }] },
+        // 지도 앱 읽기는 출근 카드 방식 C 안에서 (M7)
+        sequence: [{ scene: 'card', rubricArea: 'time', params: { timePlan: 'C' } }, { scene: 'alarm', rubricArea: 'time' }, { scene: 'bag', rubricArea: 'prep', params: { distractors: 3 } }, { scene: 'result' }] },
     },
   },
   {
@@ -103,7 +104,9 @@ export const environments = [
       2: { title: '갈림길이 많은 길', easy: '랜드마크를 보고 가요', order: 3, rounds: 2, companyId: 'random', random: sunny, street: { level: 3 },
         sequence: [{ scene: 'walk', rubricArea: 'walk', params: { from: 'alight', to: 'company' } }, { scene: 'result' }] },
       3: { title: '처음 가는 동네', easy: '지도 앱으로 찾아가요', order: 5, companyId: 'random', random: sunny, street: { level: 4 },
-        sequence: [{ scene: 'mapApp', rubricArea: 'walk' }, { scene: 'walk', rubricArea: 'walk', params: { from: 'alight', to: 'company' } }, { scene: 'result' }] },
+        // 처음 가는 동네(별빛동·푸른 도서관): 지도 앱 길찾기 화면은 나중에, 지금은 낯선 지도에서 이정표 없이 찾기
+        companyIdOverride: 'blue-library',
+        sequence: [{ scene: 'walk', rubricArea: 'walk', params: { from: 'alight', to: 'company' } }, { scene: 'result' }] },
     },
     planned: 'companyMaps', // 회사 동네 지도가 생기면 열림 (M7)
   },
@@ -158,8 +161,7 @@ export const integration = {
       ] },
     3: { title: '처음 가는 회사로 혼자', easy: '지도 앱으로 스스로', order: 5, companyId: 'random', random: { startTime: true, weather: ['sunny', 'rain', 'cold', 'hot'], incidents: 1, busPool: 'tricky', oppositeDirection: true }, timePlan: 'C', street: { level: 4 }, contactRule: 'whenLate', planned: 'timePlanC',
       sequence: [
-        { scene: 'mapApp', rubricArea: 'time' },
-        { scene: 'card', rubricArea: 'time', params: { timePlan: 'C' } },
+        { scene: 'card', rubricArea: 'time', params: { timePlan: 'C' } }, // 지도 앱 읽기 포함
         { scene: 'weatherApp', rubricArea: 'prep' },
         { scene: 'entryItems', rubricArea: 'prep', params: { itemsMode: 'weather' } },
         { scene: 'walk', rubricArea: 'walk', params: { from: 'home', to: 'board', chooseSide: true } },
@@ -180,7 +182,7 @@ export const unlockRule = {
 
 // 지금 만들어져 있는 장면 (M6~M8에서 늘어남) — 레벨 실행 가능 여부를 자동 판정
 export const IMPLEMENTED_SCENES = ['walk', 'busStop', 'busRide', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'result'];
-export const IMPLEMENTED_FEATURES = ['companyMaps', 'timePlanB']; // + 'timePlanB'(시간 블록 화면), 'timePlanC'(지도 앱 화면)는 화면이 생기면 // 'vehicles'(차량 통행, M8), 'companyMaps'(회사 동네 지도 — M7: 햇살베이커리 앞·별빛동)
+export const IMPLEMENTED_FEATURES = ['companyMaps', 'timePlanB', 'timePlanC']; // + 'timePlanB'(시간 블록 화면), 'timePlanC'(지도 앱 화면)는 화면이 생기면 // 'vehicles'(차량 통행, M8), 'companyMaps'(회사 동네 지도 — M7: 햇살베이커리 앞·별빛동)
 
 // 정류장에 함께 오는 버스 묶음 (회사 버스 외에 섞을 버스)
 export const busPools = {

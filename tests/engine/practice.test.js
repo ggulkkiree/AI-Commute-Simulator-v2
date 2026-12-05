@@ -39,11 +39,11 @@ test('실행 가능 여부는 만들어진 장면·기능으로 자동 판정 (�
   assert.equal(st('E5-L1'), 'ready');
   assert.equal(st('E1-L1'), 'ready');        // M7: 출근 카드(A)·알람·가방 화면이 생김
   assert.equal(st('E1-L2'), 'ready');        // 시간 블록(B) 화면이 생김
-  assert.equal(st('E1-L3'), 'planned');      // 지도 앱(C) 화면 전
+  assert.equal(st('E1-L3'), 'ready');        // 지도 앱(C)은 출근 카드 안에서
   assert.equal(st('E6-L1'), 'ready');        // 회사 동네 지도
   assert.equal(st('INT-L1'), 'ready');
   assert.equal(st('INT-L2'), 'ready');       // M7: 카드 B·날씨·준비물 장면이 생김
-  assert.equal(st('INT-L3'), 'planned');     // 지도 앱(C) 전
+  assert.equal(st('INT-L3'), 'ready');
   assert.equal(st('ORI'), 'ready');
 });
 

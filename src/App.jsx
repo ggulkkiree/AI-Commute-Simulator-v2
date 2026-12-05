@@ -25,7 +25,7 @@ import { bakeryStreet } from './data/world/maps/bakeryStreet.js';
 import { libraryStreet } from './data/world/maps/libraryStreet.js';
 import PracticeHome from './scenes/home/PracticeHome.jsx';
 import ResultScreen from './scenes/result/ResultScreen.jsx';
-import { CardScene, CardBScene, AlarmScene, BagScene } from './scenes/home/E1Scenes.jsx';
+import { CardScene, CardBScene, CardCScene, AlarmScene, BagScene } from './scenes/home/E1Scenes.jsx';
 import { MorningScene, WeatherAppScene, EntryItemsScene } from './scenes/home/E2Scenes.jsx';
 import { resolvePractice, runnableSequence } from './engine/practice.js';
 import { IMPLEMENTED_SCENES } from './data/practice.js';
@@ -426,7 +426,10 @@ function Shell() {
       {screen === 'card' && run && active && sceneStep?.params?.timePlan === 'B' && (
         <CardBScene key={`scene-cardb-${practice?.index ?? 0}`} plan={run.plan} routine={active.routine} company={runCompany} level={active.level} seed={`${run.seed}:card`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
-      {screen === 'card' && run && active && sceneStep?.params?.timePlan !== 'B' && (
+      {screen === 'card' && run && active && sceneStep?.params?.timePlan === 'C' && (
+        <CardCScene key={`scene-cardc-${practice?.index ?? 0}`} plan={run.plan} routine={active.routine} company={runCompany} level={active.level} seed={`${run.seed}:card`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+      )}
+      {screen === 'card' && run && active && !['B', 'C'].includes(sceneStep?.params?.timePlan) && (
         <CardScene key={`scene-card-${practice?.index ?? 0}`} plan={run.plan} routine={active.routine} company={runCompany} level={active.level} seed={`${run.seed}:card`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'alarm' && run && active && (

@@ -115,6 +115,48 @@ export function CardBScene({ plan, routine, company, level, seed, hintSignal, on
   );
 }
 
+/** 출근 카드 방식 C (E1 Lv.3·통합 Lv.3): 휴대폰 지도 앱에서 버스 번호·걸리는 시간을 읽고 → 집에서 나갈 시각 고르기 */
+export function CardCScene({ plan, routine, company, level, seed, hintSignal, onFinish }) {
+  const [s, dispatch] = useReducer(cardReducer, null, () => initCard({ plan, routine, method: 'C', level, seed }));
+  const speech = useSceneShell(s, dispatch, { hintSignal, summary: cardSummary, onFinish });
+  useEffect(() => { speech.say('휴대폰 지도 앱에서 버스 번호와 걸리는 시간을 찾아요.', { id: 'cardC.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const m = s.map;
+  const pickBtn = (val, sel, label, onPress, correct) => (
+    <BigButton key={String(val)} variant="ghost" ariaLabel={label} reveal={s.revealed && correct} onPress={onPress}>
+      {sel ? '✔ ' : ''}{label}
+    </BigButton>
+  );
+  return (
+    <main className="home-scene home-scene--cardc">
+      <section className="phone phone--map" aria-label="지도 앱">
+        <p className="phone__app">🗺️ 지도 · 길찾기</p>
+        <p className="mapapp__route">🏠 우리 집 → 🏢 {company.name}</p>
+        <ul className="mapapp__legs">
+          <li>🚶 걷기 <b>{m.walkMinutes}분</b></li>
+          <li>🚌 <b>{m.busNumber}번</b> {m.headsign} 방면 <b>{m.busMinutes}분</b></li>
+          <li className="mapapp__total">모두 <b>{m.walkMinutes + m.busMinutes}분</b></li>
+        </ul>
+      </section>
+      <section className="home-choices">
+        {s.step === 'read' ? (
+          <>
+            <p className="home-choices__q">🚌 몇 번 버스를 타요?</p>
+            <div className="home-choices__row">{s.busOptions.map((b) => pickBtn(b, s.selectedBus === b, `${b}번`, () => dispatch({ type: 'SELECT_BUS', busNumber: b }), String(b) === String(m.busNumber)))}</div>
+            <p className="home-choices__q">⏱️ 모두 몇 분 걸려요?</p>
+            <div className="home-choices__row">{s.travelOptions.map((t) => pickBtn(t, s.selectedTravel === t, `${t}분`, () => dispatch({ type: 'SELECT_TRAVEL', minutes: t }), t === s.correctTravel))}</div>
+            <BigButton ariaLabel="다 찾았어요" disabled={s.selectedBus == null || s.selectedTravel == null} onPress={() => dispatch({ type: 'SUBMIT_READ' })}>다 찾았어요</BigButton>
+          </>
+        ) : (
+          <>
+            <p className="home-choices__q">🚪 출근 {fmt(plan.startTime)}, 여유 10분 — 집에서 몇 시에 나가요?</p>
+            <div className="home-choices__row">{s.leaveOptions.map((t) => pickBtn(t, false, fmt(t), () => dispatch({ type: 'SUBMIT', leave: t }), t === s.correctLeave))}</div>
+          </>
+        )}
+      </section>
+    </main>
+  );
+}
+
 /** 알람 맞추기: 오전/오후·시·분(5분)·켜짐 스위치·저장 */
 export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinish }) {
   const [s, dispatch] = useReducer(alarmReducer, null, () => initAlarm({ correctWake, plan, level, seed }));

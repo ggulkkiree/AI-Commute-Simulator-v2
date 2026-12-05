@@ -715,3 +715,64 @@ test('9. alarm: 시드 재현성 및 다 수준 되묻기', () => {
 });
 
 test('10. bag: 비 예보 정상 + 장화(중립) 허용 통과', () => {
+  let s = initBag({ items: ITEMS, company: BAKERY, weather: RAIN, level: 'ga', seed: 4 });
+  for (const id of ['transit-card', 'phone', 'name-tag', 'apron', 'umbrella', 'boots']) {
+    s = bagReducer(s, { type: 'PACK', itemId: id });
+  }
+  s = bagReducer(s, { type: 'SUBMIT' });
+  const score = fromBag(bagSummary(s));
+  assert.equal(s.done, true);
+  assert.equal(score.errors[0].grade, 'allowed');
+  assert.equal(score.errors[0].code, 'BAG_NEUTRAL_BOOTS');
+});
+
+test('11. bag: 더움(any 모드) 및 회사 준비물 없는 별빛 카페 규칙', () => {
+  const pool = makeBagItems({ items: ITEMS, company: CAFE, weather: HOT, level: 'da', seed: 8 });
+  assert.equal(pool.length, 8);
+  assert.ok(!pool.some((x) => ['name-tag', 'apron', 'work-gloves'].includes(x.id)));
+
+  let s = initBag({ items: ITEMS, company: CAFE, weather: HOT, level: 'da', seed: 8 });
+  for (const id of ['transit-card', 'phone', 'water']) { // water 또는 fan 중 1개만 챙겨도 통과
+    s = bagReducer(s, { type: 'PACK', itemId: id });
+  }
+  s = bagReducer(s, { type: 'SUBMIT' });
+  assert.equal(s.done, true);
+  assert.deepEqual(fromBag(bagSummary(s)).errors, []);
+});
+
+test('12. bag: 나 수준 필수 누락 되묻기·수정 및 다 수준 방해 물건 즉시 거절', () => {
+  let na = initBag({ items: ITEMS, company: BAKERY, weather: RAIN, level: 'na', seed: 6 });
+  na = bagReducer(na, { type: 'PACK', itemId: 'phone' });
+  na = bagReducer(na, { type: 'SUBMIT' }); // 교통카드·회사·우산 누락
+  assert.equal(na.hints, 1);
+  for (const id of ['transit-card', 'name-tag', 'apron', 'umbrella']) {
+    na = bagReducer(na, { type: 'PACK', itemId: id });
+  }
+  na = bagReducer(na, { type: 'SUBMIT' });
+  const score = fromBag(bagSummary(na));
+  assert.equal(na.done, true);
+  assert.ok(score.errors.some((e) => e.grade === 'critical' && e.code === 'BAG_MISS_ESSENTIAL'));
+  assert.equal(score.help.hints, 1);
+
+  let da = initBag({ items: ITEMS, company: BAKERY, weather: RAIN, level: 'da', seed: 6 });
+  da = bagReducer(da, { type: 'PACK', itemId: 'game' }); // 다 수준 즉시 거절
+  assert.ok(!da.packed.includes('game'));
+  assert.equal(da.hints, 1);
+});
+
+test('13. bag: 시드 재현성과 리듀서 불변성 확인', () => {
+  const b1 = initBag({ items: ITEMS, company: BAKERY, weather: RAIN, level: 'ga', seed: 12 });
+  const b2 = initBag({ items: ITEMS, company: BAKERY, weather: RAIN, level: 'ga', seed: 12 });
+  assert.deepEqual(b1.pool.map((x) => x.id), b2.pool.map((x) => x.id));
+
+  const next = bagReducer(b1, { type: 'TOGGLE_ITEM', itemId: 'phone' });
+  assert.equal(b1.packed.length, 0);
+  assert.deepEqual(next.packed, ['phone']);
+});
+```
+
+### 설계 의도
+- **공통 지원 수준 상태 기계(`applyWrong`)**: `가`(스스로 수정 시 `allowed`), `나`(1차 되묻기·2차 정답 강조), `다`(보기 2개·방해 물건 즉시 거절)를 한 곳으로 모아 3개 장면의 도움·채점 일관성을 보장했습니다.
+- **엣지 케이스 내장**: 기상 시각 5분 내림(`floor5`), 알람 11↔12시 전환 시 오전/오후 비자동 변경, `-5분` 허용 통과, `장화` 중립 및 `any`/`all` 날씨 효과, 회사 준비물 없음(`별빛 카페`) 시 타 회사 물건 제외를 엔진에 직접 반영했습니다.
+- **이력 기반 채점 어댑터(`fromCard`/`fromAlarm`/`fromBag`)**: 연습 모드에서 힌트를 받아 수정 완료해도 최초·누적 오류 이력을 유지해 `critical`/`task`/`allowed` 등급과 `help` 구조를 정확히 산출합니다.
+- **순수성·결정성**: `createRng(seed)`만 사용해 동일 시드에서 보기·초기 알람·가방 물건 배치가 100% 재현되며 모든 리듀서는 불변 상태를 반환합니다.

@@ -51,7 +51,9 @@ export function fromBusRide(s) {
   return { errors, help: { hints: s.hints ?? 0, revealed: 0, reasons: s.hints ? ['checkStop'] : [] } };
 }
 
-export const ADAPTERS = { walk: fromWalk, busStop: fromBusStop, busRide: fromBusRide };
+// 집 준비 장면(E1·E2) 채점 어댑터는 엔진 파일에서 (Antigravity 작성, 같은 결과 형식)
+import { fromCard, fromAlarm, fromBag } from './homeE1.js';
+export const ADAPTERS = { walk: fromWalk, busStop: fromBusStop, busRide: fromBusRide, card: fromCard, alarm: fromAlarm, bag: fromBag };
 
 /** 결과 하나 → 장면 점수 0~3 */
 export function sceneScore({ errors, help }) {

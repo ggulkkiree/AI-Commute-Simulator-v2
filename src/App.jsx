@@ -25,6 +25,7 @@ import { bakeryStreet } from './data/world/maps/bakeryStreet.js';
 import { libraryStreet } from './data/world/maps/libraryStreet.js';
 import PracticeHome from './scenes/home/PracticeHome.jsx';
 import ResultScreen from './scenes/result/ResultScreen.jsx';
+import { CardScene, AlarmScene, BagScene } from './scenes/home/E1Scenes.jsx';
 import { resolvePractice, runnableSequence } from './engine/practice.js';
 import { IMPLEMENTED_SCENES } from './data/practice.js';
 import { scoreRun } from './engine/scoring.js';
@@ -106,7 +107,7 @@ function Shell() {
   const [lastResult, setLastResult] = useState(null);
   const [coach, setCoach] = useState(null); // 오리엔테이션 코치 (장면마다 새로)
   const [roundCut, setRoundCut] = useState(null); // 라운드 전환 카드
-  const inBus = (screen === 'busStop' || screen === 'busRide' || screen === 'walk') && run;
+  const inBus = ['busStop', 'busRide', 'walk', 'card', 'alarm', 'bag'].includes(screen) && run;
 
   const go = (next) => { guardInput(400); setScreen(next); };
 
@@ -131,6 +132,9 @@ function Shell() {
     ? MAPS[world.stops.find((s) => s.id === runCompany?.alightStopId)?.map?.mapId] ?? haessalDong
     : MAPS[curStep?.params?.map] ?? haessalDong;
   const lastRideClock = practice ? [...practice.summaries].reverse().find((x) => x.scene === 'busRide')?.summary?.clock ?? null : null;
+
+  // 회사 준비물 = 늘 챙길 것(requiredItems) + 이 회사만 필요한 것(extraItems: 이름표·앞치마·작업 장갑) — 집 준비 엔진은 requiredItems만 보므로 합쳐서 넘김
+  const withCompanyItems = (c) => (c ? { ...c, requiredItems: [...new Set([...(c.requiredItems ?? []), ...(c.extraItems ?? [])])] } : c);
 
   // ── 연습 실행기 ──
   const stageOfRun = run ? world.stages.find((s) => s.id === run.stageId) : null;
@@ -415,6 +419,19 @@ function Shell() {
           targetNodeId="stopA"
           signalState={{ 'sig-main': { phase: 'red' }, 'sig-side-n': { phase: 'green' }, 'sig-side-s': { phase: 'flash' }, 'sig-west': { phase: 'red' } }}
         />
+      )}
+
+      {/* E1 전날 준비 장면 (M7) */}
+      {screen === 'card' && run && active && (
+        <CardScene key={`scene-card-${practice?.index ?? 0}`} plan={run.plan} routine={active.routine} company={runCompany} level={active.level} seed={`${run.seed}:card`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+      )}
+      {screen === 'alarm' && run && active && (
+        <AlarmScene key={`scene-alarm-${practice?.index ?? 0}`} plan={run.plan} level={active.level} seed={`${run.seed}:alarm`} hintSignal={hintSignal}
+          correctWake={[...(practice?.summaries ?? [])].reverse().find((x) => x.scene === 'card')?.summary?.correctWake ?? run.plan.wakeUp}
+          onFinish={(sm) => sceneDone(sm)} />
+      )}
+      {screen === 'bag' && run && active && (
+        <BagScene key={`scene-bag-${practice?.index ?? 0}`} items={world.items} company={withCompanyItems(runCompany)} weather={world.weather.find((w) => w.id === run.weatherId)} level={active.level} seed={`${run.seed}:bag`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
 
       {screen === 'roundCut' && roundCut && (

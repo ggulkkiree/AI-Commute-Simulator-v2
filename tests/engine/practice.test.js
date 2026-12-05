@@ -37,8 +37,10 @@ test('실행 가능 여부는 만들어진 장면·기능으로 자동 판정 (�
   assert.equal(st('E3-L3'), 'planned');      // 차량·공사 기능 전
   assert.equal(st('E4-L1'), 'ready');
   assert.equal(st('E5-L1'), 'ready');
-  assert.equal(st('E1-L1'), 'planned');      // 출근 카드·알람 장면 전
-  assert.equal(st('INT-L1'), 'ready');       // 카드는 optional이라 건너뜀
+  assert.equal(st('E1-L1'), 'ready');        // M7: 출근 카드(A)·알람·가방 화면이 생김
+  assert.equal(st('E1-L2'), 'planned');      // 시간 블록(B) 화면 전
+  assert.equal(st('E6-L1'), 'ready');        // 회사 동네 지도
+  assert.equal(st('INT-L1'), 'ready');
   assert.equal(st('INT-L2'), 'planned');     // 날씨·준비물 장면 전
   assert.equal(st('ORI'), 'ready');
 });
@@ -50,11 +52,13 @@ test('레벨에 고정된 회사는 배정이 랜덤이어도 그대로, 선생�
 
 test('필수 장면을 건너뛰면 전체 시퀀스가 아님 (오픈월드 해금에 안 셈)', () => {
   const r = runnableSequence(world.stages.find((s) => s.id === 'INT-L1'), IMPLEMENTED_SCENES);
-  assert.deepEqual(r.skipped, ['card']);
-  assert.equal(r.isFullSequence, true); // 아직 없는 optional 장면만 건너뜀 → 전체로 봄
+  assert.deepEqual(r.skipped, []); // M7: 출근 카드 장면이 생겨 이제 건너뛰지 않음
+  assert.equal(r.isFullSequence, true);
+  const int1old = runnableSequence(world.stages.find((s) => s.id === 'INT-L1'), ['walk', 'busStop', 'busRide', 'result']);
+  assert.deepEqual(int1old.skipped, ['card']); assert.equal(int1old.isFullSequence, true); // 아직 없는 optional 장면만 건너뛰면 전체로 봄
   const int2 = runnableSequence(world.stages.find((s) => s.id === 'INT-L2'), IMPLEMENTED_SCENES);
   assert.equal(int2.isFullSequence, false); // 필수 장면(카드·날씨)이 없으면 전체 아님
-  assert.deepEqual(r.executed.map((x) => x.scene), ['walk', 'busStop', 'busRide', 'result']);
+  assert.deepEqual(r.executed.map((x) => x.scene), ['card', 'walk', 'busStop', 'busRide', 'result']);
 });
 
 test('배정의 회사: 정하면 그 회사, 랜덤이면 시드로 출근 가능 회사 중 하나, 판 생성기에 그대로', () => {

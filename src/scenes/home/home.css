@@ -1,0 +1,44 @@
+/* 집 준비 장면 공통 (M7) — 상단 바 아래·자막 위 영역 안에 */
+.home-scene { position: absolute; inset: 0; padding: 6.6em 2em 13% 2em; display: flex; gap: 1.6em; align-items: center; justify-content: center;
+  background: linear-gradient(180deg, #f6efe3 0%, #efe4d1 100%); color: #1d2433; }
+.home-banner { position: absolute; top: 5.6em; left: 50%; transform: translateX(-50%); margin: 0; background: #fff; border-radius: 1em; padding: .4em 1em; box-shadow: 0 .2em .6em rgba(0,0,0,.1); white-space: nowrap; }
+
+/* 출근 안내 카드 */
+.work-card { background: #fff; border-radius: 1.2em; padding: 1em 1.4em; min-width: 18em; box-shadow: 0 .4em 1.2em rgba(0,0,0,.12); border: .18em solid #f0c38e; }
+.work-card__kicker { margin: 0; color: #b35400; font-weight: 800; font-size: .9em; }
+.work-card__title { margin: .2em 0 .5em; font-size: 1.6em; }
+.work-card__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .35em; font-size: 1.15em; }
+.work-card__rows li { display: flex; justify-content: space-between; gap: 1.2em; padding: .25em .5em; border-radius: .5em; }
+.work-card__rows li.is-clue { background: #fff3c4; }
+.work-card__rows b { font-size: 1.2em; }
+.work-card__tip { margin: .6em 0 0; color: #5b6476; font-size: .95em; }
+.home-choices { display: flex; flex-direction: column; align-items: center; gap: .6em; }
+.home-choices__q { margin: 0; font-size: 1.4em; font-weight: 900; }
+.home-choices__row { display: grid; grid-template-columns: repeat(2, auto); gap: .7em; }
+
+/* 휴대폰 알람 */
+.phone { background: #111827; color: #fff; border-radius: 2em; padding: 1.2em 1.6em; width: 20em; display: flex; flex-direction: column; align-items: center; gap: .8em; box-shadow: 0 .6em 1.6em rgba(0,0,0,.3); }
+.phone__app { margin: 0; font-weight: 800; opacity: .85; }
+.phone__target { margin: 0; background: #2b3550; border-radius: .6em; padding: .2em .8em; font-weight: 800; }
+.phone__target.is-reveal { background: #ff8a1f; }
+.phone__time { display: flex; align-items: center; gap: .5em; }
+.phone__ampm { font: inherit; font-weight: 800; border: .12em solid #4b5563; background: transparent; color: #cbd5e1; border-radius: .6em; padding: .4em .5em; cursor: pointer; }
+.phone__ampm.is-on { background: #2563eb; border-color: #2563eb; color: #fff; }
+.phone__col { display: flex; flex-direction: column; align-items: center; }
+.phone__col b { font-size: 2.6em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.phone__colon { font-size: 2.4em; font-weight: 900; }
+.phone__step { font: inherit; width: 2.6em; height: 2.2em; border: none; border-radius: .6em; background: #374151; color: #fff; cursor: pointer; }
+.phone__switch { font: inherit; font-weight: 800; display: flex; align-items: center; gap: .5em; border: none; background: #374151; color: #e5e7eb; border-radius: 2em; padding: .35em 1em .35em .35em; cursor: pointer; }
+.phone__switch.is-on { background: #16a34a; color: #fff; }
+.phone__knob { width: 1.4em; height: 1.4em; border-radius: 50%; background: #fff; }
+
+/* 가방 */
+.bag { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1.2em; width: 100%; max-width: 56em; margin-top: 2em; }
+.bag__shelf { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6em; align-content: start; }
+.bag__bag { background: #fff; border-radius: 1.2em; padding: .8em; display: flex; flex-direction: column; gap: .6em; border: .2em dashed #c9a46a; }
+.bag__title { margin: 0; font-weight: 900; }
+.bag__items { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5em; min-height: 5em; }
+.item-card { font: inherit; display: flex; flex-direction: column; align-items: center; gap: .15em; padding: .5em .3em; border-radius: .9em; border: .14em solid #d8cbb8; background: #fff; cursor: pointer; min-height: 4.6em; font-weight: 700; font-size: .95em; }
+.item-card__icon { font-size: 1.8em; }
+.item-card.is-packed { background: #fff6e8; border-color: #f0c38e; }
+.item-card.is-reveal { border-color: #ff8a1f; box-shadow: 0 0 0 .2em rgba(255, 138, 31, .35); }

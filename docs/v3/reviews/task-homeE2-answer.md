@@ -659,3 +659,308 @@ export function fromWeatherApp(summary) {
   const errors = summary.wrongAttempts > 0 || !summary.done
     ? [{ grade: 'task', code: 'WEATHER_ITEM_MISMATCH', n: Math.max(1, summary.wrongAttempts) }]
     : [];
+  return { errors, help };
+}
+
+export function fromEntryItems(summary) {
+  const help = makeHelp(summary);
+  const errors = [];
+  if (summary.done && help.hints === 0 && !help.revealed) {
+    if (summary.wrongAttempts > 0) errors.push({ grade: 'allowed', code: 'ENTRY_SELF_FIXED', n: summary.wrongAttempts });
+    if (summary.grabbedNeutral?.length > 0) {
+      errors.push({ grade: 'allowed', code: 'ENTRY_NEUTRAL_BOOTS', n: summary.grabbedNeutral.length });
+    }
+    return { errors, help };
+  }
+  if (summary.leftEssential.length > 0) errors.push({ grade: 'critical', code: 'ENTRY_LEFT_ESSENTIAL', n: summary.leftEssential.length });
+  if (summary.leftCompanyItem.length > 0) errors.push({ grade: 'task', code: 'ENTRY_LEFT_COMPANY', n: summary.leftCompanyItem.length });
+  if (summary.leftWeatherItem.length > 0) errors.push({ grade: 'task', code: 'ENTRY_LEFT_WEATHER', n: summary.leftWeatherItem.length });
+  if (summary.grabbedDistractors.length > 0) errors.push({ grade: 'task', code: 'ENTRY_DISTRACTOR', n: summary.grabbedDistractors.length });
+  if (summary.grabbedNeutral?.length > 0) {
+    errors.push({ grade: 'allowed', code: 'ENTRY_NEUTRAL_BOOTS', n: summary.grabbedNeutral.length });
+  }
+  if (errors.length === 0 && !summary.done) errors.push({ grade: 'task', code: 'ENTRY_INCOMPLETE', n: 1 });
+  return { errors, help };
+}
+```
+
+---
+
+### tests/engine/homeE2.test.js
+```js
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  fmt,
+  requiredForDay,
+  initMorning,
+  morningReducer,
+  morningSummary,
+  initWeatherApp,
+  weatherAppReducer,
+  weatherAppSummary,
+  initEntryItems,
+  entryItemsReducer,
+  entryItemsSummary,
+  fromMorning,
+  fromWeatherApp,
+  fromEntryItems,
+} from '../../src/engine/homeE2.js';
+
+const PLAN = {
+  startTime: 570,
+  wakeUp: 430,
+  leaveHome: 485,
+  atStop: 495,
+  busArrival: 500,
+  routineMinutes: 52,
+  arrivalBuffer: 10,
+  busNumber: '200',
+  headsign: '중앙역',
+};
+
+const FULL_ROUTINE = [
+  { activityId: 'wash', minutes: 5 },
+  { activityId: 'shower', minutes: 15 },
+  { activityId: 'dress', minutes: 10 },
+  { activityId: 'breakfast', minutes: 15 },
+  { activityId: 'medicine', minutes: 2 },
+  { activityId: 'bag', minutes: 5 },
+];
+
+const SHORT_ROUTINE = [
+  { activityId: 'wash', minutes: 5 },
+  { activityId: 'dress', minutes: 10 },
+];
+
+const ITEMS = [
+  { id: 'transit-card', name: '교통카드', imageKey: 'transit' },
+  { id: 'phone', name: '휴대폰', imageKey: 'phone' },
+  { id: 'umbrella', name: '우산', imageKey: 'umbrella' },
+  { id: 'mask', name: '마스크', imageKey: 'mask' },
+  { id: 'coat', name: '겉옷', imageKey: 'coat' },
+  { id: 'fan', name: '손선풍기', imageKey: 'fan' },
+  { id: 'water', name: '물병', imageKey: 'water' },
+  { id: 'boots', name: '장화', imageKey: 'boots', neutral: true },
+  { id: 'name-tag', name: '이름표', imageKey: 'nametag' },
+  { id: 'apron', name: '앞치마', imageKey: 'apron' },
+  { id: 'game', name: '게임기', imageKey: 'game', distractor: true },
+  { id: 'snack', name: '과자', imageKey: 'snack', distractor: true },
+  { id: 'pillow', name: '베개', imageKey: 'pillow', distractor: true },
+  { id: 'doll', name: '인형', imageKey: 'doll', distractor: true },
+];
+
+const BAKERY = { id: 'bakery', name: '햇살 베이커리', requiredItems: ['name-tag', 'apron'], extraItems: [] };
+const CAFE = { id: 'cafe', name: '별빛 카페', requiredItems: [], extraItems: [] };
+
+const W_SUNNY = { id: 'sunny', name: '맑음', effects: [] };
+const W_RAIN = { id: 'rain', name: '비', effects: [{ type: 'requireItem', itemIds: ['umbrella'], mode: 'all' }] };
+const W_HOT = { id: 'hot', name: '더움', effects: [{ type: 'requireItem', itemIds: ['water', 'fan'], mode: 'any' }] };
+const W_SNOW2 = { id: 'snow', name: '눈', effects: [{ type: 'requireItem', itemIds: ['coat', 'umbrella'], mode: 'all' }] };
+
+describe('공통 유틸 (fmt / requiredForDay)', () => {
+  test('fmt는 분을 H:MM 형식으로 변환하고 requiredForDay는 필수·회사·날씨 규칙을 합친다', () => {
+    assert.equal(fmt(570), '9:30');
+    assert.equal(fmt(425), '7:05');
+    const req = requiredForDay({ company: BAKERY, weather: W_HOT });
+    assert.deepEqual(req.essential, ['transit-card', 'phone']);
+    assert.deepEqual(req.company, ['name-tag', 'apron']);
+    assert.deepEqual(req.weatherAny, [['water', 'fan']]);
+    assert.deepEqual(req.weatherCandidateIds, ['water', 'fan']);
+  });
+});
+
+describe('morning 장면', () => {
+  test('정상 기상(가 수준) 완료 시 오류·도움 없이 통과한다', () => {
+    let s = initMorning({ plan: PLAN, routine: FULL_ROUTINE, company: BAKERY, level: 'ga', seed: 10 });
+    s = morningReducer(s, { type: 'WAKE_UP' });
+    s = morningReducer(s, { type: 'FINISH_ROUTINE' });
+    const sum = morningSummary(s);
+    assert.equal(sum.done, true);
+    assert.equal(sum.resolutionPath, 'normal');
+    assert.deepEqual(fromMorning(sum), { errors: [], help: { hints: 0, revealed: false, reasons: [] } });
+  });
+
+  test('스누즈 오답 후 가 수준에서 스스로 고치면 allowed로 기록된다', () => {
+    let s = initMorning({ plan: PLAN, routine: FULL_ROUTINE, level: 'ga', seed: 11 });
+    s = morningReducer(s, { type: 'SNOOZE' });
+    s = morningReducer(s, { type: 'WAKE_UP' });
+    s = morningReducer(s, { type: 'FINISH_ROUTINE' });
+    const res = fromMorning(morningSummary(s));
+    assert.equal(res.help.hints, 0);
+    assert.deepEqual(res.errors, [{ grade: 'allowed', code: 'MORNING_SELF_FIXED', n: 1 }]);
+  });
+
+  test('나 수준에서 1차 오답은 되묻기(hints=1), 2차 오답은 정답 강조(revealed=true)된다', () => {
+    let s = initMorning({ plan: PLAN, routine: FULL_ROUTINE, level: 'na', seed: 12 });
+    s = morningReducer(s, { type: 'SNOOZE' });
+    assert.equal(s.hints, 1);
+    assert.equal(s.revealed, false);
+    s = morningReducer(s, { type: 'SNOOZE' });
+    assert.equal(s.revealed, true);
+    s = morningReducer(s, { type: 'WAKE_UP' });
+    s = morningReducer(s, { type: 'FINISH_ROUTINE' });
+    const res = fromMorning(morningSummary(s));
+    assert.equal(res.help.revealed, true);
+    assert.equal(res.errors[0].code, 'MORNING_SNOOZE');
+  });
+
+  test('Lv.3 늦잠 경로①: 약 생략 시도는 critical, 샤워 생략으로 정시 출발한다', () => {
+    let s = initMorning({ plan: PLAN, routine: FULL_ROUTINE, company: BAKERY, level: 'na', overslept: true, seed: 20 });
+    assert.equal(s.resolutionPath, 'rush_cut');
+    s = morningReducer(s, { type: 'CHOOSE_STRATEGY', choiceId: 'rush' });
+    s = morningReducer(s, { type: 'TOGGLE_CUT', activityId: 'medicine' });
+    assert.equal(s.skippedMedAttempt, true);
+    s = morningReducer(s, { type: 'CONFIRM_CUT' });
+    assert.equal(s.done, false);
+    s = morningReducer(s, { type: 'TOGGLE_CUT', activityId: 'shower' });
+    s = morningReducer(s, { type: 'CONFIRM_CUT' });
+    const sum = morningSummary(s);
+    assert.equal(sum.done, true);
+    assert.equal(sum.leavingLateMin, 0);
+    const res = fromMorning(sum);
+    assert.ok(res.errors.some((e) => e.grade === 'critical' && e.code === 'MORNING_SKIP_MEDS'));
+    assert.ok(res.errors.some((e) => e.grade === 'task' && e.code === 'MORNING_CUT_SHORT'));
+  });
+
+  test('Lv.3 늦잠 경로②: 줄일 시간이 부족하면 지각 분기 후 회사 연락을 완료한다', () => {
+    let s = initMorning({ plan: PLAN, routine: SHORT_ROUTINE, company: CAFE, level: 'na', stage: 3, seed: 21 });
+    assert.equal(s.resolutionPath, 'notify_company');
+    assert.equal(s.phase, 'decide_late');
+    s = morningReducer(s, { type: 'CHOOSE_STRATEGY', choiceId: 'ignore' });
+    s = morningReducer(s, { type: 'CHOOSE_STRATEGY', choiceId: 'notify' });
+    s = morningReducer(s, { type: 'SEND_MESSAGE', messageId: 'incomplete' });
+    s = morningReducer(s, { type: 'SEND_MESSAGE', messageId: 'proper' });
+    const sum = morningSummary(s);
+    assert.equal(sum.done, true);
+    assert.equal(sum.contactedCompany, true);
+    const res = fromMorning(sum);
+    assert.ok(res.errors.some((e) => e.grade === 'critical' && e.code === 'MORNING_NO_CONTACT'));
+    assert.ok(res.errors.some((e) => e.grade === 'task' && e.code === 'MORNING_MSG_IMPROPER'));
+  });
+
+  test('다 수준은 보기 2개와 필수 활동 잠금(locked)을 제공한다', () => {
+    const s = initMorning({ plan: PLAN, routine: FULL_ROUTINE, level: 'da', overslept: true, seed: 22 });
+    assert.equal(s.strategyChoices.length, 2);
+    assert.equal(s.activities.find((a) => a.activityId === 'medicine').locked, true);
+    assert.equal(s.activities.find((a) => a.activityId === 'shower').locked, false);
+  });
+});
+
+describe('weatherApp 장면', () => {
+  test('맑음 날씨와 예보 변경 여부를 판정하고 정상 통과한다', () => {
+    let s = initWeatherApp({ weather: W_SUNNY, forecastWeather: W_RAIN, items: ITEMS, level: 'ga', seed: 30 });
+    assert.equal(s.forecastChanged, true);
+    assert.equal(s.options.length, 4);
+    s = weatherAppReducer(s, { type: 'TOGGLE_OPTION', optionId: 'none' });
+    s = weatherAppReducer(s, { type: 'SUBMIT' });
+    const res = fromWeatherApp(weatherAppSummary(s));
+    assert.equal(s.done, true);
+    assert.deepEqual(res.errors, []);
+  });
+
+  test('더움(mode: any)은 물병이나 손선풍기 중 하나만 골라도 정답이다', () => {
+    let s = initWeatherApp({ weather: W_HOT, items: ITEMS, level: 'na', seed: 31 });
+    const validOpt = s.options.find((o) => o.id === 'water' || o.id === 'fan');
+    s = weatherAppReducer(s, { type: 'TOGGLE_OPTION', optionId: validOpt.id });
+    s = weatherAppReducer(s, { type: 'SUBMIT' });
+    assert.equal(s.done, true);
+    assert.equal(fromWeatherApp(weatherAppSummary(s)).errors.length, 0);
+  });
+
+  test('2개 필수 날씨(mode: all)에서 1개만 고르면 일부 누락 오답, 다 수준은 묶음 카드 2개 보기를 쓴다', () => {
+    let s = initWeatherApp({ weather: W_SNOW2, items: ITEMS, level: 'na', seed: 32 });
+    s = weatherAppReducer(s, { type: 'TOGGLE_OPTION', optionId: 'coat' });
+    s = weatherAppReducer(s, { type: 'SUBMIT' });
+    assert.equal(s.done, false);
+    assert.equal(s.missedSecondItem, true);
+    assert.equal(s.hints, 1);
+    s = weatherAppReducer(s, { type: 'TOGGLE_OPTION', optionId: 'umbrella' });
+    s = weatherAppReducer(s, { type: 'SUBMIT' });
+    assert.equal(s.done, true);
+    assert.equal(fromWeatherApp(weatherAppSummary(s)).errors[0].code, 'WEATHER_ITEM_MISMATCH');
+
+    const da = initWeatherApp({ weather: W_SNOW2, items: ITEMS, level: 'da', seed: 32 });
+    assert.equal(da.options.length, 2);
+    assert.ok(da.options.some((o) => o.itemIds.length === 2));
+  });
+});
+
+describe('entryItems 장면', () => {
+  test('비 오는 날 우산과 중립 물건(장화)을 함께 챙기면 allowed로 통과한다', () => {
+    let s = initEntryItems({
+      company: CAFE,
+      weather: W_RAIN,
+      items: ITEMS,
+      bagItems: ['transit-card', 'phone'],
+      level: 'ga',
+      seed: 40,
+    });
+    s = entryItemsReducer(s, { type: 'TOGGLE_ITEM', itemId: 'umbrella' });
+    s = entryItemsReducer(s, { type: 'TOGGLE_ITEM', itemId: 'boots' });
+    s = entryItemsReducer(s, { type: 'LEAVE_HOME' });
+    const res = fromEntryItems(entryItemsSummary(s));
+    assert.equal(s.done, true);
+    assert.deepEqual(res.errors, [{ grade: 'allowed', code: 'ENTRY_NEUTRAL_BOOTS', n: 1 }]);
+  });
+
+  test('교통카드 누락 상태로 출발하면 critical 오류 후 되묻기를 거쳐 수정한다', () => {
+    let s = initEntryItems({
+      company: CAFE,
+      weather: W_RAIN,
+      items: ITEMS,
+      bagItems: ['phone'],
+      level: 'na',
+      seed: 41,
+    });
+    s = entryItemsReducer(s, { type: 'TOGGLE_ITEM', itemId: 'umbrella' });
+    s = entryItemsReducer(s, { type: 'LEAVE_HOME' });
+    assert.equal(s.done, false);
+    assert.equal(s.hints, 1);
+    s = entryItemsReducer(s, { type: 'TOGGLE_ITEM', itemId: 'transit-card' });
+    s = entryItemsReducer(s, { type: 'LEAVE_HOME' });
+    const res = fromEntryItems(entryItemsSummary(s));
+    assert.equal(s.done, true);
+    assert.ok(res.errors.some((e) => e.grade === 'critical' && e.code === 'ENTRY_LEFT_ESSENTIAL'));
+  });
+
+  test('다 수준에서 방해 물건을 누르면 즉시 차단되고 오답 이력이 남는다', () => {
+    let s = initEntryItems({
+      company: CAFE,
+      weather: W_RAIN,
+      items: ITEMS,
+      bagItems: ['transit-card', 'phone'],
+      level: 'da',
+      seed: 42,
+    });
+    assert.ok(s.shelfItems.length <= 6);
+    const distractor = s.shelfItems.find((i) => i.distractor);
+    s = entryItemsReducer(s, { type: 'TOGGLE_ITEM', itemId: distractor.id });
+    assert.equal(s.grabbed.includes(distractor.id), false);
+    assert.equal(s.hints, 1);
+    s = entryItemsReducer(s, { type: 'TOGGLE_ITEM', itemId: 'umbrella' });
+    s = entryItemsReducer(s, { type: 'LEAVE_HOME' });
+    const res = fromEntryItems(entryItemsSummary(s));
+    assert.equal(s.done, true);
+    assert.ok(res.errors.some((e) => e.grade === 'task' && e.code === 'ENTRY_DISTRACTOR'));
+  });
+
+  test('시드 재현성과 상태 불변성을 보장한다', () => {
+    const a1 = initMorning({ plan: PLAN, routine: FULL_ROUTINE, level: 'ga', overslept: true, seed: 777 });
+    const a2 = initMorning({ plan: PLAN, routine: FULL_ROUTINE, level: 'ga', overslept: true, seed: 777 });
+    assert.deepEqual(a1, a2);
+
+    const w1 = initWeatherApp({ weather: W_RAIN, items: ITEMS, level: 'ga', seed: 777 });
+    const w2 = initWeatherApp({ weather: W_RAIN, items: ITEMS, level: 'ga', seed: 777 });
+    assert.deepEqual(w1, w2);
+
+    const e1 = initEntryItems({ company: BAKERY, weather: W_RAIN, items: ITEMS, level: 'ga', seed: 777 });
+    const e2 = initEntryItems({ company: BAKERY, weather: W_RAIN, items: ITEMS, level: 'ga', seed: 777 });
+    assert.deepEqual(e1, e2);
+
+    const snap = structuredClone(e1);
+    entryItemsReducer(e1, { type: 'TOGGLE_ITEM', itemId: e1.shelfItems[0].id });
+    assert.deepEqual(e1, snap);
+  });
+});
+```

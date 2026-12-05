@@ -22,7 +22,7 @@ export const orientation = {
       // 오리엔테이션: 버스 순서 고정(다른 번호 1대 보내기 → 200번 타기), 신호는 자동 멈춤으로 보여 주기 (M6 검토)
       companyId: 'sunshine-bakery', random: { startTime: false, weather: ['sunny'], incidents: 0, busPool: 'plain', fixedOrder: true }, street: { level: 1 },
       sequence: [
-        { scene: 'card', rubricArea: null, optional: true },
+        // 출근 카드는 오리엔테이션 대본에 없어서 넣지 않음 (E1에서 연습)
         { scene: 'walk', rubricArea: null, params: { from: 'home', to: 'board', map: 'haessal-dong-tutorial' } },
         { scene: 'busStop', rubricArea: null, params: { busCount: 2 } },
         { scene: 'busRide', rubricArea: null },
@@ -39,9 +39,9 @@ export const environments = [
     levels: {
       1: { title: '카드 보고 시각 고르기', easy: '시각 카드에서 골라요', order: 1, companyId: 'sunshine-bakery', random: sunny, timePlan: 'A', street: { level: 0 },
         sequence: [{ scene: 'card', rubricArea: 'time', params: { timePlan: 'A' } }, { scene: 'alarm', rubricArea: 'time' }, { scene: 'bag', rubricArea: 'prep', params: { distractors: 2 } }, { scene: 'result' }] },
-      2: { title: '시간 블록 놓기', easy: '준비 시간을 끌어 놓아요', order: 3, companyId: 'random', random: sunny, timePlan: 'B', street: { level: 0 },
+      2: { title: '시간 블록 놓기', easy: '준비 시간을 끌어 놓아요', order: 3, companyId: 'random', random: sunny, timePlan: 'B', street: { level: 0 }, planned: 'timePlanB',
         sequence: [{ scene: 'card', rubricArea: 'time', params: { timePlan: 'B' } }, { scene: 'alarm', rubricArea: 'time' }, { scene: 'bag', rubricArea: 'prep', params: { distractors: 3 } }, { scene: 'result' }] },
-      3: { title: '지도 앱으로 계산하기', easy: '휴대폰 지도 앱을 봐요', order: 5, companyId: 'random', random: sunny, timePlan: 'C', street: { level: 0 },
+      3: { title: '지도 앱으로 계산하기', easy: '휴대폰 지도 앱을 봐요', order: 5, companyId: 'random', random: sunny, timePlan: 'C', street: { level: 0 }, planned: 'timePlanC',
         sequence: [{ scene: 'mapApp', rubricArea: 'time' }, { scene: 'card', rubricArea: 'time', params: { timePlan: 'C' } }, { scene: 'alarm', rubricArea: 'time' }, { scene: 'bag', rubricArea: 'prep', params: { distractors: 3 } }, { scene: 'result' }] },
     },
   },
@@ -179,8 +179,8 @@ export const unlockRule = {
 };
 
 // 지금 만들어져 있는 장면 (M6~M8에서 늘어남) — 레벨 실행 가능 여부를 자동 판정
-export const IMPLEMENTED_SCENES = ['walk', 'busStop', 'busRide', 'result'];
-export const IMPLEMENTED_FEATURES = ['companyMaps']; // 'vehicles'(차량 통행, M8), 'companyMaps'(회사 동네 지도 — M7: 햇살베이커리 앞·별빛동)
+export const IMPLEMENTED_SCENES = ['walk', 'busStop', 'busRide', 'card', 'alarm', 'bag', 'result'];
+export const IMPLEMENTED_FEATURES = ['companyMaps']; // + 'timePlanB'(시간 블록 화면), 'timePlanC'(지도 앱 화면)는 화면이 생기면 // 'vehicles'(차량 통행, M8), 'companyMaps'(회사 동네 지도 — M7: 햇살베이커리 앞·별빛동)
 
 // 정류장에 함께 오는 버스 묶음 (회사 버스 외에 섞을 버스)
 export const busPools = {

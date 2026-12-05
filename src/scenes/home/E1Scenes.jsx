@@ -1,0 +1,136 @@
+import { useEffect, useReducer, useRef } from 'react';
+import {
+  initCard, cardReducer, cardSummary, fmt,
+  initAlarm, alarmReducer, alarmSummary,
+  initBag, bagReducer, bagSummary,
+} from '../../engine/homeE1.js';
+import BigButton from '../../ui/BigButton.jsx';
+import { useSpeech } from '../../ui/useSpeech.jsx';
+import { josa } from '../../engine/korean.js';
+import './home.css';
+
+// E1 전날 준비 장면 (M7): 출근 안내 카드(방식 A) → 알람 맞추기 → 가방 챙기기
+// 엔진: src/engine/homeE1.js (Antigravity 작성, Claude 검토·테스트) — 화면은 상태를 그리고 액션만 보냄
+export const ITEM_EMOJI = {
+  'transit-card': '💳', phone: '📱', umbrella: '☂️', mask: '😷', coat: '🧥', fan: '🪭', water: '💧', boots: '👢',
+  'name-tag': '🪪', apron: '🧑‍🍳', 'work-gloves': '🧤', game: '🎮', snack: '🍪', pillow: '🛏️', doll: '🧸',
+};
+
+// 공통: 피드백 음성, 힌트 버튼, 끝나면 잠깐 뒤 onFinish
+function useSceneShell(state, dispatch, { hintSignal, summary, onFinish, speechKey }) {
+  const speech = useSpeech();
+  useEffect(() => { if (state.feedback) speech.say(state.feedback, { force: true }); }, [state.feedback, state.wrongAttempts]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lastHint = useRef(hintSignal);
+  useEffect(() => {
+    if (hintSignal === lastHint.current) return;
+    lastHint.current = hintSignal;
+    dispatch({ type: 'ASK_HINT' });
+  }, [hintSignal, dispatch]);
+  const finished = useRef(false);
+  useEffect(() => {
+    if (!state.done || finished.current) return undefined;
+    finished.current = true;
+    const t = setTimeout(() => onFinish?.(summary(state)), 1100);
+    return () => clearTimeout(t);
+  }, [state.done]); // eslint-disable-line react-hooks/exhaustive-deps
+  return speech;
+}
+
+/** 출근 안내 카드: 내일 출근 시각·집에서 나갈 시각·내 준비 시간 → 일어날 시각 고르기 (방식 A) */
+export function CardScene({ plan, routine, company, level, seed, hintSignal, onFinish }) {
+  const [s, dispatch] = useReducer(cardReducer, null, () => initCard({ plan, routine, method: 'A', level, seed }));
+  const speech = useSceneShell(s, dispatch, { hintSignal, summary: cardSummary, onFinish });
+  useEffect(() => {
+    speech.say(`내일 ${josa(company.name, '은/는')} ${fmt(plan.startTime)} 출근이에요. 몇 시에 일어나야 할까요?`, { id: 'card.start' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <main className="home-scene home-scene--card">
+      <section className="work-card" aria-label="나의 출근 안내 카드">
+        <p className="work-card__kicker">나의 출근 안내 카드 · 내일</p>
+        <h2 className="work-card__title">🏢 {company.name}</h2>
+        <ul className="work-card__rows">
+          <li className={s.hintTarget ? 'is-clue' : ''}><span>출근 시각</span><b>{fmt(plan.startTime)}</b></li>
+          <li className={s.hintTarget ? 'is-clue' : ''}><span>집에서 나갈 시각</span><b>{fmt(s.leaveHome)}</b></li>
+          <li className={s.hintTarget ? 'is-clue' : ''}><span>나의 준비 시간</span><b>{s.prepMinutes}분</b></li>
+        </ul>
+        {level !== 'ga' && <p className="work-card__tip">나갈 시각에서 준비 시간만큼 빼요.</p>}
+      </section>
+      <section className="home-choices" aria-label="일어날 시각 고르기">
+        <p className="home-choices__q">⏰ 몇 시에 일어날까요?</p>
+        <div className="home-choices__row">
+          {s.options.map((t) => (
+            <BigButton key={t} variant="ghost" ariaLabel={`${fmt(t)}에 일어나기`} reveal={s.revealed && t === s.correctWake}
+              onPress={() => dispatch({ type: 'SUBMIT', wake: t })}>
+              {fmt(t)}
+            </BigButton>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+/** 알람 맞추기: 오전/오후·시·분(5분)·켜짐 스위치·저장 */
+export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinish }) {
+  const [s, dispatch] = useReducer(alarmReducer, null, () => initAlarm({ correctWake, plan, level, seed }));
+  const speech = useSceneShell(s, dispatch, { hintSignal, summary: alarmSummary, onFinish });
+  useEffect(() => { speech.say(`휴대폰 알람을 ${fmt(s.correctWake)}에 맞춰요. 켜짐도 확인해요.`, { id: 'alarm.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const btn = (label, type) => (
+    <button type="button" className="phone__step" aria-label={label} onClick={() => dispatch({ type })}>{label.includes('올리') ? '▲' : '▼'}</button>
+  );
+  return (
+    <main className="home-scene home-scene--alarm">
+      <section className="phone" aria-label="휴대폰 알람">
+        <p className="phone__app">⏰ 알람</p>
+        {(s.showTargetBadge || s.revealed) && <p className={`phone__target ${s.revealed ? 'is-reveal' : ''}`}>맞출 시각 {fmt(s.correctWake)}</p>}
+        <div className="phone__time">
+          <button type="button" className={`phone__ampm ${s.isPM ? '' : 'is-on'}`} onClick={() => dispatch({ type: 'SET_AMPM', isPM: false })} aria-pressed={!s.isPM}>오전</button>
+          <button type="button" className={`phone__ampm ${s.isPM ? 'is-on' : ''}`} onClick={() => dispatch({ type: 'SET_AMPM', isPM: true })} aria-pressed={s.isPM}>오후</button>
+          <div className="phone__col">{btn('시 올리기', 'INC_HOUR')}<b aria-live="polite">{s.hour12}</b>{btn('시 내리기', 'DEC_HOUR')}</div>
+          <span className="phone__colon">:</span>
+          <div className="phone__col">{btn('분 올리기', 'INC_MIN')}<b aria-live="polite">{String(s.minute).padStart(2, '0')}</b>{btn('분 내리기', 'DEC_MIN')}</div>
+        </div>
+        <button type="button" className={`phone__switch ${s.enabled ? 'is-on' : ''}`} role="switch" aria-checked={s.enabled} onClick={() => dispatch({ type: 'TOGGLE_ENABLED' })}>
+          <span className="phone__knob" /> {s.enabled ? '켜짐' : '꺼짐'}
+        </button>
+        <BigButton ariaLabel="알람 저장" onPress={() => dispatch({ type: 'SAVE' })}>저장</BigButton>
+      </section>
+    </main>
+  );
+}
+
+/** 가방 챙기기: 물건을 눌러 가방에 넣고 빼기 → 다 챙겼어요 */
+export function BagScene({ items, company, weather, level, seed, hintSignal, onFinish }) {
+  const [s, dispatch] = useReducer(bagReducer, null, () => initBag({ items, company, weather, level, seed }));
+  const speech = useSceneShell(s, dispatch, { hintSignal, summary: bagSummary, onFinish });
+  useEffect(() => { speech.say(`내일 날씨는 ${weather?.name ?? '맑음'}이에요. 회사에 가져갈 것만 가방에 넣어요.`, { id: 'bag.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const required = new Set([...s.essentialIds, ...s.companyIds, ...s.weatherReqIds]);
+  return (
+    <main className="home-scene home-scene--bag">
+      <p className="home-banner">🌤️ 내일 날씨: <b>{weather?.name ?? '맑음'}</b> · 🏢 {company.name}{s.hintTarget ? ` · 준비물: ${company.requiredItems.map((id) => items.find((x) => x.id === id)?.name).join(', ')}` : ''}</p>
+      <div className="bag">
+        <section className="bag__shelf" aria-label="방에 있는 물건">
+          {s.pool.filter((it) => !s.packed.includes(it.id)).map((it) => (
+            <button key={it.id} type="button" className={`item-card ${s.revealed && required.has(it.id) ? 'is-reveal' : ''}`} onClick={() => dispatch({ type: 'TOGGLE_ITEM', itemId: it.id })} aria-label={`${it.name} 가방에 넣기`}>
+              <span className="item-card__icon">{ITEM_EMOJI[it.id] ?? '📦'}</span><span>{it.name}</span>
+            </button>
+          ))}
+        </section>
+        <section className="bag__bag" aria-label="가방">
+          <p className="bag__title">🎒 가방</p>
+          <div className="bag__items">
+            {s.packed.map((id) => {
+              const it = s.pool.find((x) => x.id === id);
+              return (
+                <button key={id} type="button" className="item-card is-packed" onClick={() => dispatch({ type: 'TOGGLE_ITEM', itemId: id })} aria-label={`${it?.name} 빼기`}>
+                  <span className="item-card__icon">{ITEM_EMOJI[id] ?? '📦'}</span><span>{it?.name}</span>
+                </button>
+              );
+            })}
+          </div>
+          <BigButton ariaLabel="다 챙겼어요" onPress={() => dispatch({ type: 'SUBMIT' })}>다 챙겼어요</BigButton>
+        </section>
+      </div>
+    </main>
+  );
+}

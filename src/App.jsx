@@ -118,20 +118,28 @@ function Shell() {
   // ── 연습 실행기 ──
   const stageOfRun = run ? world.stages.find((s) => s.id === run.stageId) : null;
   const sceneStep = practice ? practice.scenes[practice.index] : null;
-  function enterScene(p, r) {
+  function enterScene(p, r0) {
     const step = p.scenes[p.index];
     if (!step) { setCoach(null); finishPractice(p); return; }
+    // 새 라운드: 새 시드로 판을 다시 만듦 (출근 시간·버스 순서가 바뀜 — 외우기 방지)
+    let r = r0;
+    const prev = p.scenes[p.index - 1];
+    if (prev && step.round !== prev.round) {
+      r = buildRun(world, { stageId: p.stageId, student: active, seed: `${p.seed}:r${step.round}`, companyId: p.companyId });
+      setRun(r);
+      speech.say(`한 번 더 해요. ${step.round}번째예요.`, { force: true });
+    }
     const st = world.stages.find((x) => x.id === p.stageId);
     setCoach(st?.guided ? initCoach(coachScript[step.scene] ?? []) : null);
     setRestore(null);
     if (step.scene === 'walk') setGameClock(r.plan.leaveHome);
     if (step.scene === 'busStop') setGameClock(r.plan.atStop);
     if (step.scene === 'busRide') {
-      const prevStop = [...p.summaries].reverse().find((x) => x.scene === 'busStop');
+      const prevStop = [...p.summaries].reverse().find((x) => x.scene === 'busStop' && x.round === step.round);
       setBoardClock(prevStop?.summary?.clock ?? r.plan.busArrival);
     }
     // 버스 안 연습만 할 때(정류장 장면 없음): 탑승 컷에 '내릴 곳'을 먼저 보여 줌 (M6 검토 — 작업기억 부담 줄이기)
-    if (step.scene === 'busRide' && !p.summaries.some((x) => x.scene === 'busStop')) { go('boardCut'); return; }
+    if (step.scene === 'busRide' && !p.summaries.some((x) => x.scene === 'busStop' && x.round === step.round)) { go('boardCut'); return; }
     go(step.scene);
   }
   function startPractice(assignment, companyId) {
@@ -142,7 +150,9 @@ function Shell() {
     const p = {
       stageId: resolved.stage.id, targetId: resolved.stage.targetId, level: resolved.stage.level, companyId: resolved.companyId, seed,
       assignedCompanyId: (companyId ?? assignment.companyId) || 'random',
-      cbm: Boolean(assignment.cbm), scenes: seq.executed.filter((x) => x.scene !== 'result'), index: 0, summaries: [],
+      cbm: Boolean(assignment.cbm), index: 0, summaries: [], rounds: resolved.stage.rounds ?? 1,
+      // 라운드만큼 장면을 이어 붙임 (환경 판이 너무 짧지 않게 — M6 실측)
+      scenes: Array.from({ length: resolved.stage.rounds ?? 1 }, (_, k) => seq.executed.filter((x) => x.scene !== 'result').map((x) => ({ ...x, round: k + 1 }))).flat(),
       skipped: seq.skipped, isFullSequence: seq.isFullSequence, startedAt: Date.now(),
     };
     setRun(r); setPractice(p); setHomeSeed(newSeed());
@@ -152,7 +162,7 @@ function Shell() {
     else if (resolved.stage.targetId === 'INT' && seq.skipped.includes('card')) { setCardOpen(true); speech.say('오늘의 출근 카드를 확인해요.', { force: true }); }
   }
   function sceneDone(summary) {
-    const p = { ...practice, summaries: [...practice.summaries, { scene: sceneStep.scene, rubricArea: sceneStep.rubricArea ?? null, summary }], index: practice.index + 1 };
+    const p = { ...practice, summaries: [...practice.summaries, { scene: sceneStep.scene, rubricArea: sceneStep.rubricArea ?? null, round: sceneStep.round ?? 1, summary }], index: practice.index + 1 };
     setPractice(p);
     if (p.index < p.scenes.length) saveCheckpoint(active.id, { runSpec: run, scene: p.scenes[p.index].scene, sceneIndex: p.index, sceneState: null, clock: gameClock, practice: p });
     enterScene(p, run);

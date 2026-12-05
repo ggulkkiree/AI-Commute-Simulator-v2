@@ -31,6 +31,7 @@ export function expandPractice(p) {
         contactRule: L.contactRule ?? null,
         guided: Boolean(t.guided),
         planned: L.planned ?? t.planned ?? null,
+        rounds: L.rounds ?? 1, // 한 판에 같은 장면들을 몇 라운드 (라운드마다 새 시드 — 환경 판이 너무 짧지 않게, M6 실측)
         sequence: L.sequence,
       });
     }

@@ -1,0 +1,61 @@
+/* 16:9 무대 */
+.stage-host {
+  position: fixed;
+  inset: 0;
+  height: 100vh;      /* 구형 브라우저 */
+  height: 100dvh;     /* 주소창을 뺀 실제 높이 */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  display: grid;
+  place-items: center;
+  background: #10141c;
+  overflow: hidden;
+}
+
+.stage {
+  position: relative;
+  width: min(100%, calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  max-height: 100%;
+  overflow: hidden;
+  container-type: size;
+  font-size: 1.25cqw;       /* 1280px 무대에서 16px */
+  background: radial-gradient(circle at 50% 40%, #2b3346, var(--night));
+  color: var(--ink);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 감각 설정 */
+.stage--reduce-motion *,
+.stage--reduce-motion *::before,
+.stage--reduce-motion *::after {
+  animation-duration: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+}
+.stage--high-contrast {
+  --ink-soft: #1d2433;
+  --line: rgba(0, 0, 0, 0.6);
+  filter: contrast(1.15);
+}
+
+/* 세로 모드 안내 */
+.stage-host__rotate {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #10141c;
+  color: #fff;
+  font-family: var(--font);
+  text-align: center;
+  place-content: center;
+  font-size: 6vw;
+  font-weight: 800;
+}
+.stage-host__rotate-icon { font-size: 18vw; color: var(--brand); }
+@media (orientation: portrait) {
+  .stage-host__rotate { display: grid; }
+}

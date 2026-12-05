@@ -1,0 +1,78 @@
+/* 상단 바: 기준 무대 1280px에서 1em = 16px. 보조 버튼 높이 4.75em ≈ 76px, 간격 1.25em = 20px */
+.hud {
+  position: absolute;
+  top: 1.25em;
+  left: 1.25em;
+  right: 1.25em;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 1.25em;
+  pointer-events: none;
+}
+.hud > * { pointer-events: auto; }
+.hud__spacer { flex: 1; pointer-events: none; }
+
+.hud__clock {
+  display: flex;
+  align-items: center;
+  gap: .75em;
+  min-height: 4.75em;
+  padding: 0 1.4em;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, .95);
+  box-shadow: 0 .3em 1em rgba(0, 0, 0, .18);
+  font-weight: 700;
+}
+.hud__clock-label { color: var(--ink-soft); font-size: .95em; }
+.hud__clock-time { font-size: 1.7em; letter-spacing: .02em; }
+.hud__clock-target { color: var(--ink-soft); font-size: 1em; padding-left: .6em; border-left: 1px solid var(--line); }
+.hud__clock-target b { color: var(--ink); font-size: 1.15em; }
+.hud__clock--quiet { opacity: .7; }
+.hud__clock--quiet .hud__clock-time { font-size: 1.3em; }
+
+/* 차분한 진행 막대 (빨간 깜빡임 없음) */
+.hud__progress {
+  width: 7em;
+  height: .55em;
+  border-radius: 999px;
+  background: rgba(29, 36, 51, .12);
+  overflow: hidden;
+}
+.hud__progress-fill {
+  display: block;
+  height: 100%;
+  background: #6c8fd9;
+  border-radius: inherit;
+  transition: width .6s ease;
+}
+
+.hud__actions { display: flex; gap: 1.25em; }
+.hud__btn {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+  min-height: 4.75em;
+  min-width: 4.75em;
+  padding: 0 1.3em;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, .95);
+  box-shadow: 0 .3em 1em rgba(0, 0, 0, .18);
+  font-weight: 800;
+  font-size: 1.05em;
+}
+.hud__btn svg { width: 1.6em; height: 1.6em; }
+.hud__btn:active { transform: translateY(.12em); }
+.hud__btn:disabled { opacity: .4; }
+.hud__btn--speaking { box-shadow: 0 0 0 .3em rgba(108, 143, 217, .55), 0 .3em 1em rgba(0, 0, 0, .18); }
+
+/* 구석 저대비 일시정지(선생님 메뉴 입구) */
+.hud__pause {
+  min-width: 4.75em;
+  min-height: 4.75em;
+  border-radius: 1.2em;
+  background: rgba(255, 255, 255, .14);
+  color: rgba(255, 255, 255, .75);
+  font-size: 1em;
+  font-weight: 800;
+}

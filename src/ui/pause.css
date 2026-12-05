@@ -1,0 +1,61 @@
+.pause {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 14, 22, .6);
+}
+.pause__panel {
+  width: 46%;
+  padding: 2.2em 2.4em 1.6em;
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: 0 1.5em 3em rgba(0, 0, 0, .35);
+  text-align: center;
+}
+.pause__kicker { margin: 0; color: var(--brand-deep); font-weight: 800; }
+.pause__title { margin: .3em 0 .2em; font-size: 2.2em; }
+.pause__body { margin: 0 0 1.4em; color: var(--ink-soft); font-size: 1.2em; }
+.pause__actions { display: flex; gap: 1.25em; }
+.pause__btn {
+  flex: 1;
+  min-height: 6.5em; /* ≈104px: 학생 주 행동 버튼 */
+  border-radius: 1.2em;
+  background: #f0f1f4;
+  font-size: 1.35em;
+  font-weight: 800;
+}
+.pause__btn--primary {
+  background: linear-gradient(180deg, #ffa043, var(--brand-deep));
+  color: #fff;
+  box-shadow: 0 .3em 0 #b85700;
+}
+.pause__hold {
+  margin-top: 1.4em;
+  display: inline-flex;
+  align-items: center;
+  gap: .8em;
+  min-height: 4.75em;
+  padding: 0 1em;
+  background: none;
+  color: var(--ink-soft);
+  font-weight: 700;
+  touch-action: none;
+}
+.pause__ring {
+  width: 3.4em;
+  height: 3.4em;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.pause__ring-inner {
+  width: 2.7em;
+  height: 2.7em;
+  border-radius: 50%;
+  background: var(--paper);
+  display: grid;
+  place-items: center;
+  font-size: 1.1em;
+}

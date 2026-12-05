@@ -1,5 +1,21 @@
 # M5 계획 — 새 연습 틀 (환경·레벨·채점·오늘 연습·결과)
 
+## ✅ Antigravity 계획 검토 반영 (reviews/M5-plan-review.md) — 아래 본문보다 이 절이 우선
+1. **기록 history[]**: `targetId('E4'|'INT'|'ORI')`, `level`, `companyId`, `executedScenes`, `skippedScenes`, `isFullSequence`, `sceneScores`(장면별 점수), `scoringVersion` 추가. 해금 규칙에 `requireFullSequence: true`(M5의 장면 건너뛴 통합 판은 해금에 안 셈).
+2. **채점 = 오류 등급(critical·task·allowed) × 도움 수준(none·hint1·hint2+·revealed)을 따로 계산 후 합침**
+   - 영역 점수: critical → 0 / revealed 또는 task 또는 힌트·되묻기 2번 이상 → 1 / 힌트·되묻기 1번 → 2 / 그 밖(allowed만) → 3. allowed는 감점도 없음.
+   - errorFree = critical·task 0 + 도움 none (allowed는 괜찮음).
+   - 여러 장면이 한 영역이면 가장 낮은 점수(min), 장면별 점수는 sceneScores로 저장.
+   - 오류 객체의 `area`가 그 영역 채점에 직접 들어감(한 장면이 여러 영역에 걸쳐도 됨).
+3. **어댑터 빠진 항목**: walk `hintsUsed`·`signalAutoStops`(자동 멈춤 = 시뮬레이터 개입 → 도움 hint), `offPathHints` 1회 이하 allowed / 2회 이상 도움 hint로; busStop `restarts`(task), `wrongBoards`(critical)·`missedTarget`(task)·`asks`·`hints`·`revealed`만 쓰고 `errors` 총합은 쓰지 않음(중복 방지); busRide `forced`(critical)·`hints`.
+4. **레벨별 실행 가능 여부**: `IMPLEMENTED_SCENES` 목록으로 자동 판정(레벨의 장면 중 핵심 장면이 하나라도 없으면 '준비 중'). 환경 status 하나만 두지 않음.
+5. **resolvePractice(world, assignment)**: assignment.companyId('random'|id)가 레벨 기본 회사를 덮어씀(랜덤은 시드로).
+6. **학생 첫 화면**: 지금 학생 이름·캐릭터 + 학생 바꾸기, 오늘 출근할 회사 예고, 이어하기: 같은 연습의 저장 지점이 있으면 큰 버튼이 "이어서 하기"(+처음부터). 선생님이 오늘 연습을 바꾸면 그 학생의 이어하기는 지움.
+7. **쉬운 말 레벨 이름**("1단계 · 번호 보고 타기"), 학생 '내가 고르기'에선 준비 중 항목은 아예 숨김.
+8. **시퀀스 항목 = { scene, rubricArea, params }**로 장면 고유 값 분리.
+9. **선생님 배정 화면**: 회사(랜덤/지정), 지금 지원 수준, 오픈월드 해금 진행(예: "해금 1/3 · 햇살베이커리"), CBM 체크 시 지원 수준 안내, '다음 학생' 버튼.
+10. **결과 보상 프리셋**: reward.kind = stars(기본, 선생님 결정) | stamp(출근 도장) | badge. 0점 "끝까지 해냈어요", 만점 "다음 단계에 도전해 봐요", 문구 20자 이내.
+
 GOAL M5 항목:
 1. 데이터: `stages.js` → 환경(E1~E8)·레벨·통합 단계·오리엔테이션 구조 + 무결성 검사, 기획서에 새 구조 반영
 2. 오류 3등급 기록 + 루브릭 자동 채점 엔진

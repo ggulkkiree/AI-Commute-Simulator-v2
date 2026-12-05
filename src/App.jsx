@@ -349,6 +349,7 @@ function Shell() {
         <WalkScene
           key={"scene-walk-" + (practice?.index ?? 0)}
           map={MAPS[sceneStep?.params?.map] ?? haessalDong}
+          chooseSide={Boolean(sceneStep?.params?.chooseSide)}
           stops={world.stops}
           support={supportLevels[active.level]}
           startClock={run.plan.leaveHome}

@@ -14,3 +14,4 @@
 .map-view__tap { cursor: pointer; }
 .map-view__flash { animation: walk-flash 1s steps(2, start) infinite; }
 @keyframes walk-flash { to { opacity: .15; } }
+.map-view__stop-toward.is-big { font-size: 22px; font-weight: 900; fill: #1d2433; }

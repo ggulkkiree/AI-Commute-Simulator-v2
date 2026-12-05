@@ -40,7 +40,7 @@ const ARROWS = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '→' : '←
 
 export default function WalkScene({
   map, stops, support, startClock, paused, characterImg, hintSignal = 0,
-  targetStopId, signalMode = 'auto', onClock, onFinish, onCoachEvent,
+  targetStopId, signalMode = 'auto', onClock, onFinish, onCoachEvent, chooseSide = false,
 }) {
   // 오리엔테이션 코치에게 알리는 장면 이벤트 (M6) — 같은 이벤트는 한 번만
   const coachRef = useRef(onCoachEvent); coachRef.current = onCoachEvent;
@@ -342,7 +342,7 @@ export default function WalkScene({
   };
 
   const footsteps = useMemo(() => {
-    if (guide !== 'footsteps' || done) return [];
+    if (guide !== 'footsteps' || done || chooseSide) return []; // 길 건너편 고르기: 정답 길을 보여 주지 않음
     if (pos.node) return shortestPath(g, pos.node, targetNode)?.nodes ?? [];
     // 길 위: 앞·뒤 끝 중 목적지까지 더 가까운 쪽으로
     const len = Math.hypot(g.node.get(pos.to).x - g.node.get(pos.from).x, g.node.get(pos.to).y - g.node.get(pos.from).y);
@@ -354,6 +354,18 @@ export default function WalkScene({
   }, [g, guide, pos, targetNode, done]);
 
   const character = pointOf(g, pos);
+  // 길 건너편 고르기(E3 Lv.2, M6 검토): 목적지 동그라미를 숨기고 정류장 방면을 보고 스스로 고름
+  //   다 = 목적지 카드와 같은 색 배지로 짝짓기, 나 = 방면 글자를 크게, 가 = 기본 표지만
+  const MATCH = '#e56f00';
+  const stopStyle = useMemo(() => {
+    if (!chooseSide) return {};
+    const out = {};
+    for (const [sid] of Object.entries(map.places.stops)) {
+      if (support?.id === 'da') out[sid] = { color: sid === targetStopId ? MATCH : '#8a94a8' };
+      else if (support?.id === 'na') out[sid] = { big: true };
+    }
+    return out;
+  }, [chooseSide, map, support, targetStopId]);
   // 지금 서 있거나 다가가는 교차점의 보행 신호 (큰 신호등 위젯)
   const nearSignals = useMemo(() => {
     if (signalMode === 'off') return []; // 오리엔테이션: 신호 판단이 없으니 신호등도 크게 보여 주지 않음
@@ -388,7 +400,8 @@ export default function WalkScene({
           signalState={sigStates}
           character={character}
           characterImg={characterImg}
-          targetNodeId={targetNode}
+          targetNodeId={chooseSide ? null : targetNode}
+          stopStyle={stopStyle}
           footsteps={footsteps}
           tapNodes={tapNodes}
           onTapNode={onTapNode}
@@ -402,7 +415,7 @@ export default function WalkScene({
         )}
       </div>
       <aside className="walk-scene__side">
-        <div className="walk-scene__goal" aria-live="polite" data-spot="walk-goal">
+        <div className="walk-scene__goal" aria-live="polite" data-spot="walk-goal" style={chooseSide && support?.id === 'da' ? { borderColor: MATCH, borderWidth: '.3em' } : undefined}>
           <span className="walk-scene__goal-icon">🚌</span>
           <span>
             <small>가야 할 곳</small>

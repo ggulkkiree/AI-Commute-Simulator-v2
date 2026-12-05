@@ -73,7 +73,8 @@ function RoadMarkings({ road, crossings }) {
   return <g>{els}</g>;
 }
 
-export default function MapView({ map, stops = [], signalState = {}, character = null, characterImg, targetNodeId = null, footsteps = [], tapNodes = [], onTapNode, blocked = [], children, svgRef }) {
+// stopStyle: { [stopId]: { color, big } } — 정류장 카드 색 배지(다 수준 짝짓기)·큰 방면 글자(나 수준) (M6 검토, 길 건너편 고르기)
+export default function MapView({ map, stops = [], signalState = {}, character = null, characterImg, targetNodeId = null, footsteps = [], tapNodes = [], onTapNode, blocked = [], children, svgRef, stopStyle = {} }) {
   const node = useMemo(() => new Map(map.nodes.map((n) => [n.id, n])), [map]);
   const crossings = useMemo(() => intersectionsOf(map.roads), [map]);
   const stopNodes = Object.entries(map.places?.stops ?? {}).map(([stopId, nodeId]) => ({ stop: stops.find((s) => s.id === stopId), n: node.get(nodeId), stopId }));
@@ -207,9 +208,10 @@ export default function MapView({ map, stops = [], signalState = {}, character =
               <circle r="22" fill="#1a4fd6" stroke="#fff" strokeWidth="4" />
               <text y="8" textAnchor="middle" className="map-view__icon">🚌</text>
               <g transform={`translate(0, ${north ? -66 : 64})`}>
-                <rect x="-96" y="-24" width="192" height="52" rx="8" fill="#fff" stroke="#1a4fd6" strokeWidth="3" />
+                <rect x="-96" y="-24" width="192" height={stopStyle[stopId]?.big ? 62 : 52} rx="8" fill="#fff" stroke={stopStyle[stopId]?.color ?? '#1a4fd6'} strokeWidth={stopStyle[stopId]?.color ? 6 : 3} />
+                {stopStyle[stopId]?.color && <circle cx="-80" cy="2" r="10" fill={stopStyle[stopId].color} />}
                 <text y="-3" textAnchor="middle" className="map-view__stop-name">{stop?.name ?? stopId}</text>
-                <text y="19" textAnchor="middle" className="map-view__stop-toward">{stop?.toward}</text>
+                <text y={stopStyle[stopId]?.big ? 25 : 19} textAnchor="middle" className={`map-view__stop-toward ${stopStyle[stopId]?.big ? 'is-big' : ''}`}>{stop?.toward}</text>
               </g>
             </g>
           </g>

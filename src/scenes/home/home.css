@@ -75,3 +75,27 @@
 .mapapp__legs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4em; width: 100%; }
 .mapapp__legs li { background: #1f2937; border-radius: .6em; padding: .4em .7em; }
 .mapapp__total { background: #2563eb !important; }
+
+/* E8 회사에 연락하기 (M8) */
+.home-scene--contact { align-items: flex-start; padding-top: 8em; }
+.phone--chat { width: 21em; align-items: stretch; min-height: 20em; }
+.contact__list { display: flex; flex-direction: column; gap: .5em; }
+.contact__person { font: inherit; display: flex; justify-content: space-between; align-items: center; gap: .8em; min-height: 3.4em; padding: .5em .9em; border-radius: .8em; border: .14em solid #374151; background: #1f2937; color: #fff; cursor: pointer; }
+.contact__person span { font-size: .85em; opacity: .75; }
+.contact__person.is-reveal { border-color: #ff8a1f; box-shadow: 0 0 0 .2em rgba(255,138,31,.45); }
+.contact__person.is-wrong { border-color: #ef4444; }
+.contact__thread { display: flex; flex-direction: column; gap: .6em; }
+.contact__to { margin: 0; font-size: .9em; opacity: .85; }
+.bubble { margin: 0; padding: .6em .8em; border-radius: 1em; line-height: 1.4; max-width: 92%; }
+.bubble--me { align-self: flex-end; background: #facc15; color: #1d2433; }
+.bubble--draft { align-self: flex-end; background: #374151; border: .12em dashed #9ca3af; }
+.bubble--them { align-self: flex-start; background: #fff; color: #1d2433; }
+.contact__choices { max-width: 34em; align-items: stretch; gap: .45em; }
+.contact__slot { display: flex; flex-direction: column; gap: .3em; }
+.contact__q { margin: 0; font-weight: 900; }
+.contact__chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35em; }
+.chip { font: inherit; font-weight: 700; min-height: 2.75em; padding: .3em .5em; border-radius: .8em; border: .14em solid #d8cbb8; background: #fff; cursor: pointer; }
+.chip.is-on { background: #fff1de; border-color: #e56f00; }
+.chip.is-reveal, .contact__sentence.is-reveal { box-shadow: 0 0 0 .2em rgba(255,138,31,.45); }
+.contact__sentence { font: inherit; text-align: left; line-height: 1.4; min-height: 3.4em; padding: .6em .9em; border-radius: .9em; border: .14em solid #d8cbb8; background: #fff; cursor: pointer; }
+.contact__sentence.is-on { background: #fff1de; border-color: #e56f00; }

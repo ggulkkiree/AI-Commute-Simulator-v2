@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>v3 시제품 · 정류장에서 버스 타기</title>
+<style>
+  :root {
+    --ink: #1d2433;
+    --ink-soft: #5b6476;
+    --paper: #fffdf8;
+    --brand: #ff8a1f;
+    --brand-deep: #e56f00;
+    --ok: #1f9d6b;
+    --line: rgba(29, 36, 51, 0.12);
+    --led: #ffb020;
+    --radius: 22px;
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #10141c; color: var(--ink); overflow: hidden; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+
+  /* 16:9 무대: 어떤 화면에서도 비율 유지 */
+  #stage {
+    position: absolute; left: 50%; top: 50%;
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: min(100vh, calc(100vw * 9 / 16));
+    transform: translate(-50%, -50%);
+    overflow: hidden; background: #000;
+    font-size: min(1.6vw, 2.85vh);
+  }
+  .screen { position: absolute; inset: 0; display: none; }
+  .screen.on { display: block; }
+
+  /* ---------- 상단 바: 시계 + 내 카드 + 다시 듣기 ---------- */
+  #hud {
+    position: absolute; top: 1.2em; left: 1.2em; right: 1.2em; z-index: 20;
+    display: flex; gap: .8em; align-items: center; pointer-events: none;
+  }
+  #hud > * { pointer-events: auto; }
+  .chip {
+    background: rgba(255, 253, 248, .94); border-radius: 999px; padding: .55em 1.1em;
+    box-shadow: 0 .3em 1em rgba(0,0,0,.18); display: flex; align-items: center; gap: .5em;
+    font-weight: 700; min-height: 3em;
+  }
+  #clock b { font-size: 1.35em; letter-spacing: .02em; }
+  #clock small { color: var(--ink-soft); font-weight: 600; }
+  .hud-spacer { flex: 1; }
+  .icon-btn { min-width: 3.4em; justify-content: center; }
+  .icon-btn svg { width: 1.5em; height: 1.5em; }
+
+  /* ---------- 캐릭터 컷 (만화 컷처럼) ---------- */
+  .cut { background: radial-gradient(circle at 50% 40%, #2b3346, #121722); }
+  .cut-panel {
+    position: absolute; left: 8%; top: 13%; width: 46%; height: 74%;
+    border-radius: var(--radius); overflow: hidden; border: .35em solid #fff;
+    box-shadow: 0 1.2em 3em rgba(0,0,0,.45); background: #ccc;
+  }
+  .cut-panel .bg { position: absolute; inset: 0; background-size: cover; }
+  .cut-panel .who { position: absolute; bottom: -2%; height: 92%; filter: drop-shadow(0 .6em .8em rgba(0,0,0,.35)); }
+  .cut-text {
+    position: absolute; left: 58%; top: 22%; width: 34%;
+    color: #fff;
+  }
+  .cut-text .tag { display: inline-block; background: rgba(255,255,255,.14); padding: .35em .9em; border-radius: 999px; font-weight: 700; font-size: .95em; }
+  .cut-text h1 { font-size: 2.6em; line-height: 1.25; margin: .5em 0 .35em; }
+  .cut-text p { font-size: 1.3em; line-height: 1.6; color: rgba(255,255,255,.82); margin: 0 0 1.4em; }
+
+  .big-btn {
+    min-height: 4.6em; padding: 0 2em; border-radius: 1.2em; font-size: 1.35em; font-weight: 800;
+    background: linear-gradient(180deg, #ffa043, var(--brand-deep)); color: #fff;
+    box-shadow: 0 .35em 0 #b85700, 0 .8em 1.6em rgba(0,0,0,.25);
+    transition: transform .08s;
+  }
+  .big-btn:active { transform: translateY(.25em); box-shadow: 0 .1em 0 #b85700; }
+  .big-btn.ghost { background: #fff; color: var(--ink); box-shadow: 0 .35em 0 #c9ccd3, 0 .8em 1.6em rgba(0,0,0,.2); }
+
+  /* ---------- 1인칭 정류장 ---------- */
+  #pov { background: #87b8e8; }
+  #scene {
+    /* 전광판 높이를 기준점으로 확대 → 다가와도 번호판이 상단 바에 가리지 않음 */
+    position: absolute; inset: 0; transform-origin: 63% 30%;
+    will-change: transform;
+  }
+  #scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* 버스 전광판: 배경 그림의 빈 전광판 위치(가로 55.7%, 세로 19%)에 정확히 겹침 */
+  #led {
+    position: absolute; left: 55.75%; top: 19.1%; width: 14.8%; height: 6%;
+    border-radius: .3em; background: #15171b;
+    display: flex; align-items: center; justify-content: center; gap: .35em;
+    color: var(--led); text-shadow: 0 0 .35em rgba(255,176,32,.85);
+    font-family: "Consolas", "D2Coding", monospace; font-weight: 800; white-space: nowrap;
+    transition: filter .3s, opacity .3s;
+  }
+  #led .num { font-size: 1.75em; letter-spacing: .02em; }
+  #led .dest { font-size: .62em; font-family: inherit; opacity: .95; }
+  #led.focus { outline: .22em solid #fff; outline-offset: .15em; box-shadow: 0 0 0 .5em rgba(255,138,31,.75); animation: pulse 1.1s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 .9em rgba(255,138,31,.25); } }
+
+  #roadVeil { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .45s; }
+
+  .speech {
+    position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%);
+    background: rgba(255,253,248,.96); border-radius: 1.1em; padding: .9em 1.5em;
+    font-size: 1.35em; font-weight: 700; box-shadow: 0 .5em 1.5em rgba(0,0,0,.25);
+    max-width: 70%; text-align: center; line-height: 1.5; z-index: 5;
+  }
+  .speech:empty { display: none; }
+
+  #choice {
+    position: absolute; left: 0; right: 0; bottom: 3.2%; display: flex; justify-content: center; gap: 1.6em;
+    opacity: 0; transform: translateY(1em); transition: opacity .3s, transform .3s; pointer-events: none; z-index: 6;
+  }
+  #choice.show { opacity: 1; transform: none; pointer-events: auto; }
+  #choice .big-btn { min-width: 12em; display: flex; align-items: center; justify-content: center; gap: .5em; }
+  #choice .big-btn.reveal { outline: .25em solid #fff; box-shadow: 0 0 0 .55em var(--ok); }
+
+  /* 내 카드와 번호 나란히 비교 ('다' 수준 기본 지원) */
+  #compare {
+    position: absolute; right: 2.2%; top: 18%; z-index: 6;
+    background: rgba(255,253,248,.97); border-radius: 1em; padding: .9em 1.1em; text-align: center;
+    box-shadow: 0 .5em 1.4em rgba(0,0,0,.25); display: none; min-width: 11em;
+  }
+  #compare.show { display: block; }
+  #compare small { color: var(--ink-soft); font-weight: 700; }
+  #compare .row { display: flex; align-items: center; justify-content: center; gap: .6em; margin-top: .35em; font-weight: 800; font-size: 1.6em; }
+  #compare .row .eq { font-size: .7em; color: var(--ink-soft); }
+
+  /* ---------- 내 출근 카드 (모달) ---------- */
+  .modal { position: absolute; inset: 0; z-index: 40; background: rgba(10,14,22,.62); display: none; align-items: center; justify-content: center; }
+  .modal.on { display: flex; }
+  .card {
+    width: 44%; background: var(--paper); border-radius: var(--radius); padding: 1.8em 2em;
+    box-shadow: 0 1.5em 3em rgba(0,0,0,.35); position: relative;
+  }
+  .card .kicker { color: var(--brand-deep); font-weight: 800; font-size: 1em; }
+  .card h2 { margin: .3em 0 1em; font-size: 2em; }
+  .card .line { display: flex; align-items: center; gap: 1em; padding: .9em 0; border-top: 1px solid var(--line); font-size: 1.25em; }
+  .card .line .k { width: 6.5em; color: var(--ink-soft); font-weight: 700; }
+  .card .line .v { font-weight: 800; }
+  .card .bus-badge { background: #1a4fd6; color: #fff; border-radius: .5em; padding: .2em .6em; font-size: 1.3em; }
+  .card .big-btn { width: 100%; margin-top: 1.2em; }
+
+  /* ---------- 결과 컷 ---------- */
+  #cutDone .cut-text { top: 14%; }
+  #cutDone .cut-text h1 { font-size: 2.3em; margin-top: .4em; }
+  .stars { font-size: 3.2em; letter-spacing: .1em; color: #ffc93c; text-shadow: 0 .08em 0 #c98a00; margin: .1em 0 .2em; }
+  .stars .off { color: rgba(255,255,255,.22); text-shadow: none; }
+  /* 선생님 기록: 왼쪽 그림 컷 위에 겹쳐서 보여 줌 */
+  #teacherBox {
+    position: absolute; left: 8%; top: 13%; width: 46%; height: 74%; z-index: 8; overflow: auto;
+    background: rgba(14,18,28,.94); border: .35em solid #fff; border-radius: var(--radius);
+    padding: 1.4em 1.6em; font-size: 1.1em; color: rgba(255,255,255,.88); display: none; line-height: 1.7;
+  }
+  #teacherBox.on { display: block; }
+  #teacherBox b { color: #fff; }
+  .link-btn { background: none; color: rgba(255,255,255,.7); text-decoration: underline; padding: .6em 0; font-size: 1em; min-height: 3em; }
+
+  /* ---------- 선생님 설정 ---------- */
+  #settings .card { width: 52%; }
+  .seg { display: flex; gap: .6em; margin: .4em 0 1em; }
+  .seg button {
+    flex: 1; min-height: 3.6em; border-radius: .9em; background: #f0f1f4; font-weight: 800; font-size: 1.1em;
+    border: .15em solid transparent;
+  }
+  .seg button[aria-pressed="true"] { background: #fff2e4; border-color: var(--brand); color: var(--brand-deep); }
+  .card .help { color: var(--ink-soft); font-size: .95em; margin: -.4em 0 1em; line-height: 1.5; }
+  .students { display: flex; gap: .6em; margin: .4em 0 1em; }
+  .students button { flex: 1; border-radius: .9em; background: #f0f1f4; padding: .4em; border: .15em solid transparent; }
+  .students button[aria-pressed="true"] { border-color: var(--brand); background: #fff2e4; }
+  .students img { width: 100%; height: 4.4em; object-fit: contain; display: block; }
+
+  .proto-badge {
+    position: absolute; left: 1.2em; bottom: 1em; z-index: 30; color: rgba(255,255,255,.55); font-size: .85em; font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 상단 바 -->
+  <div id="hud">
+    <div class="chip" id="clock" aria-live="polite"><small>지금</small><b id="clockTime">8:40</b></div>
+    <div class="hud-spacer"></div>
+    <button class="chip" id="openCard" aria-label="내 출근 카드 보기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:1.4em;height:1.4em"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h6M7 14h10"/></svg>
+      내 카드
+    </button>
+    <button class="chip icon-btn" id="hintBtn" aria-label="힌트 보기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
+    </button>
+    <button class="chip icon-btn" id="sayAgain" aria-label="안내 다시 듣기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    </button>
+    <button class="chip icon-btn" id="openSettings" aria-label="선생님 설정">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </div>
+
+  <!-- ① 캐릭터 컷: 정류장 도착 -->
+  <section class="screen cut on" id="cutArrive">
+    <div class="cut-panel">
+      <div class="bg" style="background-image:url('/images/scenes/bus-stop-clean-v1.png'); background-position: 8% 60%; background-size: 260% auto;"></div>
+      <img class="who studentStand" alt="정류장에 서 있는 나" style="left: 22%;" />
+    </div>
+    <div class="cut-text">
+      <span class="tag">햇살 베이커리 가는 길</span>
+      <h1>정류장에<br />도착했어요</h1>
+      <p>이제 버스를 기다려요.<br />오는 버스의 <b style="color:#fff">앞 번호판</b>을 잘 보고, 내 버스가 오면 타요.</p>
+      <button class="big-btn" id="startWait">버스 기다리기</button>
+    </div>
+  </section>
+
+  <!-- ② 1인칭: 버스가 다가와요 -->
+  <section class="screen" id="pov">
+    <div id="scene">
+      <img src="/images/scenes/bus-stop-clean-v1.png" alt="정류장 앞으로 버스가 다가오는 모습" />
+      <div id="led" aria-live="polite"><span class="num"></span><span class="dest"></span></div>
+    </div>
+    <div id="roadVeil"></div>
+    <div id="compare" aria-live="polite">
+      <small>내 카드 ↔ 오는 버스</small>
+      <div class="row"><span>200</span><span class="eq">?</span><span id="cmpNum">—</span></div>
+    </div>
+    <div class="speech" id="speech"></div>
+    <div id="choice">
+      <button class="big-btn ghost" id="btnPass" aria-label="이 버스 보내기">✋ 보내요</button>
+      <button class="big-btn" id="btnBoard" aria-label="이 버스 타기">🚌 타요</button>
+    </div>
+  </section>
+
+  <!-- ③ 캐릭터 컷: 잘못 탔어요 (결과로 보여 주기) -->
+  <section class="screen cut" id="cutWrong">
+    <div class="cut-panel">
+      <div class="bg" style="background-image:url('/images/scenes/bus-ride-clean-v1.png'); background-position: center;"></div>
+      <img class="who studentSeat" alt="버스에 앉아 있는 나" style="left: 12%; height: 80%;" />
+    </div>
+    <div class="cut-text">
+      <span class="tag" id="wrongTag">다른 버스</span>
+      <h1 id="wrongTitle">어? 창밖이<br />낯설어요</h1>
+      <p id="wrongBody"></p>
+      <button class="big-btn" id="backToStop">정류장으로 돌아가기</button>
+    </div>
+  </section>
+
+  <!-- ④ 캐릭터 컷: 탔어요! -->
+  <section class="screen cut" id="cutDone">
+    <div class="cut-panel">
+      <div class="bg" style="background-image:url('/images/scenes/bus-ride-clean-v1.png'); background-position: center;"></div>
+      <img class="who studentSeat" alt="버스에 앉아 있는 나" style="left: 12%; height: 80%;" />
+    </div>
+    <div class="cut-text">
+      <span class="tag">200번 버스 안</span>
+      <h1>내 버스를<br />탔어요!</h1>
+      <div class="stars" id="stars" aria-label="별점"></div>
+      <p id="doneBody"></p>
+      <button class="big-btn" id="again">다시 해 보기</button>
+      <div><button class="link-btn" id="toggleTeacher">선생님 보기 (자동 채점)</button></div>
+    </div>
+    <div id="teacherBox"></div>
+  </section>
+
+  <!-- 내 출근 카드 -->
+  <div class="modal" id="cardModal" role="dialog" aria-label="내 출근 카드">
+    <div class="card">
+      <div class="kicker">나의 출근 카드</div>
+      <h2>햇살 베이커리</h2>
+      <div class="line"><span class="k">탈 버스</span><span class="v bus-badge">200번</span><span class="v" style="color:var(--ink-soft)">햇살마을 방향</span></div>
+      <div class="line"><span class="k">타는 곳</span><span class="v">우리 집 앞 정류장</span></div>
+      <div class="line"><span class="k">내리는 곳</span><span class="v">햇살베이커리 앞</span></div>
+      <button class="big-btn" id="closeCard">확인했어요</button>
+    </div>
+  </div>
+
+  <!-- 선생님 설정 -->
+  <div class="modal" id="settings" role="dialog" aria-label="선생님 설정">
+    <div class="card">
+      <div class="kicker">선생님 설정 · 시제품</div>
+      <h2 style="margin-bottom:.6em">지원 수준</h2>
+      <div class="seg" id="levelSeg">
+        <button data-level="ga" aria-pressed="false">가 · 독립</button>
+        <button data-level="na" aria-pressed="true">나 · 부분 지원</button>
+        <button data-level="da" aria-pressed="false">다 · 집중 지원</button>
+      </div>
+      <p class="help" id="levelHelp"></p>
+      <h2 style="margin-bottom:.6em; font-size:1.4em">헷갈리는 번호</h2>
+      <div class="seg" id="trickSeg">
+        <button data-trick="off" aria-pressed="true">끄기 (전혀 다른 번호)</button>
+        <button data-trick="on" aria-pressed="false">켜기 (2000번 · 200-1번)</button>
+      </div>
+      <h2 style="margin-bottom:.6em; font-size:1.4em">학생</h2>
+      <div class="students" id="studentSeg"></div>
+      <button class="big-btn" id="applySettings">이 설정으로 처음부터</button>
+    </div>
+  </div>
+
+  <div class="proto-badge">v3 시제품 · 정류장 장면 (절충안: 판단은 1인칭, 전환은 캐릭터 컷)</div>
+</div>
+
+<script>
+(() => {
+  // 실제 버스처럼 전광판에는 번호와 '종점'만 떠요 (내가 내릴 정류장은 안 떠요)
+  const TARGET = { num: '200', dest: '햇살마을' };
+  const LEVELS = {
+    ga: { busCount: 3, emphasize: false, compare: false, askAgain: false, revealAfter: Infinity, tts: false,
+          help: '단서 강조 없음. 버스 3대가 무작위 순서로 와요. 실수하면 결과로 바로 보여 줘요.' },
+    na: { busCount: 3, emphasize: true, compare: false, askAgain: true, revealAfter: 2, tts: true,
+          help: '번호판에 테두리 강조. 잘못 고르면 한 번 되물어요. 2번 실수하면 맞는 버튼을 알려 줘요.' },
+    da: { busCount: 2, emphasize: true, compare: true, askAgain: true, revealAfter: 1, tts: true,
+          help: '버스 2대만 와요. 내 카드 번호와 오는 버스 번호를 나란히 보여 주고, 음성으로 천천히 안내해요.' },
+  };
+  const STUDENTS = ['01', '02', '03', '04', '05'];
+  const settings = { level: 'na', trick: 'off', student: '01' };
+
+  const $ = (id) => document.getElementById(id);
+  let state;
+
+  // ---------- 음성 안내 ----------
+  let lastLine = '';
+  function say(text, { show = true } = {}) {
+    lastLine = text;
+    if (show) $('speech').textContent = text;
+    if (!LEVELS[settings.level].tts || !('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/[✋🚌]/g, ''));
+    u.lang = 'ko-KR';
+    u.rate = settings.level === 'da' ? 0.85 : 1;
+    speechSynthesis.speak(u);
+  }
+  $('sayAgain').onclick = () => {
+    if (!lastLine) return;
+    const keep = LEVELS[settings.level].tts;
+    LEVELS[settings.level].tts = true; say(lastLine, { show: false }); LEVELS[settings.level].tts = keep;
+  };
+
+  // ---------- 시계 (실수하면 시간이 흘러요) ----------
+  function setClock(min) {
+    state.minutes = min;
+    const h = Math.floor(min / 60), m = min % 60;
+    $('clockTime').textContent = `${h}:${String(m).padStart(2, '0')}`;
+  }
+
+  // ---------- 버스 순서 만들기 (매판 무작위) ----------
+  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function buildQueue() {
+    const lv = LEVELS[settings.level];
+    const plain = shuffle([
+      { num: '75', dest: '시청' }, { num: '310', dest: '중앙시장' }, { num: '152', dest: '도서관' }, { num: '6', dest: '역 앞' },
+    ]);
+    const tricky = shuffle([{ num: '2000', dest: '햇살공원' }, { num: '200-1', dest: '별빛마을' }, { num: '20', dest: '시장 앞' }]);
+    const others = [];
+    for (let i = 0; i < lv.busCount - 1; i++) {
+      others.push(settings.trick === 'on' && i === 0 ? tricky[0] : plain[i]);
+    }
+    const q = shuffle([...others]);
+    q.splice(Math.floor(Math.random() * lv.busCount), 0, { ...TARGET, target: true });
+    return q;
+  }
+
+  // ---------- 화면 전환 ----------
+  function show(id) {
+    document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
+    $('hintBtn').style.visibility = id === 'pov' ? 'visible' : 'hidden';
+  }
+
+  // ---------- 한 판 시작 ----------
+  function reset() {
+    state = { queue: buildQueue(), idx: 0, errors: 0, hints: 0, asked: 0, revealed: false, wrongBoard: 0, missed: 0,
+              log: [], current: null, busy: false, awaitingConfirm: null };
+    setClock(8 * 60 + 40);
+    document.querySelectorAll('.studentStand').forEach((i) => (i.src = `/images/characters/poses/student${settings.student}-standing-workwear-v2.png`));
+    document.querySelectorAll('.studentSeat').forEach((i) => (i.src = `/images/characters/poses/student${settings.student}-seated-bus-v2.png`));
+    $('teacherBox').classList.remove('on');
+    show('cutArrive');
+    say('정류장에 도착했어요. 오는 버스의 앞 번호판을 잘 보고, 내 버스가 오면 타요.', { show: false });
+  }
+
+  // ---------- 버스 한 대가 다가오기 ----------
+  function nextBus() {
+    if (state.idx >= state.queue.length) {
+      // 내 버스를 보냈거나 다 지나감 → 10분 뒤 같은 버스가 다시 와요 (현실처럼)
+      state.queue.push({ ...TARGET, target: true });
+    }
+    const bus = state.queue[state.idx];
+    state.current = bus;
+    state.busy = true;
+    const lv = LEVELS[settings.level];
+    const led = $('led'), scene = $('scene');
+
+    $('choice').classList.remove('show');
+    $('btnBoard').classList.remove('reveal'); $('btnPass').classList.remove('reveal');
+    $('compare').classList.toggle('show', lv.compare);
+    $('cmpNum').textContent = '…';
+    led.classList.remove('focus');
+    led.querySelector('.num').textContent = bus.num;
+    led.querySelector('.dest').textContent = bus.dest;
+    // 멀리 있을 때는 번호가 흐릿해요 → 다가올수록 또렷해짐
+    led.style.filter = 'blur(6px)';
+    led.style.opacity = '.55';
+
+    scene.style.transition = 'none';
+    scene.style.transform = 'scale(1)';
+    $('roadVeil').style.opacity = '1';
+    say('버스가 와요. 번호판을 봐요.');
+
+    void scene.offsetWidth; // 시작 상태를 확정한 뒤 애니메이션 시작
+    setTimeout(() => {
+      $('roadVeil').style.opacity = '0';
+      scene.style.transition = 'transform 2.6s cubic-bezier(.2,.7,.25,1)';
+      scene.style.transform = 'scale(1.45)';
+      led.style.transition = 'filter 2.2s ease-in, opacity 2.2s ease-in';
+      led.style.filter = 'blur(0px)';
+      led.style.opacity = '1';
+    }, 30);
+
+    setTimeout(() => {
+      state.busy = false;
+      if (lv.emphasize) led.classList.add('focus');
+      if (lv.compare) $('cmpNum').textContent = bus.num;
+      $('choice').classList.add('show');
+      if (settings.level === 'da') say(`이 버스는 ${bus.num}번이에요. 내 카드는 200번이에요. 탈까요, 보낼까요?`);
+      else say('이 버스를 탈까요, 보낼까요?');
+      if (!Number.isFinite(lv.revealAfter) || state.errors < lv.revealAfter) return;
+      reveal();
+    }, 2700);
+  }
+
+  function reveal() {
+    state.revealed = true;
+    const ok = state.current.target ? $('btnBoard') : $('btnPass');
+    ok.classList.add('reveal');
+  }
+
+  // ---------- 고르기 ----------
+  function choose(board) {
+    if (state.busy) return;
+    const bus = state.current, lv = LEVELS[settings.level];
+    const correct = board === !!bus.target;
+
+    if (!correct && lv.askAgain && state.awaitingConfirm !== board) {
+      // 되묻기 1회 (실행 전) → 기록
+      state.awaitingConfirm = board;
+      state.asked++;
+      state.log.push(`${bus.num}번 앞에서 "${board ? '타요' : '보내요'}" → 되묻기`);
+      say(board ? `정말 탈까요? 내 카드의 번호와 버스 번호를 다시 비교해 봐요.` : `정말 보낼까요? 내 카드의 번호와 버스 번호를 다시 비교해 봐요.`);
+      $('led').classList.add('focus');
+      return;
+    }
+    state.awaitingConfirm = null;
+    state.log.push(`${bus.num}번 → ${board ? '탐' : '보냄'}${correct ? ' ✓' : ' ✗'}`);
+
+    if (correct && board) return finish();
+    if (correct && !board) { // 다른 버스를 잘 보냄
+      $('choice').classList.remove('show');
+      say('잘 보냈어요. 다음 버스를 기다려요.');
+      state.idx++;
+      setClock(state.minutes + 5);
+      return setTimeout(nextBus, 1100);
+    }
+    state.errors++;
+    if (board) { // 다른 버스를 탐 → 결과로 보여 주기
+      state.wrongBoard++;
+      setClock(state.minutes + 15);
+      $('wrongTag').textContent = `${bus.num}번 버스`;
+      $('wrongTitle').innerHTML = '어? 창밖이<br />낯설어요';
+      $('wrongBody').innerHTML = `이 버스는 <b style="color:#fff">${bus.num}번</b>이었어요.<br />내 버스는 <b style="color:#fff">200번</b>!<br />다음 정류장에서 내려 다시 돌아가요. (15분이 지났어요)`;
+      state.idx++;
+      show('cutWrong');
+      say(`이 버스는 ${bus.num}번이었어요. 내 버스는 200번이에요. 다음 정류장에서 내려 다시 돌아가요.`, { show: false });
+    } else { // 내 버스를 보냄
+      state.missed++;
+      $('choice').classList.remove('show');
+      say('앗, 방금 버스가 200번이었어요! 200번이 다시 올 때까지 기다려요.');
+      setClock(state.minutes + 10);
+      // 200번은 다시 와요. 그 사이에 다른 버스가 올 수도 있어요 (순서 외우기 방지)
+      const rest = state.queue.length - (state.idx + 1);
+      state.queue.splice(state.idx + 1 + Math.floor(Math.random() * (rest + 1)), 0, { ...TARGET, target: true });
+      state.idx++;
+      setTimeout(nextBus, 2600);
+    }
+  }
+  $('btnBoard').onclick = () => choose(true);
+  $('btnPass').onclick = () => choose(false);
+
+  $('hintBtn').onclick = () => {
+    if (!state || state.busy) return;
+    state.hints++;
+    state.log.push('힌트 버튼 사용');
+    $('led').classList.add('focus');
+    say('버스 앞 번호판의 숫자를 내 카드의 200과 하나씩 비교해 봐요.');
+  };
+
+  // ---------- 자동 채점 (기획서 12-2 기준) ----------
+  function score() {
+    if (state.wrongBoard > 0) return 0;          // 다른 버스 탑승
+    if (state.revealed) return 1;                // 정답 위치 직접 안내 후
+    if (state.hints + state.asked + state.missed > 0) return 2; // 힌트·되묻기·놓침 후
+    return 3;                                    // 스스로 한 번에
+  }
+
+  function finish() {
+    const s = score();
+    const starCount = Math.max(1, s);
+    $('stars').innerHTML = '★'.repeat(starCount) + `<span class="off">${'★'.repeat(3 - starCount)}</span>`;
+    const praise = {
+      3: '번호판을 끝까지 보고 내 버스를 골랐어요!',
+      2: '다시 확인하고 내 버스를 탔어요. 잘했어요!',
+      1: '도움을 받아 내 버스를 탔어요. 다음엔 번호판을 먼저 봐요.',
+      0: '다른 버스를 탄 적이 있었어요. 다음엔 번호판과 내 카드를 꼭 비교해요.',
+    }[s];
+    $('doneBody').innerHTML = `${praise}<br /><span style="opacity:.7">지금 ${$('clockTime').textContent}</span>`;
+    const lvName = { ga: '가', na: '나', da: '다' }[settings.level];
+    $('teacherBox').innerHTML =
+      `<div style="font-size:.85em;opacity:.7;margin-bottom:.4em">선생님 보기 · 자동 채점 (기획서 12-2)</div>` +
+      `<b style="font-size:1.4em">④ 버스 타기: ${s} / 3점</b><br />지원 수준 ${lvName} · 헷갈리는 번호 ${settings.trick === 'on' ? '켬' : '끔'}<br />` +
+      `이번 판 버스 순서(무작위): ${state.queue.slice(0, Math.max(state.idx + 1, LEVELS[settings.level].busCount)).map((b) => b.num).join(' → ')}<br />` +
+      `되묻기 ${state.asked}회 · 힌트 ${state.hints}회 · 내 버스 놓침 ${state.missed}회 · 다른 버스 탑승 ${state.wrongBoard}회 · 정답 안내 ${state.revealed ? '있음' : '없음'}<br />` +
+      `<span style="opacity:.75">기록: ${state.log.join(' / ')}</span>`;
+    show('cutDone');
+    say(praise, { show: false });
+  }
+
+  // ---------- 버튼 연결 ----------
+  $('startWait').onclick = () => { show('pov'); state.idx = 0; nextBus(); };
+  $('backToStop').onclick = () => { show('pov'); nextBus(); };
+  $('again').onclick = reset;
+  $('toggleTeacher').onclick = () => $('teacherBox').classList.toggle('on');
+  $('teacherBox').onclick = () => $('teacherBox').classList.remove('on');
+
+  $('openCard').onclick = () => $('cardModal').classList.add('on');
+  $('closeCard').onclick = () => $('cardModal').classList.remove('on');
+
+  // 설정
+  const seg = (rootId, key, attr) => {
+    $(rootId).querySelectorAll('button').forEach((b) => {
+      b.onclick = () => {
+        settings[key] = b.dataset[attr];
+        $(rootId).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        if (key === 'level') $('levelHelp').textContent = LEVELS[settings.level].help;
+      };
+    });
+  };
+  STUDENTS.forEach((n) => {
+    const b = document.createElement('button');
+    b.dataset.student = n;
+    b.setAttribute('aria-pressed', String(n === settings.student));
+    b.setAttribute('aria-label', `학생 ${Number(n)}`);
+    b.innerHTML = `<img src="/images/characters/poses/student${n}-portrait-v2.png" alt="" />`;
+    $('studentSeg').appendChild(b);
+  });
+  seg('levelSeg', 'level', 'level');
+  seg('trickSeg', 'trick', 'trick');
+  seg('studentSeg', 'student', 'student');
+  $('levelHelp').textContent = LEVELS[settings.level].help;
+  $('openSettings').onclick = () => $('settings').classList.add('on');
+  $('applySettings').onclick = () => { $('settings').classList.remove('on'); reset(); };
+
+  // 첫 화면에서 내 카드 먼저 보여 주기
+  reset();
+  $('cardModal').classList.add('on');
+})();
+</script>
+</body>
+</html>

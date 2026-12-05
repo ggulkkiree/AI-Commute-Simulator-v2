@@ -164,6 +164,26 @@ export function backupFileName(date = new Date()) {
   return `haessal-backup-${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}.json`;
 }
 
+/** 이어하기 저장 (학생별). checkpoint = { runSpec, sceneIndex, sceneState, clock, decisions, savedAt } */
+export function saveCheckpoint(state, studentId, checkpoint) {
+  return { ...state, checkpoints: { ...state.checkpoints, [studentId]: checkpoint } };
+}
+
+/** 판이 끝나면 지운다 */
+export function clearCheckpoint(state, studentId) {
+  const { [studentId]: _gone, ...rest } = state.checkpoints;
+  return { ...state, checkpoints: rest };
+}
+
+/** 이어하기 불러오기: 데이터 버전이 다르거나 모양이 깨졌으면 null(새로 시작) */
+export function loadCheckpoint(state, studentId, dataVersion) {
+  const cp = state.checkpoints?.[studentId];
+  if (!cp || typeof cp !== 'object' || !cp.runSpec) return null;
+  if (cp.runSpec.dataVersion !== dataVersion) return null;
+  if (!Number.isInteger(cp.sceneIndex) || cp.sceneIndex < 0) return null;
+  return cp;
+}
+
 /** 학생 하나 고치기 (불변) */
 export function updateStudent(state, studentId, patch) {
   return {

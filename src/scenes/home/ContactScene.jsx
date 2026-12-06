@@ -24,8 +24,11 @@ export function lateFromIncidents(incidents = []) {
 }
 const SLOT_Q = { who: '👤 누구에게?', reason: '❓ 왜 늦어요?', eta: '⏱️ 언제 도착해요?' };
 
-export function ContactScene({ company, person, incidents, level, seed, hintSignal, onFinish }) {
-  const late = lateFromIncidents(incidents);
+// clockLate: 게임 시계로 계산한 예상 지각(분, 앞 장면에서 버스를 놓치거나 잘못 탄 시간 포함). 사건 표 값과 큰 쪽을 5분 단위로 올림
+export function ContactScene({ company, person, incidents, clockLate = null, level, seed, hintSignal, onFinish }) {
+  const base = lateFromIncidents(incidents);
+  const worst = Math.max(base.minutes, clockLate ?? 0);
+  const late = { reason: base.reason, minutes: worst > 0 ? Math.ceil(worst / 5) * 5 : 0 };
   const [s, dispatch] = useReducer(contactReducer, null, () => initContact({
     company: company?.name ?? '회사',
     person: (person?.name ?? '담당자님').replace(/\s*님$/, ''),

@@ -457,7 +457,8 @@ function Shell() {
       {/* E8 회사에 연락하기 (M8) */}
       {screen === 'contact' && run && active && (
         <ContactScene key={`scene-contact-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)}
-          incidents={run.incidents} level={active.level} seed={`${run.seed}:contact`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+          incidents={run.incidents} level={active.level} seed={`${run.seed}:contact`}
+          clockLate={gameClock != null ? gameClock + run.plan.ride + run.plan.walkToCompany - run.plan.startTime : null} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
 
       {screen === 'roundCut' && roundCut && (

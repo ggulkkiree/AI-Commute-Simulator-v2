@@ -55,7 +55,8 @@ export function fromBusRide(s) {
 import { fromCard, fromAlarm, fromBag } from './homeE1.js';
 import { fromMorning, fromWeatherApp, fromEntryItems } from './homeE2.js';
 import { fromContact } from './contact.js';
-export const ADAPTERS = { walk: fromWalk, busStop: fromBusStop, busRide: fromBusRide, card: fromCard, alarm: fromAlarm, bag: fromBag, morning: fromMorning, weatherApp: fromWeatherApp, entryItems: fromEntryItems, contact: fromContact };
+import { fromClockIn, fromClockOut, fromWork } from './workplace.js';
+export const ADAPTERS = { walk: fromWalk, busStop: fromBusStop, busRide: fromBusRide, card: fromCard, alarm: fromAlarm, bag: fromBag, morning: fromMorning, weatherApp: fromWeatherApp, entryItems: fromEntryItems, contact: fromContact, clockIn: fromClockIn, work: fromWork, clockOut: fromClockOut };
 
 /** 결과 하나 → 장면 점수 0~3 */
 export function sceneScore({ errors, help }) {

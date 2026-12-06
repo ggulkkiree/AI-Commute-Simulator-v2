@@ -77,8 +77,8 @@ test('판 채점: 영역 점수는 최저점, 판 점수는 백분율, 무오류
   const ori = scoreRun([{ scene: 'walk', rubricArea: null, summary: walkOk }]);
   assert.equal(ori.total, null); // 오리엔테이션은 채점 안 함
   assert.equal(ori.errorFree, false); // 채점된 장면이 없으면 무오류 아님
-  const noAdapter = scoreRun([{ scene: 'walk', rubricArea: 'walk', summary: walkOk }, { scene: 'clockIn', rubricArea: 'work', summary: {} }]);
-  assert.deepEqual(noAdapter.unscoredScenes, ['clockIn']);
+  const noAdapter = scoreRun([{ scene: 'walk', rubricArea: 'walk', summary: walkOk }, { scene: 'mapApp', rubricArea: 'time', summary: {} }]);
+  assert.deepEqual(noAdapter.unscoredScenes, ['mapApp']);
   assert.equal(noAdapter.errorFree, false);
 });
 

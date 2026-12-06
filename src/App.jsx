@@ -28,6 +28,7 @@ import ResultScreen from './scenes/result/ResultScreen.jsx';
 import { CardScene, CardBScene, CardCScene, AlarmScene, BagScene } from './scenes/home/E1Scenes.jsx';
 import { MorningScene, WeatherAppScene, EntryItemsScene } from './scenes/home/E2Scenes.jsx';
 import { ContactScene } from './scenes/home/ContactScene.jsx';
+import { ClockInScene, WorkScene, ClockOutScene } from './scenes/work/WorkplaceScenes.jsx';
 import { resolvePractice, runnableSequence } from './engine/practice.js';
 import { IMPLEMENTED_SCENES } from './data/practice.js';
 import { scoreRun } from './engine/scoring.js';
@@ -109,7 +110,7 @@ function Shell() {
   const [lastResult, setLastResult] = useState(null);
   const [coach, setCoach] = useState(null); // 오리엔테이션 코치 (장면마다 새로)
   const [roundCut, setRoundCut] = useState(null); // 라운드 전환 카드
-  const inBus = ['busStop', 'busRide', 'walk', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact'].includes(screen) && run;
+  const inBus = ['busStop', 'busRide', 'walk', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut'].includes(screen) && run;
 
   const go = (next) => { guardInput(400); setScreen(next); };
 
@@ -461,6 +462,20 @@ function Shell() {
         <ContactScene key={`scene-contact-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)}
           incidents={run.incidents} level={active.level} seed={`${run.seed}:contact`}
           clockLate={gameClock != null ? gameClock + run.plan.ride + run.plan.walkToCompany - run.plan.startTime : null} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+      )}
+
+      {/* E7 출근해서 일하기 (M8) */}
+      {screen === 'clockIn' && run && active && (
+        <ClockInScene key={`scene-clockin-${practice?.index ?? 0}`} company={withCompanyItems(runCompany)} person={world.people.find((x) => x.id === runCompany?.contactPersonId)}
+          items={world.items} level={active.level} seed={`${run.seed}:clockIn`} missingItem={!!sceneStep?.params?.missingItem}
+          packedItemIds={[...new Set([...(runCompany?.requiredItems ?? []), ...(runCompany?.extraItems ?? []), ...world.items.filter((x) => x.distractor).slice((practice?.index ?? 0) % 3, ((practice?.index ?? 0) % 3) + 2).map((x) => x.id)])]}
+          hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+      )}
+      {screen === 'work' && run && active && (
+        <WorkScene key={`scene-work-${practice?.index ?? 0}`} company={runCompany} level={active.level} seed={`${run.seed}:work`} rounds={sceneStep?.params?.rounds} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+      )}
+      {screen === 'clockOut' && run && active && (
+        <ClockOutScene key={`scene-clockout-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)} level={active.level} seed={`${run.seed}:clockOut`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
 
       {screen === 'roundCut' && roundCut && (

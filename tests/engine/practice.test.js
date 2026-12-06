@@ -58,8 +58,8 @@ test('필수 장면을 건너뛰면 전체 시퀀스가 아님 (오픈월드 해
   assert.equal(r.isFullSequence, true);
   const int1old = runnableSequence(world.stages.find((s) => s.id === 'INT-L1'), ['walk', 'busStop', 'busRide', 'result']);
   assert.deepEqual(int1old.skipped, ['card']); assert.equal(int1old.isFullSequence, true); // 아직 없는 optional 장면만 건너뛰면 전체로 봄
-  const e7 = runnableSequence(world.stages.find((s) => s.id === 'E7-L1'), IMPLEMENTED_SCENES);
-  assert.equal(e7.isFullSequence, false); // 필수 장면(출근 도장·일)이 없으면 전체 아님
+  const e7 = runnableSequence(world.stages.find((s) => s.id === 'E7-L1'), ['walk', 'busStop', 'result']);
+  assert.equal(e7.isFullSequence, false); // 필수 장면(출근 도장·일)이 없으면 전체 아님 (M8: 이제 만들어져서 목록을 직접 줌)
   assert.deepEqual(r.executed.map((x) => x.scene), ['card', 'walk', 'busStop', 'busRide', 'result']);
 });
 

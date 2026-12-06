@@ -48,6 +48,7 @@ export default function WalkScene({
   companyGoal = null, // E6 회사 찾아가기: { name, job } — 내린 정류장(places.start)에서 회사 입구(places.company)까지
   traffic = false,      // E3 Lv.3 (M8): 신호 없는 횡단보도에 차가 지나감 — 차가 다가오거나 지나가는 중에 건너려 하면 멈춤(self 모드는 기록)
   blockedEdgeId = null, // 공사로 막힌 길 (사건 construction) — 들어가려 하면 막고 기록, 안내·발자국은 돌아가는 길 기준
+  usualStopId = null,   // 정류장 임시 이동: 늘 가던 정류장 id (지도에 notice 노드가 있을 때만 씀)
   seed = 1,
 }) {
   // 오리엔테이션 코치에게 알리는 장면 이벤트 (M6) — 같은 이벤트는 한 번만
@@ -64,8 +65,12 @@ export default function WalkScene({
     level: support?.id ?? 'na', seed, durationSec: 900,
   }) : null), [traffic, map, support, seed]);
   const startNode = companyGoal ? map.places.start : map.places.home;
-  const targetNode = companyGoal ? map.places.company : map.places.stops[targetStopId];
-  const targetStop = companyGoal ? null : stops.find((s) => s.id === targetStopId);
+  // 정류장 임시 이동 (사건 stop-relocated, M8): 늘 가던 정류장(안내문 노드)에 먼저 가서 안내문을 읽어야 임시 정류장이 목표가 됨
+  const noticeNode = useMemo(() => map.nodes.find((n) => n.notice)?.id ?? null, [map]);
+  const [noticeSeen, setNoticeSeen] = useState(false);
+  const beforeNotice = Boolean(noticeNode && usualStopId && !noticeSeen && !companyGoal);
+  const targetNode = companyGoal ? map.places.company : beforeNotice ? noticeNode : map.places.stops[targetStopId];
+  const targetStop = companyGoal ? null : stops.find((s) => s.id === (beforeNotice ? usualStopId : targetStopId));
   const goalName = companyGoal ? companyGoal.name : `${targetStop?.name ?? ''} 정류장`;
   const stopAtNode = useMemo(() => {
     const m = new Map();
@@ -246,6 +251,15 @@ export default function WalkScene({
   const reachNode = useCallback((id) => {
     if (lastNodeRef.current === id) return;
     lastNodeRef.current = id;
+    if (beforeNotice && id === noticeNode) {
+      // 늘 가던 정류장: 안내문을 보여 주고 목표를 임시 정류장으로 바꿈 (도착 아님)
+      fingerRef.current = null; tapRef.current = null;
+      lockUntilRef.current = sceneTRef.current + 1.5;
+      setNoticeSeen(true);
+      statsRef.current.noticeSeen = true;
+      speech.say(`안내문이에요. ${g.node.get(id)?.notice ?? ''}`, { force: true });
+      return;
+    }
     if (id === targetNode) {
       fingerRef.current = null; tapRef.current = null;
       setDone(true);
@@ -268,7 +282,7 @@ export default function WalkScene({
       hintSaidRef.current = id; // 같은 교차점에서 서성여도 한 번만
       speech.say(n.hint);
     }
-  }, [g, guide, speech, stopAtNode, targetNode, targetStop]);
+  }, [g, guide, speech, stopAtNode, targetNode, targetStop, beforeNotice, noticeNode]);
 
   // 걷기 고리 (손가락을 대고 있거나 누른 곳으로 가는 동안만)
   useEffect(() => {
@@ -498,6 +512,7 @@ export default function WalkScene({
             <small className="walk-scene__toward">{companyGoal ? companyGoal.job : targetStop?.toward}</small>
           </span>
         </div>
+        {noticeSeen && noticeNode && <p className="walk-scene__notice" role="status">📢 {g.node.get(noticeNode)?.notice}</p>}
         <div data-spot="walk-signal"><SignalWidget items={nearSignals} showRed={showRedRemain(signalMode)} /></div>
         <button
           type="button"

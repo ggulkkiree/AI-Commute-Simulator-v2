@@ -11,6 +11,7 @@ export const EFFECT_TYPES = [
   'disableCue',      // { cue: 'bit'|'announcement'|'phone' } 정보 단서가 고장·약화 (예: 전광판 고장)
   'shiftStartTime',  // { minutes, from } 담당자 연락으로 출근 시간 변경
   'cardProblem',     // { kind: 'lowBalance'|'forgotten' } 교통카드 문제 → 충전·대체 행동 선택
+  'weatherChange',   // { to: 'rain', at: 'busStop' } 장면 도중 날씨가 바뀜 (갑자기 비, M8)
   'insertRecovery',  // { trigger: 'missedStop'|'wrongBus'|'oppositeBus', recovery } 실수 후 복구 장면을 끼워 넣음
 ];
 
@@ -40,5 +41,7 @@ export const incidents = [
   { id: 'stop-relocated', name: '정류장 임시 이동', stageMin: 4, effects: [{ type: 'relocateStop', stopId: 'home-front-a', toStopId: 'community-center-a', notice: '공사로 햇살아파트 정류장을 햇살동주민센터 앞으로 임시 이동합니다.' }] },
   { id: 'bit-broken', name: '도착 안내 전광판 고장', stageMin: 4, effects: [{ type: 'disableCue', cue: 'bit' }] },
   { id: 'card-low-balance', name: '교통카드 잔액 부족', stageMin: 4, effects: [{ type: 'cardProblem', kind: 'lowBalance' }] },
+  // 정류장에서 기다리는 중 비가 오기 시작: 우산 있으면 펼치기, 없으면 정류장 지붕 아래에서 기다리기 (Antigravity 설계, M8)
+  { id: 'sudden-rain', name: '갑자기 비', stageMin: 4, effects: [{ type: 'weatherChange', to: 'rain', at: 'busStop' }] },
   { id: 'shift-earlier', name: '오늘은 30분 일찍', stageMin: 5, effects: [{ type: 'shiftStartTime', minutes: -30, from: 'manager' }] },
 ];

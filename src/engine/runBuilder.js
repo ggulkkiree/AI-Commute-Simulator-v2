@@ -111,8 +111,10 @@ export function queueAfterMiss(world, run, missedArrival, seed = `${run.seed}:mi
   const rng = createRng(seed);
   const route = world.routes.find((r) => r.id === run.busQueue.find((b) => b.target).routeId);
   const headway = (missedArrival >= 7 * 60 && missedArrival < 9 * 60) ? route.headway.peak : route.headway.offPeak;
-  const target = { ...run.busQueue.find((b) => b.target), arrivalMinute: missedArrival + headway };
-  const others = run.busQueue.filter((b) => !b.target);
+  // 사건 표시(만원·지연)는 다음 버스에 옮기지 않음 (M8)
+  const { crowded: _c, delayed: _d, ...base } = [...run.busQueue].reverse().find((b) => b.target && !b.crowded) ?? run.busQueue.find((b) => b.target);
+  const target = { ...base, arrivalMinute: missedArrival + headway };
+  const others = run.busQueue.filter((b) => !b.target).map(({ crowded: _c2, delayed: _d2, ...b }) => b);
   const q = [target];
   if (others.length) q.unshift({ ...pick(rng, others), arrivalMinute: target.arrivalMinute - 1 });
   return q;

@@ -38,6 +38,10 @@ export function fromBusStop(s) {
   else if (!s.boarded) errors.push(E('critical', 'notBoarded'));
   if (s.missedTarget > 0) errors.push(E('task', 'missedBus', s.missedTarget));
   if (s.restarts > 0 && !(s.wrongBoards > 0) && !(s.missedTarget > 0)) errors.push(E('task', 'restart', s.restarts));
+  // 돌발 사건 대처 (M8): 잔액 부족에 몰래 타기 = 치명, 현금·비 맞으며 걷기 등 = 과업, 우산 있는데 지붕 밑 = 허용
+  const byCode = {};
+  for (const x of s.incidentErrors ?? []) { const k = `${x.grade}|${x.code}`; byCode[k] = (byCode[k] ?? 0) + 1; }
+  for (const [k, n] of Object.entries(byCode)) { const [grade, code] = k.split('|'); errors.push(E(grade, code, n)); }
   const hints = (s.hints ?? 0) + (s.asks ?? 0);
   return { errors, help: { hints, revealed: s.revealed ? 1 : 0, reasons: hints || s.revealed ? ['checkBus'] : [] } };
 }

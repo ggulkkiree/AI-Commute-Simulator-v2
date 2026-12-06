@@ -22,13 +22,15 @@ import WalkScene from './scenes/walk/WalkScene.jsx';
 import { haessalDong } from './data/world/maps/haessalDong.js';
 import { haessalDongTutorial } from './data/world/maps/haessalDongTutorial.js';
 import { haessalDongTraffic } from './data/world/maps/haessalDongTraffic.js';
+import { haessalDongRelocated } from './data/world/maps/haessalDongRelocated.js';
+import { applyIncidents } from './engine/incidents.js';
 import { bakeryStreet } from './data/world/maps/bakeryStreet.js';
 import { libraryStreet } from './data/world/maps/libraryStreet.js';
 import PracticeHome from './scenes/home/PracticeHome.jsx';
 import ResultScreen from './scenes/result/ResultScreen.jsx';
 import { CardScene, CardBScene, CardCScene, AlarmScene, BagScene } from './scenes/home/E1Scenes.jsx';
 import { MorningScene, WeatherAppScene, EntryItemsScene } from './scenes/home/E2Scenes.jsx';
-import { ContactScene } from './scenes/home/ContactScene.jsx';
+import { ContactScene, lateFromIncidents } from './scenes/home/ContactScene.jsx';
 import { ClockInScene, WorkScene, ClockOutScene } from './scenes/work/WorkplaceScenes.jsx';
 import { resolvePractice, runnableSequence } from './engine/practice.js';
 import { IMPLEMENTED_SCENES } from './data/practice.js';
@@ -36,6 +38,15 @@ import { scoreRun } from './engine/scoring.js';
 import { coach as coachScript } from './data/orientationCoach.js';
 import { initCoach, currentStep, coachEvent, coachTap, coachHolds, stepMessage } from './engine/coach.js';
 
+// 정류장 임시 이동 사건이 이 판의 타는 정류장을 옮기는가 (M8) → { fromStopId, toStopId, notice } | null
+function relocationOf(run, company) {
+  if (!run?.incidents?.length || !company) return null;
+  for (const id of run.incidents) {
+    const fx = world.incidents.find((x) => x.id === id)?.effects?.find((f) => f.type === 'relocateStop');
+    if (fx && fx.stopId === company.boardStopId) return { fromStopId: fx.stopId, toStopId: fx.toStopId, notice: fx.notice };
+  }
+  return null;
+}
 // 공사 사건이 이 지도(또는 같은 동네 변형 지도)의 길을 막는가 (M8)
 function blockedEdgeFor(run, map) {
   if (!run?.incidents?.length || !map) return null;
@@ -141,9 +152,17 @@ function Shell() {
   const runCompany = run ? world.companies.find((c) => c.id === run.companyId) : null;
   const curStep = practice ? practice.scenes[practice.index] : null;
   const walkToCompany = curStep?.scene === 'walk' && curStep?.params?.from === 'alight';
+  const relocation = relocationOf(run, runCompany);
+  // 정류장 장면용 run: 사건(지연·만원·잔액 부족·갑자기 비)을 버스 큐에 반영 + 이번 판에 챙긴 물건(우산 여부) — M8
+  const stopRun = useMemo(() => {
+    if (!run) return run;
+    const round = curStep?.round ?? 1;
+    const entry = practice?.summaries?.find((x) => x.scene === 'entryItems' && (x.round ?? 1) === round)?.summary;
+    return applyIncidents(world, { ...run, packedItemIds: entry?.grabbedItems ?? [] });
+  }, [run, practice?.summaries, curStep?.round]); // eslint-disable-line react-hooks/exhaustive-deps
   const walkMap = walkToCompany
     ? MAPS[world.stops.find((s) => s.id === runCompany?.alightStopId)?.map?.mapId] ?? haessalDong
-    : MAPS[curStep?.params?.map] ?? haessalDong;
+    : relocation && !curStep?.params?.map ? haessalDongRelocated : MAPS[curStep?.params?.map] ?? haessalDong;
   const lastRideClock = practice ? [...practice.summaries].reverse().find((x) => x.scene === 'busRide')?.summary?.clock ?? null : null;
 
   // 회사 준비물 = 늘 챙길 것(requiredItems) + 이 회사만 필요한 것(extraItems: 이름표·앞치마·작업 장갑) — 집 준비 엔진은 requiredItems만 보므로 합쳐서 넘김
@@ -202,6 +221,17 @@ function Shell() {
   }
   function sceneDone(summary) {
     const p = { ...practice, summaries: [...practice.summaries, { scene: sceneStep.scene, rubricArea: sceneStep.rubricArea ?? null, round: sceneStep.round ?? 1, summary }], index: practice.index + 1 };
+    // 회사 연락 규칙 'whenLate'(통합 단계 — '문제 해결'을 채점. 환경 E8은 연락 장면이 순서에 이미 있음): 정류장 장면 뒤에 사건이 있었거나 늦을 것 같으면
+    // 회사에 연락하기 장면을 끼워 넣음. 연락이 필요한지는 학생이 판단 (늦지 않으면 '연락 안 해도 돼요'가 정답) — M8
+    const st = world.stages.find((x) => x.id === practice.stageId);
+    const round = sceneStep.round ?? 1;
+    if (sceneStep.scene === 'busStop' && st?.contactRule === 'whenLate' && st.targetId === 'INT'
+      && !p.scenes.some((x) => x.scene === 'contact' && (x.round ?? 1) === round)) {
+      const clockLate = (summary?.clock ?? gameClock ?? run.plan.busArrival) + run.plan.ride + run.plan.walkToCompany - run.plan.startTime;
+      if (clockLate > 0 || lateFromIncidents(run.incidents).minutes > 0 || run.incidents?.length) {
+        p.scenes = [...p.scenes.slice(0, p.index), { scene: 'contact', rubricArea: 'problem', round, inserted: true }, ...p.scenes.slice(p.index)];
+      }
+    }
     setPractice(p);
     if (p.index < p.scenes.length) saveCheckpoint(active.id, { runSpec: run, scene: p.scenes[p.index].scene, sceneIndex: p.index, sceneState: null, clock: gameClock, practice: p });
     enterScene(p, run);
@@ -354,7 +384,8 @@ function Shell() {
           guided={guided}
           key={"scene-stop-" + (practice?.index ?? 0)}
           world={world}
-          run={run}
+          run={stopRun}
+          boardStopId={relocation?.toStopId ?? null}
           level={active.level}
           timing={guided ? 'unlimited' : active.timing}
           paused={paused || cardOpen || gateOpen || settingsOpen || coachHold}
@@ -378,6 +409,7 @@ function Shell() {
           key={"scene-ride-" + (practice?.index ?? 0)}
           world={world}
           run={run}
+          boardStopId={relocation?.toStopId ?? null}
           level={active.level}
           // 오리엔테이션: 버스는 '느리게' 저절로 달림 (제한 없음이면 다음 정류장 버튼을 코치 막이 가림), 설명 단계에선 코치가 멈춤
           timing={guided ? 'slow' : active.timing}
@@ -414,7 +446,8 @@ function Shell() {
           onCoachEvent={onCoachEvent}
           characterImg={`/images/characters/poses/${active.characterId ?? 'student01'}-portrait-v2.png`}
           hintSignal={hintSignal}
-          targetStopId={world.companies.find((c) => c.id === run.companyId).boardStopId}
+          targetStopId={relocation && walkMap === haessalDongRelocated ? relocation.toStopId : world.companies.find((c) => c.id === run.companyId).boardStopId}
+          usualStopId={relocation && walkMap === haessalDongRelocated ? relocation.fromStopId : null}
           signalMode={DEV_SIGNAL ?? signalModeFor(stageOfRun?.street?.level)}
           traffic={Boolean(sceneStep?.params?.vehicles)}
           blockedEdgeId={blockedEdgeFor(run, walkMap)}

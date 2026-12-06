@@ -1,14 +1,19 @@
-// 정류장 장면 상태 기계 (M3 계획·검토 반영) — 순수 reducer
+// 정류장 장면 상태 기계 (M3 계획·검토 + M8 돌발 사건 반영) — 순수 reducer
 //
 // phase 흐름
-//   approaching ─arrived→ dwelling ─choose(board)→ boardingCard ─cardTapped→ boarded | wrongBus
-//                               └─choose(pass)/timeout→ departing ─departed→ approaching(다음 버스)
-//                               └─(회사 버스를 보내거나 놓침)→ missed
+//   approaching ─arrived→ dwelling ─choose(board)→ boardingCard ─cardTapped→ boarded | wrongBus | lowBalance
+//                               ├─(만원 버스 board)→ crowdedFull ─crowdedOk→ departing
+//                               ├─choose(pass)/timeout→ departing ─departed→ approaching(다음 버스) | rainStart
+//                               ├─(회사 버스를 보내거나 놓침)→ missed
 //                               └─(가나다 되묻기)→ confirming ─confirmAnswer→ (적용) | dwelling
+//   lowBalance ─lowBalanceChoice(정답)→ approaching(충전 후 다음 회사 버스)
+//   rainStart  ─rainChoice(정답)→ approaching
 //   missed | wrongBus ─restartQueue→ approaching (새 버스 큐, 게임 시계 +분)
 //
-// 게임 시계(clock)는 사건으로 건너뛴다: 버스가 도착하면 그 버스 도착 시각, 다시 시작하면 +분.
+// 게임 시계(clock)는 사건으로 건너뛴다: 버스가 도착하면 그 버스 도착 시각, 다시 시작/충전하면 +분.
 // events는 채점(M6)에 쓰는 결정 기록: { type, ... }
+
+import { evaluateLowBalanceChoice, evaluateRainChoice } from '../incidents.js';
 
 export function initBusStop(run, support) {
   return {
@@ -28,18 +33,31 @@ export function initBusStop(run, support) {
     askedOnBus: false,    // 이 버스에서 이미 되물었는지 (같은 버스에서 되묻기는 한 번만: M3 결과 검토)
     boardingWrong: false, // 카드 찍는 버스가 잘못 탄 버스인지
     restarts: 0,
+    cardLowBalance: Boolean(run.cardLowBalance),
+    lowBalanceResolved: false,
+    lowBalance: null,     // { choice, ok, wrongTries, grade?, correctChoice? }
+    rainAtBusStop: Boolean(run.rainAtBusStop),
+    rainResolved: false,
+    rain: null,           // { choice, ok, wrongTries, grade?, correctChoice? }
+    hasUmbrella: Boolean(run.packedItemIds?.includes('umbrella')),
+    targetHeadway: run.targetHeadway ?? 10,
     events: [],
   };
 }
 
 export const currentBus = (s) => s.queue[s.index] ?? null;
 
-/** 지금 도착 안내 전광판(BIT)에 보일 버스: 아직 오지 않았거나 지금 서 있는 버스 */
+/** 지금 도착 안내 전광판(BIT)에 보일 버스: 아직 오지 않았거나 지금 서 있는 버스 (delayed 유지) */
 export function upcomingBuses(s, max = 3) {
-  return s.queue.slice(s.index, s.index + max).map((b) => ({ ...b, etaMinutes: Math.max(0, b.arrivalMinute - s.clock) }));
+  return s.queue
+    .slice(s.index, s.index + max)
+    .map((b) => ({ ...b, etaMinutes: Math.max(0, b.arrivalMinute - s.clock) }));
 }
 
-const log = (s, e) => ({ ...s, events: [...s.events, { ...e, clock: s.clock, bus: currentBus(s)?.number ?? null }] });
+const log = (s, e) => ({
+  ...s,
+  events: [...s.events, { ...e, clock: s.clock, bus: currentBus(s)?.number ?? null }],
+});
 
 function applyChoice(s, board) {
   const bus = currentBus(s);
@@ -51,6 +69,27 @@ function applyChoice(s, board) {
   }
   if (bus.target) return log({ ...next, errors: next.errors + 1, phase: 'missed' }, { type: 'missedTarget' });
   return { ...next, phase: 'departing' };
+}
+
+function scheduleAfterCharge(s) {
+  const bus = currentBus(s);
+  const headway = s.targetHeadway ?? 10;
+  const baseTime = Math.max(s.clock, bus.arrivalMinute);
+  const nextArrival = baseTime + headway;
+  const chargeMinutes = Math.min(5, Math.max(1, headway - 1));
+  const nextClock = baseTime + chargeMinutes;
+  const { crowded: _c, delayed: _d, ...baseBus } = bus;
+  const nextTarget = { ...baseBus, arrivalMinute: nextArrival, target: true };
+
+  const head = s.queue.slice(0, s.index + 1);
+  const tail = [...s.queue.slice(s.index + 1), nextTarget].sort(
+    (a, b) => a.arrivalMinute - b.arrivalMinute,
+  );
+  const queue = [...head, ...tail];
+  const found = queue.findIndex((b, idx) => idx > s.index && b.arrivalMinute >= nextClock);
+  const nextIndex = found === -1 ? queue.length - 1 : found;
+
+  return { queue, index: nextIndex, clock: nextClock, nextArrival };
 }
 
 export function busStopReducer(s, a) {
@@ -65,11 +104,22 @@ export function busStopReducer(s, a) {
     case 'choose': {
       if (s.phase !== 'dwelling') return s;
       const bus = currentBus(s);
+      if (bus.crowded) {
+        if (a.board) return log({ ...s, phase: 'crowdedFull' }, { type: 'crowdedTried' });
+        return log({ ...s, phase: 'departing' }, { type: 'choice', board: false, correct: true });
+      }
       const correct = a.board === Boolean(bus.target);
       if (!correct && s.support.askAgain && !s.askedOnBus) {
-        return log({ ...s, phase: 'confirming', confirmFor: a.board, asks: s.asks + 1, askedOnBus: true }, { type: 'askAgain', board: a.board });
+        return log(
+          { ...s, phase: 'confirming', confirmFor: a.board, asks: s.asks + 1, askedOnBus: true },
+          { type: 'askAgain', board: a.board },
+        );
       }
       return applyChoice(s, a.board);
+    }
+    case 'crowdedOk': {
+      if (s.phase !== 'crowdedFull') return s;
+      return { ...s, phase: 'departing' };
     }
     case 'confirmAnswer': {
       if (s.phase !== 'confirming') return s;
@@ -79,18 +129,114 @@ export function busStopReducer(s, a) {
     case 'timeout': {
       if (s.phase !== 'dwelling') return s; // 되묻기·카드 찍는 중에는 시간이 멈춰 있음
       const bus = currentBus(s);
-      if (bus.target) return log({ ...s, errors: s.errors + 1, phase: 'missed' }, { type: 'timeoutMissedTarget' });
+      if (bus.target && !bus.crowded) {
+        return log({ ...s, errors: s.errors + 1, phase: 'missed' }, { type: 'timeoutMissedTarget' });
+      }
       return log({ ...s, phase: 'departing' }, { type: 'timeoutPassed' });
     }
     case 'departed': {
       if (s.phase !== 'departing') return s;
       const index = s.index + 1;
       if (index >= s.queue.length) return { ...s, phase: 'missed' }; // 안전장치: 큐가 끝남
+      if (s.rainAtBusStop && !s.rainResolved && index >= 1) {
+        return log(
+          {
+            ...s,
+            index,
+            phase: 'rainStart',
+            askedOnBus: false,
+            rain: { choice: null, ok: false, wrongTries: 0 },
+          },
+          { type: 'rainStarted' },
+        );
+      }
       return { ...s, index, phase: 'approaching', askedOnBus: false };
     }
     case 'cardTapped': {
       if (s.phase !== 'boardingCard') return s;
+      if (!s.boardingWrong && s.cardLowBalance && !s.lowBalanceResolved) {
+        return log(
+          {
+            ...s,
+            phase: 'lowBalance',
+            lowBalance: { choice: null, ok: false, wrongTries: 0 },
+          },
+          { type: 'lowBalance' },
+        );
+      }
       return log({ ...s, phase: s.boardingWrong ? 'wrongBus' : 'boarded' }, { type: 'cardTapped' });
+    }
+    case 'lowBalanceChoice': {
+      if (s.phase !== 'lowBalance') return s;
+      const res = evaluateLowBalanceChoice(a.choice);
+      const prevTries = s.lowBalance?.wrongTries ?? 0;
+      if (!res.ok) {
+        return log(
+          {
+            ...s,
+            errors: s.errors + 1,
+            lowBalance: {
+              choice: a.choice,
+              ok: false,
+              wrongTries: prevTries + 1,
+              grade: res.grade,
+              correctChoice: res.correctChoice,
+            },
+          },
+          { type: 'lowBalanceChoice', choice: a.choice, ok: false, grade: res.grade },
+        );
+      }
+      const nextStop = scheduleAfterCharge(s);
+      return log(
+        {
+          ...s,
+          phase: 'approaching',
+          queue: nextStop.queue,
+          index: nextStop.index,
+          clock: nextStop.clock,
+          lowBalanceResolved: true,
+          lowBalance: { choice: a.choice, ok: true, wrongTries: prevTries },
+          boardingWrong: false,
+          askedOnBus: false,
+        },
+        { type: 'lowBalanceChoice', choice: a.choice, ok: true, nextBusArrival: nextStop.nextArrival },
+      );
+    }
+    case 'rainChoice': {
+      if (s.phase !== 'rainStart') return s;
+      const res = evaluateRainChoice(a.choice, s.hasUmbrella);
+      const prevTries = s.rain?.wrongTries ?? 0;
+      if (!res.ok) {
+        return log(
+          {
+            ...s,
+            errors: s.errors + 1,
+            rain: {
+              choice: a.choice,
+              ok: false,
+              wrongTries: prevTries + 1,
+              grade: res.grade,
+              correctChoice: res.correctChoice,
+            },
+          },
+          {
+            type: 'rainChoice',
+            choice: a.choice,
+            ok: false,
+            grade: res.grade,
+            correctChoice: res.correctChoice,
+          },
+        );
+      }
+      return log(
+        {
+          ...s,
+          phase: 'approaching',
+          rainResolved: true,
+          rain: { choice: a.choice, ok: true, wrongTries: prevTries },
+        },
+        { type: 'rainChoice', choice: a.choice, ok: true },
+      );
     }
     case 'hint': {
       if (!['dwelling', 'approaching', 'confirming'].includes(s.phase)) return s;
@@ -99,7 +245,16 @@ export function busStopReducer(s, a) {
     case 'restartQueue': {
       if (s.phase !== 'missed' && s.phase !== 'wrongBus') return s;
       return log(
-        { ...s, phase: 'approaching', queue: a.queue, index: 0, clock: s.clock + (a.addMinutes ?? 0), restarts: s.restarts + 1, boardingWrong: false, askedOnBus: false },
+        {
+          ...s,
+          phase: 'approaching',
+          queue: a.queue,
+          index: 0,
+          clock: s.clock + (a.addMinutes ?? 0),
+          restarts: s.restarts + 1,
+          boardingWrong: false,
+          askedOnBus: false,
+        },
         { type: 'restart', reason: s.phase, addMinutes: a.addMinutes ?? 0 },
       );
     }
@@ -130,5 +285,14 @@ export function busStopSummary(s) {
     missedTarget: s.events.filter((e) => e.type === 'missedTarget' || e.type === 'timeoutMissedTarget').length,
     restarts: s.restarts,
     clock: s.clock,
+    crowdedTried: s.events.filter((e) => e.type === 'crowdedTried').length,
+    lowBalance: s.lowBalance ? { choice: s.lowBalance.choice, ok: s.lowBalance.ok } : null,
+    rain: s.rain
+      ? { choice: s.rain.choice, ok: s.rain.ok, wrongTries: s.rain.wrongTries }
+      : null,
+    // 잔액 부족·갑자기 비에서 틀린 고르기 (채점: 등급별) — M8
+    incidentErrors: s.events
+      .filter((e) => (e.type === 'lowBalanceChoice' || e.type === 'rainChoice') && !e.ok)
+      .map((e) => ({ grade: e.grade, code: `${e.type === 'lowBalanceChoice' ? 'lowBalance' : 'rain'}_${e.choice}` })),
   };
 }

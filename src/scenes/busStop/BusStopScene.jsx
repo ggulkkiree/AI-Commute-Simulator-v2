@@ -9,6 +9,7 @@ import BigButton from '../../ui/BigButton.jsx';
 import CutScene from '../../ui/CutScene.jsx';
 import { guardInput } from '../../ui/inputGuard.js';
 import CardTap from '../../ui/CardTap.jsx';
+import { LOW_BALANCE_CHOICES, getRainChoices } from '../../engine/incidents.js';
 import './busStop.css';
 
 // 정류장 장면 (기획서 9장 절충안: 판단하는 순간은 1인칭, 결과는 캐릭터 컷)
@@ -18,8 +19,17 @@ import './busStop.css';
 const APPROACH_MS = 2700;
 const DEPART_MS = 900;
 const WRONG_BUS_RETURN_MIN = 15;
+// 돌발 사건에서 틀렸을 때 안내 (탓하지 않는 말투)
+const INCIDENT_MSG = {
+  lowBalance_sneak: '돈을 안 내고 타면 안 돼요. 다른 방법을 골라 봐요.',
+  lowBalance_cash: '요즘은 현금을 안 받는 버스가 많아요. 다른 방법을 골라 봐요.',
+  rain_walkInRain: '비를 맞으면 옷이 젖고 감기에 걸려요. 다른 방법을 골라 봐요.',
+  rain_goHome: '집에 가면 회사에 늦어요. 다른 방법을 골라 봐요.',
+  rain_openUmbrella: '오늘은 우산을 안 챙겼어요. 다른 방법을 골라 봐요.',
+  rain_waitUnderShelter: '챙겨 온 우산이 있어요! 다른 방법을 골라 봐요.',
+};
 
-export default function BusStopScene({ world, run, level, timing, paused, characterId, hintSignal = 0, onFinish, onClock, initialState = null, onProgress, onCoachEvent, guided = false }) {
+export default function BusStopScene({ world, run, level, timing, paused, characterId, hintSignal = 0, onFinish, onClock, initialState = null, onProgress, onCoachEvent, guided = false, boardStopId = null }) {
   const speech = useSpeech();
   // 오리엔테이션(guided): 대본에 없는 되묻기 창이 끼어들지 않게 되묻기·정답 강조 끔
   const baseSupport = world.supportLevels[level] ?? world.supportLevels.na;
@@ -35,7 +45,7 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
   const bus = currentBus(s);
   const company = world.companies.find((c) => c.id === run.companyId);
   const idx = useMemo(() => makeIndex(world), [world]);
-  const stop = world.stops.find((x) => x.id === company.boardStopId);
+  const stop = world.stops.find((x) => x.id === (boardStopId ?? company.boardStopId)); // 정류장 임시 이동이면 임시 정류장 (M8)
   const stopRoutes = useMemo(() => routesAtStop(idx, stop.id), [idx, stop.id]);
   const bitBroken = run.incidents?.includes('bit-broken');
 
@@ -68,6 +78,19 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
     else speech.say('버스가 섰어요. 탈까요, 보낼까요?');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.phase === 'dwelling', s.index, s.restarts]);
+
+  // 돌발 사건 안내 음성 (M8)
+  useEffect(() => {
+    if (s.phase === 'crowdedFull') speech.say(`사람이 너무 많아 못 타요. 다음 ${world.routes.find((r) => r.id === company.routeId)?.number ?? ''}번 버스를 기다려요.`, { force: true });
+    if (s.phase === 'lowBalance') speech.say('교통카드에 돈이 모자라요. 어떻게 할까요?', { force: true });
+    if (s.phase === 'rainStart') speech.say('갑자기 비가 와요! 어떻게 할까요?', { force: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.phase]);
+  useEffect(() => {
+    const x = s.phase === 'lowBalance' ? s.lowBalance : s.phase === 'rainStart' ? s.rain : null;
+    if (x?.choice && !x.ok) speech.say(INCIDENT_MSG[`${s.phase === 'lowBalance' ? 'lowBalance' : 'rain'}_${x.choice}`] ?? '다른 방법을 골라 봐요.', { force: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.lowBalance?.wrongTries, s.rain?.wrongTries]);
 
   // 떠나기 → 다음 버스
   useEffect(() => {
@@ -164,6 +187,7 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
             <span className={`route-badge route-badge--${b.busType}`}>{b.number}</span>
             <span className="bus-stop__bit-dest">{b.headsign}</span>
             <span className="bus-stop__bit-eta">
+              {b.delayed ? <b className="bus-stop__bit-delay">지연 </b> : null}
               {b.etaMinutes <= 1 ? '곧 도착' : `${b.etaMinutes}분 후`}
               {b.etaMinutes > 1 && (() => {
                 const n = stopsAwayFor(idx, b.routeId, b.direction, stop.id, b.etaMinutes);
@@ -204,11 +228,46 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
         </div>
       )}
 
+      {/* 돌발 사건 (M8, 엔진: incidents.js·busStop.js — Antigravity) */}
+      {s.phase === 'crowdedFull' && (
+        <div className="bus-stop__confirm" role="dialog" aria-label="만원 버스">
+          <p className="bus-stop__confirm-title">😣 사람이 너무 많아 못 타요</p>
+          <p className="bus-stop__confirm-body">버스 안이 꽉 찼어요. 다음 {companyRoute.number}번 버스를 기다려요.</p>
+          <div className="bus-stop__buttons">
+            <BigButton ariaLabel="다음 버스 기다리기" onPress={() => dispatch({ type: 'crowdedOk' })}>다음 버스 기다리기</BigButton>
+          </div>
+        </div>
+      )}
+      {s.phase === 'lowBalance' && (
+        <div className="bus-stop__confirm" role="dialog" aria-label="잔액 부족">
+          <p className="bus-stop__confirm-title">💳 삐삐- “잔액이 부족합니다”</p>
+          <p className="bus-stop__confirm-body">{s.lowBalance?.choice && !s.lowBalance.ok ? INCIDENT_MSG[`lowBalance_${s.lowBalance.choice}`] : '교통카드에 돈이 모자라요. 어떻게 할까요?'}</p>
+          <div className="bus-stop__choices">
+            {LOW_BALANCE_CHOICES.map((c) => (
+              <BigButton key={c.id} variant="ghost" ariaLabel={c.label} reveal={(s.lowBalance?.wrongTries ?? 0) >= 2 && c.id === 'getOffCharge'}
+                onPress={() => { speech.say(c.label, { force: true }); dispatch({ type: 'lowBalanceChoice', choice: c.id }); }}>{c.label}</BigButton>
+            ))}
+          </div>
+        </div>
+      )}
+      {s.phase === 'rainStart' && (
+        <div className="bus-stop__confirm" role="dialog" aria-label="갑자기 비">
+          <p className="bus-stop__confirm-title">🌧️ 갑자기 비가 와요!</p>
+          <p className="bus-stop__confirm-body">{s.rain?.choice && !s.rain.ok ? INCIDENT_MSG[`rain_${s.rain.choice}`] : '버스를 기다리는데 비가 내려요. 어떻게 할까요?'}</p>
+          <div className="bus-stop__choices">
+            {getRainChoices(s.hasUmbrella).map((c) => (
+              <BigButton key={c.id} variant="ghost" ariaLabel={c.label} reveal={(s.rain?.wrongTries ?? 0) >= 2 && c.id === (s.hasUmbrella ? 'openUmbrella' : 'waitUnderShelter')}
+                onPress={() => { speech.say(c.label, { force: true }); dispatch({ type: 'rainChoice', choice: c.id }); }}>{c.label}</BigButton>
+            ))}
+          </div>
+        </div>
+      )}
+
       {(s.phase === 'boardingCard') && (
         <div data-spot="card" className="bus-stop__card-spot"><CardTap
           mode="board"
           tapMode={Boolean(support.tapMode)}
-          onBeep={(t) => speech.say(t, { force: true })}
+          onBeep={(t) => speech.say(s.cardLowBalance && !s.lowBalanceResolved && !s.boardingWrong ? '삐삐. 잔액이 부족합니다.' : t, { force: true })}
           onMiss={(msg) => speech.say(msg, { force: true })}
           onDone={() => { coachRef.current?.('busStop:cardTap'); dispatch({ type: 'cardTapped' }); }}
         /></div>

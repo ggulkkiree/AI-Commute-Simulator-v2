@@ -28,6 +28,13 @@ export const nextSteps = {
   forcedStop: '이번 정류장을 잘 봐요',
   wrongBell: '벨은 내릴 곳에서 눌러요',
   bellSelfCorrected: '벨을 스스로 고쳤어요',
+  // 돌발 사건 (M8)
+  lowBalance_sneak: '돈을 안 내고 타면 안 돼요',
+  lowBalance_cash: '카드를 충전하고 다음 버스를 타요',
+  rain_walkInRain: '비가 오면 비를 피해요',
+  rain_goHome: '집에 가지 말고 출근해요',
+  rain_openUmbrella: '우산이 있는지 먼저 봐요',
+  rain_waitUnderShelter: '챙긴 우산을 써요',
   // 받은 도움
   autoStop: '빨간불엔 스스로 멈춰 봐요',
   offPath: '인도를 따라 걸어요',

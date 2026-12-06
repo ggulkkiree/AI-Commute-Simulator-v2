@@ -67,3 +67,5 @@
 .walk-scene__compare-card.is-target span { color: #1a4fd6; }
 .walk-scene__compare-vs { font-size: 2em; font-weight: 900; color: #d6262b; }
 .walk-scene__mode small { font-size: .75em; font-weight: 700; opacity: .75; }
+/* 정류장 임시 이동 안내문 (M8) */
+.walk-scene__notice { margin: 0; padding: .55em .7em; border-radius: .7em; background: #fff6d6; border: .15em solid #e2b100; color: #5a4300; font-size: .85em; font-weight: 700; line-height: 1.35; }

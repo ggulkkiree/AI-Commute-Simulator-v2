@@ -127,7 +127,7 @@ export const environments = [
     levels: {
       1: { title: '버스가 늦어요', easy: '늦으면 연락해요', order: 4, companyId: 'sunshine-bakery', random: { ...sunny, incidents: 1, incidentPool: ['bus-delay'] }, street: { level: 1 }, contactRule: 'whenLate',
         sequence: [{ scene: 'busStop', rubricArea: 'board', params: { busCount: 3 } }, { scene: 'contact', rubricArea: 'problem' }, { scene: 'result' }] },
-      2: { title: '만원 버스·늦잠', easy: '다음 방법을 골라요', order: 4, companyId: 'random', random: { ...sunny, incidents: 1, incidentPool: ['crowded-bus', 'oversleep'] }, street: { level: 1 }, contactRule: 'whenLate',
+      2: { title: '만원 버스·카드·갑자기 비', easy: '다음 방법을 골라요', order: 4, companyId: 'random', random: { ...sunny, incidents: 1, incidentPool: ['crowded-bus', 'oversleep', 'card-low-balance', 'sudden-rain'] }, street: { level: 1 }, contactRule: 'whenLate',
         sequence: [{ scene: 'busStop', rubricArea: 'board', params: { busCount: 3 } }, { scene: 'contact', rubricArea: 'problem' }, { scene: 'result' }] },
       3: { title: '정류장이 옮겨진 날', easy: '안내문을 보고 가요', order: 5, companyId: 'random', random: { ...sunny, incidents: 1, incidentPool: ['stop-relocated', 'bit-broken'] }, street: { level: 3 }, contactRule: 'whenLate',
         sequence: [{ scene: 'walk', rubricArea: 'walk', params: { from: 'home', to: 'board' } }, { scene: 'busStop', rubricArea: 'board', params: { busCount: 3 } }, { scene: 'contact', rubricArea: 'problem' }, { scene: 'result' }] },

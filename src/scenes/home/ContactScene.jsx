@@ -16,6 +16,7 @@ export const INCIDENT_LATE = {
   'stop-relocated': { reason: '정류장 이동', minutes: 10 },
   'card-low-balance': { reason: '잔액 부족', minutes: 5 },
   'bit-broken': { reason: '전광판 고장', minutes: 0 },
+  'sudden-rain': { reason: '갑자기 비', minutes: 0 }, // 지붕 아래에서 기다려도 버스는 제시간 — 늦으면 게임 시계(clockLate)로
 };
 export function lateFromIncidents(incidents = []) {
   const hit = incidents.map((id) => INCIDENT_LATE[id]).filter((x) => x && x.minutes > 0); // 늦게 만들지 않는 사건(전광판 고장 등)은 이유가 아님 (M8 결과 검토 1-9)

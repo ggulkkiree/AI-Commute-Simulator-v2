@@ -19,14 +19,14 @@ const DECEL_MS = 1800;
 const EARLY_WALK_MIN = 6;
 const OVERSHOT_WALK_MIN = 8;
 
-export default function BusRideScene({ world, run, level, timing, paused, characterId, boardClock, hintSignal = 0, onClock, onFinish, initialState = null, onProgress, onCoachEvent }) {
+export default function BusRideScene({ world, run, level, timing, paused, characterId, boardClock, hintSignal = 0, onClock, onFinish, initialState = null, onProgress, onCoachEvent, boardStopId = null }) {
   const speech = useSpeech();
   const support = world.supportLevels[level] ?? world.supportLevels.na;
   const coachRef = useRef(onCoachEvent); coachRef.current = onCoachEvent;
   const company = world.companies.find((c) => c.id === run.companyId);
   const stopName = (id) => world.stops.find((x) => x.id === id)?.name ?? '';
   const [s, dispatch] = useReducer(busRideReducer, null, () => restoreBusRide(initialState) ?? initBusRide(world, {
-    routeId: company.routeId, direction: company.direction, boardStopId: company.boardStopId,
+    routeId: company.routeId, direction: company.direction, boardStopId: boardStopId ?? company.boardStopId, // 임시 정류장에서 타면 한 정류장 더 감 (M8)
     targetStopId: company.alightStopId, trapStopId: run.trapStopId, clock: boardClock,
   }));
 

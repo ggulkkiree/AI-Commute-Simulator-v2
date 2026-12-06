@@ -90,3 +90,7 @@
 .bus-stop__confirm-title { margin: 0; font-size: 1.8em; font-weight: 900; }
 .bus-stop__confirm-body { margin: .5em 0 1.2em; color: var(--ink-soft); font-size: 1.2em; }
 
+
+/* 돌발 사건 (M8) */
+.bus-stop__choices { display: flex; flex-direction: column; gap: .5em; margin-top: .6em; }
+.bus-stop__bit-delay { color: #e5484d; font-weight: 900; }

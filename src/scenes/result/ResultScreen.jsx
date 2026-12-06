@@ -3,6 +3,7 @@ import { world } from '../../data/index.js';
 import { feedbackFor, rewardPresets } from '../../data/feedback.js';
 import { targetsOf } from '../../engine/practice.js';
 import BigButton from '../../ui/BigButton.jsx';
+import OpenWorldStamps from '../../ui/OpenWorldStamps.jsx';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import './result.css';
 
@@ -10,7 +11,7 @@ import './result.css';
 // - 화면 제목과 음성이 같은 문장 (다시 듣기는 상단 바)
 // - 출근한 회사 이름으로 '출근 이야기'를 마무리
 // - 숫자 점수는 보여 주지 않음 (선생님 화면에서 봄)
-export default function ResultScreen({ record, onAgain, onHome }) {
+export default function ResultScreen({ record, history = [], onAgain, onHome }) {
   const speech = useSpeech();
   const reward = rewardPresets[world.rubric.reward?.kind] ?? rewardPresets.stars;
   const max = world.rubric.reward?.max ?? 3;
@@ -55,6 +56,8 @@ export default function ResultScreen({ record, onAgain, onHome }) {
           {record.roundScores.map((r) => <span key={r.round} className={r.errorFree ? 'is-ok' : 'is-retry'}>{r.round}번째 {r.errorFree ? '○' : '△'}</span>)}
         </p>
       )}
+
+      {record.targetId === 'INT' && <OpenWorldStamps history={history} support={record.support} />}
 
       <div className="result__notes">
         {fb.good && <p className="result__good">👍 {fb.good}</p>}

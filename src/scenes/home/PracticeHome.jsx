@@ -14,7 +14,9 @@ const readyLevel = (t, preferred) => {
   return [1, 2, 3].find(ok) ?? null;
 };
 
-export default function PracticeHome({ student, seed, studentChoice, onStart, onSwitchStudent, onCard, devButtons }) {
+import OpenWorldStamps from '../../ui/OpenWorldStamps.jsx';
+
+export default function PracticeHome({ student, history = [], seed, studentChoice, onStart, onSwitchStudent, onCard, devButtons }) {
   const a = student.assignment;
   const targets = targetsOf(world.practice);
   const target = targets.find((t) => t.id === a.targetId) ?? targets[0];
@@ -54,6 +56,7 @@ export default function PracticeHome({ student, seed, studentChoice, onStart, on
         </BigButton>
         {company && <p className="practice-home__company">🏢 오늘은 <b>{josa(company.name, '으로/로')}</b> 출근해요 <small>· {company.job}</small></p>}
         {!runnable && <p className="practice-home__company">이 연습은 준비 중이에요. 선생님께 말해 주세요.</p>}
+        {target.id === 'INT' && <OpenWorldStamps history={history} support={student.level} compact />}
       </section>
 
       <div className="practice-home__actions">

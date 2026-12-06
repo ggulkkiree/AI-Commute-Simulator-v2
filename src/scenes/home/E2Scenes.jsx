@@ -39,6 +39,9 @@ const Note = ({ fb }) => (fb?.text ? <p className={`home-note is-${fb.tone ?? 'i
 export function MorningScene({ plan, routine, company, level, overslept, seed, hintSignal, onFinish }) {
   const [s, dispatch] = useReducer(morningReducer, null, () => initMorning({ plan, routine, company, level, overslept, seed }));
   useShell(s, dispatch, { hintSignal, summary: morningSummary, onFinish });
+  // 힌트·오답 때 엔진이 정한 정답(highlight: 행동 id·선택지 id·활동 id 목록)을 강조 (M7 결과 검토)
+  const hl = s.feedback?.highlight;
+  const isHl = (id) => hl === id || (Array.isArray(hl) && hl.includes(id));
   return (
     <main className="home-scene home-scene--morning">
       <section className="morning">
@@ -46,19 +49,19 @@ export function MorningScene({ plan, routine, company, level, overslept, seed, h
         <Note fb={s.feedback} />
         {s.phase === 'wake' && (
           <div className="home-choices__row">
-            <BigButton variant="ghost" ariaLabel="알람 5분 더 자기" onPress={() => dispatch({ type: 'SNOOZE' })}>😴 5분만 더</BigButton>
-            <BigButton ariaLabel="알람 끄고 일어나기" onPress={() => dispatch({ type: 'WAKE_UP' })}>☀️ 일어나기</BigButton>
+            <BigButton variant="ghost" ariaLabel="알람 5분 더 자기" reveal={isHl('SNOOZE')} onPress={() => dispatch({ type: 'SNOOZE' })}>😴 5분만 더</BigButton>
+            <BigButton ariaLabel="알람 끄고 일어나기" reveal={isHl('WAKE_UP')} onPress={() => dispatch({ type: 'WAKE_UP' })}>☀️ 일어나기</BigButton>
           </div>
         )}
         {s.phase === 'routine' && (
           <>
             <ul className="morning__routine">{s.activities.map((a) => <li key={a.activityId}>{ROUTINE_NAME[a.activityId] ?? a.activityId} {a.minutes}분</li>)}</ul>
-            <BigButton ariaLabel="준비 다 했어요" onPress={() => dispatch({ type: 'FINISH_ROUTINE' })}>준비 다 했어요</BigButton>
+            <BigButton ariaLabel="준비 다 했어요" reveal={isHl('FINISH_ROUTINE')} onPress={() => dispatch({ type: 'FINISH_ROUTINE' })}>준비 다 했어요</BigButton>
           </>
         )}
         {(s.phase === 'decide' || s.phase === 'decide_late') && (
           <div className="morning__choices">
-            {s.strategyChoices.map((c) => <BigButton key={c.id} variant="ghost" ariaLabel={c.label} onPress={() => dispatch({ type: 'CHOOSE_STRATEGY', choiceId: c.id })}>{c.label}</BigButton>)}
+            {s.strategyChoices.map((c) => <BigButton key={c.id} variant="ghost" ariaLabel={c.label} reveal={isHl(c.id)} onPress={() => dispatch({ type: 'CHOOSE_STRATEGY', choiceId: c.id })}>{c.label}</BigButton>)}
           </div>
         )}
         {s.phase === 'cut' && (
@@ -66,7 +69,7 @@ export function MorningScene({ plan, routine, company, level, overslept, seed, h
             <p className="morning__saved">줄인 시간 <b>{s.savedMinutes}분</b> / 필요한 시간 {s.oversleptMin}분</p>
             <div className="morning__cuts">
               {s.activities.map((a) => (
-                <button key={a.activityId} type="button" className={`item-card ${s.cutIds.includes(a.activityId) ? 'is-packed' : ''}`} disabled={a.locked}
+                <button key={a.activityId} type="button" className={`item-card ${s.cutIds.includes(a.activityId) ? 'is-packed' : ''} ${isHl(a.activityId) ? 'is-reveal' : ''}`} disabled={a.locked}
                   aria-pressed={s.cutIds.includes(a.activityId)} onClick={() => dispatch({ type: 'TOGGLE_CUT', activityId: a.activityId })}>
                   <span>{s.cutIds.includes(a.activityId) ? '✂️ 줄임' : a.mandatory ? '꼭 해요' : ''}</span><b>{ROUTINE_NAME[a.activityId] ?? a.activityId}</b><span>{a.minutes}분</span>
                 </button>
@@ -78,7 +81,7 @@ export function MorningScene({ plan, routine, company, level, overslept, seed, h
         {s.phase === 'contact' && (
           <div className="morning__choices">
             <p className="home-choices__q">📱 {company?.name} 담당자에게 보낼 말</p>
-            {s.messageChoices.map((m) => <BigButton key={m.id} variant="ghost" ariaLabel={m.label} onPress={() => dispatch({ type: 'SEND_MESSAGE', messageId: m.id })}>{m.label}</BigButton>)}
+            {s.messageChoices.map((m) => <BigButton key={m.id} variant="ghost" ariaLabel={m.label} reveal={isHl(m.id)} onPress={() => dispatch({ type: 'SEND_MESSAGE', messageId: m.id })}>{m.label}</BigButton>)}
           </div>
         )}
       </section>

@@ -314,6 +314,7 @@ function Shell() {
       {screen === 'home' && active && (
         <PracticeHome
           student={active}
+          history={state.records.filter((r) => r.studentId === active?.id)}
           seed={homeSeed}
           studentChoice={state.device.studentChoice}
           onStart={(a, companyId) => startPractice(a, companyId)}
@@ -331,6 +332,7 @@ function Shell() {
       {screen === 'result' && lastResult && active && (
         <ResultScreen
           record={lastResult.record}
+          history={state.records.filter((r) => r.studentId === active?.id)}
           onAgain={() => startPractice(lastResult.assignment, null)}
           onHome={() => go('home')}
         />

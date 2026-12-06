@@ -1,0 +1,7 @@
+/* 오픈월드 입장 도장 (M8) */
+.ow-stamps { display: flex; align-items: center; gap: .8em; background: #fff8e8; border: .14em solid #f0c38e; border-radius: 1em; padding: .5em 1em; color: #6b3f00; font-weight: 800; }
+.ow-stamps.is-open { background: #e6f7ec; border-color: #34a853; color: #136b3a; }
+.ow-stamps__row { display: flex; gap: .35em; }
+.ow-stamps__cell { width: 2.2em; height: 2.2em; border-radius: 50%; border: .14em dashed #d6a25a; display: grid; place-items: center; background: #fff; font-size: 1em; }
+.ow-stamps__cell.is-on { border-style: solid; border-color: #e56f00; background: #fff1de; }
+.ow-stamps--compact { font-size: .85em; padding: .35em .8em; }

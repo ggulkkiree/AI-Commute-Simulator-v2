@@ -122,8 +122,22 @@ function normalizeStudent(s, i, now) {
     },
     timing: TIMINGS.includes(s?.timing) ? s.timing : 'normal',
     assignment: normalizeAssignment(s?.assignment),
+    cbmPlan: normalizeCbmPlan(s?.cbmPlan),
     createdAt: Number(s?.createdAt) || now,
   };
+}
+
+/** 선생님 CBM 계획 (M9): 목표(몇 번째 측정까지 몇 점) + 위상 변경(지원·교수 전략을 바꾼 시각) */
+function normalizeCbmPlan(p) {
+  const g = p?.goal;
+  const goal = g && Number.isFinite(Number(g.total)) && Number.isFinite(Number(g.byIndex))
+    ? { total: Math.round(clamp(g.total, 0, 100, 80)), byIndex: Math.round(clamp(g.byIndex, 4, 60, 12)) }
+    : null;
+  const phases = (Array.isArray(p?.phases) ? p.phases : [])
+    .filter((x) => Number.isFinite(Number(x?.at)))
+    .map((x) => ({ at: Number(x.at), label: String(x.label ?? '').trim().slice(0, 20) || '변경' }))
+    .slice(0, 20);
+  return { goal, phases };
 }
 
 /**

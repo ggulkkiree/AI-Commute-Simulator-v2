@@ -9,6 +9,7 @@ import { formatClock } from '../engine/clock.js';
 import { world } from '../data/index.js';
 import TodayPractice from './TodayPractice.jsx';
 import RecentRecords from './RecentRecords.jsx';
+import CbmChart from './CbmChart.jsx';
 import './settings.css';
 
 // 선생님 설정 (M2): 학생별 가/나/다, 나의 아침 루틴, 감각 설정, 타이밍 여유
@@ -144,6 +145,10 @@ export default function Settings({ onClose }) {
           </section>
         </div>
 
+        <section className="settings__records settings__cbm">
+          <h3>CBM 그래프 · {s.nickname} <small>(통합 단계 'CBM 측정' 판)</small></h3>
+          <CbmChart student={s} records={state.records.filter((r) => r.studentId === s.id)} onPlan={(cbmPlan) => updateStudent(s.id, { cbmPlan })} />
+        </section>
         <section className="settings__records">
           <h3>최근 연습 기록 · {s.nickname}</h3>
           <RecentRecords records={state.records.filter((r) => r.studentId === s.id)} onExclude={(at, v) => setRecordExcluded(s.id, at, v)} />

@@ -175,3 +175,14 @@ test('판 기록: 학생당 최근 300판만, 없는 학생 기록은 마이그�
   const raw = structuredClone(s); raw.records.push({ studentId: 'ghost', at: 1 }, null);
   assert.equal(mg(raw).state.records.length, MAX_RECORDS_PER_STUDENT + 1);
 });
+
+test('M9: 학생 CBM 계획(목표·위상)은 정리되어 저장되고 잘못된 값은 걸러진다', () => {
+  let s = createDefaultState(0);
+  const id = s.students[0].id;
+  assert.deepEqual(migrate(s, 0).state.students[0].cbmPlan, { goal: null, phases: [] });
+  s = updateStudent(s, id, { cbmPlan: { goal: { total: 130, byIndex: 2 }, phases: [{ at: 5, label: '  지원 수준 바꿈 ' }, { at: 'x' }, { at: 9 }] } });
+  assert.deepEqual(s.students[0].cbmPlan.goal, { total: 100, byIndex: 4 });
+  assert.deepEqual(s.students[0].cbmPlan.phases, [{ at: 5, label: '지원 수준 바꿈' }, { at: 9, label: '변경' }]);
+  s = updateStudent(s, id, { cbmPlan: { goal: { total: 'abc', byIndex: 10 } } });
+  assert.equal(s.students[0].cbmPlan.goal, null);
+});

@@ -39,7 +39,9 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
   }));
   const speech = useSpeech();
   useEffect(() => {
-    speech.say(s.needsContact
+    speech.say(level === 'ga'
+      ? '오늘 일을 생각해 봐요. 회사에 연락해야 할까요?'
+      : s.needsContact
       ? `${late.minutes}분쯤 늦을 것 같아요. 휴대폰으로 회사에 연락해요.`
       : '오늘은 늦지 않아요. 연락이 필요한지 생각해 봐요.', { id: 'contact.start' });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -67,7 +69,7 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
   const tone = s.feedback?.kind === 'error' ? 'is-error' : s.feedback?.kind === 'incomplete' ? 'is-warn' : 'is-success';
   return (
     <main className="home-scene home-scene--contact">
-      <p className="home-banner">🏢 {company?.name} · {s.needsContact ? `⏰ ${late.minutes}분쯤 늦어요 (${late.reason})` : '✅ 늦지 않았어요'}</p>
+      <p className="home-banner">🏢 {company?.name} · {level === 'ga' ? '📱 회사 연락' : s.needsContact ? `⏰ ${late.minutes}분쯤 늦어요 (${late.reason})` : '✅ 늦지 않았어요'}{/* 가 수준은 지각 이유·시간을 숨김 — 스스로 떠올려 고르기 (선생님 결정 2026-12-06) */}</p>
       <section className="phone phone--chat" aria-label="휴대폰 메시지">
         <p className="phone__app">💬 메시지</p>
         {s.phase === 'pickContact' && (

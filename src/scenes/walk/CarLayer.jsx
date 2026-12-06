@@ -33,9 +33,15 @@ export default function CarLayer({ map, plan, tRef, paused }) {
           <g key={cwId}>
             {st.danger && <circle cx={mx} cy={my} r={len / 2 + 18} fill="none" stroke="#ef4444" strokeWidth="6" strokeDasharray="14 10" opacity=".8" />}
             {st.cars.map((c) => {
-              const s = (c.dir === 'L' ? 1 : -1) * (c.progress * 2 - 1) * REACH;
-              return <text key={c.carId} x={mx + rx * s} y={my + ry * s + 22} fontSize="64" textAnchor="middle"
-                transform={c.dir === 'L' ? undefined : `scale(-1,1) translate(${-2 * (mx + rx * s)},0)`}>{ICON[c.kind] ?? ICON.car}</text>;
+              const sign = c.dir === 'L' ? 1 : -1;
+              const s = sign * (c.progress * 2 - 1) * REACH;
+              // 실제 진행 방향(vx, vy)으로 앞을 맞춤: 이모지는 기본으로 왼쪽을 봄 → 오른쪽으로 가면 뒤집고, 세로 찻길이면 돌림 (M8 결과 검토 1-3)
+              const vx = rx * sign; const vy = ry * sign;
+              const ang = Math.atan2(vy, vx) * 180 / Math.PI;
+              const tf = vx > 0.001
+                ? `translate(${mx + rx * s},${my + ry * s}) rotate(${ang}) scale(-1,1)`
+                : `translate(${mx + rx * s},${my + ry * s}) rotate(${ang - 180})`;
+              return <text key={c.carId} x="0" y="0" fontSize="64" textAnchor="middle" dominantBaseline="central" transform={tf}>{ICON[c.kind] ?? ICON.car}</text>;
             })}
           </g>
         );

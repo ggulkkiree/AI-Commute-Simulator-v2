@@ -4,6 +4,10 @@
 import { haessalDong } from './haessalDong.js';
 
 const SIDE = 'sig-i4-side';
+const HINT = '꿈길 교차로예요. 꿈길에는 신호등이 없어요. 차가 지나가면 건너요.';
+// 신호가 없어지는 횡단보도의 양 끝 모퉁이 — 평소 길·돌아가는 길 어느 쪽에서 와도 같은 안내 (M8 결과 검토)
+const corners = new Set(haessalDong.edges.filter((e) => e.signalId === SIDE).flatMap((e) => [e.a, e.b]));
+
 export const haessalDongTraffic = {
   ...haessalDong,
   id: 'haessal-dong-traffic',
@@ -11,5 +15,5 @@ export const haessalDongTraffic = {
   name: '햇살동 (차와 공사)',
   edges: haessalDong.edges.map((e) => (e.signalId === SIDE ? { ...e, signalId: null } : e)),
   signals: haessalDong.signals.filter((s) => s.id !== SIDE),
-  nodes: haessalDong.nodes.map((n) => (n.id === 'i4-nw' ? { ...n, hint: '꿈길 교차로예요. 꿈길에는 신호등이 없어요. 차가 지나가면 건너요.' } : n)),
+  nodes: haessalDong.nodes.map((n) => (corners.has(n.id) && (n.id === 'i4-nw' || !n.hint) ? { ...n, hint: HINT } : n)),
 };

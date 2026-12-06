@@ -85,7 +85,8 @@ export default function WalkScene({
   const tapRef = useRef(null);         // 누른 목적 교차점
   const walkedRef = useRef(0);
   const statsRef = useRef({ wrongStopVisits: 0, offPathHints: 0, hintsUsed: 0, modeSwitches: 0, signalWaits: 0, signalAutoStops: 0, signalViolations: [], waitMinutes: 0, carViolations: [], carWaits: 0, constructionTries: 0, traffic, blockedEdgeId });
-  const carWaitRef = useRef(null);      // auto: 차가 지나가길 기다리는 횡단보도
+  const carWaitRef = useRef(null);      // 차가 지나가길 기다리는 횡단보도 (auto: 자동으로 기다림 / self: 다시 누르라고 안내)
+  const userTapRef = useRef(false);     // 지금 학생이 직접 누른 순간인가 (onTapNode 안에서만 true)
   const streetNotedRef = useRef({});    // 차·공사 기록 중복 방지 (3초)
   const lastNodeRef = useRef(startNode);
   const hintSaidRef = useRef(null);
@@ -113,6 +114,8 @@ export default function WalkScene({
   const canEnter = (e) => {
     if (blockedEdgeId && e.id === blockedEdgeId) { noteConstruction(e.id); return false; }
     if (crossingDecision(signalMode, e, statesRef.current) !== 'go') return false;
+    // 차가 지나가는 신호 없는 횡단보도: 어떤 모드든 차가 위험 구간이면 먼저 멈춤 (M8 결과 검토 1-1·1-2)
+    if (e.kind === 'crosswalk' && !e.signalId && trafficPlan && !decideCross(trafficPlan, e.id, sceneTRef.current).ok) { noteCar(e.id); return false; }
     // 신호 없는 횡단보도: 처음 들어설 때 잠깐 멈춰 좌우를 살핌 (신호 판단이 있는 모드만)
     if (e.kind === 'crosswalk' && !e.signalId && signalMode !== 'off') {
       if (!lookedRef.current.has(e.id)) {
@@ -122,7 +125,6 @@ export default function WalkScene({
         return false;
       }
       if (lookRef.current?.edgeId === e.id && sceneTRef.current < lookRef.current.until) return false;
-      if (trafficPlan && !decideCross(trafficPlan, e.id, sceneTRef.current).ok) { noteCar(e.id); return false; }
     }
     return true;
   };
@@ -130,7 +132,12 @@ export default function WalkScene({
   // 차가 다가오거나 지나가는 중에 신호 없는 횡단보도로 들어가려 함
   function noteCar(edgeId) {
     const t = sceneTRef.current;
-    if (signalMode === 'self') {
+    // 학생이 지금 직접 건너려 한 것(누름·끌기)만 위반 — 앞서 누른 것이 좌우 살피기 뒤 이어 걷다 차를 만난 경우는 멈추고 다시 누르게 함
+    const deliberate = userTapRef.current || fingerRef.current != null;
+    if (signalMode === 'self' && !deliberate) {
+      tapRef.current = null;
+      if (carWaitRef.current !== edgeId) { carWaitRef.current = edgeId; speech.say('차가 오고 있어요. 지나간 다음에 다시 눌러요.', { force: true }); }
+    } else if (signalMode === 'self') {
       fingerRef.current = null; tapRef.current = null;
       lockUntilRef.current = t + 1;
       const last = streetNotedRef.current[edgeId];
@@ -282,6 +289,10 @@ export default function WalkScene({
         const e = g.edge.get(waitingRef.current);
         if (crossingDecision(signalMode, e, statesRef.current) === 'go') { waitingRef.current = null; speech.say('초록불이에요. 건너요.', { force: true }); }
       }
+      if (carWaitRef.current) { // 기다리던 횡단보도에서 벗어나면 안내하지 않음 (M8 결과 검토)
+        const ce = g.edge.get(carWaitRef.current); const at = posRef.current;
+        if (!ce || (at.node ? at.node !== ce.a && at.node !== ce.b : at.edgeId !== ce.id)) carWaitRef.current = null;
+      }
       if (carWaitRef.current && trafficPlan && decideCross(trafficPlan, carWaitRef.current, sceneTRef.current).ok) {
         carWaitRef.current = null; speech.say('차가 지나갔어요. 건너요.', { force: true });
       }
@@ -387,7 +398,9 @@ export default function WalkScene({
     if (paused || done || isInputGuarded() || sceneTRef.current < lockUntilRef.current) return;
     if (tapRef.current !== id) waitingRef.current = null;
     emit('walk:tapNode');
-    const r = stepToward(g, posRef.current, id, 0, { canEnter });
+    userTapRef.current = true;
+    let r;
+    try { r = stepToward(g, posRef.current, id, 0, { canEnter }); } finally { userTapRef.current = false; }
     if (r.invalid) return;
     if (r.blockedBy) {
       const decision = crossingDecision(signalMode, g.edge.get(r.blockedBy), statesRef.current);

@@ -21,8 +21,7 @@ function useShell(state, dispatch, { hintSignal, hintAction = { type: 'ASK_HINT'
   const finished = useRef(false);
   useEffect(() => {
     if (!done || finished.current) return undefined;
-    finished.current = true;
-    const t = setTimeout(() => onFinish?.(summary(state)), 1300);
+    const t = setTimeout(() => { finished.current = true; onFinish?.(summary(state)); }, 2300); // 마지막 안내가 끝까지 들리게
     return () => clearTimeout(t);
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
 }
@@ -95,6 +94,7 @@ export function ClockInScene({ company, person, items, packedItemIds, level, see
 /** 퇴근: 정리 순서대로 → 퇴근 도장(도장 없이 나가기 = 오류) → 퇴근 인사 */
 export function ClockOutScene({ company, person, level, seed, hintSignal, onFinish }) {
   const [s, dispatch] = useReducer(stepClockOut, null, () => initClockOut({ company, level, seed }));
+  const speech = useSpeech();
   useShell(s, dispatch, { hintSignal, summary: clockOutSummary, onFinish, done: s.done, text: s.feedback?.text, sayKey: s.help.hints + s.counts.wrongTidyOrder + s.counts.skipTidy + s.counts.missedClockOut + s.counts.wrongGreeting });
   return (
     <main className="wp-scene">
@@ -114,7 +114,7 @@ export function ClockOutScene({ company, person, level, seed, hintSignal, onFini
       )}
       {s.phase === 'stamp' && (
         <div className="wp-out">
-          <Terminal label="퇴근 도장 찍기" reveal={s.revealTarget === 'stamp-card'} onStamp={() => dispatch({ type: 'STAMP_CARD' })} onWrong={() => {}} />
+          <Terminal label="퇴근 도장 찍기" reveal={s.revealTarget === 'stamp-card'} onStamp={() => dispatch({ type: 'STAMP_CARD' })} onWrong={() => speech.say('아래 퇴근 도장 찍기 버튼을 눌러요.', { force: true })} />
           <BigButton variant="ghost" ariaLabel="바로 나가기" onPress={() => dispatch({ type: 'LEAVE' })}>🚪 바로 나가기</BigButton>
         </div>
       )}
@@ -130,36 +130,49 @@ const WORK_MSG = {
   WRONG_SHELF: '번호(색)를 다시 봐요. 다른 칸이에요.',
   WRONG_BASKET: '스티커의 동네 이름을 다시 봐요.',
   MISSED_DAMAGED: '찌그러진 상자는 확인 필요 칸에 놓아요.',
-  WRONG_STEP: '순서가 달라요. 레시피를 다시 봐요.',
+  WRONG_STEP: '순서가 달라요. 레시피를 다시 봐요.', // 레시피가 숨겨진 가 수준은 아래 WRONG_STEP_RECALL
   COUNT_UNDER: '개수가 모자라요. 주문서를 세어 봐요.',
   COUNT_OVER: '너무 많이 담았어요. 하나 빼 봐요.',
 };
 const SHELF_COLOR = { red: '#e5484d', blue: '#3e63dd', green: '#30a46c' };
+const BOOK = { red: '📕', blue: '📘', green: '📗' }; // 책 색 = 책장 색 단서 (M8 결과 검토 1-7)
+const BREAD = { 'white-bread': '🍞', croissant: '🥐', bagel: '🥯', muffin: '🧁', scone: '🍪' };
 
 /** 일하기: 회사별 직무 (포장·도서 분류·음료 순서·상자 분류) */
-export function WorkScene({ company, level, seed, rounds, hintSignal, onFinish }) {
+export function WorkScene({ company, level, seed, rounds, hintSignal, paused = false, onFinish }) {
   const [s, dispatch] = useReducer(workReducer, null, () => createWorkTask(company.id, { level, seed, rounds }));
   const [picked, setPicked] = useState(null);
+  const [tip, setTip] = useState(null); // 화면에서만 주는 안내 (물건을 먼저 고르지 않고 칸을 누름 등)
   const last = s.events[s.events.length - 1];
   const lastErr = [...s.events].reverse().find((e) => e.type === 'error' || (e.type === 'submitRound' && !e.ok));
   const errCode = lastErr?.code ?? lastErr?.errors?.[0]?.code;
   const done = s.phase === 'done';
   const text = done ? (s.timedOut ? '시간이 다 됐어요. 오늘 일은 여기까지예요.' : '오늘 일을 다 했어요! 수고했어요.')
     : last?.type === 'roundDone' ? `잘했어요! ${s.round}번째 일을 해요.`
-      : last?.type === 'error' || (last?.type === 'submitRound' && !last.ok) ? WORK_MSG[errCode] ?? '다시 해 봐요.'
+      : last?.type === 'error' || (last?.type === 'submitRound' && !last.ok)
+        ? (errCode === 'WRONG_STEP' && !s.target.recipeCardOpen && !s.target.alwaysShowHint
+          ? '순서가 달라요. 생각나지 않으면 도움 버튼을 눌러요.' // 가 수준: 레시피를 외워서 함 (M8 결과 검토 1-6)
+          : WORK_MSG[errCode] ?? '다시 해 봐요.')
         : last?.type === 'hint' ? '반짝이는 곳을 봐요.' : null;
   useShell(s, dispatch, { hintSignal, hintAction: { type: 'hint' }, summary: workSummary, onFinish, done, text, sayKey: s.events.length });
   const speech = useSpeech();
   useEffect(() => { speech.say(`${TASKS[company.id]?.title ?? '오늘 일'}을 해요.`, { id: 'work.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 제한 시간 (다 수준은 없음)
   useEffect(() => {
-    if (s.timeLimitSec == null || done) return undefined;
+    if (s.timeLimitSec == null || done || paused) return undefined; // 잠시 쉬는 동안 시간 멈춤 (M8 결과 검토 1-8)
     const t = setInterval(() => dispatch({ type: 'tick', seconds: 1 }), 1000);
     return () => clearInterval(t);
-  }, [s.timeLimitSec, done]);
-  useEffect(() => { setPicked(null); }, [s.round]);
+  }, [s.timeLimitSec, done, paused]);
+  useEffect(() => { setPicked(null); setTip(null); }, [s.round]);
   const hint = s.activeHint;
-  const place = (slotId) => { if (picked) { dispatch({ type: 'place', itemId: picked, slotId }); setPicked(null); } };
+  // 칸 누르기: 물건을 안 골랐으면 안내, 틀린 칸이면 고른 물건을 그대로 둠 — 바로 다른 칸을 누를 수 있게 (M8 결과 검토 1-7)
+  const place = (slotId) => {
+    if (!picked) { setTip(s.kind === 'sortByLabel' ? '먼저 위에서 책을 눌러 골라요.' : '먼저 위에서 상자를 눌러 골라요.'); return; }
+    setTip(null);
+    dispatch({ type: 'place', itemId: picked, slotId });
+  };
+  useEffect(() => { if (picked && s.placed[picked] !== undefined) setPicked(null); }, [s.placed, picked]);
+  useEffect(() => { if (tip) speech.say(tip, { force: true }); }, [tip]); // eslint-disable-line react-hooks/exhaustive-deps
   const free = s.items.filter((it) => s.placed[it.id] === undefined);
   const tone = last?.type === 'error' || (last?.type === 'submitRound' && !last.ok) ? 'warn' : 'success';
 
@@ -167,9 +180,9 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, onFinish }
     <main className="wp-scene wp-scene--work">
       <div className="wp-work__head">
         <p className="home-banner">🏢 {company.name} · {TASKS[company.id]?.title} · {Math.min(s.round, s.rounds)}/{s.rounds}번째</p>
-        {s.timeLimitSec != null && <div className="wp-timer" aria-label={`남은 시간 ${Math.max(0, s.timeLimitSec - s.elapsedSec)}초`}><span style={{ width: `${100 - (s.elapsedSec / s.timeLimitSec) * 100}%` }} /></div>}
+        {s.timeLimitSec != null && <div className="wp-timer" aria-label={`남은 시간 ${Math.max(0, s.timeLimitSec - s.elapsedSec)}초`}><span style={{ width: `${Math.max(0, 100 - (s.elapsedSec / s.timeLimitSec) * 100)}%` }} /></div>}
       </div>
-      {text && <p className={`home-note is-${tone}`} role="status">{text}</p>}
+      {(tip || text) && <p className={`home-note is-${tip ? 'info' : tone}`} role="status">{tip ?? text}</p>}
 
       {s.kind === 'countPack' && (
         <section className="wp-pack">
@@ -177,11 +190,11 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, onFinish }
             {s.target.cards.map((c) => <p key={c.typeId} className={hint?.typeId === c.typeId ? 'is-reveal' : ''}>{c.label} <b>{c.count}개</b></p>)}
           </div>
           <div className="wp-tray" aria-label="진열대">
-            {free.map((it) => <button key={it.id} type="button" className="wp-chip" onClick={() => dispatch({ type: 'place', itemId: it.id, slotId: 'box' })}>🍞 {it.label}</button>)}
+            {free.map((it) => <button key={it.id} type="button" className={`wp-chip ${hint?.typeId === it.typeId && !(hint.actual > hint.required) ? 'is-reveal' : ''}`} onClick={() => dispatch({ type: 'place', itemId: it.id, slotId: 'box' })}>{BREAD[it.typeId] ?? '🍞'} {it.label}</button>)}
           </div>
           <div className={`wp-box ${hint?.slotId === 'box' ? 'is-reveal' : ''}`} aria-label="포장 상자">
             <p className="wp-order__t">📦 포장 상자 <small>(누르면 빼요)</small></p>
-            {s.items.filter((it) => s.placed[it.id] === 'box').map((it) => <button key={it.id} type="button" className="wp-chip is-in" onClick={() => dispatch({ type: 'remove', itemId: it.id })}>{it.label}</button>)}
+            {s.items.filter((it) => s.placed[it.id] === 'box').map((it) => <button key={it.id} type="button" className={`wp-chip is-in ${hint?.typeId === it.typeId && hint.actual > hint.required ? 'is-reveal' : ''}`} onClick={() => dispatch({ type: 'remove', itemId: it.id })}>{BREAD[it.typeId] ?? '🍞'} {it.label}</button>)}
           </div>
           <BigButton ariaLabel="포장 끝" reveal={hint?.action === 'submitRound'} onPress={() => dispatch({ type: 'submitRound' })}>포장 끝</BigButton>
         </section>
@@ -206,7 +219,7 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, onFinish }
                 className={`wp-chip ${picked === it.id ? 'is-on' : ''} ${hint?.itemId === it.id ? 'is-reveal' : ''} ${it.damaged ? 'is-damaged' : ''}`}
                 style={it.label?.color ? { borderLeft: `.6em solid ${SHELF_COLOR[it.label.color]}` } : undefined}
                 onClick={() => setPicked((cur) => (cur === it.id ? null : it.id))}>
-                {s.kind === 'sortByLabel' ? `📕 ${it.label.number}` : `${it.damaged ? '💥 찌그러짐 ' : '📦 '}${it.regionLabel}`}
+                {s.kind === 'sortByLabel' ? `${BOOK[it.label.color] ?? '📘'} ${it.label.number}` : `${it.damaged ? '💥 찌그러짐 ' : '📦 '}${it.regionLabel}`}
               </button>
             ))}
           </div>

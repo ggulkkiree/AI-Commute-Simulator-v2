@@ -18,7 +18,7 @@ export const INCIDENT_LATE = {
   'bit-broken': { reason: '전광판 고장', minutes: 0 },
 };
 export function lateFromIncidents(incidents = []) {
-  const hit = incidents.map((id) => INCIDENT_LATE[id]).filter(Boolean);
+  const hit = incidents.map((id) => INCIDENT_LATE[id]).filter((x) => x && x.minutes > 0); // 늦게 만들지 않는 사건(전광판 고장 등)은 이유가 아님 (M8 결과 검토 1-9)
   if (!hit.length) return { reason: '버스 지연', minutes: 0 };
   return hit.reduce((a, b) => (b.minutes > a.minutes ? b : a));
 }
@@ -43,7 +43,12 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
       ? `${late.minutes}분쯤 늦을 것 같아요. 휴대폰으로 회사에 연락해요.`
       : '오늘은 늦지 않아요. 연락이 필요한지 생각해 봐요.', { id: 'contact.start' });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const msg = s.activeHint?.message ?? s.feedback?.message;
+  // 늦지 않은 날의 정답은 '연락 안 해도 돼요' — 엔진의 정답 보여 주기는 연락처를 가리키므로 화면에서 바로잡음 (M8 결과 검토 1-5)
+  const revealSkip = !s.needsContact && s.phase === 'pickContact' && s.revealedTarget != null;
+  const msg = revealSkip ? "오늘은 늦지 않았어요. '연락 안 해도 돼요'를 눌러요." : (s.activeHint?.message ?? s.feedback?.message);
+  const slotsFull = s.mode === 'sentence' ? s.selectedSentenceId != null : ['who', 'reason', 'eta'].every((k) => s.slots?.[k] != null);
+  const revealSend = s.phase === 'compose' && s.revealedTarget != null && slotsFull;
+  const sayNow = (text) => speech.say(text, { force: true }); // 고른 조각·문장을 바로 읽어 줌 (M8 결과 검토 1-4)
   useEffect(() => { if (msg) speech.say(msg, { force: true }); }, [msg, s.wrongTarget, s.wrongReason, s.wrongEta, s.hints]); // eslint-disable-line react-hooks/exhaustive-deps
   // 도움 버튼: 1·2번째는 힌트, 3번째부터 정답 보여 주기
   const lastHint = useRef(hintSignal);
@@ -55,8 +60,7 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
   const finished = useRef(false);
   useEffect(() => {
     if (!s.done || finished.current) return undefined;
-    finished.current = true;
-    const t = setTimeout(() => onFinish?.(contactSummary(s)), 1400);
+    const t = setTimeout(() => { finished.current = true; onFinish?.(contactSummary(s)); }, 2400); // 마지막 안내가 끝까지 들리게
     return () => clearTimeout(t);
   }, [s.done]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -70,8 +74,8 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
           <div className="contact__list" data-spot="contact-list">
             {s.contacts.map((c) => (
               <button key={c.id} type="button"
-                className={`contact__person ${s.revealedTarget === c.id ? 'is-reveal' : ''} ${s.selectedContactId === c.id && c.id !== 'target' ? 'is-wrong' : ''}`}
-                onClick={() => dispatch({ type: 'SELECT_CONTACT', contactId: c.id })}>
+                className={`contact__person ${s.needsContact && s.revealedTarget === c.id ? 'is-reveal' : ''} ${s.selectedContactId === c.id && c.id !== 'target' ? 'is-wrong' : ''}`}
+                onClick={() => { sayNow(`${c.name}, ${c.role}`); dispatch({ type: 'SELECT_CONTACT', contactId: c.id }); }}>
                 <b>{c.name}</b><span>{c.role}</span>
               </button>
             ))}
@@ -91,8 +95,8 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
         {msg && <p className={`home-note ${s.activeHint ? 'is-info' : tone}`} role="status">{msg}</p>}
         {s.phase === 'pickContact' && (
           <>
-            <p className="home-choices__q">📱 누구에게 연락할까요?</p>
-            <BigButton variant="ghost" ariaLabel="연락하지 않기" onPress={() => dispatch({ type: 'SKIP' })}>연락 안 해도 돼요</BigButton>
+            <p className="home-choices__q">📱 회사에 연락해야 할까요? 연락한다면 받을 사람을 골라요</p>
+            <BigButton variant="ghost" ariaLabel="연락하지 않기" reveal={revealSkip} onPress={() => dispatch({ type: 'SKIP' })}>연락 안 해도 돼요</BigButton>
           </>
         )}
         {s.phase === 'compose' && s.mode !== 'sentence' && (
@@ -104,12 +108,12 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
                   {s.choices[slot].map((c) => (
                     <button key={c.id} type="button" aria-pressed={s.slots[slot] === c.id}
                       className={`chip ${s.slots[slot] === c.id ? 'is-on' : ''} ${s.revealedTarget === slot && s.slots[slot] === c.id ? 'is-reveal' : ''}`}
-                      onClick={() => dispatch({ type: 'SELECT_SLOT', slot, value: c.id })}>{c.label}</button>
+                      onClick={() => { sayNow(c.label); dispatch({ type: 'SELECT_SLOT', slot, value: c.id }); }}>{c.label}</button>
                   ))}
                 </div>
               </div>
             ))}
-            <BigButton ariaLabel="보내기" onPress={() => dispatch({ type: 'SEND' })}>📤 보내기</BigButton>
+            <BigButton ariaLabel="보내기" reveal={revealSend} onPress={() => dispatch({ type: 'SEND' })}>📤 보내기</BigButton>
           </>
         )}
         {s.phase === 'compose' && s.mode === 'sentence' && (
@@ -118,9 +122,9 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
             {s.sentenceChoices.map((c) => (
               <button key={c.id} type="button" aria-pressed={s.selectedSentenceId === c.id}
                 className={`contact__sentence ${s.selectedSentenceId === c.id ? 'is-on' : ''} ${s.revealedTarget === c.id ? 'is-reveal' : ''}`}
-                onClick={() => dispatch({ type: 'SELECT_SENTENCE', sentenceId: c.id })}>{c.text}</button>
+                onClick={() => { sayNow(c.text); dispatch({ type: 'SELECT_SENTENCE', sentenceId: c.id }); }}>{c.text}</button>
             ))}
-            <BigButton ariaLabel="보내기" onPress={() => dispatch({ type: 'SEND' })}>📤 보내기</BigButton>
+            <BigButton ariaLabel="보내기" reveal={revealSend} onPress={() => dispatch({ type: 'SEND' })}>📤 보내기</BigButton>
           </>
         )}
         {s.phase === 'reply' && <BigButton ariaLabel="답장 확인" onPress={() => dispatch({ type: 'ACK' })}>답장 읽었어요</BigButton>}

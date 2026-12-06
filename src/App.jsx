@@ -485,7 +485,7 @@ function Shell() {
           hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'work' && run && active && (
-        <WorkScene key={`scene-work-${practice?.index ?? 0}`} company={runCompany} level={active.level} seed={`${run.seed}:work`} rounds={sceneStep?.params?.rounds} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+        <WorkScene key={`scene-work-${practice?.index ?? 0}`} company={runCompany} level={active.level} seed={`${run.seed}:work`} rounds={sceneStep?.params?.rounds} hintSignal={hintSignal} paused={paused} onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'clockOut' && run && active && (
         <ClockOutScene key={`scene-clockout-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)} level={active.level} seed={`${run.seed}:clockOut`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />

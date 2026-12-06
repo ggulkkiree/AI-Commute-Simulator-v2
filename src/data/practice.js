@@ -67,8 +67,8 @@ export const environments = [
       2: { title: '신호 스스로 지키기', easy: '빨간불에 스스로 기다려요', order: 3, rounds: 3, companyId: 'random', random: sunny, street: { level: 3 },
         sequence: [{ scene: 'walk', rubricArea: 'walk', params: { from: 'home', to: 'board', chooseSide: true } }, { scene: 'result' }] },
       3: { title: '차와 공사', easy: '공사 중이면 돌아가요', order: 4, companyId: 'random', random: { ...sunny, incidents: 1, incidentPool: ['construction'] }, street: { level: 4 }, contactRule: 'whenLate',
-        planned: 'vehicles', // 차량 통행·공사 우회 장면이 생기면 열림 (M8)
-        sequence: [{ scene: 'walk', rubricArea: 'walk', params: { from: 'home', to: 'board', chooseSide: true, vehicles: true } }, { scene: 'result' }] },
+        planned: 'vehicles', // 차량 통행·공사 우회 (M8: 햇살동 '차와 공사' 판 — 꿈길 횡단보도에 신호 없음)
+        sequence: [{ scene: 'walk', rubricArea: 'walk', params: { from: 'home', to: 'board', chooseSide: true, vehicles: true, map: 'haessal-dong-traffic' } }, { scene: 'result' }] },
     },
   },
   {
@@ -181,7 +181,7 @@ export const unlockRule = {
 
 // 지금 만들어져 있는 장면 (M6~M8에서 늘어남) — 레벨 실행 가능 여부를 자동 판정
 export const IMPLEMENTED_SCENES = ['walk', 'busStop', 'busRide', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut', 'result'];
-export const IMPLEMENTED_FEATURES = ['companyMaps', 'timePlanB', 'timePlanC']; // + 'timePlanB'(시간 블록 화면), 'timePlanC'(지도 앱 화면)는 화면이 생기면 // 'vehicles'(차량 통행, M8), 'companyMaps'(회사 동네 지도 — M7: 햇살베이커리 앞·별빛동)
+export const IMPLEMENTED_FEATURES = ['companyMaps', 'timePlanB', 'timePlanC', 'vehicles']; // + 'timePlanB'(시간 블록 화면), 'timePlanC'(지도 앱 화면)는 화면이 생기면 // 'vehicles'(차량 통행, M8), 'companyMaps'(회사 동네 지도 — M7: 햇살베이커리 앞·별빛동)
 
 // 정류장에 함께 오는 버스 묶음 (회사 버스 외에 섞을 버스)
 export const busPools = {

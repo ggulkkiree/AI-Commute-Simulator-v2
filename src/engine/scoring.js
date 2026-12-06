@@ -17,6 +17,8 @@ export function fromWalk(s) {
   if (s.status !== 'arrived') errors.push(E('critical', 'notArrived'));      // 상태가 빠져도 도착으로 보지 않음
   if (s.signalViolations?.length) errors.push(E('critical', 'redLight', s.signalViolations.length));
   if (s.wrongStopVisits > 0) errors.push(E('task', 'wrongSide', s.wrongStopVisits));
+  if (s.carViolations?.length) errors.push(E('critical', 'cross_while_car', s.carViolations.length)); // 차가 오는데 건너려 함 (M8)
+  if (s.constructionTries > 0) errors.push(E('task', 'enter_construction', s.constructionTries));    // 공사 길로 들어가려 함 (M8)
   if (s.offPathHints === 1) errors.push(E('allowed', 'offPathOnce'));        // 손이 한 번 삐끗한 것은 감점 없음
   let hints = s.hintsUsed ?? 0;
   if (hints > 0) reasons.push('helped');
@@ -24,6 +26,8 @@ export function fromWalk(s) {
   if (s.offPathHints >= 2) { hints += s.offPathHints - 1; reasons.push('offPath'); }
   // 빨간불 자동 멈춤은 시뮬레이터가 대신 멈춰 준 것 → 멈춘 횟수만큼 도움 (보행 안전 핵심 행동)
   if (s.signalAutoStops > 0) { hints += s.signalAutoStops; reasons.unshift('autoStop'); }
+  // 차 자동 멈춤(auto 모드)도 시뮬레이터가 대신 멈춰 준 것
+  if (s.carWaits > 0) { hints += s.carWaits; if (!reasons.includes('autoStop')) reasons.unshift('autoStop'); }
   return { errors, help: { hints, revealed: 0, reasons } };
 }
 

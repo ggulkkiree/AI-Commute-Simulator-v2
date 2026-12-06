@@ -21,6 +21,7 @@ import MapView from './scenes/walk/MapView.jsx';
 import WalkScene from './scenes/walk/WalkScene.jsx';
 import { haessalDong } from './data/world/maps/haessalDong.js';
 import { haessalDongTutorial } from './data/world/maps/haessalDongTutorial.js';
+import { haessalDongTraffic } from './data/world/maps/haessalDongTraffic.js';
 import { bakeryStreet } from './data/world/maps/bakeryStreet.js';
 import { libraryStreet } from './data/world/maps/libraryStreet.js';
 import PracticeHome from './scenes/home/PracticeHome.jsx';
@@ -35,7 +36,16 @@ import { scoreRun } from './engine/scoring.js';
 import { coach as coachScript } from './data/orientationCoach.js';
 import { initCoach, currentStep, coachEvent, coachTap, coachHolds, stepMessage } from './engine/coach.js';
 
-const MAPS = { [haessalDong.id]: haessalDong, [haessalDongTutorial.id]: haessalDongTutorial, [bakeryStreet.id]: bakeryStreet, [libraryStreet.id]: libraryStreet };
+// 공사 사건이 이 지도(또는 같은 동네 변형 지도)의 길을 막는가 (M8)
+function blockedEdgeFor(run, map) {
+  if (!run?.incidents?.length || !map) return null;
+  for (const id of run.incidents) {
+    const fx = world.incidents.find((x) => x.id === id)?.effects?.find((f) => f.type === 'blockPath');
+    if (fx && (fx.mapId === map.id || fx.mapId === map.variantOf) && map.edges.some((e) => e.id === fx.segmentId)) return fx.segmentId;
+  }
+  return null;
+}
+const MAPS = { [haessalDong.id]: haessalDong, [haessalDongTutorial.id]: haessalDongTutorial, [haessalDongTraffic.id]: haessalDongTraffic, [bakeryStreet.id]: bakeryStreet, [libraryStreet.id]: libraryStreet };
 // 개발 메뉴(부품 확인·지도 미리보기 등): 개발 서버에서 주소에 ?dev 를 붙였을 때만
 const DEV_MENU = import.meta.env.DEV && new URLSearchParams(location.search).has('dev');
 import { signalModeFor } from './engine/signals.js';
@@ -406,6 +416,9 @@ function Shell() {
           hintSignal={hintSignal}
           targetStopId={world.companies.find((c) => c.id === run.companyId).boardStopId}
           signalMode={DEV_SIGNAL ?? signalModeFor(stageOfRun?.street?.level)}
+          traffic={Boolean(sceneStep?.params?.vehicles)}
+          blockedEdgeId={blockedEdgeFor(run, walkMap)}
+          seed={`${run.seed}:walk${practice?.index ?? 0}`}
           onClock={setGameClock}
           onFinish={(summary) => {
             setLastSummary({ walk: summary });

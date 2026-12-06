@@ -34,7 +34,7 @@ test('실행 가능 여부는 만들어진 장면·기능으로 자동 판정 (�
   const st = (id) => stageStatus(world.stages.find((s) => s.id === id), impl);
   assert.equal(st('E3-L1'), 'ready');
   assert.equal(st('E3-L2'), 'ready');
-  assert.equal(st('E3-L3'), 'planned');      // 차량·공사 기능 전
+  assert.equal(st('E3-L3'), 'ready');        // M8: 차량·공사 기능이 생김
   assert.equal(st('E4-L1'), 'ready');
   assert.equal(st('E5-L1'), 'ready');
   assert.equal(st('E1-L1'), 'ready');        // M7: 출근 카드(A)·알람·가방 화면이 생김

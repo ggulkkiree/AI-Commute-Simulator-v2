@@ -8,6 +8,8 @@ import { startTicker } from '../../ui/ticker.js';
 import { josa } from '../../engine/korean.js';
 import { signalStates, crossingDecision, showRedRemain } from '../../engine/signals.js';
 import SignalWidget from './SignalWidget.jsx';
+import CarLayer from './CarLayer.jsx';
+import { planTraffic, decideCross } from '../../engine/street.js';
 import './walkScene.css';
 
 // 동네 걷기 장면 (기획서 10장, M4)
@@ -44,6 +46,9 @@ export default function WalkScene({
   targetStopId, signalMode = 'auto', onClock, onFinish, onCoachEvent, chooseSide = false,
   quietStart = false, // 오리엔테이션: 장면 시작 음성 대신 코치 안내만 (시작 안내가 덮이지 않게)
   companyGoal = null, // E6 회사 찾아가기: { name, job } — 내린 정류장(places.start)에서 회사 입구(places.company)까지
+  traffic = false,      // E3 Lv.3 (M8): 신호 없는 횡단보도에 차가 지나감 — 차가 다가오거나 지나가는 중에 건너려 하면 멈춤(self 모드는 기록)
+  blockedEdgeId = null, // 공사로 막힌 길 (사건 construction) — 들어가려 하면 막고 기록, 안내·발자국은 돌아가는 길 기준
+  seed = 1,
 }) {
   // 오리엔테이션 코치에게 알리는 장면 이벤트 (M6) — 같은 이벤트는 한 번만
   const coachRef = useRef(onCoachEvent); coachRef.current = onCoachEvent;
@@ -52,6 +57,12 @@ export default function WalkScene({
   const speech = useSpeech();
   const g = useMemo(() => buildGraph(map), [map]);
   const mpu = useMemo(() => minutesPerUnit(map), [map]);
+  // 길 찾기(발자국·힌트·최단 거리)는 막힌 길을 뺀 그래프로
+  const gRoute = useMemo(() => (blockedEdgeId ? buildGraph(map, { blocked: [blockedEdgeId] }) : g), [map, g, blockedEdgeId]);
+  const trafficPlan = useMemo(() => (traffic ? planTraffic({
+    crosswalkIds: map.edges.filter((e) => e.kind === 'crosswalk' && !e.signalId).map((e) => e.id),
+    level: support?.id ?? 'na', seed, durationSec: 900,
+  }) : null), [traffic, map, support, seed]);
   const startNode = companyGoal ? map.places.start : map.places.home;
   const targetNode = companyGoal ? map.places.company : map.places.stops[targetStopId];
   const targetStop = companyGoal ? null : stops.find((s) => s.id === targetStopId);
@@ -73,7 +84,9 @@ export default function WalkScene({
   const fingerRef = useRef(null);      // 끄는 중인 손가락 (지도 좌표)
   const tapRef = useRef(null);         // 누른 목적 교차점
   const walkedRef = useRef(0);
-  const statsRef = useRef({ wrongStopVisits: 0, offPathHints: 0, hintsUsed: 0, modeSwitches: 0, signalWaits: 0, signalAutoStops: 0, signalViolations: [], waitMinutes: 0 });
+  const statsRef = useRef({ wrongStopVisits: 0, offPathHints: 0, hintsUsed: 0, modeSwitches: 0, signalWaits: 0, signalAutoStops: 0, signalViolations: [], waitMinutes: 0, carViolations: [], carWaits: 0, constructionTries: 0, traffic, blockedEdgeId });
+  const carWaitRef = useRef(null);      // auto: 차가 지나가길 기다리는 횡단보도
+  const streetNotedRef = useRef({});    // 차·공사 기록 중복 방지 (3초)
   const lastNodeRef = useRef(startNode);
   const hintSaidRef = useRef(null);
   const offPathAtRef = useRef(-Infinity); // 장면 시간(초) 기준
@@ -98,6 +111,7 @@ export default function WalkScene({
   const stopNodes = useMemo(() => new Set(map.nodes.filter((n) => n.hint || stopAtNode.has(n.id)
     || (g.adj.get(n.id) ?? []).some(({ edgeId }) => g.edge.get(edgeId).kind === 'crosswalk')).map((n) => n.id)), [map, g, stopAtNode]);
   const canEnter = (e) => {
+    if (blockedEdgeId && e.id === blockedEdgeId) { noteConstruction(e.id); return false; }
     if (crossingDecision(signalMode, e, statesRef.current) !== 'go') return false;
     // 신호 없는 횡단보도: 처음 들어설 때 잠깐 멈춰 좌우를 살핌 (신호 판단이 있는 모드만)
     if (e.kind === 'crosswalk' && !e.signalId && signalMode !== 'off') {
@@ -108,9 +122,39 @@ export default function WalkScene({
         return false;
       }
       if (lookRef.current?.edgeId === e.id && sceneTRef.current < lookRef.current.until) return false;
+      if (trafficPlan && !decideCross(trafficPlan, e.id, sceneTRef.current).ok) { noteCar(e.id); return false; }
     }
     return true;
   };
+
+  // 차가 다가오거나 지나가는 중에 신호 없는 횡단보도로 들어가려 함
+  function noteCar(edgeId) {
+    const t = sceneTRef.current;
+    if (signalMode === 'self') {
+      fingerRef.current = null; tapRef.current = null;
+      lockUntilRef.current = t + 1;
+      const last = streetNotedRef.current[edgeId];
+      if (last != null && t - last < 3) return;
+      streetNotedRef.current[edgeId] = t;
+      statsRef.current.carViolations.push({ edgeId, t: Math.round(t) });
+      speech.say('잠깐 멈춰요! 차가 오고 있어요. 차가 지나간 다음에 건너요.', { force: true });
+    } else if (carWaitRef.current !== edgeId) {
+      carWaitRef.current = edgeId;
+      statsRef.current.carWaits += 1;
+      speech.say('차가 오고 있어요. 기다려요.', { force: true });
+    }
+  }
+  // 공사로 막힌 길로 들어가려 함
+  function noteConstruction(edgeId) {
+    fingerRef.current = null; tapRef.current = null;
+    const t = sceneTRef.current;
+    lockUntilRef.current = t + 0.5;
+    const last = streetNotedRef.current[`c:${edgeId}`];
+    if (last != null && t - last < 3) return;
+    streetNotedRef.current[`c:${edgeId}`] = t;
+    statsRef.current.constructionTries += 1;
+    speech.say('공사 중이에요. 이 길로는 못 가요. 다른 길로 돌아가요.', { force: true });
+  }
 
   // 처음 안내
   useEffect(() => { emit('walk:start'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -154,6 +198,7 @@ export default function WalkScene({
   const autoSaidRef = useRef(null);
   function onSignalBlocked(edgeId) {
     const e = g.edge.get(edgeId);
+    if (edgeId === blockedEdgeId) return; // 공사로 막힌 길: 신호와 상관없음 (noteConstruction이 안내·기록)
     if (!e.signalId) return; // 신호 없는 횡단보도에서 잠깐 멈춤 (기록 없음)
     const phase = statesRef.current[e.signalId]?.phase;
     const decision = crossingDecision(signalMode, e, statesRef.current);
@@ -237,6 +282,9 @@ export default function WalkScene({
         const e = g.edge.get(waitingRef.current);
         if (crossingDecision(signalMode, e, statesRef.current) === 'go') { waitingRef.current = null; speech.say('초록불이에요. 건너요.', { force: true }); }
       }
+      if (carWaitRef.current && trafficPlan && decideCross(trafficPlan, carWaitRef.current, sceneTRef.current).ok) {
+        carWaitRef.current = null; speech.say('차가 지나갔어요. 건너요.', { force: true });
+      }
       let r = null;
       const opts = { canEnter };
       if (tapRef.current) {
@@ -282,7 +330,7 @@ export default function WalkScene({
   useEffect(() => {
     if (!done || finished.current) return undefined;
     finished.current = true;
-    const optimal = shortestPath(g, startNode, targetNode)?.length ?? walkedRef.current;
+    const optimal = shortestPath(gRoute, startNode, targetNode)?.length ?? walkedRef.current;
     const t = setTimeout(() => onFinish?.({
       status: 'arrived',
       stopId: targetStopId,
@@ -301,7 +349,7 @@ export default function WalkScene({
     if (!hintSignal) return;
     statsRef.current.hintsUsed += 1;
     const here = posRef.current.node ?? posRef.current.to;
-    const path = shortestPath(g, here, targetNode);
+    const path = shortestPath(gRoute, here, targetNode);
     const next = path?.nodes[1] ? g.node.get(path.nodes[1]) : null;
     if (next?.hint) speech.say(next.hint, { force: true });
     else speech.say(`주황색 동그라미가 ${goalName}이에요. 인도를 따라가요.`, { force: true });
@@ -343,7 +391,7 @@ export default function WalkScene({
     if (r.invalid) return;
     if (r.blockedBy) {
       const decision = crossingDecision(signalMode, g.edge.get(r.blockedBy), statesRef.current);
-      if (decision !== 'violation') tapRef.current = id; // 자동 멈춤·좌우 보기: 끝나면 그대로 건넘
+      if (decision !== 'violation' && sceneTRef.current >= lockUntilRef.current) tapRef.current = id; // 자동 멈춤·좌우 보기: 끝나면 그대로 건넘 (차·공사로 막혀 잠기면 다시 눌러야 함)
       onSignalBlocked(r.blockedBy);
       return;
     }
@@ -352,11 +400,11 @@ export default function WalkScene({
 
   const footsteps = useMemo(() => {
     if (guide !== 'footsteps' || done || chooseSide) return []; // 길 건너편 고르기: 정답 길을 보여 주지 않음
-    if (pos.node) return shortestPath(g, pos.node, targetNode)?.nodes ?? [];
+    if (pos.node) return shortestPath(gRoute, pos.node, targetNode)?.nodes ?? [];
     // 길 위: 앞·뒤 끝 중 목적지까지 더 가까운 쪽으로
     const len = Math.hypot(g.node.get(pos.to).x - g.node.get(pos.from).x, g.node.get(pos.to).y - g.node.get(pos.from).y);
-    const ahead = shortestPath(g, pos.to, targetNode);
-    const back = shortestPath(g, pos.from, targetNode);
+    const ahead = shortestPath(gRoute, pos.to, targetNode);
+    const back = shortestPath(gRoute, pos.from, targetNode);
     const viaAhead = ahead ? ahead.length + (len - pos.d) : Infinity;
     const viaBack = back ? back.length + pos.d : Infinity;
     return (viaAhead <= viaBack ? ahead?.nodes : back?.nodes) ?? [];
@@ -416,7 +464,10 @@ export default function WalkScene({
           footsteps={footsteps}
           tapNodes={tapNodes}
           onTapNode={onTapNode}
-        />
+          blocked={blockedEdgeId ? [blockedEdgeId] : []}
+        >
+          {trafficPlan && <CarLayer map={map} plan={trafficPlan} tRef={sceneTRef} paused={paused || done} />}
+        </MapView>
         {wrongStop && (
           <div className="walk-scene__compare" role="status">
             <div className="walk-scene__compare-card is-here"><small>여기</small><b>{wrongStop.here.name}</b><span>{wrongStop.here.toward}</span></div>

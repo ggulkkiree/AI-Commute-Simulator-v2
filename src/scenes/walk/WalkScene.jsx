@@ -479,7 +479,7 @@ export default function WalkScene({
           onTapNode={onTapNode}
           blocked={blockedEdgeId ? [blockedEdgeId] : []}
         >
-          {trafficPlan && <CarLayer map={map} plan={trafficPlan} tRef={sceneTRef} paused={paused || done} />}
+          {trafficPlan && <CarLayer map={map} plan={trafficPlan} tRef={sceneTRef} paused={paused || done} showDanger={support?.id !== 'ga'} />}
         </MapView>
         {wrongStop && (
           <div className="walk-scene__compare" role="status">

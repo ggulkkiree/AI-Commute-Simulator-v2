@@ -92,9 +92,13 @@ export function ClockInScene({ company, person, items, packedItemIds, level, see
 }
 
 /** 퇴근: 정리 순서대로 → 퇴근 도장(도장 없이 나가기 = 오류) → 퇴근 인사 */
-export function ClockOutScene({ company, person, level, seed, hintSignal, onFinish }) {
-  const [s, dispatch] = useReducer(stepClockOut, null, () => initClockOut({ company, level, seed }));
+export function ClockOutScene({ company, person, level, seed, errorless = false, hintSignal, onFinish }) {
+  const [s, dispatch] = useReducer(stepClockOut, null, () => initClockOut({ company, level, seed, errorless }));
   const speech = useSpeech();
+  // 무오류 학습(튜토리얼 단계): 틀릴 보기를 아예 보여 주지 않고 다음 할 일 하나만 반짝여 보여 줌 (선생님 결정 2026-12-06)
+  useEffect(() => { if (errorless) speech.say('일하는 시간이 끝나면 자리를 정리하고 퇴근해요. 반짝이는 것을 눌러요.', { id: 'clockOut.errorless' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const tidyShown = errorless ? s.tidyOptions.filter((o) => o.id === s.nextTidyStepId) : s.tidyOptions.filter((o) => !s.completedTidyIds.includes(o.id));
+  const greetShown = errorless ? s.greetOptions.filter((o) => o.correct) : s.greetOptions;
   useShell(s, dispatch, { hintSignal, summary: clockOutSummary, onFinish, done: s.done, text: s.feedback?.text, sayKey: s.help.hints + s.counts.wrongTidyOrder + s.counts.skipTidy + s.counts.missedClockOut + s.counts.wrongGreeting });
   return (
     <main className="wp-scene">
@@ -106,19 +110,19 @@ export function ClockOutScene({ company, person, level, seed, hintSignal, onFini
           <p className="home-choices__q">🧹 순서대로 정리해요</p>
           <ol className="wp-tidy__done">{s.completedTidyIds.map((id) => <li key={id}>✔ {s.tidyOptions.find((x) => x.id === id)?.label}</li>)}</ol>
           <div className="wp-tidy__opts">
-            {s.tidyOptions.filter((o) => !s.completedTidyIds.includes(o.id)).map((o) => (
-              <BigButton key={o.id} variant="ghost" ariaLabel={o.label} reveal={s.revealTarget === o.id} onPress={() => dispatch({ type: 'TIDY_STEP', stepId: o.id })}>{o.label}</BigButton>
+            {tidyShown.map((o) => (
+              <BigButton key={o.id} variant="ghost" ariaLabel={o.label} reveal={errorless || s.revealTarget === o.id} onPress={() => dispatch({ type: 'TIDY_STEP', stepId: o.id })}>{o.label}</BigButton>
             ))}
           </div>
         </section>
       )}
       {s.phase === 'stamp' && (
         <div className="wp-out">
-          <Terminal label="퇴근 도장 찍기" reveal={s.revealTarget === 'stamp-card'} onStamp={() => dispatch({ type: 'STAMP_CARD' })} onWrong={() => speech.say('아래 퇴근 도장 찍기 버튼을 눌러요.', { force: true })} />
-          <BigButton variant="ghost" ariaLabel="바로 나가기" onPress={() => dispatch({ type: 'LEAVE' })}>🚪 바로 나가기</BigButton>
+          <Terminal label="퇴근 도장 찍기" reveal={errorless || s.revealTarget === 'stamp-card'} onStamp={() => dispatch({ type: 'STAMP_CARD' })} onWrong={() => speech.say('아래 퇴근 도장 찍기 버튼을 눌러요.', { force: true })} />
+          {!errorless && <BigButton variant="ghost" ariaLabel="바로 나가기" onPress={() => dispatch({ type: 'LEAVE' })}>🚪 바로 나가기</BigButton>}
         </div>
       )}
-      {s.phase === 'greet' && <Greets title={`👋 ${person?.name ?? '담당자'}께 퇴근 인사`} options={s.greetOptions} revealTarget={s.revealTarget} onPick={(id) => dispatch({ type: 'GREET', optionId: id })} />}
+      {s.phase === 'greet' && <Greets title={`👋 ${person?.name ?? '담당자'}께 퇴근 인사`} options={greetShown} revealTarget={errorless ? greetShown[0]?.id : s.revealTarget} onPick={(id) => dispatch({ type: 'GREET', optionId: id })} />}
     </main>
   );
 }
@@ -147,7 +151,7 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
   const lastErr = [...s.events].reverse().find((e) => e.type === 'error' || (e.type === 'submitRound' && !e.ok));
   const errCode = lastErr?.code ?? lastErr?.errors?.[0]?.code;
   const done = s.phase === 'done';
-  const text = done ? (s.timedOut ? '시간이 다 됐어요. 오늘 일은 여기까지예요.' : '오늘 일을 다 했어요! 수고했어요.')
+  const text = done ? (s.timedOut ? '일하는 시간이 끝났어요. 시간이 끝나면 정리하고 퇴근해요.' : '오늘 일을 다 했어요! 수고했어요.')
     : last?.type === 'roundDone' ? `잘했어요! ${s.round}번째 일을 해요.`
       : last?.type === 'error' || (last?.type === 'submitRound' && !last.ok)
         ? (errCode === 'WRONG_STEP' && !s.target.recipeCardOpen && !s.target.alwaysShowHint

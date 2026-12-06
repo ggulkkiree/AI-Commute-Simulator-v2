@@ -161,8 +161,12 @@ test('10. 다 수준 선택지 개수(인사 2개, 정리 3개)와 가 수준 �
   const outGa = initClockOut({ company: BAKERY, level: 'ga', seed: 2 });
   assert.equal(outDa.greetOptions.length, 2);
   assert.equal(outDa.tidyOptions.length, 3);
-  assert.equal(outNa.tidyOptions.length, 3);
+  assert.equal(outNa.tidyOptions.length, 4); // 나 수준도 '정리 안 하고 가기' 보기 (선생님 결정 2026-12-06)
   assert.equal(outGa.tidyOptions.length, 4);
+  // 무오류 학습(E7 Lv.1): 틀릴 보기 없이 정리 순서대로
+  const outEl = initClockOut({ company: BAKERY, level: 'ga', seed: 2, errorless: true });
+  assert.equal(outEl.tidyOptions.some((o) => o.distractor), false);
+  assert.deepEqual(outEl.tidyOptions.map((o) => o.id), outEl.tidyOrder);
 });
 
 test('11. ASK_HINT 3번째 호출에서 revealed 증가와 revealTarget이 설정된다', () => {

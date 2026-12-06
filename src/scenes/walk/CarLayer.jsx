@@ -8,7 +8,8 @@ import { startTicker } from '../../ui/ticker.js';
 const ICON = { car: '🚗', bus: '🚌', truck: '🚚' };
 const REACH = 230; // 횡단보도 가운데에서 차가 나타나고 사라지는 거리 (지도 단위)
 
-export default function CarLayer({ map, plan, tRef, paused }) {
+// showDanger: 빨간 위험 원 — 가 수준은 끔 (차만 보고 판단 = 실제 도로에 가깝게, 선생님 결정 2026-12-06)
+export default function CarLayer({ map, plan, tRef, paused, showDanger = true }) {
   const [t, setT] = useState(0);
   useEffect(() => {
     if (paused) return undefined;
@@ -31,7 +32,7 @@ export default function CarLayer({ map, plan, tRef, paused }) {
         const st = carState(plan, cwId, t);
         return (
           <g key={cwId}>
-            {st.danger && <circle cx={mx} cy={my} r={len / 2 + 18} fill="none" stroke="#ef4444" strokeWidth="6" strokeDasharray="14 10" opacity=".8" />}
+            {showDanger && st.danger && <circle cx={mx} cy={my} r={len / 2 + 18} fill="none" stroke="#ef4444" strokeWidth="6" strokeDasharray="14 10" opacity=".8" />}
             {st.cars.map((c) => {
               const sign = c.dir === 'L' ? 1 : -1;
               const s = sign * (c.progress * 2 - 1) * REACH;

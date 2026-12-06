@@ -362,7 +362,9 @@ export function fromClockIn(summary) {
 
 // ── 2) clockOut ──────────────────────────────────────────────────────────────
 
-export function initClockOut({ company, level = 'na', seed = 1 }) {
+// errorless: 무오류 학습(튜토리얼 단계 E7 Lv.1) — '정리 안 하고 가기' 보기 없음, 정리 순서대로 놓음 (화면이 다음 할 일을 반짝여 줌)
+// 정리 안 하고 가기 실수는 가·나 수준 연습에 넣음 (선생님 결정 2026-12-06)
+export function initClockOut({ company, level = 'na', seed = 1, errorless = false }) {
   const rng = createRng(seed);
   const companyId = company?.id ?? 'default';
   const baseSteps = TIDY_STEPS[companyId] ?? TIDY_STEPS.default;
@@ -370,10 +372,10 @@ export function initClockOut({ company, level = 'na', seed = 1 }) {
   const mappedSteps = baseSteps.map((s) => ({ ...s, distractor: false }));
 
   let tidyOptions;
-  if (level === 'ga') {
+  if (errorless) {
+    tidyOptions = mappedSteps;
+  } else if (level === 'ga' || level === 'na') {
     tidyOptions = shuffle(rng, [...mappedSteps, { ...TIDY_DISTRACTOR }]);
-  } else if (level === 'na') {
-    tidyOptions = shuffle(rng, mappedSteps);
   } else {
     tidyOptions = mappedSteps;
   }
@@ -385,6 +387,7 @@ export function initClockOut({ company, level = 'na', seed = 1 }) {
     companyId,
     companyName: company?.name ?? '일터',
     level,
+    errorless,
     phase: 'tidy',
     done: false,
     tidyOrder,

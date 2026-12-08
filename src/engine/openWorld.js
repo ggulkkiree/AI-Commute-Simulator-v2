@@ -239,25 +239,75 @@ export function applyDayResult(raw, quest, result, { jobs = OW_JOBS, wage = MIN_
   const o = normalizeOpenWorld(raw);
   const log = { day: quest.day, onTime: result.status === 'onTime', early: result.status === 'early', lateMin: result.lateMin, workedHours: result.workedHours, workAcc: result.workAcc ?? 0, missedCondition: result.missedCondition };
   let next = { ...o, day: quest.day, attempt: quest.attempt, trust: Math.min(100, Math.max(0, o.trust + TRUST_DELTA[result.status])), weekLog: [...o.weekLog, log].slice(-MAX_WEEK_LOG) };
+  // 기술: 취업센터 훈련이든 회사 근무든 그 직무를 한 번 더 한 것 (OW4)
+  const jt = quest.kind === 'center' ? quest.trainingJobType : o.job?.jobType;
   let levelUp = null;
-  let offer = null;
-  if (quest.kind === 'center') {
-    const jt = quest.trainingJobType;
+  if (jt) {
     const sk = o.skills[jt] ?? { level: 0, completed: 0, recentAcc: [] };
-    const completed = sk.completed + 1;
-    const level = Math.max(sk.level, completed >= 2 ? 1 : 0);
-    if (level > sk.level) levelUp = { jobType: jt, level };
-    next = { ...next, centerAttendance: o.centerAttendance + 1, skills: { ...o.skills, [jt]: { level, completed, recentAcc: [...sk.recentAcc, result.workAcc ?? 0].slice(-5) } } };
-    const anyLv1 = Object.values(next.skills).some((x) => x.level >= 1);
-    if (!next.job && next.offers.length === 0 && ((anyLv1 && next.centerAttendance >= 2) || next.centerAttendance >= 3)) {
-      // 가장 많이 배운 직무의 첫 직장(초급) 제안
-      const best = Object.entries(next.skills).sort((a, b) => b[1].completed - a[1].completed)[0]?.[0] ?? jt;
-      const spec = jobs.find((j) => j.jobType === best && j.tier === 'entry') ?? jobs.find((j) => j.tier === 'entry');
-      offer = { id: `offer-d${quest.day}-${spec.companyId}`, companyId: spec.companyId, jobType: spec.jobType, tier: 'entry', wage, startTime: spec.startTime, receivedDay: quest.day };
-      next = { ...next, offers: [...next.offers, offer] };
-    }
+    const grown = growSkill(sk, result.workAcc ?? 0);
+    if (grown.level > sk.level) levelUp = { jobType: jt, level: grown.level };
+    next = { ...next, skills: { ...o.skills, [jt]: grown } };
   }
-  return { ow: normalizeOpenWorld(next), offer, levelUp };
+  if (quest.kind === 'center') next = { ...next, centerAttendance: o.centerAttendance + 1 };
+  const offers = generateOffers(next, quest.day, { jobs, wage });
+  next = { ...next, offers: [...next.offers, ...offers] };
+  return { ow: normalizeOpenWorld(next), offer: offers[0] ?? null, offers, levelUp };
+}
+
+/** 기술 레벨 (내려가지 않음): Lv.1 = 2번, Lv.2 = 5번 + 최근 정확도 평균 75, Lv.3 = 10번 + 85 (M11 계획) */
+export const SKILL_RULES = [
+  { level: 1, completed: 2, acc: 0 },
+  { level: 2, completed: 5, acc: 75 },
+  { level: 3, completed: 10, acc: 85 },
+];
+const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
+export function growSkill(sk, acc) {
+  const completed = (sk?.completed ?? 0) + 1;
+  const recentAcc = [...(sk?.recentAcc ?? []), acc].slice(-5);
+  let level = sk?.level ?? 0;
+  for (const r of SKILL_RULES) if (completed >= r.completed && avg(recentAcc) >= r.acc) level = Math.max(level, r.level);
+  return { level, completed, recentAcc };
+}
+/** 다음 레벨까지 남은 것 (훈련 카드에 '앞으로 N번') */
+export function nextSkillGoal(sk) {
+  const r = SKILL_RULES.find((x) => x.level > (sk?.level ?? 0));
+  return r ? { level: r.level, more: Math.max(0, r.completed - (sk?.completed ?? 0)), acc: r.acc } : null;
+}
+
+/** 제안 등급별 조건: 그 회사 직무의 기술 레벨 + 신뢰도 */
+export const OFFER_RULES = { entry: { level: 1, trust: 0 }, mid: { level: 2, trust: 60 }, top: { level: 3, trust: 80 } };
+
+/**
+ * 하루가 끝날 때 새로 오는 취업 제안 (OW4) — 취업 전에만 (이직 제안은 OW7)
+ * - 조건을 채운 회사마다 하나씩, 우편함은 3개까지, 이미 온 회사는 다시 안 옴
+ * - 안전망: 출석 3번인데 받을 제안이 없으면 가장 많이 배운 직무의 초급 회사 제안
+ * - 시급: 최저임금 + 회사 우대(wageBonus), 최저임금+1,000원을 넘지 않음 (선생님 확정)
+ */
+export function generateOffers(ow, day, { jobs = OW_JOBS, wage = MIN_WAGE[WAGE_YEAR] } = {}) {
+  if (ow.job) return [];
+  const room = MAX_OFFERS - ow.offers.length;
+  if (room <= 0) return [];
+  const have = new Set(ow.offers.map((x) => x.companyId));
+  const make = (spec) => ({ id: `offer-d${day}-${spec.companyId}`, companyId: spec.companyId, jobType: spec.jobType, tier: spec.tier, wage: Math.min(wage + 1000, wage + (spec.wageBonus ?? 0)), startTime: spec.startTime, receivedDay: day });
+  const ok = jobs.filter((j) => {
+    const rule = OFFER_RULES[j.tier] ?? OFFER_RULES.entry;
+    return !have.has(j.companyId) && (ow.skills[j.jobType]?.level ?? 0) >= rule.level && ow.trust >= rule.trust;
+  });
+  const out = ok.slice(0, room).map(make);
+  if (!out.length && ow.offers.length === 0 && ow.centerAttendance >= 3) {
+    const best = Object.entries(ow.skills).sort((a, b) => b[1].completed - a[1].completed)[0]?.[0];
+    // 배운 직무의 회사로 (중급 회사여도 안전망이니 조건 없이), 배운 게 없으면 초급 회사
+    const spec = jobs.find((j) => j.jobType === best && j.tier === 'entry') ?? jobs.find((j) => j.jobType === best) ?? jobs.find((j) => j.tier === 'entry');
+    out.push(make(spec));
+  }
+  return out;
+}
+
+/** 훈련할 직무를 학생이 고름 (취업센터 퀘스트) */
+export function withTraining(quest, jobType) {
+  const t = JOB_TYPES[jobType];
+  if (quest.kind !== 'center' || !t) return quest;
+  return { ...quest, trainingJobType: jobType, trainingCompanyId: t.companyId, todo: [quest.todo[0], `${t.icon} ${t.name} 일을 배워요`, ...quest.todo.slice(2)] };
 }
 
 /** 제안 받아들이기 → 취업 (면접은 OW5에서 이 앞에 끼움) */
@@ -268,7 +318,7 @@ export function acceptOffer(raw, offerId) {
   return normalizeOpenWorld({
     ...o,
     job: { companyId: offer.companyId, jobType: offer.jobType, rank: 1, wage: offer.wage, startTime: offer.startTime, hiredDay: o.day },
-    offers: o.offers.filter((x) => x.id !== offerId),
+    offers: [], // 한 곳에 취업하면 나머지 제안은 정리 (이직 제안은 OW7)
     badges: [...o.badges, 'first_job'],
   });
 }

@@ -56,5 +56,24 @@
 .ow-result.is-onTime { background: radial-gradient(120% 90% at 50% 0%, #1f4a3c 0%, #102119 75%); }
 @media (prefers-reduced-motion: reduce) { .ow-hub__mail { animation: none; } }
 
+/* OW4: 취업센터에서 배울 일 고르기 */
+.ow-train { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5em; width: min(40em, 100%); }
+.ow-train__opt { display: flex; flex-direction: column; align-items: center; gap: .1em; min-height: 5.4em; padding: .4em .3em; border-radius: .9em;
+  border: .18em solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .1); color: #fff; font: inherit; cursor: pointer; }
+.ow-train__opt.is-on { border-color: #ffd166; background: rgba(255, 209, 102, .25); box-shadow: 0 0 0 .15em rgba(255, 209, 102, .4); }
+.ow-train__icon { font-size: 1.6em; }
+.ow-train__opt small { font-size: .78em; opacity: .9; }
+/* OW4: 우편함 제안 목록 (비교해서 고르기) */
+.ow-mail { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .5em; width: min(36em, 100%); }
+.ow-mail__item { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: .8em; width: 100%; min-height: 3.6em; padding: .5em 1em;
+  border-radius: 1em; border: .18em solid transparent; background: #fff; color: #1b2430; font: inherit; font-size: 1.05em; text-align: left; cursor: pointer; }
+.ow-mail__item.is-pm { border-color: #ff9f43; }
+.ow-mail__icon { font-size: 1.6em; }
+.ow-mail__main { display: flex; flex-direction: column; }
+.ow-mail__main small { color: #6a7a8a; }
+.ow-mail__time { font-weight: 800; }
+.ow-mail__wage { font-weight: 800; text-align: right; }
+.ow-mail__wage small { display: block; color: #1f8a5b; font-size: .75em; }
+
 .practice-home__ow { min-height: 3.2em; padding: .5em 1.6em; border-radius: 1.6em; border: .15em solid #6fd3a0; background: rgba(111, 211, 160, .18);
   color: #fff; font: inherit; font-size: 1.15em; font-weight: 800; cursor: pointer; }

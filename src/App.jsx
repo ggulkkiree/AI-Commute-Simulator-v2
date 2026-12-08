@@ -302,7 +302,7 @@ function Shell() {
     const before = active.openWorld;
     const applied = applyDayResult(before, quest, result);
     updateOpenWorld(active.id, () => applied.ow);
-    setOwResult({ quest, result, offer: applied.offer, levelUp: applied.levelUp, trustBefore: before.trust, trustAfter: applied.ow.trust });
+    setOwResult({ quest, result, offers: applied.offers, levelUp: applied.levelUp, trustBefore: before.trust, trustAfter: applied.ow.trust });
     setPractice(null);
     go('owResult');
   }

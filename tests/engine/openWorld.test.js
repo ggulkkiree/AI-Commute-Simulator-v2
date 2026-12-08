@@ -6,6 +6,8 @@ import { unlockRule } from '../../src/data/practice.js';
 import { createDailyQuest, timeWords, isAfternoon } from '../../src/engine/openWorld.js';
 import { JOB_CENTER_ID, JOB_TYPES, OW_JOBS } from '../../src/data/openWorld.js';
 import { owDayScenes, evaluateDay, applyDayResult, acceptOffer, nextTrainingJob } from '../../src/engine/openWorld.js';
+import { growSkill, nextSkillGoal, generateOffers, withTraining, MAX_OFFERS } from '../../src/engine/openWorld.js';
+import { MIN_WAGE, WAGE_YEAR } from '../../src/data/openWorld.js';
 import { companies } from '../../src/data/world/companies.js';
 import { routes } from '../../src/data/world/routes.js';
 import { COMPANY_POOL } from '../../src/data/practice.js';
@@ -108,8 +110,10 @@ test('하루 반영: 훈련 두 번이면 Lv.1 + 첫 제안 → 받아들이면 
   // 2일: 도서 분류 1회 (덜 배운 것) — 아직 Lv.1 없음, 출석 2
   q = day(ow); assert.equal(q.trainingJobType, 'library'); r = applyDayResult(ow, q, onTime(q)); ow = r.ow;
   assert.equal(r.offer, null);
-  // 3일: 빵 포장 2회 → Lv.1 + 제안 (출석 3)
-  q = day(ow); r = applyDayResult(ow, q, onTime(q)); ow = r.ow;
+  // 3일: 학생이 빵 포장을 다시 고름 → 2회 → Lv.1 + 제안 (출석 3)
+  q = day(ow); assert.equal(q.trainingJobType, 'cafe', '기본은 덜 배운 것');
+  q = withTraining(q, 'packing'); assert.equal(q.trainingCompanyId, 'sunshine-bakery'); assert.match(q.todo[1], /빵 포장/);
+  r = applyDayResult(ow, q, onTime(q)); ow = r.ow;
   assert.deepEqual(r.levelUp, { jobType: 'packing', level: 1 });
   assert.equal(r.offer.companyId, 'sunshine-bakery');
   assert.equal(r.offer.wage, 10320, '그해 최저임금');
@@ -270,4 +274,58 @@ test('알람(오픈월드): 맞출 시각을 미리 안 보여 주고, 틀리면
   let ok = initAlarm({ correctWake: 11 * 60, plan: {}, level: 'na', seed: 3, ow: true });
   ok = alarmReducer(alarmReducer(alarmReducer(ok, { type: 'SET_ENABLED', enabled: true }), { type: 'SET_TIME', minutes: 11 * 60 }), { type: 'SAVE' });
   assert.deepEqual([ok.done, alarmSummary(ok).alarmOffset, alarmSummary(ok).acceptedWrong], [true, 0, false]);
+});
+
+test('기술 성장: Lv.1 두 번, Lv.2는 다섯 번 + 정확도 75, 레벨은 안 내려감', () => {
+  let sk = { level: 0, completed: 0, recentAcc: [] };
+  assert.deepEqual(nextSkillGoal(sk), { level: 1, more: 2, acc: 0 });
+  sk = growSkill(sk, 40); assert.equal(sk.level, 0);
+  sk = growSkill(sk, 40); assert.equal(sk.level, 1);
+  sk = growSkill(sk, 90); sk = growSkill(sk, 90); sk = growSkill(sk, 90);
+  assert.equal(sk.completed, 5);
+  assert.equal(sk.level, 1, '평균 70이라 아직 Lv.1');
+  sk = growSkill(sk, 100); assert.equal(sk.level, 2, '최근 5번 평균 82');
+  assert.equal(sk.recentAcc.length, 5);
+  for (let i = 0; i < 3; i++) sk = growSkill(sk, 0);
+  assert.equal(sk.level, 2, '못해도 내려가지 않음');
+  assert.deepEqual(nextSkillGoal({ level: 3, completed: 12 }), null);
+});
+
+test('취업 제안: 초급은 Lv.1, 중급은 Lv.2 + 신뢰도 60, 같은 회사 두 번 없음, 최대 3개, 시급 상한', () => {
+  const base = normalizeOpenWorld({ ...defaultOpenWorld(), trust: 50, skills: { packing: { level: 1, completed: 2, recentAcc: [] }, cafe: { level: 2, completed: 5, recentAcc: [] } } });
+  let got = generateOffers(base, 5);
+  assert.deepEqual(got.map((x) => x.companyId), ['sunshine-bakery'], '신뢰도 50이면 카페(중급)는 아직');
+  got = generateOffers({ ...base, trust: 60 }, 5);
+  assert.deepEqual(got.map((x) => x.companyId), ['sunshine-bakery', 'byeolbit-cafe']);
+  const min = MIN_WAGE[WAGE_YEAR];
+  assert.equal(got[0].wage, min);
+  assert.equal(got[1].wage, min + 300);
+  const capped = generateOffers({ ...base, trust: 60 }, 5, { jobs: OW_JOBS.map((j) => ({ ...j, wageBonus: 5000 })) });
+  assert.ok(capped.every((x) => x.wage === min + 1000), '최저임금 + 1,000원까지');
+  assert.ok(capped.every((x) => x.wage >= min), '최저임금 아래 없음');
+  const had = { ...base, trust: 60, offers: [got[0]] };
+  assert.deepEqual(generateOffers(had, 6).map((x) => x.companyId), ['byeolbit-cafe'], '이미 온 회사는 다시 안 옴');
+  const all = normalizeOpenWorld({ ...defaultOpenWorld(), trust: 90, skills: Object.fromEntries(Object.keys(JOB_TYPES).map((k) => [k, { level: 2, completed: 5, recentAcc: [] }])) });
+  assert.equal(generateOffers(all, 7).length, MAX_OFFERS);
+  assert.equal(generateOffers({ ...all, job: { companyId: 'blue-library' } }, 7).length, 0, '취업 뒤에는 제안 없음');
+  const three = { ...all, offers: generateOffers(all, 7) };
+  const hired = acceptOffer(three, three.offers[1].id);
+  assert.equal(hired.job.companyId, three.offers[1].companyId, '고른 제안으로 취업');
+  assert.equal(hired.offers.length, 0, '나머지 제안은 정리');
+});
+
+test('취업 제안 안전망: 출석 3번인데 제안이 없으면 가장 많이 배운 직무의 회사', () => {
+  const ow = normalizeOpenWorld({ ...defaultOpenWorld(), centerAttendance: 3, skills: { boxes: { level: 1, completed: 3, recentAcc: [] } } });
+  const got = generateOffers(ow, 3);
+  assert.equal(got.length, 1);
+  assert.equal(got[0].companyId, 'green-logistics');
+  assert.equal(generateOffers({ ...ow, centerAttendance: 2 }, 3).length, 0);
+});
+
+test('훈련 고르기: 취업센터 퀘스트만, 모르는 직무는 그대로', () => {
+  const q = createDailyQuest(qp(defaultOpenWorld()));
+  assert.equal(withTraining(q, 'boxes').trainingCompanyId, 'green-logistics');
+  assert.equal(withTraining(q, 'nope'), q);
+  const work = createDailyQuest(qp({ ...defaultOpenWorld(), job: { companyId: 'sunshine-bakery', jobType: 'packing', startTime: '09:00' } }));
+  assert.equal(withTraining(work, 'boxes'), work);
 });

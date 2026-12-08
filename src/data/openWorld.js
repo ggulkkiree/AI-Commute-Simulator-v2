@@ -12,15 +12,15 @@ export const JOB_TYPES = {
   cafe: { name: '음료 순서', icon: '☕', companyId: 'byeolbit-cafe' },
   boxes: { name: '상자 분류', icon: '🚚', companyId: 'green-logistics' },
 };
-/** 지금 취업센터에서 배울 수 있는 직무 (OW3: 2종, OW4에서 4종) */
-export const TRAINING_JOBS = ['packing', 'library'];
+/** 취업센터에서 배울 수 있는 직무 (OW4: 4종 모두) */
+export const TRAINING_JOBS = ['packing', 'library', 'cafe', 'boxes'];
 
-/** 회사별 오픈월드 근무 조건: 출근 시간은 하나로 고정, 하루 근무 시간, 제안 등급 */
+/** 회사별 오픈월드 근무 조건: 출근 시간은 하나로 고정, 하루 근무 시간, 제안 등급(entry=Lv.1, mid=Lv.2+신뢰도 60), 시급 우대 */
 export const OW_JOBS = [
-  { companyId: 'sunshine-bakery', jobType: 'packing', startTime: '09:00', workHours: 4, tier: 'entry' },
-  { companyId: 'blue-library', jobType: 'library', startTime: '09:30', workHours: 4, tier: 'entry' },
-  { companyId: 'byeolbit-cafe', jobType: 'cafe', startTime: '13:00', workHours: 4, tier: 'mid' },
-  { companyId: 'green-logistics', jobType: 'boxes', startTime: '08:30', workHours: 4, tier: 'mid' },
+  { companyId: 'sunshine-bakery', jobType: 'packing', startTime: '09:00', workHours: 4, tier: 'entry', wageBonus: 0 },
+  { companyId: 'blue-library', jobType: 'library', startTime: '09:30', workHours: 4, tier: 'entry', wageBonus: 0 },
+  { companyId: 'byeolbit-cafe', jobType: 'cafe', startTime: '13:00', workHours: 4, tier: 'mid', wageBonus: 300 },
+  { companyId: 'green-logistics', jobType: 'boxes', startTime: '08:30', workHours: 4, tier: 'mid', wageBonus: 300 },
 ];
 
 /** 연도별 최저임금(시급, 원) — 학생이 최저임금이 해마다 바뀐다는 것도 알게 */

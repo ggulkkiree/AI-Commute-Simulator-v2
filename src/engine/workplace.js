@@ -132,7 +132,7 @@ const clockInHintInfo = (state) => {
   if (state.phase === 'stamp') {
     return [
       'stamp-card',
-      '단말기 그림에 사원증을 대고 눌러 보세요.',
+      "단말기의 '사원증 찍기'를 눌러요.",
       '정답을 알려 드릴게요. 표시된 사원증 찍기 버튼을 눌러 보세요.',
     ];
   }
@@ -195,7 +195,7 @@ export function stepClockIn(state, action) {
       return {
         ...state,
         counts: { ...state.counts, wrongTap },
-        feedback: { tone: 'info', text: '괜찮아요. 단말기 그림 위에 사원증을 대고 눌러 보세요.' },
+        feedback: { tone: 'info', text: "괜찮아요. 단말기의 '사원증 찍기'를 눌러요." },
       };
     }
     return state;

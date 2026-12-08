@@ -118,12 +118,15 @@ export function WeatherAppScene({ weather, items, level, seed, hintSignal, onFin
 }
 
 /** 현관 준비물: 신발장 위 물건을 집어 들고 나가기 */
-export function EntryItemsScene({ company, weather, items, level, seed, hintSignal, onFinish, onSceneState }) {
-  const [s, dispatch] = useReducer(entryItemsReducer, null, () => initEntryItems({ company, weather, items, level, seed }));
+export function EntryItemsScene({ company, weather, items, bagItems = null, level, seed, hintSignal, onFinish, onSceneState }) {
+  const [s, dispatch] = useReducer(entryItemsReducer, null, () => initEntryItems({ company, weather, items, bagItems, level, seed }));
   useShell(s, dispatch, { hintSignal, summary: entryItemsSummary, onFinish, onSceneState });
+  const itemName = (id) => items.find((x) => x.id === id)?.name ?? id;
   return (
     <main className="home-scene home-scene--entry">
       <p className="home-banner">🚪 현관 · 오늘 날씨 {WEATHER_ICON[weather?.id] ?? '☀️'} {weather?.name ?? '맑음'} · 🏢 {company?.name}</p>
+      {/* 가방 안에 든 물건을 보여 줌 — 보이지 않는 가방으로 판단시키던 문제 (학생 검토 2026-12-09) */}
+      <p className="home-banner entry__bag" data-testid="entry-bag">🎒 가방 안: {s.bagItems.length ? s.bagItems.map((id) => `${ITEM_EMOJI[id] ?? ''}${itemName(id)}`).join(' · ') : '비어 있어요'}</p>
       <div className="bag">
         <section className="bag__shelf" aria-label="현관에 있는 물건">
           {s.shelfItems.filter((it) => !s.grabbed.includes(it.id)).map((it) => (

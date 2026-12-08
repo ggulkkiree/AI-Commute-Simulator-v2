@@ -104,7 +104,9 @@ function WithStudentSettings() {
   const level = active ? supportLevels[active.level] : null;
   return (
     <SpeechProvider
-      rate={sensory?.speechRate ?? 1}
+      // 다 수준의 느린 음성(0.85)이 실제로는 적용되지 않던 문제 (학생 검토 2026-12-09):
+      // 선생님이 속도를 바꾸지 않았으면(기본 1) 지원 수준의 속도를 씀. 바꿨으면 선생님 값 그대로
+      rate={(sensory?.speechRate ?? 1) === 1 ? (level?.speechRate ?? 1) : sensory.speechRate}
       volume={sensory?.voiceVolume ?? 1}
       maxVolume={state?.device.maxVolume ?? 1}
       auto={level ? level.tts !== 'onDemand' : true}
@@ -675,7 +677,8 @@ function Shell() {
         <WeatherAppScene onSceneState={onSceneState} key={`scene-weather-${practice?.index ?? 0}`} weather={world.weather.find((w) => w.id === run.weatherId)} items={world.items} level={active.level} seed={`${run.seed}:weather`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'entryItems' && run && active && (
-        <EntryItemsScene onSceneState={onSceneState} key={`scene-entry-${practice?.index ?? 0}`} company={withCompanyItems(runCompany)} weather={world.weather.find((w) => w.id === run.weatherId)} items={world.items} level={active.level} seed={`${run.seed}:entry`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+        <EntryItemsScene onSceneState={onSceneState} key={`scene-entry-${practice?.index ?? 0}`} company={withCompanyItems(runCompany)}
+          bagItems={[...(practice?.summaries ?? [])].reverse().find((x) => x.scene === 'bag')?.summary?.packedItems ?? null} /* 앞에서 챙긴 가방을 이어서 (학생 검토 2026-12-09) */ weather={world.weather.find((w) => w.id === run.weatherId)} items={world.items} level={active.level} seed={`${run.seed}:entry`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
 
       {/* E8 회사에 연락하기 (M8) */}

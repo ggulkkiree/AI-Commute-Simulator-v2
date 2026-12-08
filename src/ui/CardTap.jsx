@@ -81,6 +81,7 @@ export default function CardTap({ mode = 'board', tapMode = false, onBeep, onDon
           </BigButton>
         </div>
       )}
+      {!done && <p className="card-tap__how">{tapMode ? "'카드 찍기'를 눌러요." : "카드를 끌어 단말기에 대요. 어려우면 '누르기로 찍기'."}</p>}
     </div>
   );
 }

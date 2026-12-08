@@ -17,6 +17,7 @@
   aspect-ratio: 16 / 9;
   max-height: 100%;
   overflow: hidden;
+  overflow: clip; /* 포커스가 옮겨질 때 무대가 몰래 스크롤되어 위가 잘려 보이던 문제 (학생 검토 2026-12-09: 카드 찍기 창) */
   container-type: size;
   font-size: 1.25cqw;       /* 1280px 무대에서 16px */
   background: radial-gradient(circle at 50% 40%, #2b3346, var(--night));

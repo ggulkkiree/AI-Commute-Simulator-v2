@@ -145,4 +145,4 @@
 .ow-side__bus { font-size: 1rem; background: #2d5fa8; color: #fff; border-radius: 8px; padding: .1em .5em; }
 .ow-side__line { list-style: none; padding: 0; margin: .3em 0 0; display: flex; flex-wrap: wrap; gap: .2em .4em; font-size: .9rem; }
 .ow-side__line li::before { content: '› '; color: #888; }
-.ow-side__line li.is-home { background: #fff3cd; font-weight: 700; border-radius: 6px; padding: 0 .3em; }
+.ow-side__line li.is-home { background: #fff3cd; font-weight: 700; border-radius: 6px; padding: 0 .3em; }.ow-iv__opt.is-reveal { border-color: #ff8a1f; box-shadow: 0 0 0 .22em rgba(255,138,31,.55); } /* 면접 힌트 2번째: 맞는 대답 강조 */

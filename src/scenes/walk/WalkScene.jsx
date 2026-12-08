@@ -378,7 +378,11 @@ export default function WalkScene({
     const here = posRef.current.node ?? posRef.current.to;
     const path = shortestPath(gRoute, here, targetNode);
     const next = path?.nodes[1] ? g.node.get(path.nodes[1]) : null;
-    if (next?.hint) speech.say(next.hint, { force: true });
+    if (chooseSide) {
+      // 길 건너편 고르기: 목적지 동그라미가 숨겨져 있으니 '가야 할 곳' 카드의 방면을 보게 함 (학생 검토 2026-12-09)
+      if (support?.id === 'da') { cueRef.current = true; setCueOn(true); }
+      speech.say(`오른쪽 '가야 할 곳' 카드를 봐요. 지도에서 ${targetStop?.toward ?? '같은 방면'} 정류장을 찾아가요.`, { force: true });
+    } else if (next?.hint) speech.say(next.hint, { force: true });
     else speech.say(`주황색 동그라미가 ${goalName}이에요. 인도를 따라가요.`, { force: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hintSignal]);

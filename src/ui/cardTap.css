@@ -1,5 +1,6 @@
 .card-tap {
-  position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%);
+  position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%);
+  max-height: calc(100% - 7em); overflow-y: auto; /* 위가 잘리던 문제 (학생 검토 2026-12-09): 상단 바 아래로 */
   width: 38%; padding: 1.2em 1.4em; border-radius: var(--radius);
   background: #2b3346; color: #fff; text-align: center; box-shadow: 0 1.2em 3em rgba(0, 0, 0, .45);
   z-index: 40;
@@ -24,3 +25,4 @@
   touch-action: none; cursor: grab; position: relative; z-index: 2;
 }
 .card-tap__chip { position: absolute; left: .8em; top: .8em; width: 1.6em; height: 1.2em; border-radius: .25em; background: #f2d27a; }
+.card-tap__how { margin: .8em 0 0; color: #dfe7f3; font-weight: 700; font-size: 1.05em; }

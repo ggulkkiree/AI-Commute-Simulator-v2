@@ -10,6 +10,7 @@ export const supportLevels = {
     id: 'na', name: '나', description: '부분 지원',
     emphasize: true, compareCard: false, askAgain: true, revealAfterErrors: 2,
     tts: 'auto', speechRate: 1.0, maxChoices: 4, busCountDelta: 0,
+    tapMode: true, // 교통카드: 끌기가 서툰 학생이 많아 누르기를 앞에 (학생 검토 2026-12-09). 지도 걷기는 walk.tapMode로 따로
     walk: { guide: 'landmarkHint', offPathTolerance: 'tellNow' },
   },
   da: {

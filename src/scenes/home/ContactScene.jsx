@@ -81,7 +81,7 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
             {s.contacts.map((c) => (
               <button key={c.id} type="button"
                 className={`contact__person ${s.needsContact && s.revealedTarget === c.id ? 'is-reveal' : ''} ${s.selectedContactId === c.id && c.id !== 'target' ? 'is-wrong' : ''}`}
-                onClick={() => { sayNow(`${c.name}, ${c.role}`); dispatch({ type: 'SELECT_CONTACT', contactId: c.id }); }}>
+                onClick={() => { if (c.id === 'target' && s.needsContact) sayNow(`${c.name}, ${c.role}`); /* 틀린 사람이면 바로 오답 안내가 나오므로 이름은 읽지 않음 (끊김 방지, 학생 검토 2026-12-09) */ dispatch({ type: 'SELECT_CONTACT', contactId: c.id }); }}>
                 <b>{c.name}</b><span>{c.role}</span>
               </button>
             ))}

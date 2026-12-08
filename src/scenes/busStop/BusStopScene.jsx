@@ -75,8 +75,9 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
   // 도착 안내
   useEffect(() => {
     if (s.phase !== 'dwelling') return;
-    if (support.compareCard) speech.say(`이 버스는 ${bus.number}번, ${bus.headsign} 방향이에요. 내 카드는 ${company ? world.routes.find((r) => r.id === company.routeId).number : ''}번이에요. 탈까요, 보낼까요?`);
-    else speech.say('버스가 섰어요. 탈까요, 보낼까요?');
+    // 설명 틀(학생 검토 2026-12-09): 누를 버튼 이름을 그대로 말함
+    if (support.compareCard) speech.say(`이 버스는 ${bus.number}번이에요. 내 버스는 ${company ? world.routes.find((r) => r.id === company.routeId).number : ''}번이에요. 같으면 '타요', 다르면 '보내요'를 눌러요.`);
+    else speech.say("버스가 섰어요. 내 버스면 '타요', 아니면 '보내요'를 눌러요.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.phase === 'dwelling', s.index, s.restarts]);
 
@@ -246,7 +247,7 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
           <div className="bus-stop__choices">
             {LOW_BALANCE_CHOICES.map((c) => (
               <BigButton key={c.id} variant="ghost" ariaLabel={c.label} reveal={(s.lowBalance?.wrongTries ?? 0) >= 2 && c.id === 'getOffCharge'}
-                onPress={() => { speech.say(c.label, { force: true }); dispatch({ type: 'lowBalanceChoice', choice: c.id }); }}>{c.label}</BigButton>
+                onPress={() => { dispatch({ type: 'lowBalanceChoice', choice: c.id }); }}>{c.label}</BigButton>
             ))}
           </div>
         </div>
@@ -258,7 +259,7 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
           <div className="bus-stop__choices">
             {getRainChoices(s.hasUmbrella).map((c) => (
               <BigButton key={c.id} variant="ghost" ariaLabel={c.label} reveal={(s.rain?.wrongTries ?? 0) >= 2 && c.id === (s.hasUmbrella ? 'openUmbrella' : 'waitUnderShelter')}
-                onPress={() => { speech.say(c.label, { force: true }); dispatch({ type: 'rainChoice', choice: c.id }); }}>{c.label}</BigButton>
+                onPress={() => { dispatch({ type: 'rainChoice', choice: c.id }); }}>{c.label}</BigButton>
             ))}
           </div>
         </div>

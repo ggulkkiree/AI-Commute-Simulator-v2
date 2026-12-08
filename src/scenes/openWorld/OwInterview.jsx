@@ -20,8 +20,8 @@ export default function OwInterview({ student, offer, company, person, mode, see
   useEffect(() => {
     if (stage === 'intro') {
       say?.(mode === 'oral'
-        ? `${company?.name} 면접이에요. ${who}이 질문해요. 잘 듣고, 알맞은 대답을 고른 다음, 소리 내어 따라서 말해요.`
-        : `${company?.name} 직무 수행 평가예요. ${jt?.name} 일을 직접 해서 보여 줘요.`, { force: true });
+        ? `${company?.name} 면접이에요. ${who}이 질문해요. 잘 듣고, 알맞은 대답을 고른 다음, 소리 내어 따라서 말해요. 준비되면 '시작해요'를 눌러요.`
+        : `${company?.name} 직무 수행 평가예요. ${jt?.name} 일을 직접 해서 보여 줘요. 준비되면 '시작해요'를 눌러요.`, { force: true });
     }
   }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -49,7 +49,7 @@ export default function OwInterview({ student, offer, company, person, mode, see
 
   if (stage === 'run' && mode === 'oral') {
     return (
-      <OralRun key={try_} student={student} offer={offer} company={company} person={person} seed={`${seed}:t${try_}`} say={say}
+      <OralRun key={try_} student={student} offer={offer} company={company} person={person} seed={`${seed}:t${try_}`} say={say} hintSignal={hintSignal} paused={paused}
         onEnd={(s, again) => { onRecord?.(interviewSummary(s)); if (again) { setTry((n) => n + 1); setStage('intro'); } else onExit?.(s.passed); }} />
     );
   }
@@ -69,7 +69,7 @@ export default function OwInterview({ student, offer, company, person, mode, see
   );
 }
 
-function OralRun({ student, offer, company, person, seed, say, onEnd }) {
+function OralRun({ student, offer, company, person, seed, say, hintSignal = 0, paused = false, onEnd }) {
   const [s, dispatch] = useReducer(interviewReducer, null, () => createOralInterview({ offer, company, person, nickname: student.nickname, seed }));
   const [wrong, setWrong] = useState([]); // 이번 질문에서 고른 아닌 답 (흐리게)
   const q = s.questions[s.index];
@@ -78,20 +78,34 @@ function OralRun({ student, offer, company, person, seed, say, onEnd }) {
   // "따라서 말해요" 뒤 [넘어가기]까지 남은 초 (잠깐 쉬기 중에는 멈추지 않아도 됨 — 학생이 말할 시간을 주는 것)
   const [wait, setWait] = useState(0);
   const timer = useRef(null);
-  useEffect(() => { setWrong([]); }, [s.index]);
+  const [hints, setHints] = useState(0); // 이번 질문에서 힌트 누른 횟수 (2번째부터 맞는 대답 강조)
+  useEffect(() => { setWrong([]); setHints(0); }, [s.index]);
+  useEffect(() => { if (s.phase === 'repeat') setWait(REPEAT_WAIT_SEC); }, [s.phase, s.index]);
+  // 잠시 쉬기 중에는 기다리는 시간도 멈춤 (학생 검토 2026-12-09)
   useEffect(() => {
     clearInterval(timer.current);
-    if (s.phase !== 'repeat') return undefined;
-    setWait(REPEAT_WAIT_SEC);
+    if (s.phase !== 'repeat' || paused) return undefined;
     timer.current = setInterval(() => setWait((w) => (w <= 1 ? (clearInterval(timer.current), 0) : w - 1)), 1000);
     return () => clearInterval(timer.current);
-  }, [s.phase, s.index]);
+  }, [s.phase, s.index, paused]);
+  // 상단 [힌트]: 지금 단계에서 누를 것을 말함 (학생 검토 2026-12-09: 면접 중 힌트가 아무 일도 안 하던 문제)
+  const lastHint = useRef(hintSignal);
+  useEffect(() => {
+    if (hintSignal === lastHint.current) return;
+    lastHint.current = hintSignal;
+    if (s.done) return;
+    if (s.phase === 'listen') say?.("질문을 다 들으면 '다 들었어요'를 눌러요.", { force: true });
+    else if (s.phase === 'pick' || s.phase === 'coach') {
+      setHints((n) => n + 1);
+      say?.(hints >= 1 ? '밝게 빛나는 대답을 눌러요.' : `${who}의 질문을 다시 봐요. 질문에 맞는 대답 하나를 눌러요.`, { force: true });
+    } else if (s.phase === 'repeat') say?.(`화면의 대답을 소리 내어 말해요. ${s.said}`, { force: true });
+  }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (s.done) {
       say?.(s.passed ? `면접이 끝났어요. ${who}: 함께 일해요! 합격이에요.` : '면접이 끝났어요. 아쉬워요. 한 번 더 연습하고 다시 도전해요.', { force: true });
       return;
     }
-    if (s.phase === 'listen') say?.(q.prompt, { force: true });
+    if (s.phase === 'listen') say?.(`${q.prompt} 다 들으면 '다 들었어요'를 눌러요.`, { force: true });
     if (s.phase === 'pick') say?.('알맞은 대답을 골라요.', { force: true });
     if (s.phase === 'coach') say?.(`${s.coach} 한 번 더 골라 봐요.`, { force: true });
     if (s.phase === 'repeat') say?.(`${s.reveal ? `${s.coach} 좋은 대답은, ` : ''}${s.said} 따라서 말해요.`, { force: true });
@@ -146,7 +160,7 @@ function OralRun({ student, offer, company, person, seed, say, onEnd }) {
               const off = wrong.includes(o.id);
               return (
                 <li key={o.id}>
-                  <button type="button" className={`ow-iv__opt ${off ? 'is-off' : ''}`} disabled={off}
+                  <button type="button" className={`ow-iv__opt ${off ? 'is-off' : ''} ${hints >= 2 && o.ok ? 'is-reveal' : ''}`} disabled={off}
                     data-testid={`ow-iv-opt-${o.id}`} aria-label={o.text}
                     onClick={() => { if (!o.ok) setWrong((w) => [...w, o.id]); dispatch({ type: 'pick', optionId: o.id }); }}>
                     {o.text}

@@ -146,12 +146,26 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
     : last?.type === 'roundDone' ? `잘했어요! ${s.round}번째 일을 해요.`
       : last?.type === 'error' || (last?.type === 'submitRound' && !last.ok)
         ? (errCode === 'WRONG_STEP' && !s.target.recipeCardOpen && !s.target.alwaysShowHint
-          ? '순서가 달라요. 생각나지 않으면 도움 버튼을 눌러요.' // 가 수준: 레시피를 외워서 함 (M8 결과 검토 1-6)
+          ? (s.hintsUsed < s.maxHints ? "순서가 달라요. 생각나지 않으면 위의 '힌트'를 눌러요." : '순서가 달라요. 처음 재료부터 다시 생각해 봐요.') // 가 수준: 레시피를 외워서 함 (M8 결과 검토 1-6)
           : WORK_MSG[errCode] ?? '다시 해 봐요.')
         : last?.type === 'hint' ? '반짝이는 곳을 봐요.' : null;
   useShell(s, dispatch, { hintSignal, hintAction: { type: 'hint' }, summary: workSummary, onFinish, onSceneState, done, text, sayKey: s.events.length });
   const speech = useSpeech();
-  useEffect(() => { speech.say(`${TASKS[company.id]?.title ?? '오늘 일'}을 해요.`, { id: 'work.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 시작 음성: ① 무슨 일 ② 누를 것 (학생 검토 2026-12-09: "○○을 해요" 한 줄뿐이라 조작을 몰랐음)
+  const HOW = {
+    countPack: "주문서를 봐요. 빵을 누르면 상자에 들어가요. 다 담으면 '포장 끝'을 눌러요.",
+    sequence: '재료를 순서대로 하나씩 눌러요.',
+    sortByLabel: '책을 누르고, 같은 표시의 책장을 눌러요.',
+    sortWithReject: '상자를 누르고, 맞는 칸을 눌러요.',
+  };
+  useEffect(() => { speech.say(`${TASKS[company.id]?.title ?? '오늘 일'}을 해요. ${HOW[s.kind] ?? ''}`, { id: 'work.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 힌트를 다 썼거나 없는 수준이면 조용히 무시하지 않고 이유를 말함 (학생 검토 2026-12-09)
+  const lastHintSig = useRef(hintSignal);
+  useEffect(() => {
+    if (hintSignal === lastHintSig.current) return;
+    lastHintSig.current = hintSignal;
+    if (s.phase === 'working' && s.hintsUsed >= s.maxHints) speech.say(s.maxHints === 0 ? '이번 일은 스스로 해 봐요. 어려우면 선생님을 불러요.' : '힌트를 다 썼어요. 어려우면 선생님을 불러요.', { force: true });
+  }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   // 제한 시간 (다 수준은 없음)
   useEffect(() => {
     if (s.timeLimitSec == null || done || paused) return undefined; // 잠시 쉬는 동안 시간 멈춤 (M8 결과 검토 1-8)

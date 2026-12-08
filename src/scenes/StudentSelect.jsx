@@ -26,7 +26,7 @@ export default function StudentSelect({ onSelected }) {
                 if (!gate()) return;
                 selectStudent(s.id);
                 guardInput(400);
-                speech.say(`${s.nickname}, 반가워요.`);
+                speech.say(`${s.nickname}, 반가워요. '오늘의 연습' 아래 큰 버튼을 눌러 시작해요.`); // 연습 홈에서 처음 누를 것 (학생 검토 2026-12-09)
                 onSelected?.(s);
               }}
             >

@@ -2,7 +2,7 @@
 // 계획: docs/v3/GOAL.md M11, reviews/M11-plan-review.md, M11-plan-claude-notes.md
 import { clamp } from './clamp.js';
 import { unlockProgress } from './scoring.js';
-import { JOB_CENTER_ID, JOB_TYPES, TRAINING_JOBS, OW_JOBS, MIN_WAGE, WAGE_YEAR, AFTERNOON_FROM, EARLY_OK_MIN, TRANSFER_FROM_RANK } from '../data/openWorld.js';
+import { JOB_CENTER_ID, JOB_TYPES, TRAINING_JOBS, OW_JOBS, MIN_WAGE, WAGE_YEAR, AFTERNOON_FROM, EARLY_OK_MIN, TRANSFER_FROM_RANK, CARD_RULES } from '../data/openWorld.js';
 import { applyWorkDay, settleQuests } from './workLife.js';
 
 export const OW_OVERRIDES = ['auto', 'open', 'lock']; // 선생님: 자동(통합 무오류 3회) / 강제 열기 / 잠금
@@ -224,7 +224,7 @@ export function createDailyQuest({ studentId, ow: raw, companies, jobs = OW_JOBS
  * 하루 판의 장면 순서 (연습 실행기가 그대로 돌림)
  * 출근 카드 → 알람(퀘스트와 다르면 한 번만 다시 확인) → 걷기 → 정류장 → 버스 → (내린 곳 동네 지도가 있으면 걷기) → 훈련 또는 출근·일·퇴근
  */
-export function owDayScenes(quest, { alightWalk = false } = {}) {
+export function owDayScenes(quest, { alightWalk = false, homeTrip = null } = {}) {
   const s = [
     { scene: 'card', rubricArea: 'time', params: { timePlan: 'A' } },
     { scene: 'alarm', rubricArea: 'time', params: { ow: true } },
@@ -235,6 +235,11 @@ export function owDayScenes(quest, { alightWalk = false } = {}) {
   if (alightWalk) s.push({ scene: 'walk', rubricArea: 'walk', params: { from: 'alight', to: 'company' } });
   if (quest.kind === 'center') s.push({ scene: 'work', rubricArea: 'work', params: { training: quest.trainingJobType } });
   else s.push({ scene: 'clockIn', rubricArea: 'work' }, { scene: 'work', rubricArea: 'work' }, { scene: 'clockOut', rubricArea: 'work' });
+  // 퇴근길 버스 (OW8): 길 건너편 정류장 고르기(건너야 하는 곳만) → 집 가는 버스 → 집 앞에서 내리기
+  if (quest.kind === 'work' && homeTrip) {
+    if (homeTrip.crossStreet) s.push({ scene: 'homeSide', rubricArea: 'board', params: { home: true } });
+    s.push({ scene: 'busStop', rubricArea: 'board', params: { home: true } }, { scene: 'busRide', rubricArea: 'alight', params: { home: true } });
+  }
   return s.map((x) => ({ ...x, round: 1 }));
 }
 
@@ -287,6 +292,17 @@ export function applyDayResult(raw, quest, result, { jobs = OW_JOBS, wage = MIN_
   if (quest.kind === 'work' && o.job && quest.placeId === o.job.companyId) {
     work = applyWorkDay(next, log, wage);
     next = work.ow;
+  }
+  // 퇴근길 버스 (OW8): 탔으면 요금, 집 앞에서 잘 내렸으면 퀘스트·배지
+  const home = quest.kind === 'work' && result.home ? result.home : null;
+  if (home) {
+    const newB = [];
+    let quests = next.quests;
+    if (home.rode && CARD_RULES.homeFare) next = { ...next, cardBalance: Math.max(0, next.cardBalance - CARD_RULES.fare) };
+    if (home.ok && next.quests.commute_home !== 'done') { quests = settleQuests(next.quests, ['commute_home']); work = { ...work, questsDone: [...work.questsDone, 'commute_home'] }; }
+    if (home.ok && !next.badges.includes('commute_home')) newB.push('commute_home');
+    next = { ...next, quests, badges: [...next.badges, ...newB] };
+    work = { ...work, newBadges: [...(work.newBadges ?? []), ...newB] };
   }
   // 해고된 날은 제안 없음. 일하는 중이면 이직 제안은 주급날에만 (날마다 우편함이 차지 않게, OW7)
   const offers = work.fired || (next.job && !work.payday) ? [] : generateOffers(next, quest.day, { jobs, wage });

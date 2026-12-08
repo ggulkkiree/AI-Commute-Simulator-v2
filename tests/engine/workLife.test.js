@@ -114,7 +114,7 @@ test('교통카드: 출근 날 요금 빠짐, 저축으로 충전(퀘스트·배
   assert.equal(r.ow.cardBalance, 10000 - CARD_RULES.fare);
   const poor = hired({ cardBalance: 1000, savings: 5000 });
   const work = { kind: 'work' };
-  assert.deepEqual(canDepart(poor, work), { ok: true, support: true }, '충전할 돈도 없으면 막지 않음');
+  assert.equal(canDepart(poor, work).support, true, '충전할 돈도 없으면 막지 않음');
   assert.deepEqual(canDepart(poor, { kind: 'center' }), { ok: true }, '취업센터 가는 날은 교통비 지원');
   const rich = hired({ cardBalance: 1000, savings: 50000 });
   assert.equal(canDepart(rich, work).ok, false);

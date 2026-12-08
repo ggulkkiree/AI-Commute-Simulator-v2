@@ -1,3 +1,4 @@
+import { tripCompany } from '../../engine/homeTrip.js';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { initBusStop, busStopReducer, currentBus, upcomingBuses, busStopSummary, isBusStopSavePoint, restoreBusStop } from '../../engine/sceneMachines/busStop.js';
 import { queueAfterMiss } from '../../engine/runBuilder.js';
@@ -43,7 +44,7 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
   // 이어하기 저장 지점
   useEffect(() => { if (isBusStopSavePoint(s)) onProgress?.(s); }, [s.phase, s.index, s.restarts]); // eslint-disable-line react-hooks/exhaustive-deps
   const bus = currentBus(s);
-  const company = world.companies.find((c) => c.id === run.companyId);
+  const company = tripCompany(world, run); // 퇴근길이면 반대 방향 길 (OW8)
   const idx = useMemo(() => makeIndex(world), [world]);
   const stop = world.stops.find((x) => x.id === (boardStopId ?? company.boardStopId)); // 정류장 임시 이동이면 임시 정류장 (M8)
   const stopRoutes = useMemo(() => routesAtStop(idx, stop.id), [idx, stop.id]);

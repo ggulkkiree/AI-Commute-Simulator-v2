@@ -74,7 +74,7 @@ export const SETTLE_QUESTS = [
   { id: 'first_pay', icon: '💰', title: '첫 주급 받기', desc: '5일 일하면 주급을 받아요' },
   { id: 'save_goal', icon: '🐷', title: '저축 30만 원 모으기', desc: '받은 주급을 모아요', goal: 300000 },
   { id: 'card_charge', icon: '💳', title: '교통카드 충전하기', desc: '잔액이 모자라기 전에 충전해요' },
-  { id: 'commute_home', icon: '🚌', title: '퇴근길 버스 타기', desc: '일이 끝나면 버스를 타고 집에 가요', later: true },
+  { id: 'commute_home', icon: '🚌', title: '퇴근길 버스 타기', desc: '일이 끝나면 버스를 타고 집에 가요' },
 ];
 
 /**
@@ -90,7 +90,7 @@ export const RANKS = [
 export const TRANSFER_FROM_RANK = 2;
 
 /** 교통카드 (OW7): 회사 출근 날 버스 요금(카드, 간선 1,500원)이 빠짐. 취업센터 가는 날은 교통비 지원 */
-export const CARD_RULES = { fare: 1500, chargeUnits: [10000, 20000], centerFareSupport: true };
+export const CARD_RULES = { fare: 1500, chargeUnits: [10000, 20000], centerFareSupport: true, homeFare: true }; // homeFare: 퇴근길 버스도 요금이 빠짐 (OW8)
 
 /** 배지 도감 (OW7) — 별·스티커 대신 직장인 느낌의 배지 (Antigravity 제안, 선생님 확인 필요의 보상 표현과 연결) */
 export const BADGES = [
@@ -104,6 +104,7 @@ export const BADGES = [
   { id: 'rank_2', icon: '🪪', name: '정직원', desc: '수습을 마치고 정직원이 되었어요' },
   { id: 'rank_3', icon: '🏅', name: '선임', desc: '선임이 되었어요' },
   { id: 'job_change', icon: '🔁', name: '이직', desc: '더 맞는 회사로 옮겼어요' },
+  { id: 'commute_home', icon: '🏠', name: '퇴근길 성공', desc: '퇴근 버스를 타고 집 앞에서 잘 내렸어요' },
 ];
 
 export const AFTERNOON_FROM = '12:00'; // 이 시각부터 '오후 출근'

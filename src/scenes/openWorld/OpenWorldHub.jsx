@@ -34,11 +34,11 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
   const hasMail = ow.offers.length > 0;
   const transferMail = hasMail && ow.offers.every((x) => x.transfer);
   const rankName = ow.job ? RANKS.find((r) => r.rank === ow.job.rank)?.name ?? '' : '';
-  const lowCard = ow.cardBalance < CARD_RULES.fare;
+  const lowCard = ow.job && ow.cardBalance < CARD_RULES.fare * 2;
 
   function tryDepart() {
     const c = canDepart(ow, quest);
-    if (!c.ok) { setNotice(`교통카드 잔액이 ${ow.cardBalance}원이라 버스 요금 ${CARD_RULES.fare}원이 모자라요. 저축으로 충전해요.`); setView('card'); return; }
+    if (!c.ok) { setNotice(`교통카드 잔액이 ${ow.cardBalance}원이에요. 출근하고 퇴근하려면 버스 요금 ${c.need}원이 있어야 해요. 저축으로 충전해요.`); setView('card'); return; }
     onDepart?.(quest);
   }
   function charge(amount) {
@@ -126,7 +126,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
     return (
       <main className="ow-offer" aria-label="교통카드 충전" data-testid="ow-card">
         <p className="ow-quest__kicker">💳 교통카드</p>
-        <h1 className="ow-quest__place">잔액 {won(ow.cardBalance)} <small>버스 요금 {won(CARD_RULES.fare)} · 회사 가는 날마다 빠져요</small></h1>
+        <h1 className="ow-quest__place">잔액 {won(ow.cardBalance)} <small>버스 요금 {won(CARD_RULES.fare)} · 회사 가는 날 출근·퇴근 두 번 빠져요</small></h1>
         <dl className="ow-offer__terms" aria-label="내 돈">
           <dt>🐷 저축</dt><dd><b>{won(ow.savings)}</b></dd>
           <dt>🚌 남은 버스</dt><dd>{Math.floor(ow.cardBalance / CARD_RULES.fare)}번 탈 수 있어요</dd>
@@ -342,9 +342,17 @@ export function OwDayResult({ quest, result, offers = [], levelUp, trustBefore, 
   const dTrust = trustAfter - trustBefore;
   const warnText = warning ? `지각 경고가 ${warning.strikes}번이에요. 한 번 더 늦으면 일을 그만두게 돼요.` : '';
   const dayQuests = payday ? [] : questsDone; // 주급날 끝난 퀘스트는 주급 카드에서
+  // 퇴근길 (OW8): 탓하지 않고 무엇을 다음에 볼지
+  const home = result.home ?? null;
+  const homeText = !home ? ''
+    : home.ok ? `🏠 퇴근길: 집 앞 정류장에서 잘 내렸어요${home.wrongSide ? ' (정류장은 한 번 더 골랐어요)' : ''}`
+      : !home.rode ? '🏠 퇴근길: 버스를 타지 못했어요. 다음에는 내 버스 번호를 봐요'
+        : home.wrongBoards ? '🏠 퇴근길: 다른 버스를 탔었어요. 다음에는 번호를 꼭 봐요'
+          : (home.stopsFromTarget ?? 0) < 0 ? '🏠 퇴근길: 집 앞보다 먼저 내렸어요. 전광판의 이번 정류장을 봐요'
+            : '🏠 퇴근길: 집 앞 정류장을 지나쳤어요. 전광판을 보고 하차벨을 눌러요';
   useEffect(() => {
     if (steps[step] !== 'day') return;
-    say?.(`${head.replace(/^[^\s]+\s/, '')}. ${detail}${warnText ? ` ${warnText}` : ''}${levelUp ? ` ${lt?.name} 기술이 레벨 ${levelUp.level}이 되었어요.` : ''}${offer ? ` ${offerText}` : ''}`, { force: true });
+    say?.(`${head.replace(/^[^\s]+\s/, '')}. ${detail}${homeText ? ` ${homeText.replace(/^🏠 /, '')}.` : ''}${warnText ? ` ${warnText}` : ''}${levelUp ? ` ${lt?.name} 기술이 레벨 ${levelUp.level}이 되었어요.` : ''}${offer ? ` ${offerText}` : ''}`, { force: true });
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   if (steps[step] === 'pay') return <PaydayCard payday={payday} questsDone={questsDone} newBadges={newBadges} say={say} onNext={next} nextLabel={lastLabel} />;
   if (steps[step] === 'fired') return <FiredCard fired={fired} companies={companies} say={say} onNext={next} />;
@@ -357,7 +365,8 @@ export function OwDayResult({ quest, result, offers = [], levelUp, trustBefore, 
       <ul className="ow-result__list">
         {t && <li>{t.icon} {t.name} 배우기 완료{result.workAcc != null ? ` · 정확도 ${result.workAcc}점` : ''}</li>}
         {quest.kind === 'work' && <li>🧾 오늘 일한 시간 {result.workedHours}시간{result.workAcc != null ? ` · 일 정확도 ${result.workAcc}점` : ''}</li>}
-        {quest.kind === 'work' && cardBalance != null && <li className={cardBalance < CARD_RULES.fare ? 'is-warn' : ''}>💳 버스 요금 {won(CARD_RULES.fare)} · 카드 잔액 {won(cardBalance)}{cardBalance < CARD_RULES.fare ? ' — 충전해요!' : ''}</li>}
+        {home && <li className={home.ok ? 'is-good' : 'is-warn'} data-testid="ow-result-home">{homeText}</li>}
+        {quest.kind === 'work' && cardBalance != null && <li className={cardBalance < CARD_RULES.fare * 2 ? 'is-warn' : ''}>💳 버스 요금 {won(CARD_RULES.fare * (home?.rode ? 2 : 1))}{home?.rode ? ' (출근·퇴근)' : ''} · 카드 잔액 {won(cardBalance)}{cardBalance < CARD_RULES.fare * 2 ? ' — 충전해요!' : ''}</li>}
         {!payday && newBadges.map((id) => { const b = BADGES.find((x) => x.id === id); return b ? <li key={id} className="is-good">🏅 새 배지: {b.icon} {b.name}</li> : null; })}
         {levelUp && <li className="is-good">⭐ {lt?.icon} {lt?.name} 기술 Lv.{levelUp.level}!</li>}
         <li>🤝 신뢰도 {trustBefore} → <b>{trustAfter}</b> {dTrust > 0 ? `(+${dTrust})` : dTrust < 0 ? `(${dTrust})` : ''}</li>

@@ -40,6 +40,8 @@ import MissionTracker from './ui/MissionTracker.jsx';
 import OpenWorldHub, { OwDayResult } from './scenes/openWorld/OpenWorldHub.jsx';
 import { createDailyQuest, owDayScenes, evaluateDay, applyDayResult, acceptOffer, declineOffer, recordInterview, timeWords, normalizeOpenWorld } from './engine/openWorld.js';
 import { chargeCard } from './engine/workLife.js';
+import { homeTripOf, buildHomeRun, tripCompany, evaluateHomeTrip } from './engine/homeTrip.js';
+import OwHomeSide from './scenes/openWorld/OwHomeSide.jsx';
 import { interviewMode } from './engine/interview.js';
 import OwInterview from './scenes/openWorld/OwInterview.jsx';
 import { OW_STAGE, JOB_TYPES } from './data/openWorld.js';
@@ -149,7 +151,7 @@ function Shell() {
   const [roundCut, setRoundCut] = useState(null); // 라운드 전환 카드
   const [brief, setBrief] = useState(null); // 장면 시작 전 안내 카드 { p, r }
   const [mission, setMission] = useState(null); // '지금 할 일' 목록 { list, index } — 걷기·정류장·버스 안
-  const inBus = ['busStop', 'busRide', 'walk', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut'].includes(screen) && run;
+  const inBus = ['busStop', 'busRide', 'walk', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut', 'homeSide'].includes(screen) && run;
 
   const go = (next) => { guardInput(400); setScreen(next); };
 
@@ -180,7 +182,7 @@ function Shell() {
   // 오픈월드 취업센터 훈련: 할 일·안내 카드에 '배우는 일' 이름 (센터의 '직무 훈련' 대신)
   const runCtx = (r, step = null, p = null) => {
     const trainCo = step?.params?.training ? world.companies.find((x) => x.id === p?.ow?.quest?.trainingCompanyId) : null;
-    const co = trainCo ? { ...trainCo, job: JOB_TYPES[step.params.training]?.name ?? trainCo.job } : world.companies.find((x) => x.id === r?.companyId);
+    const co = trainCo ? { ...trainCo, job: JOB_TYPES[step.params.training]?.name ?? trainCo.job } : tripCompany(world, r); // 퇴근길이면 집 가는 길 (OW8)
     return {
       plan: r?.plan, company: co, level: active?.level,
       boardStop: world.stops.find((x) => x.id === co?.boardStopId),
@@ -229,6 +231,13 @@ function Shell() {
     if (!step) { setCoach(null); finishPractice(p); return; }
     // 새 라운드: 새 시드로 판을 다시 만듦 (출근 시간·버스 순서가 바뀜 — 외우기 방지)
     let r = r0;
+    // 퇴근길 버스 (OW8): 첫 퇴근길 장면에서 집 가는 판으로 바꿈 (퇴근 시각 = 출근 시간 + 하루 근무)
+    if (step.params?.home && !r?.trip && p.ow) {
+      const q = p.ow.quest;
+      const [hh, mm] = q.startTime.split(':').map(Number);
+      const hr = buildHomeRun(world, r, { leaveMin: hh * 60 + mm + (q.workHours ?? 4) * 60 });
+      if (hr) { r = hr; setRun(hr); }
+    }
     const prev = p.scenes[p.index - 1];
     if (prev && step.round !== prev.round && !p.roundCutShown?.includes(step.round)) {
       r = buildRun(world, { stageId: p.stageId, student: active, seed: `${p.seed}:r${step.round}`, companyId: p.companyId });
@@ -288,7 +297,7 @@ function Shell() {
     const r = buildRun(world, { stageId: OW_STAGE.id, stage: OW_STAGE, student: active, seed: quest.seed, companyId: quest.companyId, startTimeText: quest.startTime });
     const p = {
       stageId: OW_STAGE.id, targetId: 'OW', level: 1, companyId: quest.companyId, seed: quest.seed, assignedCompanyId: quest.companyId,
-      cbm: false, index: 0, summaries: [], rounds: 1, scenes: owDayScenes(quest, { alightWalk: Boolean(alightMap) }),
+      cbm: false, index: 0, summaries: [], rounds: 1, scenes: owDayScenes(quest, { alightWalk: Boolean(alightMap), homeTrip: quest.kind === 'work' ? homeTripOf(world, quest.companyId) : null }),
       skipped: [], isFullSequence: true, startedAt: Date.now(), ow: { quest },
     };
     setRun(r); setPractice(p);
@@ -297,13 +306,17 @@ function Shell() {
   function finishOwDay(p) {
     clearCheckpoint(active.id);
     const { quest } = p.ow;
-    const last = (sc) => [...p.summaries].reverse().find((x) => x.scene === sc)?.summary ?? null;
+    const last = (sc) => [...p.summaries].reverse().find((x) => x.scene === sc && !x.home)?.summary ?? null; // 출근길만
+    const lastHome = (sc) => [...p.summaries].reverse().find((x) => x.scene === sc && x.home)?.summary ?? null;
+    const homeRan = p.summaries.some((x) => x.home);
     const company = world.companies.find((c) => c.id === quest.companyId);
     const walkIn = [...p.summaries].reverse().find((x) => x.scene === 'walk' && p.scenes.some((s) => s.scene === 'walk' && s.params?.from === 'alight'))?.summary;
     const ride = last('busRide');
     // 회사(취업센터) 문 앞에 닿은 시각: 내린 곳에서 걸었으면 그 시각, 아니면 내린 시각 + 걷는 시간
-    const arrival = walkIn?.clock ?? ((ride?.clock ?? (run.plan.busArrival + run.plan.ride + (run.lateStartMin ?? 0))) + (company?.walkMinutes?.stopToCompany ?? 3));
-    const result = evaluateDay({ quest, arrival, work: last('work') });
+    const mr = run.morning ?? run; // 퇴근길 판이면 출근길 계획으로
+    const arrival = walkIn?.clock ?? ((ride?.clock ?? (mr.plan.busArrival + mr.plan.ride + (mr.lateStartMin ?? 0))) + (company?.walkMinutes?.stopToCompany ?? 3));
+    const day = evaluateDay({ quest, arrival, work: last('work') });
+    const result = homeRan ? { ...day, home: evaluateHomeTrip({ side: lastHome('homeSide'), stop: lastHome('busStop'), ride: lastHome('busRide') }) } : day;
     const before = active.openWorld;
     const applied = applyDayResult(before, quest, result);
     updateOpenWorld(active.id, () => applied.ow);
@@ -313,7 +326,7 @@ function Shell() {
   }
 
   function sceneDone(summary) {
-    const p = { ...practice, summaries: [...practice.summaries, { scene: sceneStep.scene, rubricArea: sceneStep.rubricArea ?? null, round: sceneStep.round ?? 1, summary }], index: practice.index + 1 };
+    const p = { ...practice, summaries: [...practice.summaries, { scene: sceneStep.scene, rubricArea: sceneStep.rubricArea ?? null, round: sceneStep.round ?? 1, summary, ...(sceneStep.params?.home ? { home: true } : {}) }], index: practice.index + 1 };
     // 오픈월드: 알람을 퀘스트와 다르게 맞췄으면 그만큼 일찍/늦게 집을 나섬 → 정류장 버스·도착 시각도 그만큼 (선생님 확정: 출발해서 겪기)
     let r = run;
     if (practice.ow && sceneStep.scene === 'alarm' && summary?.acceptedWrong && summary.alarmOffset) {
@@ -381,9 +394,9 @@ function Shell() {
     <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast}>
       {inGame && (
         <Hud
-          clock={inBus ? gameClock : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) ? plan.wakeUp : null}
-          startTime={inBus ? run.plan.wakeUp : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) ? plan.wakeUp : null}
-          targetTime={inBus ? run.startTime : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) ? plan.startTime : null}
+          clock={inBus ? gameClock : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.wakeUp : null}
+          startTime={inBus ? run.plan.wakeUp : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.wakeUp : null}
+          targetTime={inBus ? (run.trip ? null : run.startTime) : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.startTime : null}
           timing={active?.timing}
           speaking={speech.speaking}
           onRepeat={speech.repeat}
@@ -434,15 +447,23 @@ function Shell() {
             <BigButton
               ariaLabel="이어서 하기"
               onPress={() => {
-                setRun(resumeCp.runSpec);
+                // 퇴근길 장면에서 멈췄는데 저장된 판이 출근길이면 집 가는 판으로 (OW8)
+                const cpStep = resumeCp.practice?.scenes?.[resumeCp.sceneIndex];
+                const q = resumeCp.practice?.ow?.quest;
+                let cpRun = resumeCp.runSpec;
+                if (cpStep?.params?.home && !cpRun?.trip && q) {
+                  const [hh, mm] = q.startTime.split(':').map(Number);
+                  cpRun = buildHomeRun(world, cpRun, { leaveMin: hh * 60 + mm + (q.workHours ?? 4) * 60 }) ?? cpRun;
+                }
+                setRun(cpRun);
                 // 걸린 시간에는 쉬었던 시간(저장 후 다시 열기까지)을 넣지 않음
                 // 오리엔테이션이면 그 장면의 코치를 처음부터 다시
                 if (resumeCp.practice && world.stages.find((x) => x.id === resumeCp.practice.stageId)?.guided) setCoach(initCoach(coachScript[resumeCp.scene] ?? []));
                 // 이어하기: 그 장면의 '지금 할 일'을 처음부터
-                else if (resumeCp.practice) { const list = missionsOf(resumeCp.practice.scenes?.[resumeCp.sceneIndex], runCtx(resumeCp.runSpec, resumeCp.practice.scenes?.[resumeCp.sceneIndex], resumeCp.practice)); setMission(list ? { list, index: 0 } : null); }
+                else if (resumeCp.practice) { const list = missionsOf(resumeCp.practice.scenes?.[resumeCp.sceneIndex], runCtx(cpRun, resumeCp.practice.scenes?.[resumeCp.sceneIndex], resumeCp.practice)); setMission(list ? { list, index: 0 } : null); }
                 if (resumeCp.practice) setPractice({ ...resumeCp.practice, startedAt: Date.now() - Math.max(0, (resumeCp.savedAt ?? Date.now()) - resumeCp.practice.startedAt) });
                 setBoardClock(resumeCp.boardClock ?? null);
-                setGameClock(resumeCp.clock);
+                setGameClock(resumeCp.clock ?? (cpRun !== resumeCp.runSpec ? cpRun.plan.atStop : null));
                 setRestore(resumeCp.sceneState);
                 setResumeCp(null);
                 go(resumeCp.scene);
@@ -607,6 +628,11 @@ function Shell() {
             if (practice) sceneDone(summary); else go('busStop');
           }}
         />
+      )}
+
+      {screen === 'homeSide' && run?.trip && active && (
+        <OwHomeSide key={`scene-homeside-${practice?.index ?? 0}`} world={world} run={run} level={active.level} say={speech.say} hintSignal={hintSignal}
+          onFinish={(sm) => sceneDone(sm)} />
       )}
 
       {screen === 'mapPreview' && (

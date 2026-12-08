@@ -119,7 +119,8 @@ export function chargeCard(o, amount) {
  */
 export function canDepart(o, quest) {
   if (quest.kind !== 'work') return { ok: true };
-  if (o.cardBalance >= CARD_RULES.fare) return { ok: true };
-  if (o.savings < Math.min(...CARD_RULES.chargeUnits)) return { ok: true, support: true };
-  return { ok: false, reason: 'card' };
+  const need = CARD_RULES.fare * (CARD_RULES.homeFare ? 2 : 1); // 출근 + 퇴근 (OW8)
+  if (o.cardBalance >= need) return { ok: true, need };
+  if (o.savings < Math.min(...CARD_RULES.chargeUnits)) return { ok: true, support: true, need };
+  return { ok: false, reason: 'card', need };
 }

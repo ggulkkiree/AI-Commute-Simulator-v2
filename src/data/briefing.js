@@ -17,8 +17,9 @@ const BG = {
 export const SCENE_BRIEF_NAME = {
   card: '출근 계획', alarm: '알람 맞추기', bag: '가방 챙기기', morning: '아침 준비', weatherApp: '날씨 보기',
   entryItems: '준비물 챙기기', walk: '걷기', busStop: '버스 타기', busRide: '버스 안', contact: '회사에 연락',
-  clockIn: '출근하기', work: '일하기', clockOut: '퇴근하기',
+  clockIn: '출근하기', work: '일하기', clockOut: '퇴근하기', homeSide: '퇴근길 정류장',
 };
+const HOME_NAME = { busStop: '집 가는 버스', busRide: '집 가는 버스 안' }; // 퇴근길 (OW8)
 
 /**
  * @param step  연습 장면 { scene, params }
@@ -61,14 +62,26 @@ export function briefOf(step, ctx = {}) {
         p.chooseSide ? '버스를 타는 쪽 정류장(방면)을 골라요.' : '지도를 보고 길을 따라가요.',
         '길을 건널 때는 초록불에 건너요.',
       ] };
+    case 'homeSide':
+      return { icon: '🏠', name: '퇴근길 정류장 고르기', bg: BG.stop, todo: [
+        '일이 끝났어요. 이제 버스를 타고 집에 가요.',
+        `정류장 표지판 두 개를 봐요. 노선도에 ${alightStop?.name ?? '우리 집 정류장'}이 있는 쪽을 눌러요.`,
+      ] };
     case 'busStop':
+      if (p.home) {
+        return { icon: '🚏', name: '집에 가는 버스 타기', bg: BG.stop, todo: [
+          plan?.busNumber ? `집에 가는 ${plan.busNumber}번 버스를 기다려요.` : '집에 가는 버스를 기다려요.',
+          '버스가 오면 앞에 있는 번호를 봐요.',
+          '내 버스면 타고, 아니면 보내요.',
+        ] };
+      }
       return { icon: '🚏', name: '버스 타기', bg: BG.stop, todo: [
         plan?.busNumber ? `${plan.busNumber}번 버스를 기다려요.` : '내 버스를 기다려요.',
         '버스가 오면 앞에 있는 번호를 봐요.',
         '내 버스면 타고, 아니면 보내요.',
       ] };
     case 'busRide':
-      return { icon: '🚌', name: '버스 안', bg: BG.ride, pose: 'seated', todo: [
+      return { icon: '🚌', name: p.home ? '집에 가는 버스 안' : '버스 안', bg: BG.ride, pose: 'seated', todo: [
         alightStop?.name ? `${alightStop.name}에서 내려요.` : '내릴 정류장을 기억해요.',
         "전광판의 '이번 정류장'을 잘 봐요.",
         '하차벨을 누르고, 버스가 멈추면 일어나요.',
@@ -96,5 +109,5 @@ export function briefStrip(scenes = [], index = 0) {
   return scenes
     .map((s, i) => ({ s, i }))
     .filter(({ s }) => (s.round ?? 1) === round)
-    .map(({ s, i }) => ({ scene: s.scene, name: SCENE_BRIEF_NAME[s.scene] ?? s.scene, state: i < index ? 'done' : i === index ? 'now' : 'next' }));
+    .map(({ s, i }) => ({ scene: s.scene, name: s.params?.home && HOME_NAME[s.scene] ? HOME_NAME[s.scene] : SCENE_BRIEF_NAME[s.scene] ?? s.scene, state: i < index ? 'done' : i === index ? 'now' : 'next' }));
 }

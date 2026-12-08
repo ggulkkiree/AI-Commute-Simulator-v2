@@ -132,3 +132,17 @@
 .ow-pay__promo { font-size: 1.3rem; text-align: center; background: #fff3cd; border: 2px solid #f0b400; border-radius: 14px; padding: .5em .8em; margin: .5em 0; }
 .ow-pay__promo small { display: block; font-size: .85rem; }
 .ow-result__list li.is-warn { color: #a33; font-weight: 700; }
+/* ---------- OW8: 퇴근길 정류장 고르기 ---------- */
+.ow-side__street { display: grid; grid-template-columns: 1fr 1fr; gap: 1em; width: min(92vw, 820px); margin: .6em 0; }
+.ow-side__sign { display: flex; flex-direction: column; align-items: flex-start; gap: .25em; text-align: left; padding: .8em 1em; border-radius: 16px; border: 3px solid #4a6fa5; background: #f4f8ff; color: #1b2b44; cursor: pointer; font: inherit; }
+.ow-side__sign:disabled { cursor: default; }
+.ow-side__sign.is-right { border-color: #2f7d5b; background: #eafaf1; }
+.ow-side__sign.is-wrong { border-color: #c0392b; background: #fdecec; }
+.ow-side__sign.is-reveal { box-shadow: 0 0 0 5px #f0b400; }
+.ow-side__where { font-size: .9rem; color: #555; }
+.ow-side__name { font-size: 1.35rem; }
+.ow-side__toward { font-size: 1.1rem; font-weight: 700; }
+.ow-side__bus { font-size: 1rem; background: #2d5fa8; color: #fff; border-radius: 8px; padding: .1em .5em; }
+.ow-side__line { list-style: none; padding: 0; margin: .3em 0 0; display: flex; flex-wrap: wrap; gap: .2em .4em; font-size: .9rem; }
+.ow-side__line li::before { content: '› '; color: #888; }
+.ow-side__line li.is-home { background: #fff3cd; font-weight: 700; border-radius: 6px; padding: 0 .3em; }

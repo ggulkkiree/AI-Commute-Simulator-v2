@@ -1,3 +1,4 @@
+import { tripCompany } from '../../engine/homeTrip.js';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { initBusRide, busRideReducer, rideDisplay, upcomingStopId, busRideSummary, isBusRideSavePoint, restoreBusRide } from '../../engine/sceneMachines/busRide.js';
 import { useSceneTimer } from '../../ui/useSceneTimer.js';
@@ -23,7 +24,7 @@ export default function BusRideScene({ world, run, level, timing, paused, charac
   const speech = useSpeech();
   const support = world.supportLevels[level] ?? world.supportLevels.na;
   const coachRef = useRef(onCoachEvent); coachRef.current = onCoachEvent;
-  const company = world.companies.find((c) => c.id === run.companyId);
+  const company = tripCompany(world, run); // 퇴근길이면 반대 방향 길 (OW8)
   const stopName = (id) => world.stops.find((x) => x.id === id)?.name ?? '';
   const [s, dispatch] = useReducer(busRideReducer, null, () => restoreBusRide(initialState) ?? initBusRide(world, {
     routeId: company.routeId, direction: company.direction, boardStopId: boardStopId ?? company.boardStopId, // 임시 정류장에서 타면 한 정류장 더 감 (M8)
@@ -118,15 +119,16 @@ export default function BusRideScene({ world, run, level, timing, paused, charac
     const finish = () => { guardInput(400); onFinish?.({ ...summary, walkMinutes: add, clock: s.clock + add }); };
     const target = stopName(company.alightStopId);
     const here = stopName(s.atStopId);
+    const goal = run.trip ? '집' : company.name; // 퇴근길이면 집으로 (OW8)
     if (st === 'arrived') {
       return (
         <CutScene
-          bg="/images/scenes/v3/bon-highlee-arrival-clean-v3.png" bgPosition="center"
+          bg={run.trip ? '/images/scenes/bus-stop-clean-v1.png' : '/images/scenes/v3/bon-highlee-arrival-clean-v3.png'} bgPosition={run.trip ? '8% 60%' : 'center'}
           character={`/images/characters/poses/${characterId}-standing-workwear-v2.png`}
-          tag={here} title="내릴 곳에서 내렸어요"
+          tag={here} title={run.trip ? '집 앞 정류장에서 내렸어요' : '내릴 곳에서 내렸어요'}
           body={s.bellStop
-            ? `전광판의 '이번 정류장'을 보고 하차벨을 눌렀어요. 이제 ${josa(company.name, '으로/로')} 걸어가요.`
-            : `${josa(here, '이에요/예요')}. 다음에는 '이번 정류장'에 내릴 곳이 뜨면 하차벨을 눌러요. 이제 ${josa(company.name, '으로/로')} 걸어가요.`}
+            ? `전광판의 '이번 정류장'을 보고 하차벨을 눌렀어요. 이제 ${josa(goal, '으로/로')} 걸어가요.${run.trip ? ' 오늘 하루 수고했어요!' : ''}`
+            : `${josa(here, '이에요/예요')}. 다음에는 '이번 정류장'에 내릴 곳이 뜨면 하차벨을 눌러요. 이제 ${josa(goal, '으로/로')} 걸어가요.`}
           actionLabel="다음" onAction={finish}
         />
       );

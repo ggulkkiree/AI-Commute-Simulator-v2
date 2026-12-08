@@ -51,6 +51,9 @@ export default function BusRideScene({ world, run, level, timing, paused, charac
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.phase, segKey]);
 
+  // '지금 할 일' 목록용 (선생님 요청 2026-12-08): 하차벨을 눌렀는지
+  useEffect(() => { if (s.bell) coachRef.current?.('busRide:bellPressed'); }, [s.bell]);
+
   // 구간 시작: 안내 방송 (실제 말투). 잠시 쉬기 중에는 기다렸다가 다시 시작할 때 처음부터 (M3 결과 검토)
   const spokenSeg = useRef(null);
   useEffect(() => {

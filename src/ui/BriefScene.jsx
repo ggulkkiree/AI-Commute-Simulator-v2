@@ -6,7 +6,9 @@ import './brief.css';
 // 말소리로도 한 번 읽어 줌. 내용은 data/briefing.js
 export default function BriefScene({ brief, strip = [], characterId = 'student01', tag, say, onStart }) {
   useEffect(() => {
-    say?.(`이번에는 ${brief.name}. ${brief.todo.join(' ')}`);
+    const ORD = ['첫째', '둘째', '셋째', '넷째'];
+    const lines = brief.numbered ? brief.todo.map((t, i) => `${ORD[i] ?? ''}, ${t.replace(/\s*\(.*\)$/, '')}.`) : brief.todo;
+    say?.(`이번에는 ${brief.name}. ${lines.join(' ')}`);
   }, [brief.name]); // eslint-disable-line react-hooks/exhaustive-deps
   const pose = brief.pose === 'seated' ? 'seated-bus' : 'standing-workwear';
   return (
@@ -28,9 +30,10 @@ export default function BriefScene({ brief, strip = [], characterId = 'student01
           ))}
         </ol>
       )}
-      <ul className="brief__todo" aria-label="이번에 할 일">
-        {brief.todo.map((line) => <li key={line}>{line}</li>)}
+      <ul className={`brief__todo ${brief.numbered ? 'is-numbered' : ''}`} aria-label="이번에 할 일">
+        {brief.todo.map((line, i) => <li key={line} data-n={i + 1}>{line}</li>)}
       </ul>
+      {brief.numbered && <p className="brief__note">장면 왼쪽에 할 일이 하나씩 나와요. 해내면 ✓ 표시가 돼요.</p>}
     </CutScene>
   );
 }

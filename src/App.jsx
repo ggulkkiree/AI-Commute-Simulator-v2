@@ -35,6 +35,8 @@ import { ClockInScene, WorkScene, ClockOutScene } from './scenes/work/WorkplaceS
 import { resolvePractice, runnableSequence, targetsOf } from './engine/practice.js';
 import BriefScene from './ui/BriefScene.jsx';
 import { briefOf, briefStrip } from './data/briefing.js';
+import { missionsOf, missionAdvance } from './data/missions.js';
+import MissionTracker from './ui/MissionTracker.jsx';
 import { IMPLEMENTED_SCENES } from './data/practice.js';
 import { scoreRun } from './engine/scoring.js';
 import { coach as coachScript } from './data/orientationCoach.js';
@@ -134,6 +136,7 @@ function Shell() {
   const [coach, setCoach] = useState(null); // 오리엔테이션 코치 (장면마다 새로)
   const [roundCut, setRoundCut] = useState(null); // 라운드 전환 카드
   const [brief, setBrief] = useState(null); // 장면 시작 전 안내 카드 { p, r }
+  const [mission, setMission] = useState(null); // '지금 할 일' 목록 { list, index } — 걷기·정류장·버스 안
   const inBus = ['busStop', 'busRide', 'walk', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut'].includes(screen) && run;
 
   const go = (next) => { guardInput(400); setScreen(next); };
@@ -142,7 +145,20 @@ function Shell() {
   const guided = Boolean(practice && world.stages.find((x) => x.id === practice.stageId)?.guided);
   const coachStep = coach ? currentStep(coach) : null;
   const coachHold = Boolean(guided && coach && coachHolds(coach));
-  const onCoachEvent = (ev) => setCoach((c) => (c ? coachEvent(c, ev) : c));
+  const onCoachEvent = (ev) => {
+    setCoach((c) => (c ? coachEvent(c, ev) : c));
+    setMission((m) => (m ? { ...m, index: missionAdvance(m.list, m.index, ev) } : m));
+  };
+  // 판 정보 → 안내 카드·할 일 목록에 쓰는 이름들
+  const runCtx = (r) => {
+    const co = world.companies.find((x) => x.id === r?.companyId);
+    return {
+      plan: r?.plan, company: co, level: active?.level,
+      boardStop: world.stops.find((x) => x.id === co?.boardStopId),
+      alightStop: world.stops.find((x) => x.id === co?.alightStopId),
+      person: world.people.find((x) => x.id === co?.contactPersonId),
+    };
+  };
   const coachMsg = coachStep ? stepMessage(coachStep, active?.level) : null;
   const introRef = useRef(null); // 오리엔테이션 시작 안내를 첫 코치 문구 앞에 붙여 읽음 (잘리지 않게 — M6 결과 검토)
   useEffect(() => {
@@ -204,6 +220,7 @@ function Shell() {
     }
     const st = world.stages.find((x) => x.id === p.stageId);
     setCoach(st?.guided ? initCoach(coachScript[step.scene] ?? []) : null);
+    { const list = st?.guided ? null : missionsOf(step, runCtx(r)); setMission(list ? { list, index: 0 } : null); }
     setRestore(null);
     if (step.scene === 'walk') setGameClock(r.plan.leaveHome + (r.lateStartMin ?? 0));
     if (step.scene === 'busStop') setGameClock(r.plan.atStop + (r.lateStartMin ?? 0));
@@ -353,6 +370,8 @@ function Shell() {
                 // 걸린 시간에는 쉬었던 시간(저장 후 다시 열기까지)을 넣지 않음
                 // 오리엔테이션이면 그 장면의 코치를 처음부터 다시
                 if (resumeCp.practice && world.stages.find((x) => x.id === resumeCp.practice.stageId)?.guided) setCoach(initCoach(coachScript[resumeCp.scene] ?? []));
+                // 이어하기: 그 장면의 '지금 할 일'을 처음부터
+                else if (resumeCp.practice) { const list = missionsOf(resumeCp.practice.scenes?.[resumeCp.sceneIndex], runCtx(resumeCp.runSpec)); setMission(list ? { list, index: 0 } : null); }
                 if (resumeCp.practice) setPractice({ ...resumeCp.practice, startedAt: Date.now() - Math.max(0, (resumeCp.savedAt ?? Date.now()) - resumeCp.practice.startedAt) });
                 setBoardClock(resumeCp.boardClock ?? null);
                 setGameClock(resumeCp.clock);
@@ -557,19 +576,17 @@ function Shell() {
       {screen === 'brief' && brief && active && (() => {
         const { p, r } = brief;
         const step = p.scenes[p.index];
-        const co = world.companies.find((x) => x.id === r.companyId);
         const st = world.stages.find((x) => x.id === p.stageId);
         const tg = targetsOf(world.practice).find((t) => t.id === st?.targetId);
-        const ctx = {
-          plan: r.plan, company: co, level: active.level,
-          boardStop: world.stops.find((x) => x.id === co?.boardStopId),
-          alightStop: world.stops.find((x) => x.id === co?.alightStopId),
-          person: world.people.find((x) => x.id === co?.contactPersonId),
-        };
+        const ctx = runCtx(r);
+        const b = briefOf(step, ctx);
+        // 움직이는 장면은 카드의 할 일 = 장면 안 '지금 할 일' 목록 (설명한 그대로 하나씩 해 나감)
+        const ms = st?.guided ? null : missionsOf(step, ctx);
+        if (ms) { b.todo = ms.map((m) => m.text); b.numbered = true; }
         return (
           <BriefScene
             key={`brief-${p.index}`}
-            brief={briefOf(step, ctx)}
+            brief={b}
             strip={briefStrip(p.scenes, p.index)}
             characterId={active.characterId}
             tag={tg ? `${tg.icon} ${tg.name}${tg.id === 'ORI' ? '' : ` · ${st.level}단계`}` : undefined}
@@ -646,6 +663,7 @@ function Shell() {
         )}
       </Modal>
 
+      {!guided && mission && ['walk', 'busStop', 'busRide'].includes(screen) && <MissionTracker missions={mission.list} index={mission.index} />}
       {guided && coachStep && ['walk', 'busStop', 'busRide'].includes(screen) && !paused && (
         coachStep.target ? (
           <Spotlight

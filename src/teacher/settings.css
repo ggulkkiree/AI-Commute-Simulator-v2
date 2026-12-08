@@ -178,3 +178,20 @@
 .cbm__pt.is-picked { r: 8; }
 .editor__pending { color: #b4570b; font-weight: 700; }
 .editor__checks label.is-off { opacity: .45; }
+
+/* ---------- OW7: 선생님 오픈월드 한눈에 보기 ---------- */
+.owt__scroll { overflow-x: auto; }
+.owt__table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+.owt__table th, .owt__table td { border-bottom: 1px solid #ddd; padding: .4em .5em; text-align: left; white-space: nowrap; }
+.owt__table thead th { background: #f4f6f8; font-weight: 700; }
+.owt__table tbody tr { cursor: pointer; }
+.owt__table tbody tr.is-sel { background: #e8f3ff; }
+.owt__table td.is-warn { color: #b02a2a; font-weight: 700; }
+.owt__pick { background: none; border: 0; font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
+.owt__sub { margin: 1em 0 .4em; }
+.owt__sub small { font-weight: 400; color: #666; }
+.owt__cal { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(10, minmax(44px, 1fr)); gap: 4px; }
+.owt__day { display: flex; flex-direction: column; align-items: center; padding: .25em 0; border-radius: 8px; font-size: .8rem; background: #eef7ee; border: 1px solid #b9dcb9; }
+.owt__day b { font-size: 1.15rem; line-height: 1.1; }
+.owt__day.is-early { background: #fff8e1; border-color: #f0d070; }
+.owt__day.is-late { background: #fdecec; border-color: #e7a3a3; color: #a02020; }

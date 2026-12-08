@@ -1,6 +1,6 @@
 // 직장 생활 (OW6): 주급·주간 평가·시급 오르내림·근태 경고·해고·정착 퀘스트 — 순수 함수 (openWorld.js의 applyDayResult가 부름)
 // 규칙 숫자는 data/openWorld.js WORK_RULES / SETTLE_QUESTS
-import { WORK_RULES, SETTLE_QUESTS } from '../data/openWorld.js';
+import { WORK_RULES, SETTLE_QUESTS, RANKS, CARD_RULES } from '../data/openWorld.js';
 
 const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
 
@@ -48,8 +48,10 @@ export function settleQuests(quests = {}, done = []) {
 export function applyWorkDay(o, log, minWage, rules = WORK_RULES) {
   let job = { ...o.job, days: (o.job.days ?? 0) + 1, week: [...(o.job.week ?? []), log] };
   let strikes = o.strikes;
-  let { savings, trust } = o;
+  let { savings, trust, cardBalance } = o;
   const questsDone = [];
+  const badges = [];
+  cardBalance = Math.max(0, cardBalance - CARD_RULES.fare); // 출근 버스 요금 (OW7)
   if (job.days === 1) questsDone.push('first_work');
   const late = log.lateMin > 0;
   if (late) strikes += 1;
@@ -60,14 +62,22 @@ export function applyWorkDay(o, log, minWage, rules = WORK_RULES) {
     const { hours, pay } = weekPay(job.week, job.wage);
     const wage = nextWage(job.wage, grade, minWage, rules);
     const clean = job.week.every((d) => !(d.lateMin > 0));
-    if (clean) { strikes = Math.max(0, strikes - rules.cleanWeekForgives); questsDone.push('clean_week'); }
+    if (clean) { strikes = Math.max(0, strikes - rules.cleanWeekForgives); questsDone.push('clean_week'); badges.push('clean_week'); }
+    if (grade.id === 'great') badges.push('week_great');
     savings += pay;
-    payday = { week: (job.paidWeeks ?? 0) + 1, hours, pay, wageBefore: job.wage, wageAfter: wage, grade, clean, savings };
-    job = { ...job, wage, week: [], paidWeeks: (job.paidWeeks ?? 0) + 1 };
+    const paidWeeks = (job.paidWeeks ?? 0) + 1;
+    // 승급 (OW7): 주급 받은 주 수 + 이번 주 평가가 '노력'이 아님 + 신뢰도 → 시급 +300 (최저임금+1,000원까지)
+    const nr = RANKS.find((x) => x.rank === (job.rank ?? 1) + 1);
+    const promoted = nr && paidWeeks >= nr.needWeeks && grade.id !== 'effort' && trust >= nr.minTrust ? nr : null;
+    const wage2 = promoted ? Math.min(minWage + rules.wageCapAboveMin, wage + promoted.wageUp) : wage;
+    payday = { week: paidWeeks, hours, pay, wageBefore: job.wage, wageAfter: wage2, grade, clean, savings, promoted: promoted ? { rank: promoted.rank, name: promoted.name } : null };
+    job = { ...job, wage: wage2, week: [], paidWeeks, rank: promoted ? promoted.rank : job.rank };
     questsDone.push('first_pay');
+    badges.push('first_pay');
+    if (promoted) badges.push(`rank_${promoted.rank}`);
   }
   const goal = SETTLE_QUESTS.find((s) => s.id === 'save_goal')?.goal;
-  if (goal && savings >= goal) questsDone.push('save_goal');
+  if (goal && savings >= goal) { questsDone.push('save_goal'); badges.push('save_goal'); }
 
   let fired = null;
   let warning = null;
@@ -83,10 +93,33 @@ export function applyWorkDay(o, log, minWage, rules = WORK_RULES) {
   const finished = [...new Set(questsDone)].filter((id) => o.quests[id] !== 'done');
   const quests = settleQuests(o.quests, finished);
   return {
-    ow: { ...o, job, strikes, savings, trust, quests, badges: fired ? o.badges : [...o.badges, ...(payday && payday.week === 1 ? ['first_pay'] : [])] },
+    ow: { ...o, job, strikes, savings, trust, cardBalance, quests, badges: [...new Set([...o.badges, ...badges])] },
+    newBadges: badges.filter((b) => !o.badges.includes(b)),
     payday,
     warning,
     fired,
     questsDone: finished,
   };
+}
+
+/** 교통카드 충전 (OW7): 저축에서 카드로 옮김. 저축이 모자라면 못 함 */
+export function chargeCard(o, amount) {
+  if (!CARD_RULES.chargeUnits.includes(amount) || o.savings < amount) return { ok: false, ow: o };
+  const done = o.quests.card_charge !== 'done';
+  return {
+    ok: true,
+    ow: { ...o, savings: o.savings - amount, cardBalance: o.cardBalance + amount, quests: settleQuests(o.quests, ['card_charge']), badges: [...new Set([...o.badges, 'card_charge'])] },
+    questDone: done,
+  };
+}
+
+/**
+ * 출발해도 되는지 (OW7): 회사 가는 날 카드 잔액이 요금보다 적으면 먼저 충전
+ * 저축으로도 충전할 수 없으면(가장 작은 충전 금액보다 적음) 막지 않음 — 학생이 갇히지 않게
+ */
+export function canDepart(o, quest) {
+  if (quest.kind !== 'work') return { ok: true };
+  if (o.cardBalance >= CARD_RULES.fare) return { ok: true };
+  if (o.savings < Math.min(...CARD_RULES.chargeUnits)) return { ok: true, support: true };
+  return { ok: false, reason: 'card' };
 }

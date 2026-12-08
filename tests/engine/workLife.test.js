@@ -103,3 +103,78 @@ test('하루 반영과 이어짐: 회사 출근 날만 주급·근태, 해고된
   assert.ok(next.offers.length > 0, '다음 날 취업센터에 가면 배운 기술로 다시 제안');
   assert.equal(next.payday, null);
 });
+
+// ---------- OW7 ----------
+import { chargeCard, canDepart } from '../../src/engine/workLife.js';
+import { generateOffers, recordInterview, withTraining } from '../../src/engine/openWorld.js';
+import { CARD_RULES, RANKS } from '../../src/data/openWorld.js';
+
+test('교통카드: 출근 날 요금 빠짐, 저축으로 충전(퀘스트·배지), 잔액 모자라면 출발 전에 충전', () => {
+  const r = applyWorkDay(hired({ cardBalance: 10000 }), day({ day: 5 }), MIN);
+  assert.equal(r.ow.cardBalance, 10000 - CARD_RULES.fare);
+  const poor = hired({ cardBalance: 1000, savings: 5000 });
+  const work = { kind: 'work' };
+  assert.deepEqual(canDepart(poor, work), { ok: true, support: true }, '충전할 돈도 없으면 막지 않음');
+  assert.deepEqual(canDepart(poor, { kind: 'center' }), { ok: true }, '취업센터 가는 날은 교통비 지원');
+  const rich = hired({ cardBalance: 1000, savings: 50000 });
+  assert.equal(canDepart(rich, work).ok, false);
+  assert.equal(chargeCard(rich, 5000).ok, false, '정해진 금액만');
+  assert.equal(chargeCard(poor, 10000).ok, false, '저축 모자람');
+  const c = chargeCard(rich, 10000);
+  assert.ok(c.ok && c.questDone);
+  assert.deepEqual([c.ow.savings, c.ow.cardBalance, c.ow.quests.card_charge], [40000, 11000, 'done']);
+  assert.ok(c.ow.badges.includes('card_charge'));
+  assert.equal(canDepart(c.ow, work).ok, true);
+});
+
+test('승급: 주급 2주 + 노력 아님 + 신뢰도 60 → 정직원(시급 +300, 최저임금+1,000원까지), 선임은 6주 + 80', () => {
+  let o = hired({ trust: 70 });
+  let r;
+  for (let d = 5; d <= 9; d++) { r = applyWorkDay(o, day({ day: d }), MIN); o = r.ow; }
+  assert.equal(r.payday.promoted, null, '첫 주는 수습');
+  for (let d = 10; d <= 14; d++) { r = applyWorkDay(o, day({ day: d }), MIN); o = r.ow; }
+  assert.deepEqual(r.payday.promoted, { rank: 2, name: RANKS[1].name });
+  assert.equal(o.job.rank, 2);
+  assert.equal(o.job.wage, MIN + 200 + 200 + 300);
+  assert.ok(r.newBadges.includes('rank_2'));
+  // 신뢰도 모자라면 승급 없음
+  let low = hired({ trust: 50 });
+  for (let d = 5; d <= 14; d++) { r = applyWorkDay(low, day({ day: d }), MIN); low = r.ow; }
+  assert.equal(low.job.rank, 1);
+  // 상한
+  let top = hired({ trust: 90, job: { companyId: 'sunshine-bakery', jobType: 'packing', startTime: '09:00', wage: MIN + 1000, hiredDay: 4, paidWeeks: 1 } });
+  for (let d = 5; d <= 9; d++) { r = applyWorkDay(top, day({ day: d }), MIN); top = r.ow; }
+  assert.equal(top.job.wage, MIN + 1000, '최저임금+1,000원을 넘지 않음');
+});
+
+test('이직 제안: 수습이면 없음, 정직원부터 지금 회사 빼고 옴, 받아들이면 수습부터·이직 배지', () => {
+  const skills = { packing: { level: 2, completed: 6, recentAcc: [90] }, library: { level: 1, completed: 2, recentAcc: [90] } };
+  const rookie = hired({ skills });
+  assert.deepEqual(generateOffers(rookie, 6), []);
+  const regular = hired({ skills, job: { companyId: 'sunshine-bakery', jobType: 'packing', startTime: '09:00', wage: MIN + 500, hiredDay: 4, rank: 2 } });
+  const offers = generateOffers(regular, 20);
+  assert.ok(offers.length > 0);
+  assert.ok(offers.every((x) => x.transfer && x.companyId !== 'sunshine-bakery'));
+  const moved = acceptOffer({ ...regular, offers }, offers[0].id);
+  assert.equal(moved.job.companyId, offers[0].companyId);
+  assert.equal(moved.job.rank, 1);
+  assert.equal(moved.trust, regular.trust);
+  assert.ok(moved.badges.includes('job_change'));
+});
+
+test('출근 달력 30일·면접 만점 배지', () => {
+  const qp = (ow) => ({ studentId: 's01', ow, companies });
+  let o = defaultOpenWorld();
+  for (let i = 0; i < 32; i++) {
+    const q = withTraining(createDailyQuest(qp(o)), 'packing');
+    const start = Number(q.startTime.slice(0, 2)) * 60 + Number(q.startTime.slice(3));
+    o = applyDayResult(o, q, evaluateDay({ quest: q, arrival: start + (i === 31 ? 10 : -5), work: { wrongPlacements: 0, completedRounds: 2, rounds: 2 } })).ow;
+    if (o.job) o = { ...o, job: null, offers: [] };
+  }
+  assert.equal(o.attendance.length, 30);
+  assert.deepEqual([o.attendance.at(-1).status, o.attendance.at(-1).kind, o.attendance.at(-1).lateMin], ['late', 'center', 10]);
+  assert.equal(normalizeOpenWorld({ attendance: [{ day: 1, status: 'weird' }] }).attendance.length, 0);
+  const p = recordInterview(defaultOpenWorld(), { companyId: 'blue-library', mode: 'oral', passed: true, total: 10 });
+  assert.ok(p.badges.includes('interview_perfect'));
+  assert.ok(!recordInterview(defaultOpenWorld(), { companyId: 'blue-library', mode: 'oral', passed: true, total: 9 }).badges.includes('interview_perfect'));
+});

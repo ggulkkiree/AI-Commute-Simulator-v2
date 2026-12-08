@@ -38,7 +38,8 @@ import { briefOf, briefStrip } from './data/briefing.js';
 import { missionsOf, missionAdvance, missionAdvanceState } from './data/missions.js';
 import MissionTracker from './ui/MissionTracker.jsx';
 import OpenWorldHub, { OwDayResult } from './scenes/openWorld/OpenWorldHub.jsx';
-import { createDailyQuest, owDayScenes, evaluateDay, applyDayResult, acceptOffer, recordInterview, timeWords } from './engine/openWorld.js';
+import { createDailyQuest, owDayScenes, evaluateDay, applyDayResult, acceptOffer, declineOffer, recordInterview, timeWords, normalizeOpenWorld } from './engine/openWorld.js';
+import { chargeCard } from './engine/workLife.js';
 import { interviewMode } from './engine/interview.js';
 import OwInterview from './scenes/openWorld/OwInterview.jsx';
 import { OW_STAGE, JOB_TYPES } from './data/openWorld.js';
@@ -306,7 +307,7 @@ function Shell() {
     const before = active.openWorld;
     const applied = applyDayResult(before, quest, result);
     updateOpenWorld(active.id, () => applied.ow);
-    setOwResult({ quest, result, offers: applied.offers, payday: applied.payday, warning: applied.warning, fired: applied.fired, questsDone: applied.questsDone, levelUp: applied.levelUp, trustBefore: before.trust, trustAfter: applied.ow.trust });
+    setOwResult({ quest, result, offers: applied.offers, payday: applied.payday, warning: applied.warning, fired: applied.fired, questsDone: applied.questsDone, newBadges: applied.newBadges, cardBalance: quest.kind === 'work' ? applied.ow.cardBalance : null, levelUp: applied.levelUp, trustBefore: before.trust, trustAfter: applied.ow.trust });
     setPractice(null);
     go('owResult');
   }
@@ -484,6 +485,8 @@ function Shell() {
           onBack={() => { setHubNotice(null); go('home'); speech.say('출근 연습 화면이에요.'); }}
           onDepart={(quest) => { setHubNotice(null); startOwDay(quest); }}
           onAcceptOffer={(id) => updateOpenWorld(active.id, (ow) => acceptOffer(ow, id))}
+          onDeclineOffer={(id) => updateOpenWorld(active.id, (ow) => declineOffer(ow, id))}
+          onChargeCard={(amount) => { const r = chargeCard(normalizeOpenWorld(active.openWorld), amount); if (r.ok) updateOpenWorld(active.id, () => r.ow); return r; }}
           onInterview={(offerId) => { setOwInterview({ offerId, seed: `ow-${active.id}-d${active.openWorld.day}-iv-${offerId}` }); setHubNotice(null); go('owInterview'); }}
           initialNotice={hubNotice}
         />
@@ -501,7 +504,7 @@ function Shell() {
             onExit={(passed, opt) => {
               if (passed) {
                 updateOpenWorld(active.id, (ow) => acceptOffer(ow, offer.id));
-                backToHub(`축하해요! 이제 ${company?.name}에서 일해요. 내일부터 ${timeWords(offer.startTime)}까지 출근해요. 오늘의 출근 퀘스트를 확인해요.`);
+                backToHub(`${offer.transfer ? '이직 배지를 받았어요. ' : ''}축하해요! 이제 ${company?.name}에서 일해요. 내일부터 ${timeWords(offer.startTime)}까지 출근해요. 오늘의 출근 퀘스트를 확인해요.`);
               } else backToHub(opt?.cancelled ? null : '제안은 우편함에 그대로 있어요. 연습하고 다시 도전해요. 오늘의 출근 퀘스트를 확인해요.');
             }} />
         );

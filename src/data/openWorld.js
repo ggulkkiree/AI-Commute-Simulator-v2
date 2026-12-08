@@ -73,8 +73,37 @@ export const SETTLE_QUESTS = [
   { id: 'clean_week', icon: '⏰', title: '한 주 동안 지각 없이', desc: '5일 모두 늦지 않게 출근해요' },
   { id: 'first_pay', icon: '💰', title: '첫 주급 받기', desc: '5일 일하면 주급을 받아요' },
   { id: 'save_goal', icon: '🐷', title: '저축 30만 원 모으기', desc: '받은 주급을 모아요', goal: 300000 },
-  { id: 'card_charge', icon: '💳', title: '교통카드 충전하기', desc: '잔액이 모자라기 전에 충전해요', later: true },
+  { id: 'card_charge', icon: '💳', title: '교통카드 충전하기', desc: '잔액이 모자라기 전에 충전해요' },
   { id: 'commute_home', icon: '🚌', title: '퇴근길 버스 타기', desc: '일이 끝나면 버스를 타고 집에 가요', later: true },
+];
+
+/**
+ * 직급 (OW7): 수습 → 정직원 → 선임. 주급날에 확인 — 주급 받은 주 수 + 그 주 평가가 '노력'이 아님 + 신뢰도
+ * 승급하면 시급 +300원 (그래도 최저임금+1,000원까지, 선생님 확정)
+ */
+export const RANKS = [
+  { rank: 1, name: '수습' },
+  { rank: 2, name: '정직원', needWeeks: 2, minTrust: 60, wageUp: 300 },
+  { rank: 3, name: '선임', needWeeks: 6, minTrust: 80, wageUp: 300 },
+];
+/** 이직 제안이 오기 시작하는 직급 (정직원부터) */
+export const TRANSFER_FROM_RANK = 2;
+
+/** 교통카드 (OW7): 회사 출근 날 버스 요금(카드, 간선 1,500원)이 빠짐. 취업센터 가는 날은 교통비 지원 */
+export const CARD_RULES = { fare: 1500, chargeUnits: [10000, 20000], centerFareSupport: true };
+
+/** 배지 도감 (OW7) — 별·스티커 대신 직장인 느낌의 배지 (Antigravity 제안, 선생님 확인 필요의 보상 표현과 연결) */
+export const BADGES = [
+  { id: 'first_job', icon: '🎉', name: '첫 취업', desc: '처음으로 회사에 취업했어요' },
+  { id: 'interview_perfect', icon: '🎤', name: '면접 만점', desc: '면접 질문에 모두 처음에 잘 대답했어요' },
+  { id: 'first_pay', icon: '💰', name: '첫 주급', desc: '처음으로 주급을 받았어요' },
+  { id: 'clean_week', icon: '⏰', name: '지각 없는 한 주', desc: '5일 모두 늦지 않았어요' },
+  { id: 'week_great', icon: '🌟', name: '우수 사원', desc: '주간 평가 우수를 받았어요' },
+  { id: 'card_charge', icon: '💳', name: '교통카드 충전', desc: '내 돈으로 교통카드를 충전했어요' },
+  { id: 'save_goal', icon: '🐷', name: '저축 30만 원', desc: '주급을 모아 30만 원을 저축했어요' },
+  { id: 'rank_2', icon: '🪪', name: '정직원', desc: '수습을 마치고 정직원이 되었어요' },
+  { id: 'rank_3', icon: '🏅', name: '선임', desc: '선임이 되었어요' },
+  { id: 'job_change', icon: '🔁', name: '이직', desc: '더 맞는 회사로 옮겼어요' },
 ];
 
 export const AFTERNOON_FROM = '12:00'; // 이 시각부터 '오후 출근'

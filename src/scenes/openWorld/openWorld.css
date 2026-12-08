@@ -118,3 +118,17 @@
 .ow-pay__grade small { display: block; font-size: .7em; opacity: .85; }
 .ow-pay__grade.is-great { background: rgba(255, 209, 102, .28); }
 @media (prefers-reduced-motion: reduce) { .ow-hub__qdone .is-active { animation: none; } }
+
+/* ---------- OW7: 교통카드 · 배지 도감 · 승급 ---------- */
+.ow-hub__mini { font-size: 1rem; padding: .5em .8em; }
+.ow-card__units { display: flex; gap: .8em; justify-content: center; margin: 1em 0; flex-wrap: wrap; }
+.ow-card__unit { font-size: 1.25rem; font-weight: 700; padding: .8em 1.4em; border-radius: 16px; border: 3px solid #2f7d5b; background: #eafaf1; color: #1d4d38; cursor: pointer; min-height: 64px; }
+.ow-card__unit:disabled { opacity: .45; cursor: not-allowed; border-color: #aaa; background: #f2f2f2; color: #666; }
+.ow-badges { list-style: none; padding: 0; margin: .6em 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: .5em; width: min(92vw, 860px); }
+.ow-badge { display: flex; flex-direction: column; align-items: center; text-align: center; padding: .5em .4em; border-radius: 14px; background: #f2f2f2; color: #777; border: 2px dashed #ccc; }
+.ow-badge.is-got { background: #fff8e1; color: #4a3b00; border: 2px solid #f0b400; }
+.ow-badge__icon { font-size: 2rem; line-height: 1.2; }
+.ow-badge small { font-size: .8rem; margin-top: .2em; }
+.ow-pay__promo { font-size: 1.3rem; text-align: center; background: #fff3cd; border: 2px solid #f0b400; border-radius: 14px; padding: .5em .8em; margin: .5em 0; }
+.ow-pay__promo small { display: block; font-size: .85rem; }
+.ow-result__list li.is-warn { color: #a33; font-weight: 700; }

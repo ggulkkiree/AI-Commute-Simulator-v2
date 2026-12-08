@@ -9,6 +9,7 @@ import { tryPlanCommute } from '../engine/commutePlan.js';
 import { formatClock } from '../engine/clock.js';
 import { world } from '../data/index.js';
 import TodayPractice from './TodayPractice.jsx';
+import OpenWorldOverview from './OpenWorldOverview.jsx';
 import RecentRecords from './RecentRecords.jsx';
 import CbmChart from './CbmChart.jsx';
 import Editor from './Editor.jsx';
@@ -158,6 +159,10 @@ export default function Settings({ onClose }) {
         <section className="settings__records">
           <h3>최근 연습 기록 · {s.nickname}</h3>
           <RecentRecords records={state.records.filter((r) => r.studentId === s.id)} onExclude={(at, v) => setRecordExcluded(s.id, at, v)} />
+        </section>
+        <section className="settings__records">
+          <h3>오픈월드 한눈에 보기 <small>(학생을 누르면 출근 달력)</small></h3>
+          <OpenWorldOverview students={state.students} companies={world.companies} selectedId={s.id} onSelect={setSid} />
         </section>
 
         <section className="settings__backup">

@@ -2,7 +2,7 @@
 // 계획: docs/v3/GOAL.md M11, reviews/M11-plan-review.md, M11-plan-claude-notes.md
 import { clamp } from './clamp.js';
 import { unlockProgress } from './scoring.js';
-import { JOB_CENTER_ID, JOB_TYPES, TRAINING_JOBS, OW_JOBS, MIN_WAGE, WAGE_YEAR, AFTERNOON_FROM, EARLY_OK_MIN } from '../data/openWorld.js';
+import { JOB_CENTER_ID, JOB_TYPES, TRAINING_JOBS, OW_JOBS, MIN_WAGE, WAGE_YEAR, AFTERNOON_FROM, EARLY_OK_MIN, TRANSFER_FROM_RANK } from '../data/openWorld.js';
 import { applyWorkDay, settleQuests } from './workLife.js';
 
 export const OW_OVERRIDES = ['auto', 'open', 'lock']; // 선생님: 자동(통합 무오류 3회) / 강제 열기 / 잠금
@@ -12,6 +12,8 @@ export const QUEST_STATES = ['pending', 'active', 'done'];
 export const MAX_OFFERS = 3;
 export const MAX_WEEK_LOG = 5;
 export const MAX_STRIKES = 3;
+export const MAX_ATTENDANCE = 30; // 출근 달력 (선생님 화면, OW7)
+export const ATTEND_STATUS = ['onTime', 'early', 'late'];
 const MAX_MONEY = 10_000_000;
 
 export function defaultOpenWorld() {
@@ -32,6 +34,7 @@ export function defaultOpenWorld() {
     badges: [],
     strikes: 0,   // 근태 경고 (해고 규칙은 OW6)
     interviews: [], // 면접 기록 최근 10개 { day, companyId, mode, passed, total } (OW5)
+    attendance: [], // 출근 기록 최근 30일 { day, kind: 'center'|'work', companyId, status, lateMin } (OW7)
   };
 }
 
@@ -68,7 +71,7 @@ function normalizeOffer(o) {
   const companyId = str(o.companyId);
   const jobType = str(o.jobType);
   if (!id || !companyId || !jobType || !isTime(o.startTime)) return null;
-  return { id, companyId, jobType, tier: OFFER_TIERS.includes(o.tier) ? o.tier : 'entry', wage: int(o.wage, 0, 1000000, 0), startTime: o.startTime, receivedDay: int(o.receivedDay, 0, 100000, 0) };
+  return { id, companyId, jobType, tier: OFFER_TIERS.includes(o.tier) ? o.tier : 'entry', wage: int(o.wage, 0, 1000000, 0), startTime: o.startTime, receivedDay: int(o.receivedDay, 0, 100000, 0), transfer: !!o.transfer };
 }
 
 function normalizeDayLog(d) {
@@ -117,7 +120,13 @@ export function normalizeOpenWorld(raw) {
     badges: [...new Set((Array.isArray(raw.badges) ? raw.badges : []).map((b) => str(b)).filter(Boolean))],
     strikes: int(raw.strikes, 0, MAX_STRIKES, 0),
     interviews: (Array.isArray(raw.interviews) ? raw.interviews : []).map(normalizeInterview).filter(Boolean).slice(-MAX_INTERVIEWS),
+    attendance: (Array.isArray(raw.attendance) ? raw.attendance : []).map(normalizeAttend).filter(Boolean).slice(-MAX_ATTENDANCE),
   };
+}
+
+function normalizeAttend(a) {
+  if (!a || typeof a !== 'object' || !ATTEND_STATUS.includes(a.status)) return null;
+  return { day: int(a.day, 0, 100000, 0), kind: a.kind === 'work' ? 'work' : 'center', companyId: str(a.companyId), status: a.status, lateMin: int(a.lateMin, 0, 24 * 60, 0) };
 }
 
 const MAX_INTERVIEWS = 10;
@@ -130,7 +139,8 @@ function normalizeInterview(x) {
 /** 면접 결과 남기기 (OW5) — 떨어져도 제안은 그대로 */
 export function recordInterview(raw, entry) {
   const o = normalizeOpenWorld(raw);
-  return normalizeOpenWorld({ ...o, interviews: [...o.interviews, { day: o.day, ...entry }] });
+  const perfect = entry.mode === 'oral' && entry.passed && entry.total === 10; // 면접 만점 배지 (OW7)
+  return normalizeOpenWorld({ ...o, interviews: [...o.interviews, { day: o.day, ...entry }], badges: perfect ? [...o.badges, 'interview_perfect'] : o.badges });
 }
 
 /**
@@ -270,15 +280,18 @@ export function applyDayResult(raw, quest, result, { jobs = OW_JOBS, wage = MIN_
     next = { ...next, skills: { ...o.skills, [jt]: grown } };
   }
   if (quest.kind === 'center') next = { ...next, centerAttendance: o.centerAttendance + 1 };
+  // 출근 달력 (OW7, 선생님 화면)
+  next = { ...next, attendance: [...o.attendance, { day: quest.day, kind: quest.kind === 'work' ? 'work' : 'center', companyId: quest.placeId ?? '', status: result.status, lateMin: result.lateMin }].slice(-MAX_ATTENDANCE) };
   // 회사 근무: 주급·주간 평가·근태 경고·해고·정착 퀘스트 (OW6)
-  let work = { payday: null, warning: null, fired: null, questsDone: [] };
+  let work = { payday: null, warning: null, fired: null, questsDone: [], newBadges: [] };
   if (quest.kind === 'work' && o.job && quest.placeId === o.job.companyId) {
     work = applyWorkDay(next, log, wage);
     next = work.ow;
   }
-  const offers = work.fired ? [] : generateOffers(next, quest.day, { jobs, wage }); // 해고된 날은 제안 없음
+  // 해고된 날은 제안 없음. 일하는 중이면 이직 제안은 주급날에만 (날마다 우편함이 차지 않게, OW7)
+  const offers = work.fired || (next.job && !work.payday) ? [] : generateOffers(next, quest.day, { jobs, wage });
   next = { ...next, offers: [...next.offers, ...offers] };
-  return { ow: normalizeOpenWorld(next), offer: offers[0] ?? null, offers, levelUp, payday: work.payday, warning: work.warning, fired: work.fired, questsDone: work.questsDone };
+  return { ow: normalizeOpenWorld(next), offer: offers[0] ?? null, offers, levelUp, payday: work.payday, warning: work.warning, fired: work.fired, questsDone: work.questsDone, newBadges: work.newBadges ?? [] };
 }
 
 /** 기술 레벨 (내려가지 않음): Lv.1 = 2번, Lv.2 = 5번 + 최근 정확도 평균 75, Lv.3 = 10번 + 85 (M11 계획) */
@@ -311,17 +324,20 @@ export const OFFER_RULES = { entry: { level: 1, trust: 0 }, mid: { level: 2, tru
  * - 시급: 최저임금 + 회사 우대(wageBonus), 최저임금+1,000원을 넘지 않음 (선생님 확정)
  */
 export function generateOffers(ow, day, { jobs = OW_JOBS, wage = MIN_WAGE[WAGE_YEAR] } = {}) {
-  if (ow.job) return [];
+  // 이직 제안 (OW7): 정직원부터, 지금 회사는 빼고, 안전망 없음
+  const transfer = !!ow.job;
+  if (transfer && (ow.job.rank ?? 1) < TRANSFER_FROM_RANK) return [];
   const room = MAX_OFFERS - ow.offers.length;
   if (room <= 0) return [];
   const have = new Set(ow.offers.map((x) => x.companyId));
-  const make = (spec) => ({ id: `offer-d${day}-${spec.companyId}`, companyId: spec.companyId, jobType: spec.jobType, tier: spec.tier, wage: Math.min(wage + 1000, wage + (spec.wageBonus ?? 0)), startTime: spec.startTime, receivedDay: day });
+  if (transfer) have.add(ow.job.companyId);
+  const make = (spec) => ({ id: `offer-d${day}-${spec.companyId}`, companyId: spec.companyId, jobType: spec.jobType, tier: spec.tier, wage: Math.min(wage + 1000, wage + (spec.wageBonus ?? 0)), startTime: spec.startTime, receivedDay: day, transfer });
   const ok = jobs.filter((j) => {
     const rule = OFFER_RULES[j.tier] ?? OFFER_RULES.entry;
     return !have.has(j.companyId) && (ow.skills[j.jobType]?.level ?? 0) >= rule.level && ow.trust >= rule.trust;
   });
   const out = ok.slice(0, room).map(make);
-  if (!out.length && ow.offers.length === 0 && ow.centerAttendance >= 3) {
+  if (!transfer && !out.length && ow.offers.length === 0 && ow.centerAttendance >= 3) {
     const best = Object.entries(ow.skills).sort((a, b) => b[1].completed - a[1].completed)[0]?.[0];
     // 배운 직무의 회사로 (중급 회사여도 안전망이니 조건 없이), 배운 게 없으면 초급 회사
     const spec = jobs.find((j) => j.jobType === best && j.tier === 'entry') ?? jobs.find((j) => j.jobType === best) ?? jobs.find((j) => j.tier === 'entry');
@@ -342,14 +358,21 @@ export function acceptOffer(raw, offerId) {
   const o = normalizeOpenWorld(raw);
   const offer = o.offers.find((x) => x.id === offerId);
   if (!offer) return o;
+  const moving = !!o.job; // 이직 (OW7): 직급은 수습부터, 신뢰도·저축·기술은 그대로
   return normalizeOpenWorld({
     ...o,
     job: { companyId: offer.companyId, jobType: offer.jobType, rank: 1, wage: offer.wage, startTime: offer.startTime, hiredDay: o.day },
-    offers: [], // 한 곳에 취업하면 나머지 제안은 정리 (이직 제안은 OW7)
-    badges: [...o.badges, 'first_job'],
+    offers: [], // 한 곳에 취업하면 나머지 제안은 정리
+    badges: [...o.badges, 'first_job', ...(moving ? ['job_change'] : [])],
     quests: settleQuests(o.quests), // 정착 퀘스트 열기 (OW6) — 다시 취업해도 끝낸 퀘스트는 그대로
     strikes: 0,
   });
+}
+
+/** 제안 거절 (OW7, 이직 제안): 우편함에서 지움 */
+export function declineOffer(raw, offerId) {
+  const o = normalizeOpenWorld(raw);
+  return { ...o, offers: o.offers.filter((x) => x.id !== offerId) };
 }
 
 export const setOpenWorldOverride = (ow, override) => ({ ...normalizeOpenWorld(ow), override: OW_OVERRIDES.includes(override) ? override : 'auto' });

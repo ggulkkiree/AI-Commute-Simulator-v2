@@ -32,7 +32,9 @@ import { CardScene, CardBScene, CardCScene, AlarmScene, BagScene } from './scene
 import { MorningScene, WeatherAppScene, EntryItemsScene } from './scenes/home/E2Scenes.jsx';
 import { ContactScene, lateFromIncidents } from './scenes/home/ContactScene.jsx';
 import { ClockInScene, WorkScene, ClockOutScene } from './scenes/work/WorkplaceScenes.jsx';
-import { resolvePractice, runnableSequence } from './engine/practice.js';
+import { resolvePractice, runnableSequence, targetsOf } from './engine/practice.js';
+import BriefScene from './ui/BriefScene.jsx';
+import { briefOf, briefStrip } from './data/briefing.js';
 import { IMPLEMENTED_SCENES } from './data/practice.js';
 import { scoreRun } from './engine/scoring.js';
 import { coach as coachScript } from './data/orientationCoach.js';
@@ -131,6 +133,7 @@ function Shell() {
   const [lastResult, setLastResult] = useState(null);
   const [coach, setCoach] = useState(null); // 오리엔테이션 코치 (장면마다 새로)
   const [roundCut, setRoundCut] = useState(null); // 라운드 전환 카드
+  const [brief, setBrief] = useState(null); // 장면 시작 전 안내 카드 { p, r }
   const inBus = ['busStop', 'busRide', 'walk', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut'].includes(screen) && run;
 
   const go = (next) => { guardInput(400); setScreen(next); };
@@ -192,6 +195,13 @@ function Shell() {
       go('roundCut');
       return;
     }
+    // 장면 시작 전 안내 카드 "이번에는 ○○" (선생님 요청 2026-12-08). 첫 라운드만 — 다음 라운드는 라운드 카드가 알려 줌
+    if ((step.round ?? 1) === 1 && !p.briefed?.includes(p.index)) {
+      const np = { ...p, briefed: [...(p.briefed ?? []), p.index] };
+      setPractice(np); setCoach(null); setBrief({ p: np, r });
+      go('brief');
+      return;
+    }
     const st = world.stages.find((x) => x.id === p.stageId);
     setCoach(st?.guided ? initCoach(coachScript[step.scene] ?? []) : null);
     setRestore(null);
@@ -202,7 +212,8 @@ function Shell() {
       setBoardClock(prevStop?.summary?.clock ?? r.plan.busArrival);
     }
     // 버스 안 연습만 할 때(정류장 장면 없음): 탑승 컷에 '내릴 곳'을 먼저 보여 줌 (M6 검토 — 작업기억 부담 줄이기)
-    if (step.scene === 'busRide' && !p.summaries.some((x) => x.scene === 'busStop' && x.round === step.round)) { go('boardCut'); return; }
+    // (방금 안내 카드에서 내릴 곳을 말했으면 탑승 컷은 건너뜀)
+    if (step.scene === 'busRide' && !p.briefed?.includes(p.index) && !p.summaries.some((x) => x.scene === 'busStop' && x.round === step.round)) { go('boardCut'); return; }
     go(step.scene);
   }
   function startPractice(assignment, companyId) {
@@ -542,6 +553,31 @@ function Shell() {
           onAction={() => enterScene(roundCut.p, roundCut.r)}
         />
       )}
+
+      {screen === 'brief' && brief && active && (() => {
+        const { p, r } = brief;
+        const step = p.scenes[p.index];
+        const co = world.companies.find((x) => x.id === r.companyId);
+        const st = world.stages.find((x) => x.id === p.stageId);
+        const tg = targetsOf(world.practice).find((t) => t.id === st?.targetId);
+        const ctx = {
+          plan: r.plan, company: co, level: active.level,
+          boardStop: world.stops.find((x) => x.id === co?.boardStopId),
+          alightStop: world.stops.find((x) => x.id === co?.alightStopId),
+          person: world.people.find((x) => x.id === co?.contactPersonId),
+        };
+        return (
+          <BriefScene
+            key={`brief-${p.index}`}
+            brief={briefOf(step, ctx)}
+            strip={briefStrip(p.scenes, p.index)}
+            characterId={active.characterId}
+            tag={tg ? `${tg.icon} ${tg.name}${tg.id === 'ORI' ? '' : ` · ${st.level}단계`}` : undefined}
+            say={(text) => speech.say(text, { force: true })}
+            onStart={() => enterScene(p, r)}
+          />
+        );
+      })()}
 
       {screen === 'boardCut' && run && active && (() => {
         const c = world.companies.find((x) => x.id === run.companyId);

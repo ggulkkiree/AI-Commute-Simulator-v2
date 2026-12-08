@@ -7,10 +7,10 @@ import './cutscene.css';
 // - 1인칭 장면과 바뀔 때는 짧은 페이드(reduce-motion이면 즉시)
 export default function CutScene({
   bg, bgPosition = 'center', character, characterAlt = '나', characterStyle,
-  tag, title, body, actionLabel, onAction, children,
+  tag, title, body, actionLabel, onAction, children, ariaLabel,
 }) {
   return (
-    <section className="cut" aria-label={title}>
+    <section className="cut" aria-label={ariaLabel ?? (typeof title === 'string' ? title : undefined)}>
       <div className="cut__panel">
         <div className="cut__bg" style={{ backgroundImage: bg ? `url('${bg}')` : undefined, backgroundPosition: bgPosition }} />
         {character && <img className="cut__who" src={character} alt={characterAlt} style={characterStyle} draggable="false" />}

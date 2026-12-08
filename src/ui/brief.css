@@ -1,0 +1,8 @@
+.brief__kicker { display: block; font-size: .45em; color: #ffb066; letter-spacing: .04em; margin-bottom: .2em; }
+.brief__strip { display: flex; flex-wrap: wrap; gap: .3em; margin: 0 0 .9em; padding: 0; list-style: none; font-size: .95em; }
+.brief__strip li { padding: .25em .7em; border-radius: 999px; background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .7); }
+.brief__strip li.is-done { color: #9be3b8; }
+.brief__strip li.is-now { background: #ff9d3a; color: #1b1f29; font-weight: 800; }
+.brief__todo { margin: 0 0 1.2em; padding: 0; list-style: none; font-size: 1.3em; line-height: 1.5; }
+.brief__todo li { position: relative; padding-left: 1.3em; margin-bottom: .45em; }
+.brief__todo li::before { content: '✔'; position: absolute; left: 0; color: #ffb066; }

@@ -1,0 +1,100 @@
+// 장면 시작 전 안내 카드 (선생님 요청 2026-12-08: "버스 타기!" 하고 바로 시작하지 말고, 이번에는 뭘 해 볼지 먼저 설명)
+// 장면마다: 아이콘·짧은 이름·이번에 할 일 2~3개(쉬운 해요체). 답을 미리 알려 주지 않게 '무엇을 할지'만 말한다
+// (예: 회사 연락은 늦는지 스스로 판단, 출근 준비물 빠짐 같은 함정은 말하지 않음)
+import { formatClock } from '../engine/clock.js';
+
+const BG = {
+  evening: '/images/scenes/evening-bedroom-v3.png',
+  morning: '/images/scenes/morning-prep-clean-v1.png',
+  map: '/images/scenes/destination-map-clean-v1.png',
+  stop: '/images/scenes/bus-stop-clean-v1.png',
+  ride: '/images/scenes/bus-ride-clean-v1.png',
+  info: '/images/scenes/commute-info-clean-v2.svg',
+  work: '/images/scenes/commute-start-clean-v2.svg',
+};
+
+/** 장면 이름 (진행 순서 띠에 씀) */
+export const SCENE_BRIEF_NAME = {
+  card: '출근 계획', alarm: '알람 맞추기', bag: '가방 챙기기', morning: '아침 준비', weatherApp: '날씨 보기',
+  entryItems: '준비물 챙기기', walk: '걷기', busStop: '버스 타기', busRide: '버스 안', contact: '회사에 연락',
+  clockIn: '출근하기', work: '일하기', clockOut: '퇴근하기',
+};
+
+/**
+ * @param step  연습 장면 { scene, params }
+ * @param ctx   { plan, company, boardStop, alightStop, person, level }
+ * @returns { icon, name, todo: string[], bg, pose }
+ */
+export function briefOf(step, ctx = {}) {
+  const { plan, company, boardStop, alightStop, person } = ctx;
+  const p = step?.params ?? {};
+  const t = (m) => (Number.isFinite(m) ? formatClock(m) : null);
+  switch (step?.scene) {
+    case 'card':
+      return { icon: '🗂️', name: '출근 계획 세우기', bg: BG.info, todo: [
+        t(plan?.startTime) ? `오늘은 ${t(plan.startTime)}까지 출근해요.` : '오늘 출근 시간을 확인해요.',
+        p.timePlan === 'B' ? '준비하는 시간을 순서대로 놓아 봐요.' : p.timePlan === 'C' ? '지도 앱으로 걸리는 시간을 알아봐요.' : '언제 일어나고 언제 나가야 하는지 봐요.',
+      ] };
+    case 'alarm':
+      return { icon: '⏰', name: '알람 맞추기', bg: BG.evening, todo: ['내일 아침 일어날 시각을 생각해요.', '그 시각에 알람을 맞춰요.'] };
+    case 'bag':
+      return { icon: '🎒', name: '가방 챙기기', bg: BG.evening, todo: ['내일 회사에 가져갈 물건을 가방에 넣어요.', '필요 없는 물건은 넣지 않아요.'] };
+    case 'morning':
+      return { icon: '🪥', name: '아침 준비', bg: BG.morning, todo: ['나의 아침 준비를 순서대로 해요.', '시계를 보면서 늦지 않게 준비해요.'] };
+    case 'weatherApp':
+      return { icon: '🌦️', name: '날씨 보기', bg: BG.morning, todo: ['휴대폰 날씨 앱을 열어요.', '오늘 날씨가 어떤지 확인해요.'] };
+    case 'entryItems':
+      return { icon: '🚪', name: '나가기 전에 챙기기', bg: BG.morning, todo: [
+        '현관에서 오늘 필요한 물건을 챙겨요.',
+        p.itemsMode === 'weather' ? '오늘 날씨에 맞는 물건도 생각해요.' : '회사에 꼭 가져갈 물건을 잊지 않아요.',
+      ] };
+    case 'walk':
+      if (p.from === 'alight') {
+        return { icon: '🚶', name: '회사까지 걷기', bg: BG.map, todo: [
+          `버스에서 내려 ${company?.name ?? '회사'}까지 걸어가요.`,
+          '간판을 보고 회사를 찾아요.',
+          '길을 건널 때는 초록불에 건너요.',
+        ] };
+      }
+      return { icon: '🚶', name: '정류장까지 걷기', bg: BG.map, todo: [
+        `집에서 ${boardStop?.name ?? '정류장'} 정류장까지 걸어가요.`,
+        p.chooseSide ? '버스를 타는 쪽 정류장(방면)을 골라요.' : '지도를 보고 길을 따라가요.',
+        '길을 건널 때는 초록불에 건너요.',
+      ] };
+    case 'busStop':
+      return { icon: '🚏', name: '버스 타기', bg: BG.stop, todo: [
+        plan?.busNumber ? `${plan.busNumber}번 버스를 기다려요.` : '내 버스를 기다려요.',
+        '버스가 오면 앞에 있는 번호를 봐요.',
+        '내 버스면 타고, 아니면 보내요.',
+      ] };
+    case 'busRide':
+      return { icon: '🚌', name: '버스 안', bg: BG.ride, pose: 'seated', todo: [
+        alightStop?.name ? `${alightStop.name}에서 내려요.` : '내릴 정류장을 기억해요.',
+        "전광판의 '이번 정류장'을 잘 봐요.",
+        '하차벨을 누르고, 버스가 멈추면 일어나요.',
+      ] };
+    case 'contact':
+      return { icon: '📱', name: '회사에 연락하기', bg: BG.stop, todo: [
+        '오늘 출근길에 문제가 생겼어요.',
+        '회사에 늦을 것 같은지 생각해요.',
+        `늦을 것 같으면 ${person?.name ?? '담당자'}께 문자로 알려요.`,
+      ] };
+    case 'clockIn':
+      return { icon: '🏢', name: '출근하기', bg: BG.work, todo: ['회사에 들어가서 인사해요.', '출근 도장을 찍어요.'] };
+    case 'work':
+      return { icon: '🧑‍🔧', name: '일하기', bg: BG.work, todo: [`오늘 할 일은 '${company?.job ?? '회사 일'}'이에요.`, '알려 준 순서대로 차근차근 해요.'] };
+    case 'clockOut':
+      return { icon: '👋', name: '퇴근하기', bg: BG.work, todo: ['일이 끝나면 자리를 정리해요.', '인사하고 퇴근 도장을 찍어요.'] };
+    default:
+      return { icon: '▶️', name: SCENE_BRIEF_NAME[step?.scene] ?? '연습', bg: BG.info, todo: ['차근차근 해 봐요.'] };
+  }
+}
+
+/** 이번 라운드 장면 순서 띠: [{ scene, name, state: 'done'|'now'|'next' }] */
+export function briefStrip(scenes = [], index = 0) {
+  const round = scenes[index]?.round ?? 1;
+  return scenes
+    .map((s, i) => ({ s, i }))
+    .filter(({ s }) => (s.round ?? 1) === round)
+    .map(({ s, i }) => ({ scene: s.scene, name: SCENE_BRIEF_NAME[s.scene] ?? s.scene, state: i < index ? 'done' : i === index ? 'now' : 'next' }));
+}

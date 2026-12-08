@@ -179,6 +179,9 @@ export function normalizeCustom(raw) {
       if (!title) continue;
 
       const lv = { targetId, baseLevel: item.baseLevel, title };
+      // 고정 단계 번호(4~9): 앞의 연습을 지워도 번호가 밀리지 않게 (M9 결과 검토 ③). 같은 환경에서 겹치면 버림 → 빈 번호 자동
+      if (Number.isInteger(item.level) && item.level >= 4 && item.level <= 9
+        && !levels.some((x) => x.targetId === targetId && x.level === item.level)) lv.level = item.level;
 
       const easy = cleanString(item.easy, 20);
       if (easy) lv.easy = easy;
@@ -328,11 +331,14 @@ export function applyCustom(world, custom) {
       const base = origEnv.levels?.[lvSpec.baseLevel];
       if (!base) continue;
 
-      let nextLvNum = null;
-      for (let n = 4; n <= 9; n += 1) {
-        if (!Object.prototype.hasOwnProperty.call(origEnv.levels, n)) {
-          nextLvNum = n;
-          break;
+      // 고정 번호가 있으면 그 번호, 없으면(옛 저장값) 고정 번호들이 쓰지 않는 가장 작은 빈 번호
+      const taken = (n) => Object.prototype.hasOwnProperty.call(nextEnvs[envIdx].levels, n)
+        || c.levels.some((x) => x !== lvSpec && x.targetId === lvSpec.targetId && x.level === n);
+      let nextLvNum = lvSpec.level ?? null;
+      if (nextLvNum !== null && Object.prototype.hasOwnProperty.call(nextEnvs[envIdx].levels, nextLvNum)) nextLvNum = null;
+      if (nextLvNum === null) {
+        for (let n = 4; n <= 9; n += 1) {
+          if (!taken(n)) { nextLvNum = n; break; }
         }
       }
       if (nextLvNum === null) continue;
@@ -352,6 +358,14 @@ export function applyCustom(world, custom) {
       }
 
       cloned.random = isPlainObject(cloned.random) ? cloned.random : {};
+      // 회사를 정했는데 바탕 레벨의 함정 정류장이 그 회사 노선(타는 곳~내리는 곳 사이)에 없으면 함정을 뺌 (M9 결과 검토 ④)
+      if (cloned.random.trapStopId && lvSpec.companyId && lvSpec.companyId !== 'random') {
+        const co = toList(world.companies).find((x) => x?.id === lvSpec.companyId);
+        const route = co && toList(world.routes).find((r) => r?.id === co.routeId);
+        const ids = route?.directions?.[co.direction]?.stopIds ?? [];
+        const ti = ids.indexOf(cloned.random.trapStopId);
+        if (!(ti > ids.indexOf(co?.boardStopId) && ti < ids.indexOf(co?.alightStopId))) delete cloned.random.trapStopId;
+      }
       if (lvSpec.weather !== undefined) {
         cloned.random.weather = [...lvSpec.weather];
       }
@@ -434,6 +448,29 @@ function findNonPairNameCollisions(stops) {
   return collisions;
 }
 
+/** 선생님이 쓴 값 그대로(정리 전) 형식 검사 — 고유번호 숫자 5자리, 버스 번호, 출근 시간 05:00~12:59 */
+export function formatErrors(world, raw) {
+  const errors = [];
+  if (!isPlainObject(raw)) return errors;
+  const nameOf = (col, id) => toList(col).find((x) => x?.id === id)?.name ?? id;
+  for (const [id, v] of Object.entries(isPlainObject(raw.stops) ? raw.stops : {})) {
+    if (typeof v?.arsId === 'string' && v.arsId.trim() && !ARS_RE.test(v.arsId.trim())) {
+      errors.push(`정류장 '${nameOf(world.stops, id)}' 고유번호는 숫자 5자리로 써 주세요 (지금 '${v.arsId.trim()}')`);
+    }
+  }
+  for (const [id, v] of Object.entries(isPlainObject(raw.routes) ? raw.routes : {})) {
+    if (typeof v?.number === 'string' && v.number.trim() && !BUS_NUMBER_RE.test(v.number.trim())) {
+      const r = toList(world.routes).find((x) => x?.id === id);
+      errors.push(`버스 ${r?.number ?? id}의 새 번호 '${v.number.trim()}'에는 띄어쓰기나 기호를 쓸 수 없어요 (6자까지)`);
+    }
+  }
+  for (const [id, v] of Object.entries(isPlainObject(raw.companies) ? raw.companies : {})) {
+    const bad = (Array.isArray(v?.startTimes) ? v.startTimes : []).filter((t) => typeof t === 'string' && t.trim() && !START_TIME_RE.test(t.trim()));
+    if (bad.length) errors.push(`'${nameOf(world.companies, id)}' 출근 시간 '${bad.join(', ')}'를 알 수 없어요. 05:00~12:59 사이로 '9:00'처럼 써 주세요`);
+  }
+  return errors;
+}
+
 export function validateCustom(world, custom) {
   const norm = normalizeCustom(custom);
   const nextWorld = applyCustom(world, norm);
@@ -491,6 +528,13 @@ export function validateCustom(world, custom) {
       errors.push(`레벨 '${lv.title}'의 회사 '${lv.companyId}'를 찾을 수 없어요`);
     }
   }
+
+  // 5. 정리(normalize)하면 조용히 버려지는 잘못된 입력을 먼저 알려 줌 (M9 결과 검토 ②)
+  errors.unshift(...formatErrors(world, custom));
+  // 6. 한 환경에 추가 연습은 6개까지(4~9단계) — 넘치면 조용히 빠지던 것
+  const perEnv = new Map();
+  for (const lv of norm.levels) perEnv.set(lv.targetId, (perEnv.get(lv.targetId) ?? 0) + 1);
+  for (const [tid, n] of perEnv) if (n > 6) errors.push(`${tid}에는 추가 연습을 6개까지 만들 수 있어요 (지금 ${n}개)`);
 
   const uniqueErrors = [...new Set(errors)];
   return { ok: uniqueErrors.length === 0, errors: uniqueErrors };

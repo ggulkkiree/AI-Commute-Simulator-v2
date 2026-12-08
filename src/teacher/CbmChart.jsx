@@ -22,6 +22,7 @@ function downloadCsv(text, name) {
 export default function CbmChart({ student, records, onPlan }) {
   const plan = student.cbmPlan ?? { goal: null, phases: [] };
   const [phaseLabel, setPhaseLabel] = useState(PHASE_PRESETS[0]);
+  const [pickedI, setPickedI] = useState(null); // 태블릿: 점을 누르면 아래에 회차·점수 (M9 결과 검토 ⑤)
   const series = useMemo(() => cbmSeries(records, { goal: plan.goal, phaseChanges: plan.phases }), [records, plan.goal, plan.phases]);
   const mastery = useMemo(() => masteryMap(records), [records]);
   const weak = useMemo(() => weakAreas(records, { lastN: 5 }), [records]);
@@ -33,6 +34,10 @@ export default function CbmChart({ student, records, onPlan }) {
   const x = (i) => PAD.l + ((i - 0.5) / maxI) * (W - PAD.l - PAD.r);
   const y = (v) => PAD.t + (1 - v / 100) * (H - PAD.t - PAD.b);
   const goal = plan.goal ?? { total: 80, byIndex: 12 };
+  const tick = maxI > 30 ? 5 : maxI > 15 ? 2 : 1; // 회차가 많으면 눈금 줄이기
+  const picked = points.find((p) => p.i === pickedI) ?? null;
+  const lastPhase = plan.phases[plan.phases.length - 1];
+  const phasePending = Boolean(lastPhase) && !points.some((p) => p.at >= lastPhase.at);
   const setGoal = (patch) => onPlan({ ...plan, goal: { ...goal, ...patch } });
 
   return (
@@ -45,14 +50,14 @@ export default function CbmChart({ student, records, onPlan }) {
               <text x={PAD.l - 6} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#8a7a66">{v}</text>
             </g>
           ))}
-          {Array.from({ length: maxI }, (_, k) => k + 1).map((i) => (
+          {Array.from({ length: maxI }, (_, k) => k + 1).filter((i) => i === 1 || i % tick === 0).map((i) => (
             <text key={i} x={x(i)} y={H - PAD.b + 16} textAnchor="middle" fontSize="10" fill="#8a7a66">{i}</text>
           ))}
           <text x={(W + PAD.l) / 2} y={H - 4} textAnchor="middle" fontSize="11" fill="#8a7a66">측정 회차</text>
           {phases.map((p) => (
             <g key={`${p.startI}-${p.label}`} className="cbm__phase">
               <line x1={x(p.startI - 0.5)} x2={x(p.startI - 0.5)} y1={PAD.t} y2={H - PAD.b} stroke="#5b6476" strokeDasharray="5 4" />
-              <text x={x(p.startI - 0.5) + 4} y={PAD.t + 11} fontSize="11" fill="#5b6476">{p.label}</text>
+              <text x={x(p.startI - 0.5) > W - 100 ? x(p.startI - 0.5) - 4 : x(p.startI - 0.5) + 4} textAnchor={x(p.startI - 0.5) > W - 100 ? 'end' : 'start'} y={PAD.t + 11} fontSize="11" fill="#5b6476">{p.label}</text>
             </g>
           ))}
           {baseline.median != null && (
@@ -68,11 +73,17 @@ export default function CbmChart({ student, records, onPlan }) {
             <polyline fill="none" stroke="#2356c4" strokeWidth="2" points={points.map((p) => `${x(p.i)},${y(p.total)}`).join(' ')} />
           )}
           {points.map((p) => (
-            <circle key={p.i} className="cbm__pt" cx={x(p.i)} cy={y(p.total)} r="5.5" fill={p.i <= baseline.count ? '#fff' : '#2356c4'} stroke="#2356c4" strokeWidth="2.5">
+            <circle key={"hit" + p.i} cx={x(p.i)} cy={y(p.total)} r="16" fill="transparent" style={{ cursor: 'pointer' }}
+              onClick={() => setPickedI(pickedI === p.i ? null : p.i)} aria-label={`${p.i}회 점수 보기`} />
+          ))}
+          {points.map((p) => (
+            <circle key={p.i} pointerEvents="none" className={`cbm__pt ${pickedI === p.i ? 'is-picked' : ''}`} cx={x(p.i)} cy={y(p.total)} r="5.5" fill={p.i <= baseline.count ? '#fff' : '#2356c4'} stroke="#2356c4" strokeWidth="2.5">
               <title>{`${p.i}회 · ${p.total}점 · ${supportLevels[p.support]?.name ?? ''} 수준`}</title>
             </circle>
           ))}
         </svg>
+        {picked && <p className="cbm__picked" role="status">{picked.i}회차 · <b>{picked.total}점</b> · {supportLevels[picked.support]?.name ?? ''} 수준{picked.i <= baseline.count ? ' · 기초선' : ''}</p>}
+        {!picked && points.length > 0 && <p className="cbm__picked is-hint">점을 누르면 그 회차 점수가 보여요.</p>}
         <ul className="cbm__legend">
           <li><i className="lg-pt" />측정 점수 (빈 점 = 기초선)</li>
           <li><i className="lg-aim" />목표선</li>
@@ -95,14 +106,14 @@ export default function CbmChart({ student, records, onPlan }) {
           <button type="button" aria-label="목표 점수 줄이기" onClick={() => setGoal({ total: Math.max(0, goal.total - 5) })}>−</button>
           <b>{goal.total}점</b>
           <button type="button" aria-label="목표 점수 늘리기" onClick={() => setGoal({ total: Math.min(100, goal.total + 5) })}>+</button>
-          {!plan.goal && <small>(아직 저장 안 됨 — 버튼을 누르면 저장돼요)</small>}
+          {!plan.goal && <button type="button" className="cbm__save" onClick={() => setGoal({})}>이 목표로 저장</button>}
         </div>
         <div className="cbm__phasectl">
           <select aria-label="위상 변경 이름" value={phaseLabel} onChange={(e) => setPhaseLabel(e.target.value)}>
             {PHASE_PRESETS.map((p) => <option key={p}>{p}</option>)}
           </select>
-          <button type="button" onClick={() => onPlan({ ...plan, phases: [...plan.phases, { at: Date.now(), label: phaseLabel }] })}>지금부터 위상 바꾸기</button>
-          {plan.phases.length > 0 && !points.some((p) => p.at >= plan.phases[plan.phases.length - 1].at) && <small>새 위상은 다음 측정부터 그래프에 보여요.</small>}
+          <button type="button" disabled={phasePending} onClick={() => onPlan({ ...plan, phases: [...plan.phases, { at: Date.now(), label: phaseLabel }] })}>지금부터 위상 바꾸기</button>
+          {phasePending && <small>대기 중: '{lastPhase.label}' — 다음 측정부터 그래프에 보여요.</small>}
           {plan.phases.length > 0 && (
             <button type="button" className="cbm__undo" onClick={() => onPlan({ ...plan, phases: plan.phases.slice(0, -1) })}>마지막 위상 지우기</button>
           )}

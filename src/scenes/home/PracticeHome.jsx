@@ -26,7 +26,7 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
   const level = target.id === 'ORI' || !target.levels[a.level] ? 1 : a.level;
   const L = target.levels[level];
   const runnable = readyLevel(target, level) === level;
-  const { companyId } = runnable ? resolvePractice(world, a, seed) : { companyId: null };
+  const { companyId } = runnable ? resolvePractice(world, { ...a, targetId: target.id, level }, seed) : { companyId: null };
   const company = world.companies.find((c) => c.id === companyId);
   // 내가 고르기 (재구성안 4-3): 버튼을 누르면 E1~E8·통합 카드 → 단계 → 시작. 지원 수준은 선생님이 정한 그대로, CBM 아님
   const choices = studentChoice ? targets.filter((t) => t.id !== 'ORI' && readyLevels(t).length > 0) : [];
@@ -77,7 +77,7 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
         </button>
       )}
       {choices.length > 0 && chooseOpen && (
-        <section className="practice-home__choose" aria-label="내가 고르기">
+        <section className="practice-home__choose" aria-label="내가 고르기" ref={(el) => el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })}>
           <p className="practice-home__kicker">
             {picked ? `${picked.icon} ${picked.name} · 몇 단계를 할까요?` : '어떤 연습을 할까요?'}
           </p>

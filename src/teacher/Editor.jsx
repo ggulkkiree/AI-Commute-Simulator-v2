@@ -1,6 +1,18 @@
 import { useMemo, useState } from 'react';
 import { BASE_WORLD } from '../data/index.js';
 import { normalizeCustom, validateCustom, diffCount, pairBaseOf } from '../engine/customData.js';
+
+/** 추가 연습에 고정 단계 번호(4~9) 붙이기: 번호가 없는 것(옛 저장값)은 그 환경의 빈 번호 중 가장 작은 것 (M9 결과 검토 ③) */
+function withLevelNumbers(levels) {
+  const used = (tid) => new Set(levels.filter((x) => x.targetId === tid && x.level).map((x) => x.level));
+  return levels.reduce((out, l) => {
+    if (l.level) return [...out, l];
+    const u = new Set([...used(l.targetId), ...out.filter((x) => x.targetId === l.targetId).map((x) => x.level)]);
+    const n = [4, 5, 6, 7, 8, 9].find((k) => !u.has(k));
+    return [...out, n ? { ...l, level: n } : l];
+  }, []);
+}
+const prepare = (c) => { const n = normalizeCustom(c); return { ...n, levels: withLevelNumbers(n.levels) }; };
 import BigButton from '../ui/BigButton.jsx';
 
 // 선생님 편집 화면 (M9): 학교 주변 실제 이름으로 바꾸기(정류장·버스·회사·담당자) + 하위 환경 연습 레벨 추가
@@ -48,12 +60,12 @@ function TimesField({ initial, placeholder, onChange }) {
 }
 
 export default function Editor({ custom: saved, onSave, onClose }) {
-  const [draft, setDraft] = useState(() => normalizeCustom(saved));
+  const [draft, setDraft] = useState(() => prepare(saved));
   const [tab, setTab] = useState('stops');
   const [result, setResult] = useState(null); // { ok, errors } | { saved: true }
   const W = BASE_WORLD;
-  const dirty = JSON.stringify(normalizeCustom(draft)) !== JSON.stringify(normalizeCustom(saved));
-  const edit = (group, id, field, value) => { setDraft((d) => setField(d, group, id, field, value)); setResult(null); };
+  const dirty = JSON.stringify(prepare(draft)) !== JSON.stringify(prepare(saved));
+  const edit = (group, id, field, value) => { setDraft((d) => setField(d, group, id, field, value)); setResult(null); setConfirmReset(false); };
 
   // 정류장: 짝(a/b)을 한 줄로
   const stopGroups = useMemo(() => {
@@ -67,15 +79,20 @@ export default function Editor({ custom: saved, onSave, onClose }) {
   }, [W]);
 
   const save = () => {
-    const clean = normalizeCustom(draft);
-    const r = validateCustom(W, clean);
+    const clean = prepare(draft);
+    const r = validateCustom(W, draft); // 정리 전 값으로 검사 → 잘못 쓴 고유번호·출근 시간이 조용히 버려지지 않게 (M9 결과 검토 ②)
     if (!r.ok) { setResult(r); return; }
     onSave(clean);
     setDraft(clean);
+    setGen((n) => n + 1); // 출근 시간 칸을 실제 저장된 값으로
     setResult({ saved: true });
   };
   const [gen, setGen] = useState(0); // '모두 기본값으로' 때 입력칸 새로 그리기
-  const resetAll = () => { setDraft(normalizeCustom(null)); setResult(null); setGen((n) => n + 1); };
+  const [confirmReset, setConfirmReset] = useState(false); // 저장 옆 버튼이라 한 번 더 묻기 (M9 결과 검토)
+  const resetAll = () => {
+    if (!confirmReset) { setConfirmReset(true); return; }
+    setConfirmReset(false); setDraft(normalizeCustom(null)); setResult(null); setGen((n) => n + 1);
+  };
 
   return (
     <div className="editor" role="dialog" aria-modal="true" aria-label="선생님 편집 화면">
@@ -179,7 +196,7 @@ export default function Editor({ custom: saved, onSave, onClose }) {
 
         <footer className="editor__foot">
           <span className="editor__note">바꾼 것 {diffCount(normalizeCustom(draft))}개{dirty ? ' · 저장 안 함' : ''}</span>
-          <BigButton size="sub" variant="ghost" ariaLabel="모두 기본값으로" onPress={resetAll}>모두 기본값으로</BigButton>
+          <BigButton size="sub" variant="ghost" ariaLabel={confirmReset ? '정말 모두 기본값으로' : '모두 기본값으로'} onPress={resetAll}>{confirmReset ? '정말 지울까요? 한 번 더 누르기' : '모두 기본값으로'}</BigButton>
           <BigButton size="sub" ariaLabel="편집 저장" onPress={save}>저장</BigButton>
         </footer>
       </div>
@@ -196,16 +213,21 @@ function LevelsTab({ draft, setDraft, W }) {
   const hasBus = baseL?.sequence.some((x) => x.scene === 'busStop');
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const toggle = (key, id) => set({ [key]: form[key].includes(id) ? form[key].filter((x) => x !== id) : [...form[key], id] });
-  const canAdd = form.title.trim() && form.weather.length && draft.levels.length < 12;
+  // 집에서 나오는데 날씨 준비물 장면이 없는 바탕 레벨: 비·눈(준비물 필요)은 못 고름 (M9 결과 검토 ④)
+  const playsHome = baseL?.sequence.some((x) => ['card', 'morning', 'entryItems', 'walk'].includes(x.scene) && (x.scene !== 'walk' || x.params?.from === 'home'));
+  const hasWeatherItems = baseL?.sequence.some((x) => x.scene === 'entryItems' && x.params?.itemsMode === 'weather');
+  const weatherLocked = (w) => playsHome && !hasWeatherItems && w.effects?.some((e) => e.type === 'requireItem');
+  const weather = form.weather.filter((id) => !weatherLocked(W.weather.find((w) => w.id === id) ?? {}));
+  const freeLevel = [4, 5, 6, 7, 8, 9].find((n) => !draft.levels.some((x) => x.targetId === form.targetId && x.level === n));
+  const canAdd = form.title.trim() && weather.length && freeLevel && draft.levels.length < 12;
   const add = () => {
-    const lv = { targetId: form.targetId, baseLevel: form.baseLevel, title: form.title.trim(), companyId: form.companyId, weather: form.weather, incidents: form.incidents };
+    const lv = { targetId: form.targetId, level: freeLevel, baseLevel: form.baseLevel, title: form.title.trim(), companyId: form.companyId, weather, incidents: form.incidents };
     if (form.incidents > 0 && form.incidentPool.length) lv.incidentPool = form.incidentPool;
     if (hasBus && form.busCount) lv.busCount = Number(form.busCount);
     setDraft((d) => ({ ...d, levels: [...d.levels, lv] }));
     set({ title: '' });
   };
-  // 같은 환경에서 몇 단계가 될지 (기본 1~3 다음 번호)
-  const numberOf = (i) => 4 + draft.levels.slice(0, i).filter((x) => x.targetId === draft.levels[i].targetId).length;
+  const numberOf = (i) => draft.levels[i].level;
 
   return (
     <div className="editor__levels">
@@ -248,7 +270,8 @@ function LevelsTab({ draft, setDraft, W }) {
           </label>
         )}
         <fieldset className="editor__checks"><legend>날씨 (매번 이 중에서)</legend>
-          {W.weather.map((w) => <label key={w.id}><input type="checkbox" checked={form.weather.includes(w.id)} onChange={() => toggle('weather', w.id)} /> {w.name}</label>)}
+          {W.weather.map((w) => <label key={w.id} className={weatherLocked(w) ? 'is-off' : ''}><input type="checkbox" disabled={weatherLocked(w)} checked={weather.includes(w.id)} onChange={() => toggle('weather', w.id)} /> {w.name}</label>)}
+          {W.weather.some(weatherLocked) && <small>이 바탕 레벨은 날씨 준비물 장면이 없어서 준비물이 필요한 날씨는 고를 수 없어요.</small>}
         </fieldset>
         <fieldset className="editor__checks"><legend>돌발 사건</legend>
           {[0, 1, 2].map((n) => <label key={n}><input type="radio" name="inc" checked={form.incidents === n} onChange={() => set({ incidents: n })} /> {n ? `${n}개` : '없음'}</label>)}
@@ -256,6 +279,8 @@ function LevelsTab({ draft, setDraft, W }) {
           {form.incidents > 0 && !form.incidentPool.length && <small>사건 종류를 안 고르면 바탕 레벨에 맞는 사건 중에서 뽑아요.</small>}
         </fieldset>
         <BigButton size="sub" ariaLabel="연습 추가" disabled={!canAdd} onPress={add}>연습 추가</BigButton>
+        {!freeLevel && <small>{form.targetId}에는 추가 연습을 6개까지(4~9단계) 만들 수 있어요.</small>}
+        {form.title.trim() && <small className="editor__pending">'연습 추가'를 눌러야 아래 목록에 들어가요. 그다음 '저장'을 눌러요.</small>}
       </div>
       <p className="settings__help">사건이 나오는 장면(정류장·걷기 등)이 바탕 레벨에 없으면 그 사건은 화면에 드러나지 않을 수 있어요. 추가한 뒤 '저장'을 눌러야 적용돼요.</p>
     </div>

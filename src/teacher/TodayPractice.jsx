@@ -21,6 +21,7 @@ export default function TodayPractice({ student, records = [], onAssign, onNextS
   const progress = unlockProgress(history, unlockRule);
   const companyName = (id) => world.companies.find((c) => c.id === id)?.name ?? id;
   const set = (patch) => onAssign({ ...a, ...patch });
+  const curLevel = target.levels[a.level] ? a.level : 1; // 지운 추가 연습이면 학생 홈처럼 1단계 (M9 결과 검토 ①)
 
   const pickTarget = (t) => {
     // 그 대상에서 지금 레벨이 준비 중이면 실행 가능한 가장 낮은 레벨로
@@ -62,13 +63,16 @@ export default function TodayPractice({ student, records = [], onAssign, onNextS
             const L = target.levels[lv];
             const ok = ready(target.id, lv);
             return (
-              <button key={lv} type="button" role="radio" aria-checked={a.level === lv} disabled={!ok}
-                className={`today__level ${a.level === lv ? 'is-on' : ''}`} onClick={() => set({ level: lv })}>
+              <button key={lv} type="button" role="radio" aria-checked={curLevel === lv} disabled={!ok}
+                className={`today__level ${curLevel === lv ? 'is-on' : ''}`} onClick={() => set({ level: lv })}>
                 <b>{lv}단계</b> · {L.custom ? `✏️ ${L.title}` : L.easy}{!ok && <small> (준비 중)</small>}
               </button>
             );
           })}
         </div>
+      )}
+      {target.id !== 'ORI' && curLevel !== a.level && (
+        <p className="today__warn">배정했던 {a.level}단계(선생님이 만든 연습)가 지워져서 학생은 1단계를 해요. 단계를 다시 골라 주세요.</p>
       )}
 
       <div className="today__row">

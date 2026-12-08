@@ -423,3 +423,52 @@ test('Claude 검토: 추가 레벨의 난이도(order)는 바탕 그대로, 사�
   assert.equal(buildRun(w, { stageId: 'E4-L5', student, seed: 'x' }).incidents.length, 1);
   assert.deepEqual(buildRun(w, { stageId: 'E4-L6', student, seed: 'x' }).incidents, ['bus-delay']);
 });
+
+import { formatErrors } from '../../src/engine/customData.js';
+describe('M9 결과 검토 고침', () => {
+  const lvs = (w, tid) => w.practice.environments.find((e) => e.id === tid).levels;
+  test('고정 단계 번호: 앞의 추가 연습을 지워도 번호가 밀리지 않는다', () => {
+    const c = { levels: [{ targetId: 'E4', level: 5, baseLevel: 1, title: '어려운 것', weather: ['sunny'] }] };
+    const w = applyCustom(world, c);
+    assert.equal(lvs(w, 'E4')[5]?.title, '어려운 것');
+    assert.equal(lvs(w, 'E4')[4], undefined);
+  });
+  test('번호 없는 옛 저장값은 고정 번호가 쓰지 않는 빈 번호', () => {
+    const c = { levels: [{ targetId: 'E4', baseLevel: 1, title: '옛것', weather: ['sunny'] }, { targetId: 'E4', level: 4, baseLevel: 2, title: '새것', weather: ['sunny'] }] };
+    const w = applyCustom(world, c);
+    assert.equal(lvs(w, 'E4')[4].title, '새것');
+    assert.equal(lvs(w, 'E4')[5].title, '옛것');
+  });
+  test('같은 환경에서 겹치는 번호는 버리고 빈 번호로', () => {
+    const n = normalizeCustom({ levels: [{ targetId: 'E4', level: 4, baseLevel: 1, title: 'A' }, { targetId: 'E4', level: 4, baseLevel: 1, title: 'B' }] });
+    assert.equal(n.levels[0].level, 4);
+    assert.equal(n.levels[1].level, undefined);
+  });
+  test('잘못 쓴 고유번호·버스 번호·출근 시간은 조용히 버리지 않고 오류', () => {
+    const stop = world.stops[0]; const route = world.routes[0]; const co = world.companies[0];
+    const raw = { stops: { [stop.id]: { arsId: '123' } }, routes: { [route.id]: { number: '마을 01' } }, companies: { [co.id]: { startTimes: ['09:00', '13:00', '9시'] } } };
+    assert.equal(formatErrors(world, raw).length, 3);
+    const r = validateCustom(world, raw);
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => e.includes('13:00') && e.includes('9시')));
+    assert.equal(formatErrors(world, { companies: { [co.id]: { startTimes: ['09:00'] } } }).length, 0);
+  });
+  test('한 환경에 추가 연습 7개면 오류', () => {
+    const levels = Array.from({ length: 7 }, (_, i) => ({ targetId: 'E3', baseLevel: 1, title: `연습${i}`, weather: ['sunny'] }));
+    assert.ok(validateCustom(world, { levels }).errors.some((e) => e.includes('6개까지')));
+  });
+  test('회사를 정했을 때 함정 정류장이 그 노선 밖이면 함정을 뺀다', () => {
+    const env = world.practice.environments.find((e) => Object.entries(e.levels).some(([, l]) => l.random?.trapStopId));
+    const [baseLevel, base] = Object.entries(env.levels).find(([, l]) => l.random?.trapStopId);
+    const trap = base.random.trapStopId;
+    for (const coId of world.companyPool) {
+      const co = world.companies.find((x) => x.id === coId);
+      const ids = world.routes.find((r) => r.id === co.routeId).directions[co.direction].stopIds;
+      const inside = ids.indexOf(trap) > ids.indexOf(co.boardStopId) && ids.indexOf(trap) < ids.indexOf(co.alightStopId);
+      const w = applyCustom(world, { levels: [{ targetId: env.id, level: 4, baseLevel: Number(baseLevel), title: '회사 고정', companyId: coId, weather: base.random.weather }] });
+      assert.equal(Boolean(lvs(w, env.id)[4].random.trapStopId), inside, coId);
+      const r = validateCustom(world, { levels: [{ targetId: env.id, level: 4, baseLevel: Number(baseLevel), title: '회사 고정', companyId: coId, weather: ['sunny'] }] });
+      assert.ok(!r.errors.some((e) => e.includes('함정')), coId);
+    }
+  });
+});

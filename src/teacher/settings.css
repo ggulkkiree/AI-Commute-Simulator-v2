@@ -173,3 +173,8 @@
 .editor__foot { display: flex; justify-content: flex-end; align-items: center; gap: 1em; padding-top: .6em; border-top: 1px solid var(--line); }
 .editor__foot .editor__note { margin-right: auto; }
 .editor__ok { background: #e9f8ee; border: 1px solid #8fd3a6; border-radius: .8em; padding: .6em 1em; font-weight: 700; }
+.cbm__picked { margin: .3em 0 0; font-size: .95em; color: #2b3445; }
+.cbm__picked.is-hint { color: #8a7a66; font-size: .85em; }
+.cbm__pt.is-picked { r: 8; }
+.editor__pending { color: #b4570b; font-weight: 700; }
+.editor__checks label.is-off { opacity: .45; }

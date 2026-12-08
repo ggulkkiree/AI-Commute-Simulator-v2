@@ -7,7 +7,7 @@ import { josa } from '../engine/korean.js';
 
 /** @returns {{ id, text, done: string[] }[] | null} */
 export function missionsOf(step, ctx = {}) {
-  const { plan, company, boardStop, alightStop, person } = ctx;
+  const { plan, company, boardStop, alightStop, person, level } = ctx;
   const p = step?.params ?? {};
   switch (step?.scene) {
     case 'walk': {
@@ -44,12 +44,13 @@ export function missionsOf(step, ctx = {}) {
           { id: 'bus', text: '지도 앱에서 버스 번호 찾기', when: (s) => s.selectedBus != null || s.step !== 'read' },
           { id: 'time', text: '모두 몇 분 걸리는지 찾기', when: (s) => s.selectedTravel != null || s.step !== 'read' },
           { id: 'found', text: "'다 찾았어요' 누르기", when: (s) => s.step !== 'read' },
-          { id: 'leave', text: '집에서 나갈 시각 고르기', when: (s) => s.done },
+          { id: 'leave', text: level && level !== 'ga' ? "지도 앱의 '나갈 시각'과 같은 시각 고르기" : '집에서 나갈 시각 고르기', when: (s) => s.done },
         ];
       }
       return [
-        { id: 'read', text: '카드에서 나갈 시각과 준비 시간 보기', after: 4000, when: (s) => s.done },
-        { id: 'wake', text: '일어날 시각 고르기', when: (s) => s.done },
+        // 나·다 = 같은 시각 고르기 (선생님 확정 2026-12-09)
+        { id: 'read', text: level && level !== 'ga' ? "카드에서 '일어날 시각' 찾기" : '카드에서 나갈 시각과 준비 시간 보기', after: 4000, when: (s) => s.done },
+        { id: 'wake', text: level && level !== 'ga' ? '아래에서 같은 시각 누르기' : '일어날 시각 고르기', when: (s) => s.done },
       ];
     case 'alarm':
       return [

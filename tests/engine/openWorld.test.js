@@ -329,3 +329,13 @@ test('훈련 고르기: 취업센터 퀘스트만, 모르는 직무는 그대로
   const work = createDailyQuest(qp({ ...defaultOpenWorld(), job: { companyId: 'sunshine-bakery', jobType: 'packing', startTime: '09:00' } }));
   assert.equal(withTraining(work, 'boxes'), work);
 });
+
+test('다 수준은 취업센터까지만: 출석해도 취업 제안이 오지 않음 (선생님 결정 2026-12-09)', () => {
+  const o = normalizeOpenWorld({ ...defaultOpenWorld(), day: 3, centerAttendance: 3, skills: { packing: { level: 1, completed: 3, recentAcc: [90] } } });
+  const q = createDailyQuest(qp(o))
+  const day = evaluateDay({ quest: q, arrival: 9 * 60 - 5, work: { wrongPlacements: 0, completedRounds: 2, rounds: 2 } });
+  assert.ok(applyDayResult(o, q, day).offers.length > 0, '가·나는 제안이 옴');
+  const da = applyDayResult(o, q, day, { centerOnly: true });
+  assert.equal(da.offers.length, 0);
+  assert.equal(da.ow.centerAttendance, 4, '출석·기술은 그대로 쌓임');
+});

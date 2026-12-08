@@ -230,3 +230,17 @@ test('13. bag: 시드 재현성과 리듀서 불변성 확인', () => {
   assert.equal(b1.packed.length, 0);
   assert.deepEqual(next.packed, ['phone']);
 });
+
+test('나·다 출근 카드: 같은 시각 고르기(matchMode), 가는 계산 (선생님 확정 2026-12-09)', () => {
+  for (const level of ['na', 'da']) {
+    const s = initCard({ plan: PLAN, method: 'A', level, seed: 3 });
+    assert.equal(s.matchMode, true);
+    const wrong = s.options.find((t) => t !== s.correctWake);
+    const w = cardReducer(s, { type: 'SUBMIT', wake: wrong });
+    assert.match(w.feedback, /같은 시각/);
+    const ok = cardReducer(w, { type: 'SUBMIT', wake: s.correctWake });
+    assert.equal(ok.done, true);
+    assert.equal(cardSummary(ok).matchMode, true);
+  }
+  assert.equal(initCard({ plan: PLAN, method: 'A', level: 'ga', seed: 3 }).matchMode, false);
+});

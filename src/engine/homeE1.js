@@ -83,6 +83,8 @@ export function initCard({ plan, routine = [], method = 'A', level = 'ga', seed 
 
   const base = {
     sceneId: 'card', method, level, seed, correctWake, leaveHome, startTime, prepMinutes,
+    // 나·다: 카드에 정답 시각을 보여 주고 '같은 시각 고르기' (시간 빼기 계산은 가만, 선생님 확정 2026-12-09)
+    matchMode: level !== 'ga',
     done: false, asks: 0, hints: 0, revealed: false, wrongAttempts: 0, hintTarget: null,
     feedback: '', firstChosenWake: null, chosenWake: null, wakeErrorType: 'none',
   };
@@ -148,7 +150,7 @@ export function cardReducer(state, action) {
       const wakeErrorType = wake > state.correctWake ? 'late' : 'too_early';
       return {
         ...state, firstChosenWake, wakeErrorType, ...applyWrong(state, 'card_clue'),
-        feedback: wakeErrorType === 'late' ? '그때 일어나면 출근이 늦어요.' : '조금 너무 일찍 일어나는 거예요.',
+        feedback: state.matchMode ? "카드의 '일어날 시각'과 달라요. 같은 시각을 눌러요." : wakeErrorType === 'late' ? '그때 일어나면 출근이 늦어요.' : '조금 너무 일찍 일어나는 거예요.',
       };
     }
     return state;
@@ -224,7 +226,7 @@ export function cardReducer(state, action) {
     const wakeErrorType = (leave > state.correctLeave || wake > state.correctWake) ? 'late' : 'too_early';
     return {
       ...state, chosenLeave: leave, firstChosenWake, wakeErrorType, ...applyWrong(state, 'map_calc'),
-      feedback: wakeErrorType === 'late' ? '그때 나가면 출근이 늦어요.' : '조금 너무 일찍 나가는 거예요.',
+      feedback: state.matchMode ? "지도 앱의 '나갈 시각'과 달라요. 같은 시각을 눌러요." : wakeErrorType === 'late' ? '그때 나가면 출근이 늦어요.' : '조금 너무 일찍 나가는 거예요.',
     };
   }
   return state;
@@ -233,7 +235,7 @@ export function cardReducer(state, action) {
 export function cardSummary(s) {
   const selfCorrected = s.done && s.wrongAttempts > 0 && s.hints === 0 && s.asks === 0 && !s.revealed;
   return {
-    sceneId: 'card', method: s.method, level: s.level, done: s.done,
+    sceneId: 'card', method: s.method, level: s.level, done: s.done, matchMode: !!s.matchMode,
     asks: s.asks, hints: s.hints, revealed: s.revealed, selfCorrected, wrongAttempts: s.wrongAttempts,
     correctWake: s.correctWake, correctWakeText: fmt(s.correctWake),
     chosenWake: s.chosenWake, firstChosenWake: s.firstChosenWake, wakeErrorType: s.wakeErrorType,

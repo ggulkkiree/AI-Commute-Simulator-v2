@@ -271,7 +271,8 @@ const TRUST_DELTA = { onTime: 3, early: 0, late: -3 };
  * - 첫 제안: 아무 직무 Lv.1 + 출석 2회, 또는 출석 3회면 무조건 (M11 계획)
  * @returns {{ ow, offer: object|null, levelUp: { jobType, level }|null }}
  */
-export function applyDayResult(raw, quest, result, { jobs = OW_JOBS, wage = MIN_WAGE[WAGE_YEAR] } = {}) {
+// centerOnly: 다 수준은 오픈월드에서 취업센터(훈련)까지만 — 취업 제안이 오지 않음 (선생님 결정 2026-12-09)
+export function applyDayResult(raw, quest, result, { jobs = OW_JOBS, wage = MIN_WAGE[WAGE_YEAR], centerOnly = false } = {}) {
   const o = normalizeOpenWorld(raw);
   const log = { day: quest.day, onTime: result.status === 'onTime', early: result.status === 'early', lateMin: result.lateMin, workedHours: result.workedHours, workAcc: result.workAcc ?? 0, missedCondition: result.missedCondition };
   let next = { ...o, day: quest.day, attempt: quest.attempt, trust: Math.min(100, Math.max(0, o.trust + TRUST_DELTA[result.status])), weekLog: [...o.weekLog, log].slice(-MAX_WEEK_LOG) };
@@ -305,7 +306,7 @@ export function applyDayResult(raw, quest, result, { jobs = OW_JOBS, wage = MIN_
     work = { ...work, newBadges: [...(work.newBadges ?? []), ...newB] };
   }
   // 해고된 날은 제안 없음. 일하는 중이면 이직 제안은 주급날에만 (날마다 우편함이 차지 않게, OW7)
-  const offers = work.fired || (next.job && !work.payday) ? [] : generateOffers(next, quest.day, { jobs, wage });
+  const offers = centerOnly || work.fired || (next.job && !work.payday) ? [] : generateOffers(next, quest.day, { jobs, wage });
   next = { ...next, offers: [...next.offers, ...offers] };
   return { ow: normalizeOpenWorld(next), offer: offers[0] ?? null, offers, levelUp, payday: work.payday, warning: work.warning, fired: work.fired, questsDone: work.questsDone, newBadges: work.newBadges ?? [] };
 }

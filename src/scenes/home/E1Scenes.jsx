@@ -51,9 +51,11 @@ function useSceneShell(state, dispatch, { hintSignal, summary, onFinish, speechK
 export function CardScene({ plan, routine, company, level, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(cardReducer, null, () => initCard({ plan, routine, method: 'A', level, seed }));
   const speech = useSceneShell(s, dispatch, { hintSignal, summary: cardSummary, onFinish, onSceneState,
-    hintText: (st) => (st.revealed ? '밝게 빛나는 시각을 눌러요.' : `'집에서 나갈 시각'과 '나의 준비 시간'을 봐요.`) });
+    hintText: (st) => (st.revealed ? '밝게 빛나는 시각을 눌러요.' : st.matchMode ? "카드의 '일어날 시각'을 봐요. 아래에서 같은 시각을 눌러요." : `'집에서 나갈 시각'과 '나의 준비 시간'을 봐요.`) });
   useEffect(() => {
-    speech.say(`내일 ${josa(company.name, '은/는')} ${fmt(plan.startTime)} 출근이에요. 몇 시에 일어나야 할까요?`, { id: 'card.start' });
+    // 나·다 = 같은 시각 고르기 (선생님 확정 2026-12-09)
+    if (s.matchMode) speech.say(`내일 ${josa(company.name, '은/는')} ${fmt(plan.startTime)} 출근이에요. 카드에서 일어날 시각을 찾아요. 아래에서 같은 시각을 눌러요.`, { id: 'card.start' });
+    else speech.say(`내일 ${josa(company.name, '은/는')} ${fmt(plan.startTime)} 출근이에요. 몇 시에 일어나야 할까요?`, { id: 'card.start' });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <main className="home-scene home-scene--card">
@@ -64,8 +66,9 @@ export function CardScene({ plan, routine, company, level, seed, hintSignal, onF
           <li><span>출근 시각</span><b>{fmt(plan.startTime)}</b></li>
           <li className={s.hintTarget ? 'is-clue' : ''}><span>집에서 나갈 시각</span><b>{fmt(s.leaveHome)}</b></li>
           <li className={s.hintTarget ? 'is-clue' : ''}><span>나의 준비 시간</span><b>{s.prepMinutes}분</b></li>
+          {s.matchMode && <li className={`work-card__wake ${s.hintTarget ? 'is-clue' : ''}`} data-testid="card-wake"><span>⏰ 일어날 시각</span><b>{fmt(s.correctWake)}</b></li>}
         </ul>
-        {level !== 'ga' && <p className="work-card__tip">나갈 시각에서 준비 시간만큼 빼요.</p>}
+        {s.matchMode && <p className="work-card__tip">아래에서 같은 시각을 눌러요.</p>}
         <FeedbackNote text={s.feedback} />
       </section>
       <section className="home-choices" aria-label="일어날 시각 고르기">
@@ -156,6 +159,7 @@ export function CardCScene({ plan, routine, company, level, seed, hintSignal, on
           <li>🚶 걷기 <b>{m.walkMinutes}분</b></li>
           <li>🚌 <b>{m.busNumber}번</b> {m.headsign} 방면 <b>{m.busMinutes}분</b></li>
           <li className="mapapp__total">모두 <b>{s.correctTravel}분</b></li>
+          {s.matchMode && s.step !== 'read' && <li className="mapapp__total" data-testid="map-leave">🚪 나갈 시각 <b>{fmt(s.correctLeave)}</b></li>}
         </ul>
       </section>
       <section className="home-choices">
@@ -169,7 +173,7 @@ export function CardCScene({ plan, routine, company, level, seed, hintSignal, on
           </>
         ) : (
           <>
-            <p className="home-choices__q">🚪 출근 {fmt(plan.startTime)}, 여유 {plan.arrivalBuffer ?? 10}분 — 집에서 몇 시에 나가요?</p>
+            <p className="home-choices__q">{s.matchMode ? "🚪 지도 앱의 '나갈 시각'과 같은 시각을 눌러요" : `🚪 출근 ${fmt(plan.startTime)}, 여유 ${plan.arrivalBuffer ?? 10}분 — 집에서 몇 시에 나가요?`}</p>
             <div className="home-choices__row">{s.leaveOptions.map((t) => pickBtn(t, false, fmt(t), () => dispatch({ type: 'SUBMIT', leave: t }), t === s.correctLeave))}</div>
           </>
         )}

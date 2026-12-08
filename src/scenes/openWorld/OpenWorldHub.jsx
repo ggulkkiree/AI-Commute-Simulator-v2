@@ -31,7 +31,9 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
   const placeName = (id, fallback) => companies.find((c) => c.id === id)?.name ?? fallback; // 선생님이 고친 회사 이름
   const myCompanyId = ow.job?.companyId ?? null;
   const offer = ow.offers.find((x) => x.id === offerId) ?? null;
-  const hasMail = ow.offers.length > 0;
+  // 다 수준은 취업센터(훈련)까지만 — 우편함(취업 제안)을 보여 주지 않음 (선생님 결정 2026-12-09)
+  const centerOnly = student.level === 'da';
+  const hasMail = !centerOnly && ow.offers.length > 0;
   const transferMail = hasMail && ow.offers.every((x) => x.transfer);
   const rankName = ow.job ? RANKS.find((r) => r.rank === ow.job.rank)?.name ?? '' : '';
   const lowCard = ow.job && ow.cardBalance < CARD_RULES.fare * 2;

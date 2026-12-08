@@ -320,7 +320,7 @@ function Shell() {
     const day = evaluateDay({ quest, arrival, work: last('work') });
     const result = homeRan ? { ...day, home: evaluateHomeTrip({ side: lastHome('homeSide'), stop: lastHome('busStop'), ride: lastHome('busRide') }) } : day;
     const before = active.openWorld;
-    const applied = applyDayResult(before, quest, result);
+    const applied = applyDayResult(before, quest, result, { centerOnly: active.level === 'da' });
     updateOpenWorld(active.id, () => applied.ow);
     setOwResult({ quest, result, offers: applied.offers, payday: applied.payday, warning: applied.warning, fired: applied.fired, questsDone: applied.questsDone, newBadges: applied.newBadges, cardBalance: quest.kind === 'work' ? applied.ow.cardBalance : null, levelUp: applied.levelUp, trustBefore: before.trust, trustAfter: applied.ow.trust });
     setPractice(null);

@@ -100,3 +100,4 @@
 .chip.is-reveal, .contact__sentence.is-reveal { box-shadow: 0 0 0 .2em rgba(255,138,31,.45); }
 .contact__sentence { font: inherit; text-align: left; line-height: 1.4; min-height: 3.4em; padding: .6em .9em; border-radius: .9em; border: .14em solid #d8cbb8; background: #fff; cursor: pointer; }
 .contact__sentence.is-on { background: #fff1de; border-color: #e56f00; }
+.work-card__rows li.work-card__wake { border: .15em solid #ff8a1f; font-size: 1.1em; } /* 나·다 같은 시각 고르기: 카드의 일어날 시각 */

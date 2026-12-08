@@ -12,3 +12,4 @@
 .mission__list li.is-next { opacity: .5; }
 @keyframes mission-pop { from { transform: scale(.92); opacity: .3; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .mission__list li.is-now { animation: none; } }
+.mission.is-corner { left: auto; right: 1.2%; top: 19%; }

@@ -20,8 +20,10 @@ export const ITEM_EMOJI = {
 };
 
 // 공통: 피드백 음성, 힌트 버튼, 끝나면 잠깐 뒤 onFinish
-function useSceneShell(state, dispatch, { hintSignal, summary, onFinish, speechKey }) {
+function useSceneShell(state, dispatch, { hintSignal, summary, onFinish, speechKey, onSceneState }) {
   const speech = useSpeech();
+  // 장면 상태를 앱에 알림 → '지금 할 일' 목록이 ✓ (선생님 요청 2026-12-08)
+  useEffect(() => { onSceneState?.(state); }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (state.feedback) speech.say(state.feedback, { force: true }); }, [state.feedback, state.wrongAttempts, state.asks]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastHint = useRef(hintSignal);
   useEffect(() => {
@@ -40,9 +42,9 @@ function useSceneShell(state, dispatch, { hintSignal, summary, onFinish, speechK
 }
 
 /** 출근 안내 카드: 내일 출근 시각·집에서 나갈 시각·내 준비 시간 → 일어날 시각 고르기 (방식 A) */
-export function CardScene({ plan, routine, company, level, seed, hintSignal, onFinish }) {
+export function CardScene({ plan, routine, company, level, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(cardReducer, null, () => initCard({ plan, routine, method: 'A', level, seed }));
-  const speech = useSceneShell(s, dispatch, { hintSignal, summary: cardSummary, onFinish });
+  const speech = useSceneShell(s, dispatch, { hintSignal, summary: cardSummary, onFinish, onSceneState });
   useEffect(() => {
     speech.say(`내일 ${josa(company.name, '은/는')} ${fmt(plan.startTime)} 출근이에요. 몇 시에 일어나야 할까요?`, { id: 'card.start' });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -76,9 +78,9 @@ export function CardScene({ plan, routine, company, level, seed, hintSignal, onF
 
 /** 출근 안내 카드 방식 B (E1 Lv.2·통합 Lv.2): 준비·이동·여유 블록을 출근 시각에서 거꾸로 타임라인에 놓기
  *  블록을 누른 뒤 칸을 누름(끌기 대신 누르기 — 태블릿·다 수준 공통). 다 놓으면 일어날 시각이 계산돼 보임 → 확인 */
-export function CardBScene({ plan, routine, company, level, seed, hintSignal, onFinish }) {
+export function CardBScene({ plan, routine, company, level, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(cardReducer, null, () => initCard({ plan, routine, method: 'B', level, seed }));
-  const speech = useSceneShell(s, dispatch, { hintSignal, summary: cardSummary, onFinish });
+  const speech = useSceneShell(s, dispatch, { hintSignal, summary: cardSummary, onFinish, onSceneState });
   const [picked, setPicked] = useState(null);
   useEffect(() => {
     speech.say(`내일 ${fmt(plan.startTime)} 출근이에요. 블록을 눌러 시간표 칸에 놓아요.`, { id: 'cardB.start' });
@@ -125,9 +127,9 @@ export function CardBScene({ plan, routine, company, level, seed, hintSignal, on
 }
 
 /** 출근 카드 방식 C (E1 Lv.3·통합 Lv.3): 휴대폰 지도 앱에서 버스 번호·걸리는 시간을 읽고 → 집에서 나갈 시각 고르기 */
-export function CardCScene({ plan, routine, company, level, seed, hintSignal, onFinish }) {
+export function CardCScene({ plan, routine, company, level, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(cardReducer, null, () => initCard({ plan, routine, method: 'C', level, seed }));
-  const speech = useSceneShell(s, dispatch, { hintSignal, summary: cardSummary, onFinish });
+  const speech = useSceneShell(s, dispatch, { hintSignal, summary: cardSummary, onFinish, onSceneState });
   useEffect(() => { speech.say('휴대폰 지도 앱에서 버스 번호와 걸리는 시간을 찾아요.', { id: 'cardC.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const m = s.map;
   const pickBtn = (val, sel, label, onPress, correct) => (
@@ -168,9 +170,9 @@ export function CardCScene({ plan, routine, company, level, seed, hintSignal, on
 }
 
 /** 알람 맞추기: 오전/오후·시·분(5분)·켜짐 스위치·저장 */
-export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinish }) {
+export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(alarmReducer, null, () => initAlarm({ correctWake, plan, level, seed }));
-  const speech = useSceneShell(s, dispatch, { hintSignal, summary: alarmSummary, onFinish });
+  const speech = useSceneShell(s, dispatch, { hintSignal, summary: alarmSummary, onFinish, onSceneState });
   useEffect(() => { speech.say(`휴대폰 알람을 ${fmt(s.correctWake)}에 맞춰요. 켜짐도 확인해요.`, { id: 'alarm.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const btn = (label, type) => (
     <button type="button" className="phone__step" aria-label={label} onClick={() => dispatch({ type })}>{label.includes('올리') ? '▲' : '▼'}</button>
@@ -198,9 +200,9 @@ export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinis
 }
 
 /** 가방 챙기기: 물건을 눌러 가방에 넣고 빼기 → 다 챙겼어요 */
-export function BagScene({ items, company, weather, level, seed, hintSignal, onFinish }) {
+export function BagScene({ items, company, weather, level, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(bagReducer, null, () => initBag({ items, company, weather, level, seed }));
-  const speech = useSceneShell(s, dispatch, { hintSignal, summary: bagSummary, onFinish });
+  const speech = useSceneShell(s, dispatch, { hintSignal, summary: bagSummary, onFinish, onSceneState });
   useEffect(() => { speech.say(`내일 날씨는 ${weather?.name ?? '맑음'}이에요. 회사에 가져갈 것만 가방에 넣어요.`, { id: 'bag.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const required = new Set([...s.essentialIds, ...s.companyIds, ...s.weatherReqIds]);
   return (

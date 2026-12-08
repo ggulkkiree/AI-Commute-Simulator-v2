@@ -7,7 +7,7 @@ import { josa } from '../engine/korean.js';
 
 /** @returns {{ id, text, done: string[] }[] | null} */
 export function missionsOf(step, ctx = {}) {
-  const { plan, company, boardStop, alightStop } = ctx;
+  const { plan, company, boardStop, alightStop, person } = ctx;
   const p = step?.params ?? {};
   switch (step?.scene) {
     case 'walk': {
@@ -31,9 +31,90 @@ export function missionsOf(step, ctx = {}) {
         { id: 'wait', text: '버스가 멈출 때까지 앉아 있기', done: ['busRide:stopped'] },
         { id: 'off', text: '카드 찍고 내리기', done: ['busRide:alighted'] },
       ];
+    // ── 선택 장면: 장면 상태(when(s, s0))로 ✓. after(ms) = 읽기 단계 — 그 시간이 지나면 다음 할 일로 ──
+    case 'card':
+      if (p.timePlan === 'B') {
+        return [
+          { id: 'blocks', text: '블록을 눌러 시간표 칸에 놓기', when: (s) => s.timelineReady || s.done },
+          { id: 'ok', text: "'이렇게 정했어요' 누르기", when: (s) => s.done },
+        ];
+      }
+      if (p.timePlan === 'C') {
+        return [
+          { id: 'bus', text: '지도 앱에서 버스 번호 찾기', when: (s) => s.selectedBus != null || s.step !== 'read' },
+          { id: 'time', text: '모두 몇 분 걸리는지 찾기', when: (s) => s.selectedTravel != null || s.step !== 'read' },
+          { id: 'found', text: "'다 찾았어요' 누르기", when: (s) => s.step !== 'read' },
+          { id: 'leave', text: '집에서 나갈 시각 고르기', when: (s) => s.done },
+        ];
+      }
+      return [
+        { id: 'read', text: '카드에서 나갈 시각과 준비 시간 보기', after: 4000, when: (s) => s.done },
+        { id: 'wake', text: '일어날 시각 고르기', when: (s) => s.done },
+      ];
+    case 'alarm':
+      return [
+        { id: 'time', text: '오전·오후와 시·분 맞추기', when: (s, s0) => s.done || s.hour12 !== s0.hour12 || s.minute !== s0.minute || s.isPM !== s0.isPM },
+        { id: 'on', text: "알람이 '켜짐'인지 확인하기", after: 3000, when: (s) => s.done },
+        { id: 'save', text: "'저장' 누르기", when: (s) => s.done },
+      ];
+    case 'bag':
+      return [
+        { id: 'pack', text: '회사에 가져갈 물건을 눌러 가방에 넣기', when: (s) => s.done || s.packed?.length > 0 },
+        { id: 'check', text: '빠진 것이 없는지 다시 보기', after: 3000, when: (s) => s.done },
+        { id: 'ok', text: "'다 챙겼어요' 누르기", when: (s) => s.done },
+      ];
+    case 'morning':
+      return [
+        { id: 'wake', text: '알람이 울리면 일어나기', when: (s) => s.done || s.phase !== 'wake' },
+        { id: 'ready', text: '시계를 보면서 준비 끝내기', when: (s) => s.done },
+      ];
+    case 'weatherApp':
+      return [
+        { id: 'look', text: '오늘 날씨 보기', after: 3000, when: (s) => s.done || s.selected?.length > 0 },
+        { id: 'pick', text: '날씨에 맞게 챙길 것 고르기', when: (s) => s.done || s.selected?.length > 0 },
+        { id: 'ok', text: "'이걸로 챙겨요' 누르기", when: (s) => s.done },
+      ];
+    case 'entryItems':
+      return [
+        { id: 'grab', text: '오늘 필요한 물건 챙기기', when: (s) => s.done || s.grabbed?.length > 0 },
+        { id: 'check', text: '빠진 것이 없는지 다시 보기', after: 3000, when: (s) => s.done },
+        { id: 'go', text: "'나가요' 누르기", when: (s) => s.done },
+      ];
+    case 'contact':
+      return [
+        { id: 'think', text: '늦을 것 같은지 생각하고, 연락할지 정하기', when: (s) => s.done || s.phase !== 'pickContact' },
+        { id: 'send', text: '연락한다면 보낼 말을 만들어 보내기', when: (s) => s.done || ['reply', 'skipped'].includes(s.phase) },
+        { id: 'reply', text: '답장까지 확인하기', when: (s) => s.done },
+      ];
+    case 'clockIn':
+      return [
+        { id: 'stamp', text: '사원증으로 출근 도장 찍기', when: (s) => s.done || s.phase !== 'stamp' },
+        { id: 'items', text: '오늘 일할 때 필요한 물건 확인하기', when: (s) => s.done || s.phase === 'greet' },
+        { id: 'greet', text: `${person?.name ?? '담당자'}께 출근 인사하기`, when: (s) => s.done },
+      ];
+    case 'work':
+      return [
+        { id: 'read', text: '주문서(할 일)를 먼저 보기', after: 3000, when: (s) => s.phase === 'done' || s.round > 1 },
+        { id: 'do', text: `'${company?.job ?? '오늘 일'}' 차근차근 하기`, when: (s) => s.phase === 'done' },
+      ];
+    case 'clockOut':
+      return [
+        { id: 'tidy', text: '순서대로 자리 정리하기', when: (s) => s.done || s.phase !== 'tidy' },
+        { id: 'stamp', text: '퇴근 도장 찍기', when: (s) => s.done || s.phase === 'greet' },
+        { id: 'greet', text: `${person?.name ?? '담당자'}께 퇴근 인사하기`, when: (s) => s.done },
+      ];
     default:
       return null;
   }
+}
+
+/** 장면 상태로 지금 단계 앞으로 (s0 = 장면 첫 상태). 앞으로만 감 */
+export function missionAdvanceState(missions, index, s, s0) {
+  if (!missions || !s) return index;
+  for (let k = missions.length - 1; k >= index; k -= 1) {
+    if (missions[k].when?.(s, s0 ?? s)) return k + 1;
+  }
+  return index;
 }
 
 /** 이벤트가 오면 지금 단계(index)를 앞으로 — 같은 단계나 뒤 단계의 이벤트만 반영 (앞 단계 이벤트가 다시 와도 되돌아가지 않음) */

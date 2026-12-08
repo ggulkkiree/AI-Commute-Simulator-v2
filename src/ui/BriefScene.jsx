@@ -33,7 +33,7 @@ export default function BriefScene({ brief, strip = [], characterId = 'student01
       <ul className={`brief__todo ${brief.numbered ? 'is-numbered' : ''}`} aria-label="이번에 할 일">
         {brief.todo.map((line, i) => <li key={line} data-n={i + 1}>{line}</li>)}
       </ul>
-      {brief.numbered && <p className="brief__note">장면 왼쪽에 할 일이 하나씩 나와요. 해내면 ✓ 표시가 돼요.</p>}
+      {brief.numbered && <p className="brief__note">해 보는 동안 화면에 지금 할 일이 하나씩 나와요. 해내면 ✓ 표시가 돼요.</p>}
     </CutScene>
   );
 }

@@ -14,8 +14,9 @@ import './home.css';
 const WEATHER_ICON = { sunny: '☀️', rain: '🌧️', hot: '🥵', cold: '🥶', dust: '😷', snow: '❄️' };
 const ROUTINE_NAME = { wash: '세수·양치', shower: '샤워', dress: '옷 입기', breakfast: '아침 먹기', medicine: '약 먹기', bag: '가방 챙기기', hair: '머리 정리' };
 
-function useShell(state, dispatch, { hintSignal, summary, onFinish }) {
+function useShell(state, dispatch, { hintSignal, summary, onFinish, onSceneState }) {
   const speech = useSpeech();
+  useEffect(() => { onSceneState?.(state); }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   const text = state.feedback?.text;
   useEffect(() => { if (text) speech.say(text, { force: true }); }, [text, state.wrongAttempts]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastHint = useRef(hintSignal);
@@ -36,9 +37,9 @@ function useShell(state, dispatch, { hintSignal, summary, onFinish }) {
 const Note = ({ fb }) => (fb?.text ? <p className={`home-note is-${fb.tone ?? 'info'}`} role="status">{fb.text}</p> : null);
 
 /** 기상: 알람 끄고 일어나기 → 아침 준비 / 늦잠 날: 줄일 준비 고르기 또는 회사에 연락 */
-export function MorningScene({ plan, routine, company, level, overslept, seed, hintSignal, onFinish }) {
+export function MorningScene({ plan, routine, company, level, overslept, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(morningReducer, null, () => initMorning({ plan, routine, company, level, overslept, seed }));
-  useShell(s, dispatch, { hintSignal, summary: morningSummary, onFinish });
+  useShell(s, dispatch, { hintSignal, summary: morningSummary, onFinish, onSceneState });
   // 힌트·오답 때 엔진이 정한 정답(highlight: 행동 id·선택지 id·활동 id 목록)을 강조 (M7 결과 검토)
   const hl = s.feedback?.highlight;
   const isHl = (id) => hl === id || (Array.isArray(hl) && hl.includes(id));
@@ -90,9 +91,9 @@ export function MorningScene({ plan, routine, company, level, overslept, seed, h
 }
 
 /** 날씨 앱: 오늘 날씨를 보고 챙길 물건 고르기 */
-export function WeatherAppScene({ weather, items, level, seed, hintSignal, onFinish }) {
+export function WeatherAppScene({ weather, items, level, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(weatherAppReducer, null, () => initWeatherApp({ weather, items, level, seed }));
-  useShell(s, dispatch, { hintSignal, summary: weatherAppSummary, onFinish });
+  useShell(s, dispatch, { hintSignal, summary: weatherAppSummary, onFinish, onSceneState });
   return (
     <main className="home-scene home-scene--weather">
       <section className="phone phone--weather" aria-label="날씨 앱">
@@ -117,9 +118,9 @@ export function WeatherAppScene({ weather, items, level, seed, hintSignal, onFin
 }
 
 /** 현관 준비물: 신발장 위 물건을 집어 들고 나가기 */
-export function EntryItemsScene({ company, weather, items, level, seed, hintSignal, onFinish }) {
+export function EntryItemsScene({ company, weather, items, level, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(entryItemsReducer, null, () => initEntryItems({ company, weather, items, level, seed }));
-  useShell(s, dispatch, { hintSignal, summary: entryItemsSummary, onFinish });
+  useShell(s, dispatch, { hintSignal, summary: entryItemsSummary, onFinish, onSceneState });
   return (
     <main className="home-scene home-scene--entry">
       <p className="home-banner">🚪 현관 · 오늘 날씨 {WEATHER_ICON[weather?.id] ?? '☀️'} {weather?.name ?? '맑음'} · 🏢 {company?.name}</p>

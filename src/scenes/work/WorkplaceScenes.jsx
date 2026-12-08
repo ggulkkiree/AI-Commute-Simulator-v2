@@ -9,7 +9,8 @@ import './work.css';
 // E7 출근해서 일하기 (M8): 출근(도장·준비물·인사) → 일하기(회사별 직무 4종) → 퇴근(정리·도장·인사)
 // 엔진: engine/workplace.js·workTasks.js (Antigravity 작성). 모든 조작은 '누르기'(끌기 없음 — 태블릿·다 수준 공통)
 
-function useShell(state, dispatch, { hintSignal, hintAction = { type: 'ASK_HINT' }, summary, onFinish, done, text, sayKey }) {
+function useShell(state, dispatch, { hintSignal, hintAction = { type: 'ASK_HINT' }, summary, onFinish, done, text, sayKey, onSceneState }) {
+  useEffect(() => { onSceneState?.(state); }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   const speech = useSpeech();
   useEffect(() => { if (text) speech.say(text, { force: true }); }, [text, sayKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastHint = useRef(hintSignal);
@@ -27,16 +28,6 @@ function useShell(state, dispatch, { hintSignal, hintAction = { type: 'ASK_HINT'
 }
 
 const Note = ({ fb }) => (fb?.text ? <p className={`home-note is-${fb.tone === 'success' ? 'success' : fb.tone ?? 'info'}`} role="status">{fb.text}</p> : null);
-const STEPS_IN = [['stamp', '출근 도장'], ['items', '준비물'], ['greet', '인사']];
-const STEPS_OUT = [['tidy', '정리'], ['stamp', '퇴근 도장'], ['greet', '인사']];
-function Progress({ steps, phase }) {
-  const at = steps.findIndex(([id]) => id === phase);
-  return (
-    <ol className="wp-progress" aria-label="진행 단계">
-      {steps.map(([id, name], i) => <li key={id} className={i < at || phase === 'done' ? 'is-done' : i === at ? 'is-now' : ''}>{i < at || phase === 'done' ? '✔' : i + 1} {name}</li>)}
-    </ol>
-  );
-}
 function Terminal({ label, reveal, onStamp, onWrong }) {
   return (
     <div className="wp-terminal">
@@ -55,13 +46,13 @@ function Greets({ options, revealTarget, onPick, title }) {
 }
 
 /** 출근: 사원증 찍기 → 가방 속 필요한 물건 확인(빠진 물건은 담당자께 말씀드리기) → 출근 인사 */
-export function ClockInScene({ company, person, items, packedItemIds, level, seed, missingItem, hintSignal, onFinish }) {
+export function ClockInScene({ company, person, items, packedItemIds, level, seed, missingItem, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(stepClockIn, null, () => initClockIn({ company, items, packedItemIds, level, seed, missingItem }));
-  useShell(s, dispatch, { hintSignal, summary: clockInSummary, onFinish, done: s.done, text: s.feedback?.text, sayKey: s.help.hints + s.counts.wrongItemCheck + s.counts.wrongGreeting });
+  useShell(s, dispatch, { hintSignal, summary: clockInSummary, onFinish, onSceneState, done: s.done, text: s.feedback?.text, sayKey: s.help.hints + s.counts.wrongItemCheck + s.counts.wrongGreeting });
   const name = (id) => s.items.find((x) => x.id === id)?.name ?? id;
   return (
     <main className="wp-scene">
-      <Progress steps={STEPS_IN} phase={s.phase} />
+      {/* 단계 표시는 앱의 '지금 할 일' 목록이 대신함 (선생님 요청 2026-12-08) */}
       <p className="home-banner">🏢 {company.name} · {company.job}</p>
       <Note fb={s.feedback} />
       {s.phase === 'stamp' && <Terminal label="사원증 찍기" reveal={s.revealTarget === 'stamp-card'} onStamp={() => dispatch({ type: 'STAMP_CARD' })} onWrong={() => dispatch({ type: 'TAP_WRONG' })} />}
@@ -92,17 +83,17 @@ export function ClockInScene({ company, person, items, packedItemIds, level, see
 }
 
 /** 퇴근: 정리 순서대로 → 퇴근 도장(도장 없이 나가기 = 오류) → 퇴근 인사 */
-export function ClockOutScene({ company, person, level, seed, errorless = false, hintSignal, onFinish }) {
+export function ClockOutScene({ company, person, level, seed, errorless = false, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(stepClockOut, null, () => initClockOut({ company, level, seed, errorless }));
   const speech = useSpeech();
   // 무오류 학습(튜토리얼 단계): 틀릴 보기를 아예 보여 주지 않고 다음 할 일 하나만 반짝여 보여 줌 (선생님 결정 2026-12-06)
   useEffect(() => { if (errorless) speech.say('일하는 시간이 끝나면 자리를 정리하고 퇴근해요. 반짝이는 것을 눌러요.', { id: 'clockOut.errorless' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const tidyShown = errorless ? s.tidyOptions.filter((o) => o.id === s.nextTidyStepId) : s.tidyOptions.filter((o) => !s.completedTidyIds.includes(o.id));
   const greetShown = errorless ? s.greetOptions.filter((o) => o.correct) : s.greetOptions;
-  useShell(s, dispatch, { hintSignal, summary: clockOutSummary, onFinish, done: s.done, text: s.feedback?.text, sayKey: s.help.hints + s.counts.wrongTidyOrder + s.counts.skipTidy + s.counts.missedClockOut + s.counts.wrongGreeting });
+  useShell(s, dispatch, { hintSignal, summary: clockOutSummary, onFinish, onSceneState, done: s.done, text: s.feedback?.text, sayKey: s.help.hints + s.counts.wrongTidyOrder + s.counts.skipTidy + s.counts.missedClockOut + s.counts.wrongGreeting });
   return (
     <main className="wp-scene">
-      <Progress steps={STEPS_OUT} phase={s.phase} />
+
       <p className="home-banner">🏢 {company.name} · 오늘 일 끝!</p>
       <Note fb={s.feedback} />
       {s.phase === 'tidy' && (
@@ -143,7 +134,7 @@ const BOOK = { red: '📕', blue: '📘', green: '📗' }; // 책 색 = 책장 �
 const BREAD = { 'white-bread': '🍞', croissant: '🥐', bagel: '🥯', muffin: '🧁', scone: '🍪' };
 
 /** 일하기: 회사별 직무 (포장·도서 분류·음료 순서·상자 분류) */
-export function WorkScene({ company, level, seed, rounds, hintSignal, paused = false, onFinish }) {
+export function WorkScene({ company, level, seed, rounds, hintSignal, paused = false, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(workReducer, null, () => createWorkTask(company.id, { level, seed, rounds }));
   const [picked, setPicked] = useState(null);
   const [tip, setTip] = useState(null); // 화면에서만 주는 안내 (물건을 먼저 고르지 않고 칸을 누름 등)
@@ -158,7 +149,7 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
           ? '순서가 달라요. 생각나지 않으면 도움 버튼을 눌러요.' // 가 수준: 레시피를 외워서 함 (M8 결과 검토 1-6)
           : WORK_MSG[errCode] ?? '다시 해 봐요.')
         : last?.type === 'hint' ? '반짝이는 곳을 봐요.' : null;
-  useShell(s, dispatch, { hintSignal, hintAction: { type: 'hint' }, summary: workSummary, onFinish, done, text, sayKey: s.events.length });
+  useShell(s, dispatch, { hintSignal, hintAction: { type: 'hint' }, summary: workSummary, onFinish, onSceneState, done, text, sayKey: s.events.length });
   const speech = useSpeech();
   useEffect(() => { speech.say(`${TASKS[company.id]?.title ?? '오늘 일'}을 해요.`, { id: 'work.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 제한 시간 (다 수준은 없음)

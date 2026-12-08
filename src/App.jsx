@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Stage from './ui/Stage.jsx';
 import Hud from './ui/Hud.jsx';
 import PauseOverlay from './ui/PauseOverlay.jsx';
@@ -35,8 +35,11 @@ import { ClockInScene, WorkScene, ClockOutScene } from './scenes/work/WorkplaceS
 import { resolvePractice, runnableSequence, targetsOf } from './engine/practice.js';
 import BriefScene from './ui/BriefScene.jsx';
 import { briefOf, briefStrip } from './data/briefing.js';
-import { missionsOf, missionAdvance } from './data/missions.js';
+import { missionsOf, missionAdvance, missionAdvanceState } from './data/missions.js';
 import MissionTracker from './ui/MissionTracker.jsx';
+
+// '지금 할 일' 목록을 보여 줄 장면
+const MISSION_SCREENS = ['walk', 'busStop', 'busRide', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut'];
 import { IMPLEMENTED_SCENES } from './data/practice.js';
 import { scoreRun } from './engine/scoring.js';
 import { coach as coachScript } from './data/orientationCoach.js';
@@ -149,6 +152,21 @@ function Shell() {
     setCoach((c) => (c ? coachEvent(c, ev) : c));
     setMission((m) => (m ? { ...m, index: missionAdvance(m.list, m.index, ev) } : m));
   };
+  // 선택 장면(집 준비·연락·회사): 장면 상태를 보고 '지금 할 일' ✓ (s0 = 장면 첫 상태)
+  // 읽기 단계(after): 그 할 일이 떠 있고 시간이 지나면 다음으로 (잠시 쉬기 중에는 멈춤)
+  useEffect(() => {
+    const step = mission?.list?.[mission.index];
+    if (!step?.after || paused) return undefined;
+    const at = mission.index;
+    const t = setTimeout(() => setMission((m) => (m && m.index === at ? { ...m, index: at + 1 } : m)), step.after);
+    return () => clearTimeout(t);
+  }, [mission?.index, mission?.list, paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onSceneState = useCallback((s) => setMission((m) => {
+    if (!m || !s) return m;
+    const s0 = m.s0 ?? s;
+    const index = missionAdvanceState(m.list, m.index, s, s0);
+    return index === m.index && m.s0 ? m : { ...m, s0, index };
+  }), []);
   // 판 정보 → 안내 카드·할 일 목록에 쓰는 이름들
   const runCtx = (r) => {
     const co = world.companies.find((x) => x.id === r?.companyId);
@@ -510,54 +528,54 @@ function Shell() {
 
       {/* E1 전날 준비 장면 (M7) */}
       {screen === 'card' && run && active && sceneStep?.params?.timePlan === 'B' && (
-        <CardBScene key={`scene-cardb-${practice?.index ?? 0}`} plan={run.plan} routine={active.routine} company={runCompany} level={active.level} seed={`${run.seed}:card`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+        <CardBScene onSceneState={onSceneState} key={`scene-cardb-${practice?.index ?? 0}`} plan={run.plan} routine={active.routine} company={runCompany} level={active.level} seed={`${run.seed}:card`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'card' && run && active && sceneStep?.params?.timePlan === 'C' && (
-        <CardCScene key={`scene-cardc-${practice?.index ?? 0}`} plan={run.plan} routine={active.routine} company={runCompany} level={active.level} seed={`${run.seed}:card`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+        <CardCScene onSceneState={onSceneState} key={`scene-cardc-${practice?.index ?? 0}`} plan={run.plan} routine={active.routine} company={runCompany} level={active.level} seed={`${run.seed}:card`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'card' && run && active && !['B', 'C'].includes(sceneStep?.params?.timePlan) && (
-        <CardScene key={`scene-card-${practice?.index ?? 0}`} plan={run.plan} routine={active.routine} company={runCompany} level={active.level} seed={`${run.seed}:card`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+        <CardScene onSceneState={onSceneState} key={`scene-card-${practice?.index ?? 0}`} plan={run.plan} routine={active.routine} company={runCompany} level={active.level} seed={`${run.seed}:card`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'alarm' && run && active && (
-        <AlarmScene key={`scene-alarm-${practice?.index ?? 0}`} plan={run.plan} level={active.level} seed={`${run.seed}:alarm`} hintSignal={hintSignal}
+        <AlarmScene onSceneState={onSceneState} key={`scene-alarm-${practice?.index ?? 0}`} plan={run.plan} level={active.level} seed={`${run.seed}:alarm`} hintSignal={hintSignal}
           correctWake={[...(practice?.summaries ?? [])].reverse().find((x) => x.scene === 'card')?.summary?.correctWake ?? run.plan.wakeUp}
           onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'bag' && run && active && (
-        <BagScene key={`scene-bag-${practice?.index ?? 0}`} items={world.items} company={withCompanyItems(runCompany)} weather={world.weather.find((w) => w.id === run.weatherId)} level={active.level} seed={`${run.seed}:bag`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+        <BagScene onSceneState={onSceneState} key={`scene-bag-${practice?.index ?? 0}`} items={world.items} company={withCompanyItems(runCompany)} weather={world.weather.find((w) => w.id === run.weatherId)} level={active.level} seed={`${run.seed}:bag`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
 
       {/* E2 아침 준비 장면 (M7) */}
       {screen === 'morning' && run && active && (
-        <MorningScene key={`scene-morning-${practice?.index ?? 0}`} plan={run.plan} routine={active.routine} company={runCompany} level={active.level}
+        <MorningScene onSceneState={onSceneState} key={`scene-morning-${practice?.index ?? 0}`} plan={run.plan} routine={active.routine} company={runCompany} level={active.level}
           overslept={run.incidents?.includes('oversleep')} seed={`${run.seed}:morning`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'weatherApp' && run && active && (
-        <WeatherAppScene key={`scene-weather-${practice?.index ?? 0}`} weather={world.weather.find((w) => w.id === run.weatherId)} items={world.items} level={active.level} seed={`${run.seed}:weather`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+        <WeatherAppScene onSceneState={onSceneState} key={`scene-weather-${practice?.index ?? 0}`} weather={world.weather.find((w) => w.id === run.weatherId)} items={world.items} level={active.level} seed={`${run.seed}:weather`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'entryItems' && run && active && (
-        <EntryItemsScene key={`scene-entry-${practice?.index ?? 0}`} company={withCompanyItems(runCompany)} weather={world.weather.find((w) => w.id === run.weatherId)} items={world.items} level={active.level} seed={`${run.seed}:entry`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+        <EntryItemsScene onSceneState={onSceneState} key={`scene-entry-${practice?.index ?? 0}`} company={withCompanyItems(runCompany)} weather={world.weather.find((w) => w.id === run.weatherId)} items={world.items} level={active.level} seed={`${run.seed}:entry`} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
 
       {/* E8 회사에 연락하기 (M8) */}
       {screen === 'contact' && run && active && (
-        <ContactScene key={`scene-contact-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)}
+        <ContactScene onSceneState={onSceneState} key={`scene-contact-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)}
           incidents={run.incidents} level={active.level} seed={`${run.seed}:contact`}
           clockLate={gameClock != null && practice?.summaries?.some((x) => x.scene === 'busStop' && (x.round ?? 1) === (sceneStep?.round ?? 1)) ? gameClock + run.plan.ride + run.plan.walkToCompany - run.plan.startTime : null} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
 
       {/* E7 출근해서 일하기 (M8) */}
       {screen === 'clockIn' && run && active && (
-        <ClockInScene key={`scene-clockin-${practice?.index ?? 0}`} company={withCompanyItems(runCompany)} person={world.people.find((x) => x.id === runCompany?.contactPersonId)}
+        <ClockInScene onSceneState={onSceneState} key={`scene-clockin-${practice?.index ?? 0}`} company={withCompanyItems(runCompany)} person={world.people.find((x) => x.id === runCompany?.contactPersonId)}
           items={world.items} level={active.level} seed={`${run.seed}:clockIn`} missingItem={!!sceneStep?.params?.missingItem}
           packedItemIds={[...new Set([...(runCompany?.requiredItems ?? []), ...(runCompany?.extraItems ?? []), ...world.items.filter((x) => x.distractor).slice((practice?.index ?? 0) % 3, ((practice?.index ?? 0) % 3) + 2).map((x) => x.id)])]}
           hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'work' && run && active && (
-        <WorkScene key={`scene-work-${practice?.index ?? 0}`} company={runCompany} level={active.level} seed={`${run.seed}:work`} rounds={sceneStep?.params?.rounds} hintSignal={hintSignal} paused={paused} onFinish={(sm) => sceneDone(sm)} />
+        <WorkScene onSceneState={onSceneState} key={`scene-work-${practice?.index ?? 0}`} company={runCompany} level={active.level} seed={`${run.seed}:work`} rounds={sceneStep?.params?.rounds} hintSignal={hintSignal} paused={paused} onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'clockOut' && run && active && (
-        <ClockOutScene key={`scene-clockout-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)} level={active.level} seed={`${run.seed}:clockOut`} errorless={Boolean(sceneStep?.params?.errorless)} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+        <ClockOutScene onSceneState={onSceneState} key={`scene-clockout-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)} level={active.level} seed={`${run.seed}:clockOut`} errorless={Boolean(sceneStep?.params?.errorless)} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
 
       {screen === 'roundCut' && roundCut && (
@@ -663,7 +681,7 @@ function Shell() {
         )}
       </Modal>
 
-      {!guided && mission && ['walk', 'busStop', 'busRide'].includes(screen) && <MissionTracker missions={mission.list} index={mission.index} />}
+      {!guided && mission && MISSION_SCREENS.includes(screen) && <MissionTracker missions={mission.list} index={mission.index} placement={['walk', 'busStop', 'busRide'].includes(screen) ? 'left' : 'corner'} />}
       {guided && coachStep && ['walk', 'busStop', 'busRide'].includes(screen) && !paused && (
         coachStep.target ? (
           <Spotlight

@@ -1,12 +1,36 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { missionsOf, missionAdvance } from '../../src/data/missions.js';
+import { missionsOf, missionAdvance, missionAdvanceState } from '../../src/data/missions.js';
 
 const ctx = { plan: { busNumber: '200' }, company: { name: '햇살 베이커리' }, boardStop: { name: '햇살아파트' }, alightStop: { name: '시장 앞' } };
 
-test('움직이는 장면만 할 일 목록이 있다', () => {
+test('모든 장면에 할 일 목록이 있다 (결과 화면 빼고)', () => {
   for (const scene of ['walk', 'busStop', 'busRide']) assert.ok(missionsOf({ scene }, ctx).length >= 3, scene);
-  for (const scene of ['card', 'morning', 'contact', 'work']) assert.equal(missionsOf({ scene }, ctx), null, scene);
+  for (const scene of ['card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut']) assert.ok(missionsOf({ scene }, ctx).length >= 2, scene);
+  assert.equal(missionsOf({ scene: 'result' }, ctx), null);
+});
+
+test('선택 장면: 장면 상태로 앞으로만 간다', () => {
+  const m = missionsOf({ scene: 'clockIn' }, { person: { name: '김 팀장님' } });
+  assert.match(m[2].text, /김 팀장님께/);
+  let i = missionAdvanceState(m, 0, { phase: 'stamp' });
+  assert.equal(i, 0);
+  i = missionAdvanceState(m, i, { phase: 'items' }); assert.equal(i, 1);
+  i = missionAdvanceState(m, i, { phase: 'greet' }); assert.equal(i, 2);
+  i = missionAdvanceState(m, i, { phase: 'items' }); assert.equal(i, 2);
+  i = missionAdvanceState(m, i, { phase: 'greet', done: true }); assert.equal(i, 3);
+});
+
+test('알람: 처음 값에서 바꾸면 1번 ✓ (맞았는지는 알려 주지 않음)', () => {
+  const m = missionsOf({ scene: 'alarm' }, ctx);
+  const s0 = { hour12: 7, minute: 0, isPM: false, enabled: false };
+  assert.equal(missionAdvanceState(m, 0, s0, s0), 0);
+  assert.equal(missionAdvanceState(m, 0, { ...s0, minute: 5 }, s0), 1);
+});
+
+test('출근 카드 방식 B·C는 다른 할 일', () => {
+  assert.match(missionsOf({ scene: 'card', params: { timePlan: 'B' } }, ctx)[0].text, /블록/);
+  assert.match(missionsOf({ scene: 'card', params: { timePlan: 'C' } }, ctx)[0].text, /지도 앱/);
 });
 
 test('정류장: 잘못된 버스를 보내도 되돌아가지 않고, 탈 때 다음으로', () => {

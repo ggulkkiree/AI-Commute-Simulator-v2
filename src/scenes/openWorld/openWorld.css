@@ -102,3 +102,19 @@
 .ow-iv__said.is-reveal { border: .18em solid #6fd3a0; }
 .ow-iv__said small { display: block; color: #1f8a5b; font-size: .55em; }
 .ow-iv__wait { margin: 0; min-width: 12em; padding: .6em 1em; border-radius: 1.6em; background: rgba(255, 255, 255, .12); font-weight: 800; }
+
+/* OW6: 주급·근태·정착 퀘스트 */
+.ow-hub__strike { color: #ffd166; }
+.ow-hub__strike.is-warn { color: #ff8a80; font-weight: 800; }
+.ow-hub__quests { position: absolute; left: 50%; bottom: .5em; z-index: 2; transform: translateX(-50%); display: flex; align-items: center; gap: .8em; flex-wrap: wrap; justify-content: center;
+  max-width: 92%; padding: .35em 1em; border-radius: 1.4em; background: rgba(0, 0, 0, .45); color: #fff; font-size: .95em; }
+.ow-hub__qdone span { margin: 0 .05em; }
+.ow-hub__qdone .is-pending { opacity: .3; filter: grayscale(1); }
+.ow-hub__qdone .is-active { display: inline-block; animation: ow-glow 1.4s ease-in-out infinite; }
+.ow-hub__qweek { opacity: .9; }
+.ow-result__warn { margin: 0; padding: .45em 1em; border-radius: 1em; background: rgba(255, 90, 79, .22); border: .15em solid #ff8a80; font-weight: 800; }
+.ow-pay__calc { margin: 0; font-size: 1.25em; opacity: .9; }
+.ow-pay__grade { margin: 0; padding: .4em 1.1em; border-radius: 1.2em; background: rgba(255, 255, 255, .14); font-size: 1.2em; }
+.ow-pay__grade small { display: block; font-size: .7em; opacity: .85; }
+.ow-pay__grade.is-great { background: rgba(255, 209, 102, .28); }
+@media (prefers-reduced-motion: reduce) { .ow-hub__qdone .is-active { animation: none; } }

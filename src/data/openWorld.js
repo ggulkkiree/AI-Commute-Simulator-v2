@@ -44,5 +44,38 @@ export const OW_STAGE = {
   sequence: [{ scene: 'busStop', params: { busCount: 3 } }],
 };
 
+/**
+ * 주급·주간 평가·근태 (OW6) — 숫자는 선생님이 바꿀 수 있게 여기에
+ * - 5일 일할 때마다 주급 = 그날그날 일한 시간 × 시급 (지각하면 일한 시간만큼만, 선생님 확정)
+ * - 주간 평가: 우수(5일 모두 정시 + 정확도 평균 85↑) 시급 +200, 좋음(정시 4일↑ + 70↑) 그대로, 노력 −200
+ *   시급은 최저임금 ~ 최저임금+1,000원 (최저임금 아래로 안 내려감, 선생님 확정)
+ * - 근태: 지각한 날 = 경고 1. 경고 2번이면 "한 번 더 늦으면 일을 그만두게 돼요" 알림, 3번이면 해고 → 취업센터로 (기술·저축은 그대로)
+ *   지각 없이 한 주를 마치면 경고 1 줄어듦
+ */
+export const WORK_RULES = {
+  payEveryDays: 5,
+  wageStep: 200,
+  wageCapAboveMin: 1000,
+  grades: [
+    { id: 'great', name: '우수', icon: '🌟', minOnTime: 5, minAcc: 85, wageDelta: 1 },
+    { id: 'good', name: '좋음', icon: '👍', minOnTime: 4, minAcc: 70, wageDelta: 0 },
+    { id: 'effort', name: '노력', icon: '🌱', minOnTime: 0, minAcc: 0, wageDelta: -1 },
+  ],
+  warnAt: 2,
+  fireAt: 3,
+  cleanWeekForgives: 1,
+  firedTrustDrop: 10,
+};
+
+/** 정착 퀘스트 (OW6): 차례대로 열림. later = 그 기능이 생기면 열림 (교통카드 잔액·퇴근길 버스 → OW7) */
+export const SETTLE_QUESTS = [
+  { id: 'first_work', icon: '🏢', title: '첫 출근 하기', desc: '새 회사에 처음 출근해요' },
+  { id: 'clean_week', icon: '⏰', title: '한 주 동안 지각 없이', desc: '5일 모두 늦지 않게 출근해요' },
+  { id: 'first_pay', icon: '💰', title: '첫 주급 받기', desc: '5일 일하면 주급을 받아요' },
+  { id: 'save_goal', icon: '🐷', title: '저축 30만 원 모으기', desc: '받은 주급을 모아요', goal: 300000 },
+  { id: 'card_charge', icon: '💳', title: '교통카드 충전하기', desc: '잔액이 모자라기 전에 충전해요', later: true },
+  { id: 'commute_home', icon: '🚌', title: '퇴근길 버스 타기', desc: '일이 끝나면 버스를 타고 집에 가요', later: true },
+];
+
 export const AFTERNOON_FROM = '12:00'; // 이 시각부터 '오후 출근'
 export const EARLY_OK_MIN = 30; // 출근 시간보다 이만큼 이른 것까지 '정시' (그보다 이르면 '너무 일찍')

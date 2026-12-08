@@ -3,6 +3,7 @@
 import { clamp } from './clamp.js';
 import { unlockProgress } from './scoring.js';
 import { JOB_CENTER_ID, JOB_TYPES, TRAINING_JOBS, OW_JOBS, MIN_WAGE, WAGE_YEAR, AFTERNOON_FROM, EARLY_OK_MIN } from '../data/openWorld.js';
+import { applyWorkDay, settleQuests } from './workLife.js';
 
 export const OW_OVERRIDES = ['auto', 'open', 'lock']; // 선생님: 자동(통합 무오류 3회) / 강제 열기 / 잠금
 export const OW_PHASES = ['unemployed', 'employed']; // 취업 전(취업센터로 출근) / 취업 후(회사로 출근)
@@ -53,7 +54,12 @@ function normalizeJob(j) {
   const companyId = str(j.companyId);
   const jobType = str(j.jobType);
   if (!companyId || !jobType || !isTime(j.startTime)) return null;
-  return { companyId, jobType, rank: int(j.rank, 1, 3, 1), wage: int(j.wage, 0, 1000000, 0), startTime: j.startTime, hiredDay: int(j.hiredDay, 0, 100000, 0) };
+  return {
+    companyId, jobType, rank: int(j.rank, 1, 3, 1), wage: int(j.wage, 0, 1000000, 0), startTime: j.startTime, hiredDay: int(j.hiredDay, 0, 100000, 0),
+    days: int(j.days, 0, 100000, 0), // 이 회사에서 일한 날 (OW6)
+    week: (Array.isArray(j.week) ? j.week : []).map(normalizeDayLog).filter(Boolean).slice(-MAX_WEEK_LOG), // 주급 받기 전 이번 주 근무
+    paidWeeks: int(j.paidWeeks, 0, 10000, 0),
+  };
 }
 
 function normalizeOffer(o) {
@@ -264,9 +270,15 @@ export function applyDayResult(raw, quest, result, { jobs = OW_JOBS, wage = MIN_
     next = { ...next, skills: { ...o.skills, [jt]: grown } };
   }
   if (quest.kind === 'center') next = { ...next, centerAttendance: o.centerAttendance + 1 };
-  const offers = generateOffers(next, quest.day, { jobs, wage });
+  // 회사 근무: 주급·주간 평가·근태 경고·해고·정착 퀘스트 (OW6)
+  let work = { payday: null, warning: null, fired: null, questsDone: [] };
+  if (quest.kind === 'work' && o.job && quest.placeId === o.job.companyId) {
+    work = applyWorkDay(next, log, wage);
+    next = work.ow;
+  }
+  const offers = work.fired ? [] : generateOffers(next, quest.day, { jobs, wage }); // 해고된 날은 제안 없음
   next = { ...next, offers: [...next.offers, ...offers] };
-  return { ow: normalizeOpenWorld(next), offer: offers[0] ?? null, offers, levelUp };
+  return { ow: normalizeOpenWorld(next), offer: offers[0] ?? null, offers, levelUp, payday: work.payday, warning: work.warning, fired: work.fired, questsDone: work.questsDone };
 }
 
 /** 기술 레벨 (내려가지 않음): Lv.1 = 2번, Lv.2 = 5번 + 최근 정확도 평균 75, Lv.3 = 10번 + 85 (M11 계획) */
@@ -335,6 +347,8 @@ export function acceptOffer(raw, offerId) {
     job: { companyId: offer.companyId, jobType: offer.jobType, rank: 1, wage: offer.wage, startTime: offer.startTime, hiredDay: o.day },
     offers: [], // 한 곳에 취업하면 나머지 제안은 정리 (이직 제안은 OW7)
     badges: [...o.badges, 'first_job'],
+    quests: settleQuests(o.quests), // 정착 퀘스트 열기 (OW6) — 다시 취업해도 끝낸 퀘스트는 그대로
+    strikes: 0,
   });
 }
 

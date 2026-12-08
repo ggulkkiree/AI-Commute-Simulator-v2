@@ -306,7 +306,7 @@ function Shell() {
     const before = active.openWorld;
     const applied = applyDayResult(before, quest, result);
     updateOpenWorld(active.id, () => applied.ow);
-    setOwResult({ quest, result, offers: applied.offers, levelUp: applied.levelUp, trustBefore: before.trust, trustAfter: applied.ow.trust });
+    setOwResult({ quest, result, offers: applied.offers, payday: applied.payday, warning: applied.warning, fired: applied.fired, questsDone: applied.questsDone, levelUp: applied.levelUp, trustBefore: before.trust, trustAfter: applied.ow.trust });
     setPractice(null);
     go('owResult');
   }
@@ -508,7 +508,7 @@ function Shell() {
       })()}
 
       {screen === 'owResult' && owResult && active && (
-        <OwDayResult {...owResult} say={speech.say} onHub={() => { setOwResult(null); setRun(null); setHubNotice(null); go('openWorld'); }} />
+        <OwDayResult {...owResult} companies={world.companies} say={speech.say} onHub={() => { setOwResult(null); setRun(null); setHubNotice(null); go('openWorld'); }} />
       )}
 
       {screen === 'result' && lastResult && active && (

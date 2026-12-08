@@ -62,7 +62,7 @@ export default function TodayPractice({ student, records = [], onAssign, onNextS
             return (
               <button key={lv} type="button" role="radio" aria-checked={a.level === lv} disabled={!ok}
                 className={`today__level ${a.level === lv ? 'is-on' : ''}`} onClick={() => set({ level: lv })}>
-                <b>{lv}단계</b> · {L.easy}{!ok && <small> (준비 중)</small>}
+                <b>{lv}단계</b> · {L.custom ? `✏️ ${L.title}` : L.easy}{!ok && <small> (준비 중)</small>}
               </button>
             );
           })}

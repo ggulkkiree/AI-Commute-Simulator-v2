@@ -160,9 +160,14 @@ function Shell() {
     const entry = practice?.summaries?.find((x) => x.scene === 'entryItems' && (x.round ?? 1) === round)?.summary;
     return applyIncidents(world, { ...run, packedItemIds: entry?.grabbedItems ?? [] });
   }, [run, practice?.summaries, curStep?.round]); // eslint-disable-line react-hooks/exhaustive-deps
-  const walkMap = walkToCompany
+  const baseWalkMap = walkToCompany
     ? MAPS[world.stops.find((s) => s.id === runCompany?.alightStopId)?.map?.mapId] ?? haessalDong
     : relocation && !curStep?.params?.map ? haessalDongRelocated : MAPS[curStep?.params?.map] ?? haessalDong;
+  // 선생님이 회사 이름을 바꿨으면(M9 편집) 회사 동네 지도의 회사 간판도 같은 이름으로
+  const companySign = walkToCompany ? runCompany?.name : null;
+  const walkMap = useMemo(() => (companySign && baseWalkMap.buildings?.some((b) => b.company && b.name !== companySign)
+    ? { ...baseWalkMap, buildings: baseWalkMap.buildings.map((b) => (b.company ? { ...b, name: companySign } : b)) }
+    : baseWalkMap), [baseWalkMap, companySign]);
   const lastRideClock = practice ? [...practice.summaries].reverse().find((x) => x.scene === 'busRide')?.summary?.clock ?? null : null;
 
   // 회사 준비물 = 늘 챙길 것(requiredItems) + 이 회사만 필요한 것(extraItems: 이름표·앞치마·작업 장갑) — 집 준비 엔진은 requiredItems만 보므로 합쳐서 넘김

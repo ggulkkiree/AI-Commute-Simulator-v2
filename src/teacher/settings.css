@@ -150,3 +150,24 @@
 .cbm__weak em { font-style: normal; font-weight: 800; }
 .cbm__csv:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 900px) { .cbm__grid { grid-template-columns: 1fr; } }
+
+/* 선생님 편집 화면 (M9) */
+.editor { position: absolute; inset: 0; z-index: 64; display: flex; align-items: center; justify-content: center; background: rgba(10, 14, 22, .55); }
+.editor__panel { width: 94%; height: 86%; box-sizing: border-box; display: flex; flex-direction: column; padding: 1.2em 1.6em; border-radius: var(--radius); background: var(--paper); font-size: .92em; -webkit-user-select: text; user-select: text; }
+.editor__tabs { display: flex; flex-wrap: wrap; gap: .5em; margin: .3em 0 .6em; }
+.editor__body { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--line); padding-top: .6em; }
+.editor__list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5em; }
+.editor__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6em 1em; padding: .5em .7em; border-radius: .7em; background: #f7f8fa; }
+.editor__row.is-off { opacity: .7; }
+.editor__sub { display: inline-flex; gap: .5em; align-items: flex-end; }
+.editor__field { display: inline-flex; flex-direction: column; gap: .2em; font-size: .85em; color: var(--ink-soft); font-weight: 700; width: 11em; }
+.editor__field input, .editor__field select { font: inherit; font-size: 1.15em; color: var(--ink); padding: .45em .6em; border-radius: .6em; border: 1px solid var(--line); background: #fff; min-height: 2.6em; }
+.editor__field input::placeholder { color: #a5abb8; }
+.editor__note { color: var(--ink-soft); font-size: .9em; align-self: center; }
+.editor__form { display: flex; flex-wrap: wrap; gap: .8em 1em; align-items: flex-end; padding: .8em; border: 1px dashed var(--line); border-radius: .8em; margin-top: .6em; }
+.editor__checks { border: 1px solid var(--line); border-radius: .6em; padding: .3em .8em .5em; display: flex; flex-wrap: wrap; gap: .3em 1em; }
+.editor__checks legend { font-weight: 800; font-size: .85em; color: var(--ink-soft); }
+.editor__checks label { display: inline-flex; gap: .3em; align-items: center; min-height: 2.2em; }
+.editor__foot { display: flex; justify-content: flex-end; align-items: center; gap: 1em; padding-top: .6em; border-top: 1px solid var(--line); }
+.editor__foot .editor__note { margin-right: auto; }
+.editor__ok { background: #e9f8ee; border: 1px solid #8fd3a6; border-radius: .8em; padding: .6em 1em; font-weight: 700; }

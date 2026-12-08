@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { loadState, saveState } from './localStore.js';
+import { applyWorldCustom } from '../data/index.js';
 import { updateStudent as upd, addStudent as add, saveCheckpoint as saveCp, clearCheckpoint as clearCp, setAssignment as setAsg, addRecord as addRec, setRecordExcluded as setExcl } from '../engine/records.js';
 
 // 앱 전체 상태 (학생 목록·설정·기록). 바뀔 때마다 저장.
@@ -33,10 +34,14 @@ export function AppStateProvider({ children }) {
   const addRecord = useCallback((record) => setState((s) => addRec(s, record)), []);
   const setRecordExcluded = useCallback((studentId, at, v) => setState((s) => setExcl(s, studentId, at, v)), []);
 
+  // 선생님 편집(M9): 고친 이름·추가한 연습을 world에 합침 (그리기 전에, 바뀔 때만)
+  const setCustom = useCallback((custom) => setState((s) => ({ ...s, custom, checkpoints: {} })), []); // 데이터가 바뀌면 이어하기는 맞지 않으므로 지움
+
   const value = useMemo(() => {
+    applyWorldCustom(state?.custom);
     const active = state?.students.find((s) => s.id === state.activeStudentId) ?? null;
-    return { state, active, persistent, problems, selectStudent, updateStudent, addStudent, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded };
-  }, [state, persistent, problems, selectStudent, updateStudent, addStudent, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded]);
+    return { state, active, persistent, problems, selectStudent, updateStudent, addStudent, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom };
+  }, [state, persistent, problems, selectStudent, updateStudent, addStudent, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom]);
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }

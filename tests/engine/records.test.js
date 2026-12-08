@@ -150,7 +150,9 @@ test('오늘 연습 배정: 기본은 오리엔테이션, 깨진 값은 고치�
   assert.deepEqual(s0.students[0].assignment, { targetId: 'ORI', level: 1, companyId: 'random', cbm: false });
   assert.equal(s0.device.studentChoice, false);
   assert.deepEqual(normalizeAssignment({ targetId: 'E9', level: 7, cbm: true }), { targetId: 'ORI', level: 1, companyId: 'random', cbm: false });
-  assert.deepEqual(normalizeAssignment({ targetId: 'E4', level: 5, cbm: true }), { targetId: 'E4', level: 3, companyId: 'random', cbm: false }); // CBM은 통합만
+  assert.deepEqual(normalizeAssignment({ targetId: 'E4', level: 5, cbm: true }), { targetId: 'E4', level: 5, companyId: 'random', cbm: false }); // CBM은 통합만, 4~9단계 = 선생님이 만든 연습(M9)
+  assert.equal(normalizeAssignment({ targetId: 'E4', level: 12 }).level, 9);
+  assert.equal(normalizeAssignment({ targetId: 'INT', level: 5 }).level, 3); // 통합은 1~3만
   assert.equal(normalizeAssignment({ targetId: 'INT', level: 2, cbm: true }).cbm, true);
   // 옛 기록(배정 없음)도 기본값으로
   const old = structuredClone(s0); delete old.students[0].assignment;

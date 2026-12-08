@@ -10,6 +10,8 @@ import { world } from '../data/index.js';
 import TodayPractice from './TodayPractice.jsx';
 import RecentRecords from './RecentRecords.jsx';
 import CbmChart from './CbmChart.jsx';
+import Editor from './Editor.jsx';
+import { diffCount } from '../engine/customData.js';
 import './settings.css';
 
 // 선생님 설정 (M2): 학생별 가/나/다, 나의 아침 루틴, 감각 설정, 타이밍 여유
@@ -17,9 +19,10 @@ import './settings.css';
 const TIMING_LABEL = { normal: '보통', slow: '느리게', unlimited: '제한 없음' };
 
 export default function Settings({ onClose }) {
-  const { state, updateStudent, addStudent, persistent, replaceState, setAssignment, setDevice, setRecordExcluded } = useAppState();
+  const { state, updateStudent, addStudent, persistent, replaceState, setAssignment, setDevice, setRecordExcluded, setCustom } = useAppState();
   const [sid, setSid] = useState(state?.activeStudentId ?? state?.students[0]?.id);
   const [pending, setPending] = useState(null);
+  const [editorOpen, setEditorOpen] = useState(false);
   if (!state) return null;
   const s = state.students.find((x) => x.id === sid) ?? state.students[0];
 
@@ -153,6 +156,16 @@ export default function Settings({ onClose }) {
           <h3>최근 연습 기록 · {s.nickname}</h3>
           <RecentRecords records={state.records.filter((r) => r.studentId === s.id)} onExclude={(at, v) => setRecordExcluded(s.id, at, v)} />
         </section>
+
+        <section className="settings__backup">
+          <h3>우리 동네로 바꾸기 · 연습 추가</h3>
+          <p className="settings__help">
+            정류장·버스 번호·회사·담당자 이름을 학교 주변 실제 이름으로 바꾸고, 하위 환경 연습을 직접 만들 수 있어요.
+            {diffCount(state.custom) > 0 ? ` 지금 ${diffCount(state.custom)}개를 바꿔 쓰고 있어요.` : ''}
+          </p>
+          <BigButton size="sub" variant="ghost" ariaLabel="편집 화면 열기" onPress={() => setEditorOpen(true)}>편집 화면 열기</BigButton>
+        </section>
+        {editorOpen && <Editor custom={state.custom} onSave={setCustom} onClose={() => setEditorOpen(false)} />}
 
         <section className="settings__backup">
           <h3>기록 백업</h3>

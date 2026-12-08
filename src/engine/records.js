@@ -1,5 +1,6 @@
 // 저장 데이터 스키마 (M2 검토 반영: 학생별 설정 분리, schemaVersion, 마이그레이션)
 // 순수 함수만. 실제 저장은 src/storage/localStore.js
+import { normalizeCustom } from './customData.js';
 //
 // state = {
 //   schemaVersion,
@@ -9,6 +10,7 @@
 //   records:  [ 판 기록 ]  { studentId, at, targetId, level, support, companyId, seed, dataVersion, scoringVersion,
 //               areaScores, sceneScores, total, errors, errorFree, cbm, isFullSequence, executedScenes, skippedScenes, durationSec }
 //   checkpoints: { [studentId]: 이어하기 상태 }          ← 학생별
+//   custom: 선생님 편집(M9) — 고친 이름(정류장·버스·회사·담당자)과 추가한 연습 레벨 (engine/customData.js normalizeCustom)
 //   activeStudentId
 // }
 
@@ -57,6 +59,7 @@ export function createDefaultState(now = 0) {
     records: [],
     checkpoints: {},
     activeStudentId: null,
+    custom: normalizeCustom(null),
   };
 }
 
@@ -82,7 +85,7 @@ export function normalizeAssignment(a) {
   const targetId = TARGET_IDS.includes(a?.targetId) ? a.targetId : DEFAULT_ASSIGNMENT.targetId;
   return {
     targetId,
-    level: targetId === 'ORI' ? 1 : Math.round(clamp(a?.level, 1, 3, 1)),
+    level: targetId === 'ORI' ? 1 : Math.round(clamp(a?.level, 1, targetId === 'INT' ? 3 : 9, 1)), // 4~9단계 = 선생님이 만든 연습 (M9 편집)
     companyId: typeof a?.companyId === 'string' && a.companyId ? a.companyId : 'random',
     cbm: targetId === 'INT' && Boolean(a?.cbm), // CBM 측정은 통합 단계에서만 (재구성안 5장)
   };
@@ -178,6 +181,7 @@ export function migrate(raw, now = 0) {
     records: Array.isArray(data.records) ? data.records.filter((r) => r && typeof r === 'object' && ids.has(r.studentId)) : [],
     checkpoints,
     activeStudentId: ids.has(data.activeStudentId) ? data.activeStudentId : null,
+    custom: normalizeCustom(data.custom), // 선생님 편집(M9): 고친 이름·추가한 연습
   };
   return { state, migrated: from !== SCHEMA_VERSION, problems };
 }

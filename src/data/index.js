@@ -12,10 +12,25 @@ const practice = { ...practiceModule }; // 모듈 객체는 복사(structuredClo
 import { expandPractice, targetsOf } from '../engine/practice.js';
 import { rubric } from './rubric.js';
 import { supportLevels } from './supportLevels.js';
+import { applyCustom, diffCount } from '../engine/customData.js';
 
 // stages = 연습 과정(오리엔테이션·E1~E8·통합)을 레벨별로 펼친 판 설계 목록 (id: 'ORI'·'E4-L1'·'INT-L2')
 const stages = expandPractice(practice);
 export const world = { city, stops, routes, companies, items, people, weather, incidents, recoveries, stages, practice, busPools: practice.busPools, companyPool: practice.COMPANY_POOL, rubric, supportLevels };
+
+// 선생님 편집(M9): 기본 데이터는 BASE_WORLD로 그대로 두고, 고친 것(custom)을 합친 결과로 world를 바꿔 끼운다.
+// 화면·엔진은 모두 같은 world 객체를 보므로, 저장 상태가 바뀌면(useAppState) 다음 그리기부터 새 이름이 나온다.
+export const BASE_WORLD = Object.freeze({ ...world });
+let appliedKey = 'null';
+export function applyWorldCustom(custom) {
+  const key = JSON.stringify(custom ?? null);
+  if (key === appliedKey) return false;
+  appliedKey = key;
+  const empty = !custom || diffCount(custom) === 0;
+  Object.assign(world, empty ? BASE_WORLD : applyCustom(BASE_WORLD, custom));
+  if (empty) delete world.customApplied;
+  return true;
+}
 
 const BUS_TYPES = ['trunk', 'branch', 'express', 'circular', 'village'];
 // 장면 종류 (만들어진 것은 practice.IMPLEMENTED_SCENES)

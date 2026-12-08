@@ -20,7 +20,8 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
   const a = student.assignment;
   const targets = targetsOf(world.practice);
   const target = targets.find((t) => t.id === a.targetId) ?? targets[0];
-  const level = target.id === 'ORI' ? 1 : a.level;
+  // 선생님이 만든 연습(4단계~)을 지웠으면 1단계로 (M9 편집)
+  const level = target.id === 'ORI' || !target.levels[a.level] ? 1 : a.level;
   const L = target.levels[level];
   const runnable = readyLevel(target, level) === level;
   const { companyId } = runnable ? resolvePractice(world, a, seed) : { companyId: null };

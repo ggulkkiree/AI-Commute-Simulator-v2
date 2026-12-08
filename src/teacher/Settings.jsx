@@ -73,6 +73,7 @@ export default function Settings({ onClose }) {
           onNextStudent={() => { const i = state.students.findIndex((x) => x.id === s.id); setSid(state.students[(i + 1) % state.students.length].id); }}
           studentChoice={state.device.studentChoice}
           onStudentChoice={(v) => setDevice({ studentChoice: v })}
+          onChoice={(choice) => updateStudent(s.id, { choice })}
         />
 
         <div className="settings__grid">

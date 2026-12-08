@@ -25,6 +25,7 @@ export default function RecentRecords({ records, limit = 5, onExclude }) {
               <span className="recent__total">{r.total === null ? '채점 없음' : `${r.total}점`}</span>
               {r.errorFree && <span className="recent__badge">무오류</span>}
               {r.cbm && <span className="recent__badge is-cbm">CBM</span>}
+              {r.chosen && <span className="recent__badge is-chosen" title="학생이 홈에서 '내가 고르기'로 고른 연습">내가 고름</span>}
               <span className="recent__time">{Math.round(r.durationSec / 6) / 10}분</span>
               {r.excluded && <span className="recent__badge is-off">기록에서 제외됨</span>}
               {onExclude && (

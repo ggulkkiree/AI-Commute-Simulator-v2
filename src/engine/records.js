@@ -48,7 +48,7 @@ export function defaultStudents(now = 0) {
     { id: 's03', nickname: '학생 3', characterId: 'student03', level: 'ga', routine: routine(['shower', 10], ['dress', 5], ['breakfast', 10]) },
     { id: 's04', nickname: '학생 4', characterId: 'student04', level: 'da', routine: routine(['wash', 10], ['dress', 15], ['breakfast', 20], ['medicine', 5], ['bag', 10]) },
     { id: 's05', nickname: '학생 5', characterId: 'student05', level: 'na', routine: routine(['wash', 5], ['hair', 10], ['dress', 10], ['breakfast', 15], ['bag', 5]) },
-  ].map((s) => ({ ...s, sensory: { ...DEFAULT_SENSORY }, timing: 'normal', assignment: { ...DEFAULT_ASSIGNMENT }, createdAt: now }));
+  ].map((s) => ({ ...s, sensory: { ...DEFAULT_SENSORY }, timing: 'normal', assignment: { ...DEFAULT_ASSIGNMENT }, choice: 'class', createdAt: now }));
 }
 
 export function createDefaultState(now = 0) {
@@ -91,6 +91,14 @@ export function normalizeAssignment(a) {
   };
 }
 
+// 학생별 '내가 고르기': class = 교실 공통 설정 따르기, on = 이 학생만 켜기, off = 이 학생만 끄기 (M9)
+export const CHOICE_MODES = ['class', 'on', 'off'];
+export function choiceAllowed(student, device) {
+  if (student?.choice === 'on') return true;
+  if (student?.choice === 'off') return false;
+  return Boolean(device?.studentChoice);
+}
+
 /** 선생님이 오늘 연습을 정함. 바뀌면 그 학생의 이어하기는 지움 (M5 계획 검토) */
 export function setAssignment(state, studentId, assignment) {
   const next = normalizeAssignment(assignment);
@@ -125,6 +133,7 @@ function normalizeStudent(s, i, now) {
     },
     timing: TIMINGS.includes(s?.timing) ? s.timing : 'normal',
     assignment: normalizeAssignment(s?.assignment),
+    choice: CHOICE_MODES.includes(s?.choice) ? s.choice : 'class', // 학생별 '내가 고르기' (M9)
     cbmPlan: normalizeCbmPlan(s?.cbmPlan),
     createdAt: Number(s?.createdAt) || now,
   };

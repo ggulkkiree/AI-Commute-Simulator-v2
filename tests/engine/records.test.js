@@ -188,3 +188,19 @@ test('M9: 학생 CBM 계획(목표·위상)은 정리되어 저장되고 잘못�
   s = updateStudent(s, id, { cbmPlan: { goal: { total: 'abc', byIndex: 10 } } });
   assert.equal(s.students[0].cbmPlan.goal, null);
 });
+
+import { choiceAllowed } from '../../src/engine/records.js';
+test('학생별 내가 고르기: 교실 설정 따르기·이 학생만 켜기·끄기, 이상한 값은 교실 설정 (M9)', () => {
+  const s0 = createDefaultState(1);
+  assert.equal(s0.students[0].choice, 'class');
+  const dev = (v) => ({ studentChoice: v });
+  assert.equal(choiceAllowed({ choice: 'class' }, dev(true)), true);
+  assert.equal(choiceAllowed({ choice: 'class' }, dev(false)), false);
+  assert.equal(choiceAllowed({ choice: 'on' }, dev(false)), true);
+  assert.equal(choiceAllowed({ choice: 'off' }, dev(true)), false);
+  const s1 = updateStudent(s0, 's01', { choice: 'off' });
+  assert.equal(s1.students[0].choice, 'off');
+  const m = migrate({ ...s0, students: [{ ...s0.students[0], choice: 'weird' }, { ...s0.students[1], choice: undefined }] }).state;
+  assert.equal(m.students[0].choice, 'class');
+  assert.equal(m.students[1].choice, 'class');
+});

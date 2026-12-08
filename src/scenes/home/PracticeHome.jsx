@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { world } from '../../data/index.js';
 import { IMPLEMENTED_SCENES, IMPLEMENTED_FEATURES } from '../../data/practice.js';
 import { resolvePractice, stageIdOf, stageStatus, targetsOf } from '../../engine/practice.js';
@@ -13,6 +14,7 @@ const readyLevel = (t, preferred) => {
   if (ok(preferred)) return preferred;
   return [1, 2, 3].find(ok) ?? null;
 };
+const readyLevels = (t) => Object.keys(t.levels).map(Number).filter((lv) => readyLevel(t, lv) === lv);
 
 import OpenWorldStamps from '../../ui/OpenWorldStamps.jsx';
 
@@ -26,7 +28,12 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
   const runnable = readyLevel(target, level) === level;
   const { companyId } = runnable ? resolvePractice(world, a, seed) : { companyId: null };
   const company = world.companies.find((c) => c.id === companyId);
-  const choices = studentChoice ? targets.filter((t) => t.id !== target.id && readyLevel(t, 1)) : [];
+  // 내가 고르기 (재구성안 4-3): 버튼을 누르면 E1~E8·통합 카드 → 단계 → 시작. 지원 수준은 선생님이 정한 그대로, CBM 아님
+  const choices = studentChoice ? targets.filter((t) => t.id !== 'ORI' && readyLevels(t).length > 0) : [];
+  const [chooseOpen, setChooseOpen] = useState(false);
+  const [pickedId, setPickedId] = useState(null);
+  const picked = choices.find((t) => t.id === pickedId) ?? null;
+  const start = (t, lv) => onStart({ ...a, targetId: t.id, level: lv, cbm: false, chosen: true }, null);
 
   return (
     <main className="practice-home">
@@ -64,22 +71,38 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
         <BigButton size="sub" variant="ghost" ariaLabel="내 출근 카드 보기" onPress={onCard}>내 카드 보기</BigButton>
       </div>
 
-      {choices.length > 0 && (
+      {choices.length > 0 && !chooseOpen && (
+        <button type="button" className="practice-home__open" onClick={() => setChooseOpen(true)} aria-label="내가 고르기 열기" data-testid="choose-open">
+          ✋ 내가 고르기
+        </button>
+      )}
+      {choices.length > 0 && chooseOpen && (
         <section className="practice-home__choose" aria-label="내가 고르기">
-          <p className="practice-home__kicker">내가 고르기</p>
+          <p className="practice-home__kicker">
+            {picked ? `${picked.icon} ${picked.name} · 몇 단계를 할까요?` : '어떤 연습을 할까요?'}
+          </p>
           <div className="practice-home__cards">
-            {choices.map((t) => {
-              const lv = readyLevel(t, 1);
-              return (
-                <button key={t.id} type="button" className="practice-home__card" onClick={() => onStart({ ...a, targetId: t.id, level: lv, cbm: false }, null)}
-                  aria-label={`${t.name} 연습하기`}>
-                  <span className="practice-home__icon">{t.icon}</span>
-                  <b>{t.name}</b>
-                  <small>{t.levels[lv].easy}</small>
-                </button>
-              );
-            })}
+            {!picked && choices.map((t) => (
+              <button key={t.id} type="button" className="practice-home__card" onClick={() => {
+                const lvs = readyLevels(t);
+                if (lvs.length === 1) start(t, lvs[0]); else setPickedId(t.id);
+              }} aria-label={`${t.name} 고르기`}>
+                <span className="practice-home__icon">{t.icon}</span>
+                <b>{t.name}</b>
+              </button>
+            ))}
+            {picked && readyLevels(picked).map((lv) => (
+              <button key={lv} type="button" className="practice-home__card" onClick={() => start(picked, lv)}
+                aria-label={`${picked.name} ${lv}단계 시작`}>
+                <b>{lv}단계</b>
+                <small>{picked.levels[lv].custom ? `✏️ ${picked.levels[lv].title}` : picked.levels[lv].easy}</small>
+              </button>
+            ))}
           </div>
+          <BigButton size="sub" variant="ghost" ariaLabel={picked ? '다른 연습 고르기' : '내가 고르기 닫기'}
+            onPress={() => (picked ? setPickedId(null) : setChooseOpen(false))}>
+            {picked ? '← 다른 연습' : '닫기'}
+          </BigButton>
         </section>
       )}
       {devButtons}

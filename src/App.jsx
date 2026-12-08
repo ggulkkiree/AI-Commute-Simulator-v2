@@ -67,7 +67,7 @@ import { buildRun, dataVersionOf } from './engine/runBuilder.js';
 import { loadCheckpoint } from './engine/records.js';
 import { newSeed } from './engine/random.js';
 import { world } from './data/index.js';
-import { routineTotal } from './engine/records.js';
+import { routineTotal, choiceAllowed } from './engine/records.js';
 import { tryPlanCommute } from './engine/commutePlan.js';
 import { formatClock } from './engine/clock.js';
 import { supportLevels } from './data/supportLevels.js';
@@ -213,7 +213,7 @@ function Shell() {
     const p = {
       stageId: resolved.stage.id, targetId: resolved.stage.targetId, level: resolved.stage.level, companyId: resolved.companyId, seed,
       assignedCompanyId: (companyId ?? assignment.companyId) || 'random',
-      cbm: Boolean(assignment.cbm), index: 0, summaries: [], rounds: resolved.stage.rounds ?? 1,
+      cbm: Boolean(assignment.cbm), chosen: Boolean(assignment.chosen), index: 0, summaries: [], rounds: resolved.stage.rounds ?? 1,
       // 라운드만큼 장면을 이어 붙임 (환경 판이 너무 짧지 않게 — M6 실측)
       scenes: Array.from({ length: resolved.stage.rounds ?? 1 }, (_, k) => seq.executed.filter((x) => x.scene !== 'result').map((x) => ({ ...x, round: k + 1 }))).flat(),
       skipped: seq.skipped, isFullSequence: seq.isFullSequence, startedAt: Date.now(),
@@ -246,7 +246,7 @@ function Shell() {
     const score = scoreRun(p.summaries);
     const record = {
       studentId: active.id, at: Date.now(), targetId: p.targetId, level: p.level, support: active.level,
-      companyId: p.companyId, seed: String(p.seed), dataVersion: run?.dataVersion ?? null, cbm: p.cbm,
+      companyId: p.companyId, seed: String(p.seed), dataVersion: run?.dataVersion ?? null, cbm: p.cbm, ...(p.chosen ? { chosen: true } : {}),
       isFullSequence: p.isFullSequence, executedScenes: p.scenes.map((x) => x.scene), skippedScenes: p.skipped,
       durationSec: Math.round((Date.now() - p.startedAt) / 1000),
       ...score,
@@ -254,7 +254,7 @@ function Shell() {
     addRecord(record);
     // 한 번 더: 선생님이 정한 회사는 그대로, CBM 측정은 한 판으로 끝 (같은 판을 반복하면 측정이 아님 — M5 결과 검토)
     if (p.cbm) setAssignment(active.id, { ...active.assignment, cbm: false });
-    setLastResult({ record, assignment: { targetId: p.targetId, level: p.level, companyId: p.assignedCompanyId ?? 'random', cbm: false } });
+    setLastResult({ record, assignment: { targetId: p.targetId, level: p.level, companyId: p.assignedCompanyId ?? 'random', cbm: false, chosen: p.chosen } });
     setPractice(null);
     go('result');
   }
@@ -362,7 +362,7 @@ function Shell() {
           student={active}
           history={state.records.filter((r) => r.studentId === active?.id)}
           seed={homeSeed}
-          studentChoice={state.device.studentChoice}
+          studentChoice={choiceAllowed(active, state.device)}
           onStart={(a, companyId) => startPractice(a, companyId)}
           onSwitchStudent={() => { selectStudent(null); go('select'); speech.say('내 이름을 골라요.'); }}
           onCard={() => setCardOpen(true)}

@@ -11,7 +11,9 @@ const stageOf = (targetId, level) => world.stages.find((s) => s.id === stageIdOf
 const ready = (targetId, level) => { const st = stageOf(targetId, level); return st && stageStatus(st, impl) === 'ready'; };
 const anyReady = (t) => Object.keys(t.levels).some((lv) => ready(t.id, Number(lv)));
 
-export default function TodayPractice({ student, records = [], onAssign, onNextStudent, studentChoice, onStudentChoice }) {
+const CHOICE_LABELS = [['class', '교실 설정 따르기'], ['on', '이 학생만 켜기'], ['off', '이 학생만 끄기']];
+
+export default function TodayPractice({ student, records = [], onAssign, onNextStudent, studentChoice, onStudentChoice, onChoice }) {
   const a = student.assignment;
   const targets = targetsOf(world.practice);
   const target = targets.find((t) => t.id === a.targetId) ?? targets[0];
@@ -90,6 +92,15 @@ export default function TodayPractice({ student, records = [], onAssign, onNextS
           <input type="checkbox" checked={Boolean(studentChoice)} onChange={(e) => onStudentChoice?.(e.target.checked)} />
           <b>교실 공통 설정</b> · 모든 학생이 홈에서 '내가 고르기'로 다른 연습도 고를 수 있어요
         </label>
+        <div className="today__choice" role="radiogroup" aria-label={`${student.nickname} 내가 고르기`}>
+          <span>{student.nickname}:</span>
+          {CHOICE_LABELS.map(([k, label]) => (
+            <button key={k} type="button" role="radio" aria-checked={(student.choice ?? 'class') === k}
+              className={`today__level ${(student.choice ?? 'class') === k ? 'is-on' : ''}`} onClick={() => onChoice?.(k)}>
+              {k === 'class' ? `${label} (${studentChoice ? '켜짐' : '꺼짐'})` : label}
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );

@@ -40,5 +40,21 @@
 .ow-quest__actions { display: flex; gap: 1em; margin-top: .3em; }
 @media (prefers-reduced-motion: reduce) { .ow-place.is-target .ow-place__icon, .ow-quest__badge { animation: none; } }
 
+.ow-hub__mail { min-height: 3.2em; padding: .4em 1.2em; border-radius: 1.6em; border: .18em solid #ffd166; background: rgba(255, 209, 102, .2); color: #fff;
+  font: inherit; font-size: 1.1em; font-weight: 800; cursor: pointer; animation: ow-glow 1.4s ease-in-out infinite; }
+.ow-hub__mail b { display: inline-grid; place-items: center; min-width: 1.5em; height: 1.5em; margin-left: .3em; border-radius: 50%; background: #ff5a4f; }
+.ow-offer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6em; padding: 4.6em 2em 5.2em;
+  background: radial-gradient(120% 90% at 50% 0%, #1f4a3c 0%, #102119 75%); color: #fff; text-align: center; }
+.ow-offer__terms { display: grid; grid-template-columns: auto auto; gap: .35em 1.2em; margin: 0; padding: .8em 1.4em; border-radius: 1em; background: #fff; color: #1b2430; text-align: left; font-size: 1.1em; }
+.ow-offer__terms dt { font-weight: 800; color: #4a5a6a; }
+.ow-offer__terms dd { margin: 0; }
+.ow-offer__terms small { display: block; color: #6a7a8a; font-size: .75em; }
+.ow-result__times { margin: 0; font-size: 1.3em; }
+.ow-result__detail { margin: 0; max-width: 32em; font-size: 1.05em; }
+.ow-result__list { margin: .2em 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .3em; font-size: 1.1em; }
+.ow-result__list .is-good { color: #ffd166; font-weight: 800; }
+.ow-result.is-onTime { background: radial-gradient(120% 90% at 50% 0%, #1f4a3c 0%, #102119 75%); }
+@media (prefers-reduced-motion: reduce) { .ow-hub__mail { animation: none; } }
+
 .practice-home__ow { min-height: 3.2em; padding: .5em 1.6em; border-radius: 1.6em; border: .15em solid #6fd3a0; background: rgba(111, 211, 160, .18);
   color: #fff; font: inherit; font-size: 1.15em; font-weight: 800; cursor: pointer; }

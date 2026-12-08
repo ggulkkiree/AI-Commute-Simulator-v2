@@ -70,6 +70,24 @@ export const companies = [
     contactPersonId: 'logistics-manager',
     imageKey: 'company-default',
   },
+  // 오픈월드(M11) 전용: 취업 전에는 '취업센터로 출근'이 그날 퀘스트. 연습 과정 출근 회사(COMPANY_POOL)에는 넣지 않음
+  {
+    id: 'job-center',
+    name: '햇살 취업센터',
+    job: '직무 훈련',
+    district: 'central-market',
+    boardStopId: 'home-front-a',
+    alightStopId: 'central-market-a',
+    routeId: 'r200',
+    direction: 'outbound',
+    startTimes: ['10:00'],
+    walkMinutes: { homeToStop: 5, stopToCompany: 4 },
+    requiredItems: ['transit-card', 'phone'],
+    extraItems: [],
+    contactPersonId: 'center-teacher',
+    imageKey: 'company-default',
+    openWorldOnly: true,
+  },
 ];
 
 // 챙길 물건 목록 (현관 준비물 장면에서 사용)

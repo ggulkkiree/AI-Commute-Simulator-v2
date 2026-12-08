@@ -2,6 +2,7 @@
 // 계획: docs/v3/GOAL.md M11, reviews/M11-plan-review.md, M11-plan-claude-notes.md
 import { clamp } from './clamp.js';
 import { unlockProgress } from './scoring.js';
+import { JOB_CENTER_ID, JOB_TYPES, TRAINING_JOBS, OW_JOBS, MIN_WAGE, WAGE_YEAR, AFTERNOON_FROM, EARLY_OK_MIN } from '../data/openWorld.js';
 
 export const OW_OVERRIDES = ['auto', 'open', 'lock']; // 선생님: 자동(통합 무오류 3회) / 강제 열기 / 잠금
 export const OW_PHASES = ['unemployed', 'employed']; // 취업 전(취업센터로 출근) / 취업 후(회사로 출근)
@@ -144,37 +145,132 @@ export function timeWords(hhmm) {
 }
 export const isAfternoon = (hhmm, from = '12:00') => isTime(hhmm) && hhmm >= from;
 
+const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+
+/** 오늘 배울 직무: 덜 배운 것부터 (같으면 목록 순서) */
+export function nextTrainingJob(ow, trainingJobs = TRAINING_JOBS) {
+  return [...trainingJobs].sort((a, b) => (ow.skills[a]?.completed ?? 0) - (ow.skills[b]?.completed ?? 0))[0];
+}
+
 /**
- * 오늘의 출근 퀘스트 (OW2)
+ * 오늘의 출근 퀘스트 (OW2·OW3)
+ * - 퀘스트는 '다음에 할 날'(ow.day + 1). 같은 날 다시 하기(OW 다음 단계)는 attempt로
  * - 취업 전: 취업센터로 출근해서 직무 훈련 / 취업 후: 내 회사로 출근해서 일하기
  * - 출근 시간은 그 장소의 고정 시간(선생님 확정 2026-12-08). 오후면 afternoon=true → 카드에서 색·아이콘·소리로 강조
- * - firstDay: 그 직장 첫 출근(hiredDay 다음 날)이면 true → "새 회사 첫 출근" 안내
- * @param {{ studentId, ow, companies, jobs, center, afternoonFrom? }} p
- * @returns {{ id, day, attempt, seed, kind: 'center'|'work', placeId, placeName, job, startTime, timeText, afternoon, firstDay, workHours, todo: string[] }}
+ * - firstDay: 그 직장 첫 출근(hiredDay 다음 날)이면 true
+ * @param {{ studentId, ow, companies, jobs?, afternoonFrom? }} p  companies = world.companies (취업센터 포함)
  */
-export function createDailyQuest({ studentId, ow: raw, companies, jobs, center, afternoonFrom = '12:00' }) {
+export function createDailyQuest({ studentId, ow: raw, companies, jobs = OW_JOBS, afternoonFrom = AFTERNOON_FROM, retry = false }) {
   const ow = normalizeOpenWorld(raw);
-  const day = Math.max(1, ow.day);
-  const attempt = Math.max(1, ow.attempt);
+  const day = retry && ow.day > 0 ? ow.day : ow.day + 1;
+  const attempt = retry && ow.day > 0 ? ow.attempt + 1 : 1;
   const job = ow.job;
   const company = job && companies.find((c) => c.id === job.companyId);
   const base = { id: `d${day}-t${attempt}`, day, attempt, seed: makeDailySeed(studentId, day, attempt) };
   if (!company) {
-    const startTime = center.startTime;
+    const center = companies.find((c) => c.id === JOB_CENTER_ID);
+    const startTime = center.startTimes[0];
+    const trainingJobType = nextTrainingJob(ow);
+    const t = JOB_TYPES[trainingJobType];
     return {
-      ...base, kind: 'center', placeId: center.id, placeName: center.name, job: center.job, startTime,
+      ...base, kind: 'center', placeId: center.id, companyId: center.id, placeName: center.name, job: center.job, startTime,
       timeText: timeWords(startTime), afternoon: isAfternoon(startTime, afternoonFrom), firstDay: ow.centerAttendance === 0, workHours: 0,
-      todo: [`${center.name}에 ${timeWords(startTime)}까지 가요`, '일을 배워요 (직무 훈련)', '집에 돌아와요'],
+      trainingJobType, trainingCompanyId: t.companyId,
+      todo: [`${center.name}에 ${timeWords(startTime)}까지 가요`, `${t.icon} ${t.name} 일을 배워요`, '오늘 한 일을 확인해요'],
     };
   }
   const spec = jobs.find((j) => j.companyId === company.id);
   const startTime = job.startTime; // 취업할 때 정한 시간 (근로 조건 카드)
   return {
-    ...base, kind: 'work', placeId: company.id, placeName: company.name, job: company.job, startTime,
+    ...base, kind: 'work', placeId: company.id, companyId: company.id, placeName: company.name, job: company.job, startTime,
     timeText: timeWords(startTime), afternoon: isAfternoon(startTime, afternoonFrom), firstDay: day <= job.hiredDay + 1,
     workHours: spec?.workHours ?? 4,
     todo: [`${company.name}에 ${timeWords(startTime)}까지 출근해요`, `${company.job} 일을 해요`, '퇴근해요'],
   };
+}
+
+/**
+ * 하루 판의 장면 순서 (연습 실행기가 그대로 돌림)
+ * 출근 카드 → 알람(퀘스트와 다르면 한 번만 다시 확인) → 걷기 → 정류장 → 버스 → (내린 곳 동네 지도가 있으면 걷기) → 훈련 또는 출근·일·퇴근
+ */
+export function owDayScenes(quest, { alightWalk = false } = {}) {
+  const s = [
+    { scene: 'card', rubricArea: 'time', params: { timePlan: 'A' } },
+    { scene: 'alarm', rubricArea: 'time', params: { ow: true } },
+    { scene: 'walk', rubricArea: 'walk', params: { from: 'home', to: 'board' } },
+    { scene: 'busStop', rubricArea: 'board', params: { busCount: 3 } },
+    { scene: 'busRide', rubricArea: 'alight' },
+  ];
+  if (alightWalk) s.push({ scene: 'walk', rubricArea: 'walk', params: { from: 'alight', to: 'company' } });
+  if (quest.kind === 'center') s.push({ scene: 'work', rubricArea: 'work', params: { training: quest.trainingJobType } });
+  else s.push({ scene: 'clockIn', rubricArea: 'work' }, { scene: 'work', rubricArea: 'work' }, { scene: 'clockOut', rubricArea: 'work' });
+  return s.map((x) => ({ ...x, round: 1 }));
+}
+
+/**
+ * 하루 결과 채점 (OW3): 도착 시각 vs 퀘스트 출근 시간
+ * - 정시: 출근 시간 30분 전 ~ 정각 / 너무 일찍: 그보다 이름(벌 없음, 조건 놓침 기록) / 지각: 늦은 만큼 일한 시간이 줄어듦
+ * @param {{ quest, arrival: number(분), work?: { wrongPlacements, completedRounds, rounds, timedOut } }} p
+ */
+export function evaluateDay({ quest, arrival, work = null }) {
+  const startMin = toMin(quest.startTime);
+  const diff = Math.round(arrival - startMin);
+  const status = diff > 0 ? 'late' : diff < -EARLY_OK_MIN ? 'early' : 'onTime';
+  const lateMin = Math.max(0, diff);
+  const fullMin = (quest.workHours || 0) * 60;
+  const workedHours = Math.max(0, Math.round((fullMin - lateMin) / 15) / 4);
+  let workAcc = null;
+  if (work) {
+    const done = work.rounds ? Math.min(1, (work.completedRounds ?? 0) / work.rounds) : 1;
+    workAcc = Math.round(Math.max(0, done * (1 - Math.min(5, work.wrongPlacements ?? 0) * 0.1) - (work.timedOut ? 0.1 : 0)) * 100);
+  }
+  return { arrival: Math.round(arrival), startMin, diff, status, lateMin, earlyMin: Math.max(0, -diff), workedHours, workAcc, missedCondition: status !== 'onTime' };
+}
+
+const TRUST_DELTA = { onTime: 3, early: 0, late: -3 };
+
+/**
+ * 하루 결과를 오픈월드 상태에 반영 + 첫 취업 제안
+ * - 취업센터: 출석 +1, 배운 직무 +1 (2번 배우면 Lv.1)
+ * - 첫 제안: 아무 직무 Lv.1 + 출석 2회, 또는 출석 3회면 무조건 (M11 계획)
+ * @returns {{ ow, offer: object|null, levelUp: { jobType, level }|null }}
+ */
+export function applyDayResult(raw, quest, result, { jobs = OW_JOBS, wage = MIN_WAGE[WAGE_YEAR] } = {}) {
+  const o = normalizeOpenWorld(raw);
+  const log = { day: quest.day, onTime: result.status === 'onTime', early: result.status === 'early', lateMin: result.lateMin, workedHours: result.workedHours, workAcc: result.workAcc ?? 0, missedCondition: result.missedCondition };
+  let next = { ...o, day: quest.day, attempt: quest.attempt, trust: Math.min(100, Math.max(0, o.trust + TRUST_DELTA[result.status])), weekLog: [...o.weekLog, log].slice(-MAX_WEEK_LOG) };
+  let levelUp = null;
+  let offer = null;
+  if (quest.kind === 'center') {
+    const jt = quest.trainingJobType;
+    const sk = o.skills[jt] ?? { level: 0, completed: 0, recentAcc: [] };
+    const completed = sk.completed + 1;
+    const level = Math.max(sk.level, completed >= 2 ? 1 : 0);
+    if (level > sk.level) levelUp = { jobType: jt, level };
+    next = { ...next, centerAttendance: o.centerAttendance + 1, skills: { ...o.skills, [jt]: { level, completed, recentAcc: [...sk.recentAcc, result.workAcc ?? 0].slice(-5) } } };
+    const anyLv1 = Object.values(next.skills).some((x) => x.level >= 1);
+    if (!next.job && next.offers.length === 0 && ((anyLv1 && next.centerAttendance >= 2) || next.centerAttendance >= 3)) {
+      // 가장 많이 배운 직무의 첫 직장(초급) 제안
+      const best = Object.entries(next.skills).sort((a, b) => b[1].completed - a[1].completed)[0]?.[0] ?? jt;
+      const spec = jobs.find((j) => j.jobType === best && j.tier === 'entry') ?? jobs.find((j) => j.tier === 'entry');
+      offer = { id: `offer-d${quest.day}-${spec.companyId}`, companyId: spec.companyId, jobType: spec.jobType, tier: 'entry', wage, startTime: spec.startTime, receivedDay: quest.day };
+      next = { ...next, offers: [...next.offers, offer] };
+    }
+  }
+  return { ow: normalizeOpenWorld(next), offer, levelUp };
+}
+
+/** 제안 받아들이기 → 취업 (면접은 OW5에서 이 앞에 끼움) */
+export function acceptOffer(raw, offerId) {
+  const o = normalizeOpenWorld(raw);
+  const offer = o.offers.find((x) => x.id === offerId);
+  if (!offer) return o;
+  return normalizeOpenWorld({
+    ...o,
+    job: { companyId: offer.companyId, jobType: offer.jobType, rank: 1, wage: offer.wage, startTime: offer.startTime, hiredDay: o.day },
+    offers: o.offers.filter((x) => x.id !== offerId),
+    badges: [...o.badges, 'first_job'],
+  });
 }
 
 export const setOpenWorldOverride = (ow, override) => ({ ...normalizeOpenWorld(ow), override: OW_OVERRIDES.includes(override) ? override : 'auto' });

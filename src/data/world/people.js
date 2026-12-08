@@ -7,5 +7,6 @@ export const people = [
   { id: 'library-manager', name: '이 주무관님', role: 'manager', companyId: 'blue-library', phone: '010-0000-1002', imageKey: 'person-default' },
   { id: 'cafe-manager', name: '박 매니저님', role: 'manager', companyId: 'byeolbit-cafe', phone: '010-0000-1003', imageKey: 'person-default' },
   { id: 'logistics-manager', name: '최 반장님', role: 'manager', companyId: 'green-logistics', phone: '010-0000-1004', imageKey: 'person-default' },
+  { id: 'center-teacher', name: '정 상담사님', role: 'manager', companyId: 'job-center', phone: '010-0000-1005', imageKey: 'person-default' },
   { id: 'store-clerk', name: '편의점 직원', role: 'clerk', imageKey: 'person-default' },
 ];

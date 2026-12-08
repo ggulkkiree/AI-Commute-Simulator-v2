@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import BigButton from '../../ui/BigButton.jsx';
+import { JOB_TYPES, WAGE_YEAR, MIN_WAGE } from '../../data/openWorld.js';
+import { timeWords } from '../../engine/openWorld.js';
 import './openWorld.css';
 
-// 오픈월드 허브(동네 지도) + 오늘의 출근 퀘스트 카드 (OW2)
-// - 지도에 오늘 갈 곳이 반짝임. 큰 버튼 = 오늘의 퀘스트 보기
+// 오픈월드 허브(동네 지도) + 오늘의 출근 퀘스트 카드 (OW2) + 우편함 취업 제안(OW3)
+// - 지도에 오늘 갈 곳이 반짝임. 큰 버튼 = 오늘의 퀘스트 보기 → 확인하면 [출발 준비]
 // - 퀘스트 카드: 어디로·몇 시·할 일. 오후 출근이면 주황 + 🌇 + "평소랑 달라요!" (선생님 확정: 학생이 스스로 확인)
-// - 출발(집 준비 → 출근)은 OW3에서 연결
+// - 제안 카드 = 쉬운 근로 조건 카드(회사·하는 일·출근 시간·하루 근무·시급). 면접은 OW5에서 이 앞에
 const PLACES = [
   { id: 'home', icon: '🏠', name: '우리 집', x: 14, y: 62 },
   { id: 'job-center', icon: '🏫', name: '햇살 취업센터', x: 42, y: 30 },
@@ -14,16 +16,27 @@ const PLACES = [
   { id: 'byeolbit-cafe', icon: '☕', name: '별빛 카페', x: 86, y: 56 },
   { id: 'green-logistics', icon: '🚚', name: '초록 물류', x: 34, y: 78 },
 ];
+const won = (n) => `${Number(n).toLocaleString('ko-KR')}원`;
 
-export default function OpenWorldHub({ student, ow, quest, companies, say, onBack }) {
-  const [view, setView] = useState('hub'); // 'hub' | 'quest'
+export default function OpenWorldHub({ student, ow, quest, companies, say, onBack, onDepart, onAcceptOffer }) {
+  const [view, setView] = useState('hub'); // 'hub' | 'quest' | 'offer'
   const [checked, setChecked] = useState(false);
-  const placeName = (p) => companies.find((c) => c.id === p.id)?.name ?? p.name; // 선생님이 고친 회사 이름
+  const [notice, setNotice] = useState(null); // 허브로 돌아올 때 대신 읽을 말 (취업 축하)
+  const placeName = (id, fallback) => companies.find((c) => c.id === id)?.name ?? fallback; // 선생님이 고친 회사 이름
   const myCompanyId = ow.job?.companyId ?? null;
+  const offer = ow.offers[0] ?? null;
 
   useEffect(() => {
-    if (view === 'hub') say?.(checked ? '오늘의 퀘스트를 확인했어요.' : `${ow.day > 0 ? `${ow.day}일째` : '첫날'}이에요. 오늘의 출근 퀘스트를 확인해요.`);
+    if (view === 'hub') {
+      if (notice) { say?.(notice, { force: true }); setNotice(null); }
+      else if (offer && !checked) say?.('우편함에 취업 제안이 왔어요! 우편함을 눌러 봐요.');
+      else say?.(checked ? '오늘의 퀘스트를 확인했어요. 출발 준비를 눌러요.' : `오늘은 ${quest.day}일째예요. 오늘의 출근 퀘스트를 확인해요.`);
+    }
     if (view === 'quest') sayQuest();
+    if (view === 'offer' && offer) {
+      const co = companies.find((c) => c.id === offer.companyId);
+      say?.(`${co?.name ?? ''}에서 같이 일하자는 제안이 왔어요. ${co?.job ?? ''} 일이에요. 출근은 ${timeWords(offer.startTime)}, 시급은 ${offer.wage}원이에요.`, { force: true });
+    }
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function sayQuest() {
@@ -34,10 +47,11 @@ export default function OpenWorldHub({ student, ow, quest, companies, say, onBac
   }
 
   if (view === 'quest') {
+    const t = quest.trainingJobType ? JOB_TYPES[quest.trainingJobType] : null;
     return (
       <main className={`ow-quest ${quest.afternoon ? 'is-pm' : 'is-am'}`} aria-label="오늘의 출근 퀘스트" data-testid="ow-quest">
         <p className="ow-quest__kicker">오늘의 출근 퀘스트 · {quest.day}일째</p>
-        <h1 className="ow-quest__place">{quest.kind === 'center' ? '🏫' : '🏢'} {quest.placeName} <small>{quest.job}</small></h1>
+        <h1 className="ow-quest__place">{quest.kind === 'center' ? '🏫' : '🏢'} {quest.placeName} <small>{t ? `오늘 배울 일: ${t.icon} ${t.name}` : quest.job}</small></h1>
         <div className="ow-quest__time" aria-label={`출근 시간 ${quest.timeText}`}>
           <span className="ow-quest__sun" aria-hidden="true">{quest.afternoon ? '🌇' : '☀️'}</span>
           <span>
@@ -48,11 +62,38 @@ export default function OpenWorldHub({ student, ow, quest, companies, say, onBac
         </div>
         {quest.firstDay && quest.kind === 'work' && <p className="ow-quest__note">🎉 새 회사 첫 출근이에요</p>}
         <ol className="ow-quest__todo" aria-label="오늘 할 일">
-          {quest.todo.map((t) => <li key={t}>{t}</li>)}
+          {quest.todo.map((x) => <li key={x}>{x}</li>)}
         </ol>
         <div className="ow-quest__actions">
           <BigButton size="sub" variant="ghost" ariaLabel="퀘스트 다시 듣기" onPress={sayQuest}>🔊 다시 듣기</BigButton>
           <BigButton ariaLabel="퀘스트 확인했어요" data-testid="ow-quest-ok" onPress={() => { setChecked(true); setView('hub'); }}>확인했어요 ✓</BigButton>
+        </div>
+      </main>
+    );
+  }
+
+  if (view === 'offer' && offer) {
+    const co = companies.find((c) => c.id === offer.companyId);
+    const jt = JOB_TYPES[offer.jobType];
+    const pm = offer.startTime >= '12:00';
+    return (
+      <main className="ow-offer" aria-label="취업 제안" data-testid="ow-offer">
+        <p className="ow-quest__kicker">📮 취업 제안이 왔어요</p>
+        <h1 className="ow-quest__place">🏢 {co?.name} <small>{co?.job}</small></h1>
+        <dl className="ow-offer__terms" aria-label="근로 조건">
+          <dt>하는 일</dt><dd>{jt?.icon} {jt?.name}</dd>
+          <dt>출근 시간</dt><dd>{pm ? '🌇' : '☀️'} 날마다 <b>{timeWords(offer.startTime)}</b> ({offer.startTime})</dd>
+          <dt>하루 일하는 시간</dt><dd>4시간</dd>
+          <dt>시급</dt><dd><b>{won(offer.wage)}</b> <small>{WAGE_YEAR}년 최저임금 {won(MIN_WAGE[WAGE_YEAR])}</small></dd>
+          <dt>받는 날</dt><dd>5일 일할 때마다 (주급)</dd>
+        </dl>
+        <div className="ow-quest__actions">
+          <BigButton size="sub" variant="ghost" ariaLabel="나중에 생각하기" onPress={() => setView('hub')}>나중에</BigButton>
+          <BigButton ariaLabel="이 회사에서 일하기로 해요" data-testid="ow-offer-accept" onPress={() => {
+            onAcceptOffer?.(offer.id);
+            setNotice(`축하해요! 이제 ${co?.name}에서 일해요. 내일부터 ${timeWords(offer.startTime)}까지 출근해요. 오늘의 출근 퀘스트를 확인해요.`);
+            setView('hub');
+          }}>일하기로 해요 ✓</BigButton>
         </div>
       </main>
     );
@@ -64,12 +105,12 @@ export default function OpenWorldHub({ student, ow, quest, companies, say, onBac
         <img src={`/images/characters/poses/${student.characterId}-portrait-v2.png`} alt="" className="ow-hub__face" />
         <div className="ow-hub__who">
           <b>{student.nickname}</b>
-          <small>{ow.job ? `${placeName({ id: ow.job.companyId, name: ow.job.companyId })} 직원` : '일자리를 찾는 중'}</small>
+          <small>{ow.job ? `${placeName(ow.job.companyId, '')} 직원` : '일자리를 찾는 중'}</small>
         </div>
         <ul className="ow-hub__stats" aria-label="내 상태">
-          <li>📅 {Math.max(1, ow.day)}일째</li>
+          <li>📅 {quest.day}일째</li>
           <li>🤝 신뢰도 {ow.trust}</li>
-          <li>💰 저축 {ow.savings.toLocaleString('ko-KR')}원</li>
+          <li>💰 저축 {won(ow.savings)}</li>
         </ul>
         <BigButton size="sub" variant="ghost" ariaLabel="연습 화면으로" onPress={onBack}>← 연습</BigButton>
       </header>
@@ -83,9 +124,9 @@ export default function OpenWorldHub({ student, ow, quest, companies, say, onBac
           const mine = p.id === myCompanyId;
           return (
             <div key={p.id} className={`ow-place ${target ? 'is-target' : ''} ${mine ? 'is-mine' : ''}`} style={{ left: `${p.x}%`, top: `${p.y}%` }}
-              aria-label={`${placeName(p)}${target ? ' (오늘 갈 곳)' : ''}`}>
+              aria-label={`${placeName(p.id, p.name)}${target ? ' (오늘 갈 곳)' : ''}`}>
               <span className="ow-place__icon" aria-hidden="true">{p.icon}</span>
-              <span className="ow-place__name">{placeName(p)}</span>
+              <span className="ow-place__name">{placeName(p.id, p.name)}</span>
               {target && <span className="ow-place__flag">오늘 갈 곳</span>}
             </div>
           );
@@ -93,11 +134,52 @@ export default function OpenWorldHub({ student, ow, quest, companies, say, onBac
       </section>
 
       <div className="ow-hub__actions">
-        <BigButton ariaLabel={checked ? '오늘의 퀘스트 다시 보기' : '오늘의 출근 퀘스트 보기'} data-testid="ow-quest-open" onPress={() => setView('quest')}>
-          {checked ? '✓ 오늘의 퀘스트 다시 보기' : '📜 오늘의 출근 퀘스트'}
+        {offer && (
+          <button type="button" className="ow-hub__mail" onClick={() => setView('offer')} aria-label={`우편함: 취업 제안 ${ow.offers.length}개`} data-testid="ow-mail">
+            📮 우편함 <b>{ow.offers.length}</b>
+          </button>
+        )}
+        <BigButton size={checked ? 'sub' : undefined} variant={checked ? 'ghost' : undefined} ariaLabel={checked ? '오늘의 퀘스트 다시 보기' : '오늘의 출근 퀘스트 보기'} data-testid="ow-quest-open" onPress={() => setView('quest')}>
+          {checked ? '📜 퀘스트 다시 보기' : '📜 오늘의 출근 퀘스트'}
         </BigButton>
-        {checked && <p className="ow-hub__soon">출발하기는 준비 중이에요.</p>}
+        {checked && (
+          <BigButton ariaLabel="출발 준비하기" data-testid="ow-depart" onPress={() => onDepart?.(quest)}>🏠 출발 준비 ▶</BigButton>
+        )}
       </div>
+    </main>
+  );
+}
+
+/** 하루 끝 정산 카드 (OW3): 도착 시각·조건 지켰는지·배운 것·신뢰도·새 제안 */
+export function OwDayResult({ quest, result, offer, levelUp, trustBefore, trustAfter, say, onHub }) {
+  const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const t = quest.trainingJobType ? JOB_TYPES[quest.trainingJobType] : null;
+  const head = result.status === 'onTime' ? '✅ 시간에 맞게 도착했어요'
+    : result.status === 'early' ? '⏰ 너무 일찍 도착했어요'
+      : `⏰ ${result.lateMin}분 늦었어요`;
+  const detail = result.status === 'early'
+    ? `오늘은 ${quest.timeText}까지였어요. 아직 문이 열리지 않아 ${Math.floor(result.earlyMin / 60) ? `${Math.floor(result.earlyMin / 60)}시간 ` : ''}${result.earlyMin % 60 ? `${result.earlyMin % 60}분 ` : ''}기다렸어요. 다음에는 퀘스트 시간을 꼭 확인해요.`
+    : result.status === 'late'
+      ? (quest.kind === 'work' ? `늦은 만큼 일한 시간이 줄었어요. 오늘 일한 시간: ${result.workedHours}시간` : '다음에는 조금 더 일찍 나와요.')
+      : '약속 시간을 잘 지켰어요.';
+  const dTrust = trustAfter - trustBefore;
+  useEffect(() => {
+    say?.(`${head.replace(/^[^\s]+\s/, '')}. ${detail}${levelUp ? ` ${t?.name} 기술이 레벨 ${levelUp.level}이 되었어요.` : ''}${offer ? ' 우편함에 취업 제안이 왔어요!' : ''}`, { force: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <main className={`ow-quest ow-result is-${result.status}`} aria-label="오늘 하루 정산" data-testid="ow-result">
+      <p className="ow-quest__kicker">{quest.day}일째 · {quest.placeName}</p>
+      <h1 className="ow-quest__place">{head}</h1>
+      <p className="ow-result__times">도착 <b>{hm(result.arrival)}</b> · 약속 <b>{quest.startTime}</b></p>
+      <p className="ow-result__detail">{detail}</p>
+      <ul className="ow-result__list">
+        {t && <li>{t.icon} {t.name} 배우기 완료{result.workAcc != null ? ` · 정확도 ${result.workAcc}점` : ''}</li>}
+        {quest.kind === 'work' && <li>🧾 오늘 일한 시간 {result.workedHours}시간{result.workAcc != null ? ` · 일 정확도 ${result.workAcc}점` : ''}</li>}
+        {levelUp && <li className="is-good">⭐ {t?.name} 기술 Lv.{levelUp.level}!</li>}
+        <li>🤝 신뢰도 {trustBefore} → <b>{trustAfter}</b> {dTrust > 0 ? `(+${dTrust})` : dTrust < 0 ? `(${dTrust})` : ''}</li>
+        {offer && <li className="is-good">📮 우편함에 취업 제안이 왔어요!</li>}
+      </ul>
+      <BigButton ariaLabel="동네로 돌아가기" data-testid="ow-result-ok" onPress={onHub}>동네로 돌아가기 ▶</BigButton>
     </main>
   );
 }

@@ -37,9 +37,9 @@ import BriefScene from './ui/BriefScene.jsx';
 import { briefOf, briefStrip } from './data/briefing.js';
 import { missionsOf, missionAdvance, missionAdvanceState } from './data/missions.js';
 import MissionTracker from './ui/MissionTracker.jsx';
-import OpenWorldHub from './scenes/openWorld/OpenWorldHub.jsx';
-import { createDailyQuest } from './engine/openWorld.js';
-import { JOB_CENTER, OW_JOBS } from './data/openWorld.js';
+import OpenWorldHub, { OwDayResult } from './scenes/openWorld/OpenWorldHub.jsx';
+import { createDailyQuest, owDayScenes, evaluateDay, applyDayResult, acceptOffer } from './engine/openWorld.js';
+import { OW_STAGE, JOB_TYPES } from './data/openWorld.js';
 
 // '지금 할 일' 목록을 보여 줄 장면
 const MISSION_SCREENS = ['walk', 'busStop', 'busRide', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut'];
@@ -122,7 +122,7 @@ function DwellDemo({ timing, paused, onDone }) {
 
 function Shell() {
   const speech = useSpeech();
-  const { state, active, saveCheckpoint, clearCheckpoint, selectStudent, addRecord, setAssignment } = useAppState();
+  const { state, active, saveCheckpoint, clearCheckpoint, selectStudent, addRecord, setAssignment, updateOpenWorld } = useAppState();
   const [screen, setScreen] = useState('start');
   const [paused, setPaused] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
@@ -139,6 +139,7 @@ function Shell() {
   const [practice, setPractice] = useState(null);
   const [homeSeed, setHomeSeed] = useState(() => newSeed()); // 학생 홈에서 보여 준 회사 = 실제로 시작할 회사
   const [lastResult, setLastResult] = useState(null);
+  const [owResult, setOwResult] = useState(null); // 오픈월드 하루 정산 (OW3)
   const [coach, setCoach] = useState(null); // 오리엔테이션 코치 (장면마다 새로)
   const [roundCut, setRoundCut] = useState(null); // 라운드 전환 카드
   const [brief, setBrief] = useState(null); // 장면 시작 전 안내 카드 { p, r }
@@ -171,8 +172,10 @@ function Shell() {
     return index === m.index && m.s0 ? m : { ...m, s0, index };
   }), []);
   // 판 정보 → 안내 카드·할 일 목록에 쓰는 이름들
-  const runCtx = (r) => {
-    const co = world.companies.find((x) => x.id === r?.companyId);
+  // 오픈월드 취업센터 훈련: 할 일·안내 카드에 '배우는 일' 이름 (센터의 '직무 훈련' 대신)
+  const runCtx = (r, step = null, p = null) => {
+    const trainCo = step?.params?.training ? world.companies.find((x) => x.id === p?.ow?.quest?.trainingCompanyId) : null;
+    const co = trainCo ? { ...trainCo, job: JOB_TYPES[step.params.training]?.name ?? trainCo.job } : world.companies.find((x) => x.id === r?.companyId);
     return {
       plan: r?.plan, company: co, level: active?.level,
       boardStop: world.stops.find((x) => x.id === co?.boardStopId),
@@ -214,7 +217,7 @@ function Shell() {
   const withCompanyItems = (c) => (c ? { ...c, requiredItems: [...new Set([...(c.requiredItems ?? []), ...(c.extraItems ?? [])])] } : c);
 
   // ── 연습 실행기 ──
-  const stageOfRun = run ? world.stages.find((s) => s.id === run.stageId) : null;
+  const stageOfRun = run ? (run.stageId === OW_STAGE.id ? OW_STAGE : world.stages.find((s) => s.id === run.stageId)) : null;
   const sceneStep = practice ? practice.scenes[practice.index] : null;
   function enterScene(p, r0) {
     const step = p.scenes[p.index];
@@ -241,7 +244,7 @@ function Shell() {
     }
     const st = world.stages.find((x) => x.id === p.stageId);
     setCoach(st?.guided ? initCoach(coachScript[step.scene] ?? []) : null);
-    { const list = st?.guided ? null : missionsOf(step, runCtx(r)); setMission(list ? { list, index: 0 } : null); }
+    { const list = st?.guided ? null : missionsOf(step, runCtx(r, step, p)); setMission(list ? { list, index: 0 } : null); }
     setRestore(null);
     if (step.scene === 'walk') setGameClock(r.plan.leaveHome + (r.lateStartMin ?? 0));
     if (step.scene === 'busStop') setGameClock(r.plan.atStop + (r.lateStartMin ?? 0));
@@ -273,8 +276,46 @@ function Shell() {
     // 통합 단계에서 출근 카드 장면(M7 전)을 건너뛰면: 시작할 때 '나의 출근 카드'를 한 번 보여 주고 확인하면 출발 (M6 검토)
     else if (resolved.stage.targetId === 'INT' && seq.skipped.includes('card')) { setCardOpen(true); speech.say('오늘의 출근 카드를 확인해요.', { force: true }); }
   }
+  // ── 오픈월드 하루 (OW3): 퀘스트 → 연습 실행기로 집 준비·출근·훈련/근무 → 정산 (연습 기록에는 넣지 않음) ──
+  function startOwDay(quest) {
+    const company = world.companies.find((c) => c.id === quest.companyId);
+    const alightMap = MAPS[world.stops.find((s) => s.id === company?.alightStopId)?.map?.mapId];
+    const r = buildRun(world, { stageId: OW_STAGE.id, stage: OW_STAGE, student: active, seed: quest.seed, companyId: quest.companyId, startTimeText: quest.startTime });
+    const p = {
+      stageId: OW_STAGE.id, targetId: 'OW', level: 1, companyId: quest.companyId, seed: quest.seed, assignedCompanyId: quest.companyId,
+      cbm: false, index: 0, summaries: [], rounds: 1, scenes: owDayScenes(quest, { alightWalk: Boolean(alightMap) }),
+      skipped: [], isFullSequence: true, startedAt: Date.now(), ow: { quest },
+    };
+    setRun(r); setPractice(p);
+    enterScene(p, r);
+  }
+  function finishOwDay(p) {
+    clearCheckpoint(active.id);
+    const { quest } = p.ow;
+    const last = (sc) => [...p.summaries].reverse().find((x) => x.scene === sc)?.summary ?? null;
+    const company = world.companies.find((c) => c.id === quest.companyId);
+    const walkIn = [...p.summaries].reverse().find((x) => x.scene === 'walk' && p.scenes.some((s) => s.scene === 'walk' && s.params?.from === 'alight'))?.summary;
+    const ride = last('busRide');
+    // 회사(취업센터) 문 앞에 닿은 시각: 내린 곳에서 걸었으면 그 시각, 아니면 내린 시각 + 걷는 시간
+    const arrival = walkIn?.clock ?? ((ride?.clock ?? (run.plan.busArrival + run.plan.ride + (run.lateStartMin ?? 0))) + (company?.walkMinutes?.stopToCompany ?? 3));
+    const result = evaluateDay({ quest, arrival, work: last('work') });
+    const before = active.openWorld;
+    const applied = applyDayResult(before, quest, result);
+    updateOpenWorld(active.id, () => applied.ow);
+    setOwResult({ quest, result, offer: applied.offer, levelUp: applied.levelUp, trustBefore: before.trust, trustAfter: applied.ow.trust });
+    setPractice(null);
+    go('owResult');
+  }
+
   function sceneDone(summary) {
     const p = { ...practice, summaries: [...practice.summaries, { scene: sceneStep.scene, rubricArea: sceneStep.rubricArea ?? null, round: sceneStep.round ?? 1, summary }], index: practice.index + 1 };
+    // 오픈월드: 알람을 퀘스트와 다르게 맞췄으면 그만큼 일찍/늦게 집을 나섬 → 정류장 버스·도착 시각도 그만큼 (선생님 확정: 출발해서 겪기)
+    let r = run;
+    if (practice.ow && sceneStep.scene === 'alarm' && summary?.acceptedWrong && summary.alarmOffset) {
+      const shift = Math.max(-360, Math.min(240, summary.alarmOffset));
+      r = { ...run, lateStartMin: (run.lateStartMin ?? 0) + shift, alarmShift: shift, busQueue: run.busQueue.map((b) => ({ ...b, arrivalMinute: b.arrivalMinute + shift })) };
+      setRun(r);
+    }
     // 회사 연락 규칙 'whenLate'(통합 단계 — '문제 해결'을 채점. 환경 E8은 연락 장면이 순서에 이미 있음): 정류장 장면 뒤에 사건이 있었거나 늦을 것 같으면
     // 회사에 연락하기 장면을 끼워 넣음. 연락이 필요한지는 학생이 판단 (늦지 않으면 '연락 안 해도 돼요'가 정답) — M8
     const st = world.stages.find((x) => x.id === practice.stageId);
@@ -287,10 +328,11 @@ function Shell() {
       }
     }
     setPractice(p);
-    if (p.index < p.scenes.length) saveCheckpoint(active.id, { runSpec: run, scene: p.scenes[p.index].scene, sceneIndex: p.index, sceneState: null, clock: gameClock, practice: p });
-    enterScene(p, run);
+    if (p.index < p.scenes.length) saveCheckpoint(active.id, { runSpec: r, scene: p.scenes[p.index].scene, sceneIndex: p.index, sceneState: null, clock: gameClock, practice: p });
+    enterScene(p, r);
   }
   function finishPractice(p) {
+    if (p.ow) { finishOwDay(p); return; } // 오픈월드 하루는 연습 기록·CBM에 넣지 않음
     clearCheckpoint(active.id); // 판이 끝나면 이어하기 삭제
     const score = scoreRun(p.summaries);
     const record = {
@@ -334,9 +376,9 @@ function Shell() {
     <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast}>
       {inGame && (
         <Hud
-          clock={inBus ? gameClock : plan && !['result', 'openWorld'].includes(screen) ? plan.wakeUp : null}
-          startTime={inBus ? run.plan.wakeUp : plan && !['result', 'openWorld'].includes(screen) ? plan.wakeUp : null}
-          targetTime={inBus ? run.startTime : plan && !['result', 'openWorld'].includes(screen) ? plan.startTime : null}
+          clock={inBus ? gameClock : plan && !['result', 'openWorld', 'owResult'].includes(screen) ? plan.wakeUp : null}
+          startTime={inBus ? run.plan.wakeUp : plan && !['result', 'openWorld', 'owResult'].includes(screen) ? plan.wakeUp : null}
+          targetTime={inBus ? run.startTime : plan && !['result', 'openWorld', 'owResult'].includes(screen) ? plan.startTime : null}
           timing={active?.timing}
           speaking={speech.speaking}
           onRepeat={speech.repeat}
@@ -392,7 +434,7 @@ function Shell() {
                 // 오리엔테이션이면 그 장면의 코치를 처음부터 다시
                 if (resumeCp.practice && world.stages.find((x) => x.id === resumeCp.practice.stageId)?.guided) setCoach(initCoach(coachScript[resumeCp.scene] ?? []));
                 // 이어하기: 그 장면의 '지금 할 일'을 처음부터
-                else if (resumeCp.practice) { const list = missionsOf(resumeCp.practice.scenes?.[resumeCp.sceneIndex], runCtx(resumeCp.runSpec)); setMission(list ? { list, index: 0 } : null); }
+                else if (resumeCp.practice) { const list = missionsOf(resumeCp.practice.scenes?.[resumeCp.sceneIndex], runCtx(resumeCp.runSpec, resumeCp.practice.scenes?.[resumeCp.sceneIndex], resumeCp.practice)); setMission(list ? { list, index: 0 } : null); }
                 if (resumeCp.practice) setPractice({ ...resumeCp.practice, startedAt: Date.now() - Math.max(0, (resumeCp.savedAt ?? Date.now()) - resumeCp.practice.startedAt) });
                 setBoardClock(resumeCp.boardClock ?? null);
                 setGameClock(resumeCp.clock);
@@ -432,11 +474,17 @@ function Shell() {
           key={active.id}
           student={active}
           ow={active.openWorld}
-          quest={createDailyQuest({ studentId: active.id, ow: active.openWorld, companies: world.companies, jobs: OW_JOBS, center: JOB_CENTER })}
+          quest={createDailyQuest({ studentId: active.id, ow: active.openWorld, companies: world.companies })}
           companies={world.companies}
           say={speech.say}
           onBack={() => { go('home'); speech.say('출근 연습 화면이에요.'); }}
+          onDepart={(quest) => startOwDay(quest)}
+          onAcceptOffer={(id) => updateOpenWorld(active.id, (ow) => acceptOffer(ow, id))}
         />
+      )}
+
+      {screen === 'owResult' && owResult && active && (
+        <OwDayResult {...owResult} say={speech.say} onHub={() => { setOwResult(null); setRun(null); go('openWorld'); }} />
       )}
 
       {screen === 'result' && lastResult && active && (
@@ -511,7 +559,10 @@ function Shell() {
           stops={world.stops}
           support={supportLevels[active.level]}
           startClock={walkToCompany ? (lastRideClock ?? run.plan.startTime - run.plan.arrivalBuffer - (runCompany.walkMinutes?.stopToCompany ?? 3)) : run.plan.leaveHome + (run.lateStartMin ?? 0)}
-          startNote={!walkToCompany && run.lateStartMin > 0 ? `늦잠을 자서 계획보다 ${run.lateStartMin}분 늦게 나왔어요.` : null}
+          startNote={walkToCompany ? null
+            : run.alarmShift > 0 ? `알람이 늦어서 계획보다 ${run.alarmShift}분 늦게 나왔어요.`
+              : run.alarmShift < 0 ? `알람이 일러서 계획보다 ${-run.alarmShift}분 일찍 나왔어요.`
+                : run.lateStartMin > 0 ? `늦잠을 자서 계획보다 ${run.lateStartMin}분 늦게 나왔어요.` : null}
           paused={paused || cardOpen || gateOpen || settingsOpen || coachHold}
           onCoachEvent={onCoachEvent}
           characterImg={`/images/characters/poses/${active.characterId ?? 'student01'}-portrait-v2.png`}
@@ -555,6 +606,7 @@ function Shell() {
       {screen === 'alarm' && run && active && (
         <AlarmScene onSceneState={onSceneState} key={`scene-alarm-${practice?.index ?? 0}`} plan={run.plan} level={active.level} seed={`${run.seed}:alarm`} hintSignal={hintSignal}
           correctWake={[...(practice?.summaries ?? [])].reverse().find((x) => x.scene === 'card')?.summary?.correctWake ?? run.plan.wakeUp}
+          owQuest={practice?.ow?.quest ?? null}
           onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'bag' && run && active && (
@@ -588,7 +640,8 @@ function Shell() {
           hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'work' && run && active && (
-        <WorkScene onSceneState={onSceneState} key={`scene-work-${practice?.index ?? 0}`} company={runCompany} level={active.level} seed={`${run.seed}:work`} rounds={sceneStep?.params?.rounds} hintSignal={hintSignal} paused={paused} onFinish={(sm) => sceneDone(sm)} />
+        <WorkScene onSceneState={onSceneState} key={`scene-work-${practice?.index ?? 0}`}
+          company={sceneStep?.params?.training ? world.companies.find((c) => c.id === practice?.ow?.quest?.trainingCompanyId) ?? runCompany : runCompany} level={active.level} seed={`${run.seed}:work`} rounds={sceneStep?.params?.rounds} hintSignal={hintSignal} paused={paused} onFinish={(sm) => sceneDone(sm)} />
       )}
       {screen === 'clockOut' && run && active && (
         <ClockOutScene onSceneState={onSceneState} key={`scene-clockout-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)} level={active.level} seed={`${run.seed}:clockOut`} errorless={Boolean(sceneStep?.params?.errorless)} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
@@ -612,7 +665,7 @@ function Shell() {
         const step = p.scenes[p.index];
         const st = world.stages.find((x) => x.id === p.stageId);
         const tg = targetsOf(world.practice).find((t) => t.id === st?.targetId);
-        const ctx = runCtx(r);
+        const ctx = runCtx(r, step, p);
         const b = briefOf(step, ctx);
         // 움직이는 장면은 카드의 할 일 = 장면 안 '지금 할 일' 목록 (설명한 그대로 하나씩 해 나감)
         const ms = st?.guided ? null : missionsOf(step, ctx);

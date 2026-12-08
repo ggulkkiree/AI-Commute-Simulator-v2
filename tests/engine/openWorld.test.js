@@ -4,9 +4,12 @@ import { defaultOpenWorld, normalizeOpenWorld, canEnterOpenWorld, makeDailySeed,
 import { migrate, makeBackup, readBackup, updateOpenWorld, createDefaultState, updateStudent, SCHEMA_VERSION } from '../../src/engine/records.js';
 import { unlockRule } from '../../src/data/practice.js';
 import { createDailyQuest, timeWords, isAfternoon } from '../../src/engine/openWorld.js';
-import { JOB_CENTER, JOB_TYPES, OW_JOBS } from '../../src/data/openWorld.js';
+import { JOB_CENTER_ID, JOB_TYPES, OW_JOBS } from '../../src/data/openWorld.js';
+import { owDayScenes, evaluateDay, applyDayResult, acceptOffer, nextTrainingJob } from '../../src/engine/openWorld.js';
 import { companies } from '../../src/data/world/companies.js';
 import { routes } from '../../src/data/world/routes.js';
+import { COMPANY_POOL } from '../../src/data/practice.js';
+import { validateWorld } from '../../src/data/index.js';
 
 test('시간 말: 오전/오후', () => {
   assert.equal(timeWords('13:00'), '오후 1시');
@@ -17,41 +20,51 @@ test('시간 말: 오전/오후', () => {
   assert.equal(isAfternoon('10:00'), false);
 });
 
-test('오픈월드 데이터가 실제 회사·노선과 맞음', () => {
+test('오픈월드 데이터가 실제 회사·노선과 맞음 (취업센터는 연습 출근 회사가 아님)', () => {
   for (const j of OW_JOBS) {
     assert.ok(companies.some((c) => c.id === j.companyId), j.companyId);
     assert.ok(JOB_TYPES[j.jobType], j.jobType);
   }
-  const stops = routes.find((r) => r.id === JOB_CENTER.routeId).directions[JOB_CENTER.direction].stopIds;
-  assert.ok(stops.indexOf(JOB_CENTER.boardStopId) >= 0);
-  assert.ok(stops.indexOf(JOB_CENTER.alightStopId) > stops.indexOf(JOB_CENTER.boardStopId), '취업센터는 타는 곳 다음 정류장');
+  for (const t of Object.values(JOB_TYPES)) assert.ok(companies.some((c) => c.id === t.companyId));
+  const center = companies.find((c) => c.id === JOB_CENTER_ID);
+  assert.ok(center?.openWorldOnly);
+  const stops = routes.find((r) => r.id === center.routeId).directions[center.direction].stopIds;
+  assert.ok(stops.indexOf(center.alightStopId) > stops.indexOf(center.boardStopId));
+  assert.ok(!COMPANY_POOL.includes(JOB_CENTER_ID));
+  assert.deepEqual(validateWorld(), []);
 });
 
-const qp = (ow) => ({ studentId: 's01', ow, companies, jobs: OW_JOBS, center: JOB_CENTER });
+const qp = (ow, extra = {}) => ({ studentId: 's01', ow, companies, ...extra });
 
-test('취업 전 퀘스트: 취업센터로 출근', () => {
+test('취업 전 퀘스트: 취업센터로 출근, 덜 배운 직무부터', () => {
   const q = createDailyQuest(qp(defaultOpenWorld()));
   assert.equal(q.kind, 'center');
   assert.equal(q.placeName, '햇살 취업센터');
-  assert.equal(q.day, 1);
+  assert.deepEqual([q.day, q.attempt], [1, 1]);
   assert.equal(q.afternoon, false);
   assert.equal(q.firstDay, true);
+  assert.equal(q.trainingJobType, 'packing');
   assert.match(q.todo[0], /오전 10시까지/);
   assert.equal(q.seed, makeDailySeed('s01', 1, 1));
+  const ow = { ...defaultOpenWorld(), day: 1, skills: { packing: { level: 0, completed: 1, recentAcc: [] } } };
+  assert.equal(createDailyQuest(qp(ow)).trainingJobType, 'library');
+  assert.equal(nextTrainingJob(normalizeOpenWorld(ow)), 'library');
 });
 
-test('취업 후 퀘스트: 회사 고정 시간, 오후 회사는 afternoon', () => {
-  const ow = { ...defaultOpenWorld(), day: 4, attempt: 2, job: { companyId: 'byeolbit-cafe', jobType: 'cafe', startTime: '13:00', wage: 10320, hiredDay: 3 } };
+test('취업 후 퀘스트: 회사 고정 시간, 오후 회사는 afternoon, 다시 하기는 같은 날 다음 시도', () => {
+  const ow = { ...defaultOpenWorld(), day: 3, attempt: 1, job: { companyId: 'byeolbit-cafe', jobType: 'cafe', startTime: '13:00', wage: 10320, hiredDay: 3 } };
   const q = createDailyQuest(qp(ow));
   assert.equal(q.kind, 'work');
   assert.equal(q.placeName, '별빛 카페');
   assert.equal(q.afternoon, true);
   assert.equal(q.timeText, '오후 1시');
+  assert.equal(q.day, 4);
   assert.equal(q.firstDay, true);
-  assert.equal(q.seed, makeDailySeed('s01', 4, 2));
-  const q2 = createDailyQuest(qp({ ...ow, day: 6 }));
-  assert.equal(q2.firstDay, false);
-  assert.equal(q2.startTime, '13:00', '날마다 같은 시간');
+  assert.equal(createDailyQuest(qp({ ...ow, day: 5 })).firstDay, false);
+  assert.equal(createDailyQuest(qp({ ...ow, day: 5 })).startTime, '13:00', '날마다 같은 시간');
+  const again = createDailyQuest(qp(ow, { retry: true }));
+  assert.deepEqual([again.day, again.attempt], [3, 2]);
+  assert.notEqual(again.seed, q.seed);
   const bakery = createDailyQuest(qp({ ...ow, job: { ...ow.job, companyId: 'sunshine-bakery', jobType: 'packing', startTime: '09:00' } }));
   assert.equal(bakery.afternoon, false);
 });
@@ -59,6 +72,69 @@ test('취업 후 퀘스트: 회사 고정 시간, 오후 회사는 afternoon', (
 test('모르는 회사에 취업해 있으면 취업센터 퀘스트로', () => {
   const ow = { ...defaultOpenWorld(), job: { companyId: 'ghost', jobType: 'x', startTime: '09:00' } };
   assert.equal(createDailyQuest(qp(ow)).kind, 'center');
+});
+
+test('하루 장면: 취업센터는 훈련, 회사는 출근·일·퇴근, 알람은 오픈월드 방식', () => {
+  const center = createDailyQuest(qp(defaultOpenWorld()));
+  const s = owDayScenes(center);
+  assert.deepEqual(s.map((x) => x.scene), ['card', 'alarm', 'walk', 'busStop', 'busRide', 'work']);
+  assert.equal(s[1].params.ow, true);
+  assert.equal(s.at(-1).params.training, 'packing');
+  const work = createDailyQuest(qp({ ...defaultOpenWorld(), job: { companyId: 'sunshine-bakery', jobType: 'packing', startTime: '09:00' } }));
+  assert.deepEqual(owDayScenes(work, { alightWalk: true }).map((x) => x.scene).slice(-5), ['busRide', 'walk', 'clockIn', 'work', 'clockOut']);
+});
+
+test('하루 채점: 정시·너무 일찍·지각(일한 시간만큼)', () => {
+  const quest = { startTime: '13:00', workHours: 4 };
+  assert.equal(evaluateDay({ quest, arrival: 12 * 60 + 45 }).status, 'onTime');
+  assert.equal(evaluateDay({ quest, arrival: 13 * 60 }).status, 'onTime');
+  const early = evaluateDay({ quest, arrival: 9 * 60 + 20 });
+  assert.deepEqual([early.status, early.missedCondition, early.workedHours], ['early', true, 4]);
+  const late = evaluateDay({ quest, arrival: 13 * 60 + 30 });
+  assert.deepEqual([late.status, late.lateMin, late.workedHours], ['late', 30, 3.5]);
+  assert.equal(evaluateDay({ quest, arrival: 18 * 60 }).workedHours, 0);
+  assert.equal(evaluateDay({ quest, arrival: 780, work: { wrongPlacements: 1, completedRounds: 2, rounds: 2 } }).workAcc, 90);
+  assert.equal(evaluateDay({ quest, arrival: 780 }).workAcc, null);
+});
+
+test('하루 반영: 훈련 두 번이면 Lv.1 + 첫 제안 → 받아들이면 취업', () => {
+  let ow = defaultOpenWorld();
+  const day = (o) => createDailyQuest(qp(o));
+  const onTime = (q) => evaluateDay({ quest: q, arrival: 9 * 60 + 50, work: { wrongPlacements: 0, completedRounds: 2, rounds: 2 } });
+  // 1일: 빵 포장 1회
+  let q = day(ow); let r = applyDayResult(ow, q, onTime(q));
+  ow = r.ow;
+  assert.deepEqual([ow.day, ow.centerAttendance, ow.trust, r.offer], [1, 1, 53, null]);
+  // 2일: 도서 분류 1회 (덜 배운 것) — 아직 Lv.1 없음, 출석 2
+  q = day(ow); assert.equal(q.trainingJobType, 'library'); r = applyDayResult(ow, q, onTime(q)); ow = r.ow;
+  assert.equal(r.offer, null);
+  // 3일: 빵 포장 2회 → Lv.1 + 제안 (출석 3)
+  q = day(ow); r = applyDayResult(ow, q, onTime(q)); ow = r.ow;
+  assert.deepEqual(r.levelUp, { jobType: 'packing', level: 1 });
+  assert.equal(r.offer.companyId, 'sunshine-bakery');
+  assert.equal(r.offer.wage, 10320, '그해 최저임금');
+  assert.equal(r.offer.startTime, '09:00');
+  assert.equal(ow.offers.length, 1);
+  // 4일째 또 와도 제안은 하나만
+  q = day(ow); r = applyDayResult(ow, q, onTime(q));
+  assert.equal(r.offer, null);
+  assert.equal(r.ow.offers.length, 1);
+  // 받아들이기
+  const hired = acceptOffer(ow, ow.offers[0].id);
+  assert.equal(hired.phase, 'employed');
+  assert.deepEqual([hired.job.companyId, hired.job.startTime, hired.job.hiredDay], ['sunshine-bakery', '09:00', 3]);
+  assert.equal(hired.offers.length, 0);
+  const next = createDailyQuest(qp(hired));
+  assert.deepEqual([next.kind, next.day, next.firstDay], ['work', 4, true]);
+});
+
+test('지각하면 신뢰도가 내려가고 기록에 조건 놓침', () => {
+  const ow = defaultOpenWorld();
+  const q = createDailyQuest(qp(ow));
+  const r = applyDayResult(ow, q, evaluateDay({ quest: q, arrival: 10 * 60 + 20 }));
+  assert.equal(r.ow.trust, 47);
+  assert.equal(r.ow.weekLog[0].missedCondition, true);
+  assert.equal(r.ow.weekLog[0].lateMin, 20);
 });
 
 test('기본값은 부를 때마다 새 객체 (같은 배열을 나눠 쓰지 않음)', () => {
@@ -175,4 +251,23 @@ test('updateOpenWorld: 다른 학생은 안 바꾸고 깨진 결과는 고침', 
   assert.equal(next.students[0].openWorld.trust, 100);
   assert.deepEqual(next.students[0].openWorld.offers, []);
   assert.equal(next.students[1], state.students[1]);
+});
+
+test('알람(오픈월드): 맞출 시각을 미리 안 보여 주고, 틀리면 한 번만 다시 확인 → 두 번째는 그대로 저장', async () => {
+  const { initAlarm, alarmReducer, alarmSummary } = await import('../../src/engine/homeE1.js');
+  let s = initAlarm({ correctWake: 11 * 60, plan: {}, level: 'na', seed: 3, ow: true });
+  assert.equal(s.showTargetBadge, false);
+  s = alarmReducer(s, { type: 'SET_ENABLED', enabled: true });
+  s = alarmReducer(s, { type: 'SET_TIME', minutes: 7 * 60 });
+  s = alarmReducer(s, { type: 'SAVE' });
+  assert.equal(s.done, false);
+  assert.match(s.feedback, /퀘스트/);
+  s = alarmReducer(s, { type: 'SAVE' });
+  assert.equal(s.done, true);
+  const sm = alarmSummary(s);
+  assert.equal(sm.acceptedWrong, true);
+  assert.equal(sm.alarmOffset, -240);
+  let ok = initAlarm({ correctWake: 11 * 60, plan: {}, level: 'na', seed: 3, ow: true });
+  ok = alarmReducer(alarmReducer(alarmReducer(ok, { type: 'SET_ENABLED', enabled: true }), { type: 'SET_TIME', minutes: 11 * 60 }), { type: 'SAVE' });
+  assert.deepEqual([ok.done, alarmSummary(ok).alarmOffset, alarmSummary(ok).acceptedWrong], [true, 0, false]);
 });

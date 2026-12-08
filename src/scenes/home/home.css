@@ -2,6 +2,7 @@
 .home-scene { position: absolute; inset: 0; padding: 6.6em 2em 13% 2em; display: flex; gap: 1.6em; align-items: center; justify-content: center;
   background: linear-gradient(180deg, #f6efe3 0%, #efe4d1 100%); color: #1d2433; }
 .home-banner { position: absolute; top: 5.6em; left: 50%; transform: translateX(-50%); margin: 0; background: #fff; border-radius: 1em; padding: .4em 1em; box-shadow: 0 .2em .6em rgba(0,0,0,.1); white-space: nowrap; }
+.home-banner.is-recheck { background: #ffe1b8; box-shadow: 0 0 0 .2em #ff9d3a; } /* 오픈월드 알람: 한 번 다시 확인 */
 
 /* 출근 안내 카드 */
 .work-card { background: #fff; border-radius: 1.2em; padding: 1em 1.4em; min-width: 18em; box-shadow: 0 .4em 1.2em rgba(0,0,0,.12); border: .18em solid #f0c38e; }

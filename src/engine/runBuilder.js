@@ -29,9 +29,10 @@ function boardingDirection(route, stopId) {
  * @param opts   { stageId, student, seed, level?, companyId? }  companyId: 연습 배정에서 정한 회사(resolvePractice), 없으면 단계 기본 회사
  * @returns RunSpec
  */
-export function buildRun(world, { stageId, student, seed, level = student?.level ?? 'na', companyId: chosenCompany = null }) {
+// stage: 연습 과정 밖의 판 설계를 직접 넘길 때 (오픈월드 하루 OW-DAY), startTimeText: 출근 시간을 정해서 (오픈월드 퀘스트)
+export function buildRun(world, { stageId, student, seed, level = student?.level ?? 'na', companyId: chosenCompany = null, stage: givenStage = null, startTimeText: givenStart = null }) {
   const rng = createRng(seed);
-  const stage = world.stages.find((s) => s.id === stageId);
+  const stage = givenStage ?? world.stages.find((s) => s.id === stageId);
   if (!stage) throw new Error(`단계 '${stageId}' 없음`);
   const companyIdUsed = chosenCompany ?? (stage.companyId === 'random' ? pick(createRng(`${seed}:company`), world.companyPool ?? []) : stage.companyId);
   const company = world.companies.find((c) => c.id === companyIdUsed);
@@ -41,7 +42,7 @@ export function buildRun(world, { stageId, student, seed, level = student?.level
   const support = world.supportLevels[level] ?? world.supportLevels.na;
 
   // 1) 출근 시간·날씨·사건
-  const startTimeText = stage.random.startTime ? pick(rng, company.startTimes) : company.startTimes[0];
+  const startTimeText = givenStart ?? (stage.random.startTime ? pick(rng, company.startTimes) : company.startTimes[0]);
   const [h, m] = startTimeText.split(':').map(Number);
   const startTime = h * 60 + m;
   const weatherId = pick(rng, stage.random.weather);

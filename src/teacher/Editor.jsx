@@ -164,7 +164,7 @@ export default function Editor({ custom: saved, onSave, onClose }) {
 
           {tab === 'companies' && (
             <ul className="editor__list">
-              {W.companies.map((co) => {
+              {W.companies.filter((co) => !co.openWorldOnly).map((co) => {
                 const c = draft.companies[co.id] ?? {};
                 const person = W.people.find((p) => p.id === co.contactPersonId);
                 const pc = draft.people[person?.id] ?? {};

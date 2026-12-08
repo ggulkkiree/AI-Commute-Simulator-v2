@@ -170,15 +170,24 @@ export function CardCScene({ plan, routine, company, level, seed, hintSignal, on
 }
 
 /** 알람 맞추기: 오전/오후·시·분(5분)·켜짐 스위치·저장 */
-export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinish, onSceneState }) {
-  const [s, dispatch] = useReducer(alarmReducer, null, () => initAlarm({ correctWake, plan, level, seed }));
+// owQuest(오픈월드): 맞출 시각을 말해 주지 않고 오늘의 퀘스트만 보여 줌 — 출근 카드(위 '내 카드')의 일어날 시각을 보고 스스로 맞춤
+export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinish, onSceneState, owQuest = null }) {
+  const [s, dispatch] = useReducer(alarmReducer, null, () => initAlarm({ correctWake, plan, level, seed, ow: Boolean(owQuest) }));
   const speech = useSceneShell(s, dispatch, { hintSignal, summary: alarmSummary, onFinish, onSceneState });
-  useEffect(() => { speech.say(`휴대폰 알람을 ${fmt(s.correctWake)}에 맞춰요. 켜짐도 확인해요.`, { id: 'alarm.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (owQuest) speech.say(`오늘의 퀘스트는 ${owQuest.placeName}에 ${owQuest.timeText}까지예요. 출근 카드의 일어날 시각을 보고 알람을 맞춰요.`, { id: 'alarm.start' });
+    else speech.say(`휴대폰 알람을 ${fmt(s.correctWake)}에 맞춰요. 켜짐도 확인해요.`, { id: 'alarm.start' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const btn = (label, type) => (
     <button type="button" className="phone__step" aria-label={label} onClick={() => dispatch({ type })}>{label.includes('올리') ? '▲' : '▼'}</button>
   );
   return (
     <main className="home-scene home-scene--alarm">
+      {owQuest && (
+        <p className={`home-banner ${s.wrongAttempts > 0 && !s.done ? 'is-recheck' : ''}`} data-testid="alarm-quest">
+          📜 오늘의 퀘스트: <b>{owQuest.placeName}</b> · <b>{owQuest.timeText}</b>까지 {owQuest.afternoon ? '🌇 오후 출근' : ''} · 일어날 시각은 출근 카드(위 &apos;내 카드&apos;)에
+        </p>
+      )}
       <section className="phone" aria-label="휴대폰 알람">
         <p className="phone__app">⏰ 알람</p>
         {(s.showTargetBadge || s.revealed) && <p className={`phone__target ${s.revealed ? 'is-reveal' : ''}`}>맞출 시각 {fmt(s.correctWake)}</p>}

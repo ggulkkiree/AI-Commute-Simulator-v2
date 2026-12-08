@@ -789,7 +789,18 @@ function Shell() {
         </>
       )}
 
-      <Modal open={cardOpen} label="나의 출근 카드" onClose={() => setCardOpen(false)}>
+      <Modal open={cardOpen} label={run?.trip ? '집에 가는 카드' : '나의 출근 카드'} onClose={() => setCardOpen(false)}>
+        {run?.trip ? (
+          // 퇴근길 (OW8 리뷰): 출근 카드 대신 집 가는 정보만 — 회사 하차 정류장을 보여 주지 않음
+          <>
+            <p style={{ margin: 0, color: 'var(--brand-deep)', fontWeight: 800 }}>집에 가는 카드 · {active?.nickname}</p>
+            <ul style={{ listStyle: 'none', padding: 0, margin: '.6em 0 0', fontSize: '1.4em', lineHeight: 2 }}>
+              <li>🚏 <b>{stopName(run.trip.boardStopId)}</b>에서 타요</li>
+              <li>🚌 <b>{run.plan?.busNumber}번</b>을 타요</li>
+              <li>🏠 <b>{stopName(run.trip.alightStopId)}</b>에서 내려요</li>
+            </ul>
+          </>
+        ) : (<>
         <p style={{ margin: 0, color: 'var(--brand-deep)', fontWeight: 800 }}>나의 출근 카드 · {active?.nickname}</p>
         <h2 style={{ margin: '.3em 0 .6em', fontSize: '2em' }}>{cardCompany?.name} · 출근 {plan ? formatClock(plan.startTime) : ''}</h2>
         {plan && (
@@ -801,6 +812,7 @@ function Shell() {
             <li>🏢 <b>{stopName(cardCompany?.alightStopId)}</b>에서 내려요 · 여유 {plan.arrivalBuffer}분 포함</li>
           </ul>
         )}
+        </>)}
       </Modal>
 
       {!guided && mission && MISSION_SCREENS.includes(screen) && <MissionTracker missions={mission.list} index={mission.index} placement={['walk', 'busStop', 'busRide'].includes(screen) ? 'left' : 'corner'} />}

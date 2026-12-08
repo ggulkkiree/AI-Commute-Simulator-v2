@@ -17,8 +17,13 @@ const readyLevel = (t, preferred) => {
 const readyLevels = (t) => Object.keys(t.levels).map(Number).filter((lv) => readyLevel(t, lv) === lv);
 
 import OpenWorldStamps from '../../ui/OpenWorldStamps.jsx';
+import { unlockRule } from '../../data/practice.js';
+import { canEnterOpenWorld } from '../../engine/openWorld.js';
+import '../openWorld/openWorld.css';
 
-export default function PracticeHome({ student, history = [], seed, studentChoice, onStart, onSwitchStudent, onCard, devButtons }) {
+export default function PracticeHome({ student, history = [], seed, studentChoice, onStart, onSwitchStudent, onCard, onOpenWorld, devButtons }) {
+  // 오픈월드 입장 (OW2): 통합 무오류 3판 또는 선생님이 열어 줌
+  const owEntry = canEnterOpenWorld({ history, support: student.level, override: student.openWorld?.override, rule: unlockRule });
   const a = student.assignment;
   const targets = targetsOf(world.practice);
   const target = targets.find((t) => t.id === a.targetId) ?? targets[0];
@@ -70,6 +75,12 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
       <div className="practice-home__actions">
         <BigButton size="sub" variant="ghost" ariaLabel="내 출근 카드 보기" onPress={onCard}>내 카드 보기</BigButton>
       </div>
+
+      {owEntry.allowed && onOpenWorld && (
+        <button type="button" className="practice-home__ow" onClick={onOpenWorld} aria-label="오픈월드 가기" data-testid="ow-open">
+          🌏 오픈월드 가기
+        </button>
+      )}
 
       {choices.length > 0 && !chooseOpen && (
         <button type="button" className="practice-home__open" onClick={() => setChooseOpen(true)} aria-label="내가 고르기 열기" data-testid="choose-open">

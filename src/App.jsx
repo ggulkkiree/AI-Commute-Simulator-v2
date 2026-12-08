@@ -37,6 +37,9 @@ import BriefScene from './ui/BriefScene.jsx';
 import { briefOf, briefStrip } from './data/briefing.js';
 import { missionsOf, missionAdvance, missionAdvanceState } from './data/missions.js';
 import MissionTracker from './ui/MissionTracker.jsx';
+import OpenWorldHub from './scenes/openWorld/OpenWorldHub.jsx';
+import { createDailyQuest } from './engine/openWorld.js';
+import { JOB_CENTER, OW_JOBS } from './data/openWorld.js';
 
 // '지금 할 일' 목록을 보여 줄 장면
 const MISSION_SCREENS = ['walk', 'busStop', 'busRide', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut'];
@@ -331,9 +334,9 @@ function Shell() {
     <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast}>
       {inGame && (
         <Hud
-          clock={inBus ? gameClock : plan && screen !== 'result' ? plan.wakeUp : null}
-          startTime={inBus ? run.plan.wakeUp : plan && screen !== 'result' ? plan.wakeUp : null}
-          targetTime={inBus ? run.startTime : plan && screen !== 'result' ? plan.startTime : null}
+          clock={inBus ? gameClock : plan && !['result', 'openWorld'].includes(screen) ? plan.wakeUp : null}
+          startTime={inBus ? run.plan.wakeUp : plan && !['result', 'openWorld'].includes(screen) ? plan.wakeUp : null}
+          targetTime={inBus ? run.startTime : plan && !['result', 'openWorld'].includes(screen) ? plan.startTime : null}
           timing={active?.timing}
           speaking={speech.speaking}
           onRepeat={speech.repeat}
@@ -414,12 +417,25 @@ function Shell() {
           onStart={(a, companyId) => startPractice(a, companyId)}
           onSwitchStudent={() => { selectStudent(null); go('select'); speech.say('내 이름을 골라요.'); }}
           onCard={() => setCardOpen(true)}
+          onOpenWorld={() => go('openWorld')}
           devButtons={DEV_MENU && (
             <div style={{ display: 'flex', gap: '1em', opacity: 0.8 }}>
               <BigButton size="sub" variant="ghost" ariaLabel="부품 확인으로" onPress={() => { go('cut'); speech.say('정류장에 도착했어요.'); }}>부품 확인</BigButton>
               <BigButton size="sub" variant="ghost" ariaLabel="동네 지도 보기" onPress={() => go('mapPreview')}>동네 지도</BigButton>
             </div>
           )}
+        />
+      )}
+
+      {screen === 'openWorld' && active && (
+        <OpenWorldHub
+          key={active.id}
+          student={active}
+          ow={active.openWorld}
+          quest={createDailyQuest({ studentId: active.id, ow: active.openWorld, companies: world.companies, jobs: OW_JOBS, center: JOB_CENTER })}
+          companies={world.companies}
+          say={speech.say}
+          onBack={() => { go('home'); speech.say('출근 연습 화면이에요.'); }}
         />
       )}
 

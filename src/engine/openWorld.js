@@ -134,4 +134,47 @@ export function startDay(ow, { retry = false } = {}) {
   return retry && o.day > 0 ? { ...o, attempt: o.attempt + 1 } : { ...o, day: o.day + 1, attempt: 1 };
 }
 
+/** '13:00' → '오후 1시', '09:30' → '오전 9시 30분' (말과 글 모두에 씀) */
+export function timeWords(hhmm) {
+  if (!isTime(hhmm)) return '';
+  const [h, m] = hhmm.split(':').map(Number);
+  const pm = h >= 12;
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${pm ? '오후' : '오전'} ${h12}시${m ? ` ${m}분` : ''}`;
+}
+export const isAfternoon = (hhmm, from = '12:00') => isTime(hhmm) && hhmm >= from;
+
+/**
+ * 오늘의 출근 퀘스트 (OW2)
+ * - 취업 전: 취업센터로 출근해서 직무 훈련 / 취업 후: 내 회사로 출근해서 일하기
+ * - 출근 시간은 그 장소의 고정 시간(선생님 확정 2026-12-08). 오후면 afternoon=true → 카드에서 색·아이콘·소리로 강조
+ * - firstDay: 그 직장 첫 출근(hiredDay 다음 날)이면 true → "새 회사 첫 출근" 안내
+ * @param {{ studentId, ow, companies, jobs, center, afternoonFrom? }} p
+ * @returns {{ id, day, attempt, seed, kind: 'center'|'work', placeId, placeName, job, startTime, timeText, afternoon, firstDay, workHours, todo: string[] }}
+ */
+export function createDailyQuest({ studentId, ow: raw, companies, jobs, center, afternoonFrom = '12:00' }) {
+  const ow = normalizeOpenWorld(raw);
+  const day = Math.max(1, ow.day);
+  const attempt = Math.max(1, ow.attempt);
+  const job = ow.job;
+  const company = job && companies.find((c) => c.id === job.companyId);
+  const base = { id: `d${day}-t${attempt}`, day, attempt, seed: makeDailySeed(studentId, day, attempt) };
+  if (!company) {
+    const startTime = center.startTime;
+    return {
+      ...base, kind: 'center', placeId: center.id, placeName: center.name, job: center.job, startTime,
+      timeText: timeWords(startTime), afternoon: isAfternoon(startTime, afternoonFrom), firstDay: ow.centerAttendance === 0, workHours: 0,
+      todo: [`${center.name}에 ${timeWords(startTime)}까지 가요`, '일을 배워요 (직무 훈련)', '집에 돌아와요'],
+    };
+  }
+  const spec = jobs.find((j) => j.companyId === company.id);
+  const startTime = job.startTime; // 취업할 때 정한 시간 (근로 조건 카드)
+  return {
+    ...base, kind: 'work', placeId: company.id, placeName: company.name, job: company.job, startTime,
+    timeText: timeWords(startTime), afternoon: isAfternoon(startTime, afternoonFrom), firstDay: day <= job.hiredDay + 1,
+    workHours: spec?.workHours ?? 4,
+    todo: [`${company.name}에 ${timeWords(startTime)}까지 출근해요`, `${company.job} 일을 해요`, '퇴근해요'],
+  };
+}
+
 export const setOpenWorldOverride = (ow, override) => ({ ...normalizeOpenWorld(ow), override: OW_OVERRIDES.includes(override) ? override : 'auto' });

@@ -13,7 +13,11 @@ const anyReady = (t) => Object.keys(t.levels).some((lv) => ready(t.id, Number(lv
 
 const CHOICE_LABELS = [['class', '교실 설정 따르기'], ['on', '이 학생만 켜기'], ['off', '이 학생만 끄기']];
 
-export default function TodayPractice({ student, records = [], onAssign, onNextStudent, studentChoice, onStudentChoice, onChoice }) {
+// 오픈월드 열기 (OW2): 자동 = 통합 무오류 3판(가 수준), 열기 = 기준과 상관없이(나·다 수준도), 잠금
+const OW_LABELS = [['auto', '자동 (기준 채우면)'], ['open', '열기'], ['lock', '잠그기']];
+
+export default function TodayPractice({ student, records = [], onAssign, onNextStudent, studentChoice, onStudentChoice, onChoice, onOwOverride }) {
+  const owOverride = student.openWorld?.override ?? 'auto';
   const a = student.assignment;
   const targets = targetsOf(world.practice);
   const target = targets.find((t) => t.id === a.targetId) ?? targets[0];
@@ -39,6 +43,17 @@ export default function TodayPractice({ student, records = [], onAssign, onNextS
           {progress.companies.length ? ` (${progress.companies.map(companyName).join(', ')})` : ''}
           {progress.unlocked ? ' · 입장 가능' : ''}
         </p>
+        {onOwOverride && (
+          <div className="today__choice" role="radiogroup" aria-label={`${student.nickname} 오픈월드 열기`}>
+            <span>오픈월드:</span>
+            {OW_LABELS.map(([k, label]) => (
+              <button key={k} type="button" role="radio" aria-checked={owOverride === k}
+                className={`today__level ${owOverride === k ? 'is-on' : ''}`} onClick={() => onOwOverride(k)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {onNextStudent && <button type="button" className="today__next" onClick={onNextStudent}>다음 학생 →</button>}
       </div>
 

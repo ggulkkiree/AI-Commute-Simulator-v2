@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAppState } from '../storage/useAppState.jsx';
 import { ROUTINE_ACTIVITIES, routineTotal } from '../engine/records.js';
+import { setOpenWorldOverride } from '../engine/openWorld.js';
 import { supportLevels } from '../data/supportLevels.js';
 import BigButton from '../ui/BigButton.jsx';
 import { downloadBackup, readBackupFile } from '../storage/backup.js';
@@ -19,7 +20,7 @@ import './settings.css';
 const TIMING_LABEL = { normal: '보통', slow: '느리게', unlimited: '제한 없음' };
 
 export default function Settings({ onClose }) {
-  const { state, updateStudent, addStudent, persistent, replaceState, setAssignment, setDevice, setRecordExcluded, setCustom } = useAppState();
+  const { state, updateStudent, addStudent, persistent, replaceState, setAssignment, setDevice, setRecordExcluded, setCustom, updateOpenWorld } = useAppState();
   const [sid, setSid] = useState(state?.activeStudentId ?? state?.students[0]?.id);
   const [pending, setPending] = useState(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -74,6 +75,7 @@ export default function Settings({ onClose }) {
           studentChoice={state.device.studentChoice}
           onStudentChoice={(v) => setDevice({ studentChoice: v })}
           onChoice={(choice) => updateStudent(s.id, { choice })}
+          onOwOverride={(v) => updateOpenWorld(s.id, (ow) => setOpenWorldOverride(ow, v))}
         />
 
         <div className="settings__grid">

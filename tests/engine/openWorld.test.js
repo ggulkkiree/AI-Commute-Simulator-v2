@@ -3,6 +3,63 @@ import assert from 'node:assert/strict';
 import { defaultOpenWorld, normalizeOpenWorld, canEnterOpenWorld, makeDailySeed, startDay, setOpenWorldOverride } from '../../src/engine/openWorld.js';
 import { migrate, makeBackup, readBackup, updateOpenWorld, createDefaultState, updateStudent, SCHEMA_VERSION } from '../../src/engine/records.js';
 import { unlockRule } from '../../src/data/practice.js';
+import { createDailyQuest, timeWords, isAfternoon } from '../../src/engine/openWorld.js';
+import { JOB_CENTER, JOB_TYPES, OW_JOBS } from '../../src/data/openWorld.js';
+import { companies } from '../../src/data/world/companies.js';
+import { routes } from '../../src/data/world/routes.js';
+
+test('시간 말: 오전/오후', () => {
+  assert.equal(timeWords('13:00'), '오후 1시');
+  assert.equal(timeWords('09:30'), '오전 9시 30분');
+  assert.equal(timeWords('12:00'), '오후 12시');
+  assert.equal(timeWords('00:10'), '오전 12시 10분');
+  assert.equal(isAfternoon('13:00'), true);
+  assert.equal(isAfternoon('10:00'), false);
+});
+
+test('오픈월드 데이터가 실제 회사·노선과 맞음', () => {
+  for (const j of OW_JOBS) {
+    assert.ok(companies.some((c) => c.id === j.companyId), j.companyId);
+    assert.ok(JOB_TYPES[j.jobType], j.jobType);
+  }
+  const stops = routes.find((r) => r.id === JOB_CENTER.routeId).directions[JOB_CENTER.direction].stopIds;
+  assert.ok(stops.indexOf(JOB_CENTER.boardStopId) >= 0);
+  assert.ok(stops.indexOf(JOB_CENTER.alightStopId) > stops.indexOf(JOB_CENTER.boardStopId), '취업센터는 타는 곳 다음 정류장');
+});
+
+const qp = (ow) => ({ studentId: 's01', ow, companies, jobs: OW_JOBS, center: JOB_CENTER });
+
+test('취업 전 퀘스트: 취업센터로 출근', () => {
+  const q = createDailyQuest(qp(defaultOpenWorld()));
+  assert.equal(q.kind, 'center');
+  assert.equal(q.placeName, '햇살 취업센터');
+  assert.equal(q.day, 1);
+  assert.equal(q.afternoon, false);
+  assert.equal(q.firstDay, true);
+  assert.match(q.todo[0], /오전 10시까지/);
+  assert.equal(q.seed, makeDailySeed('s01', 1, 1));
+});
+
+test('취업 후 퀘스트: 회사 고정 시간, 오후 회사는 afternoon', () => {
+  const ow = { ...defaultOpenWorld(), day: 4, attempt: 2, job: { companyId: 'byeolbit-cafe', jobType: 'cafe', startTime: '13:00', wage: 10320, hiredDay: 3 } };
+  const q = createDailyQuest(qp(ow));
+  assert.equal(q.kind, 'work');
+  assert.equal(q.placeName, '별빛 카페');
+  assert.equal(q.afternoon, true);
+  assert.equal(q.timeText, '오후 1시');
+  assert.equal(q.firstDay, true);
+  assert.equal(q.seed, makeDailySeed('s01', 4, 2));
+  const q2 = createDailyQuest(qp({ ...ow, day: 6 }));
+  assert.equal(q2.firstDay, false);
+  assert.equal(q2.startTime, '13:00', '날마다 같은 시간');
+  const bakery = createDailyQuest(qp({ ...ow, job: { ...ow.job, companyId: 'sunshine-bakery', jobType: 'packing', startTime: '09:00' } }));
+  assert.equal(bakery.afternoon, false);
+});
+
+test('모르는 회사에 취업해 있으면 취업센터 퀘스트로', () => {
+  const ow = { ...defaultOpenWorld(), job: { companyId: 'ghost', jobType: 'x', startTime: '09:00' } };
+  assert.equal(createDailyQuest(qp(ow)).kind, 'center');
+});
 
 test('기본값은 부를 때마다 새 객체 (같은 배열을 나눠 쓰지 않음)', () => {
   const a = defaultOpenWorld(); const b = defaultOpenWorld();

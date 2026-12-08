@@ -1,6 +1,11 @@
 // 저장 데이터 스키마 (M2 검토 반영: 학생별 설정 분리, schemaVersion, 마이그레이션)
 // 순수 함수만. 실제 저장은 src/storage/localStore.js
 import { normalizeCustom } from './customData.js';
+import { clamp } from './clamp.js';
+import { defaultOpenWorld, normalizeOpenWorld } from './openWorld.js';
+export { clamp };
+//
+// v2 (M11): 학생마다 openWorld (engine/openWorld.js) — 연습 기록(records)과 완전히 분리
 //
 // state = {
 //   schemaVersion,
@@ -14,7 +19,7 @@ import { normalizeCustom } from './customData.js';
 //   activeStudentId
 // }
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** 아침 준비 활동 목록 (나의 아침 루틴에서 고름) */
 export const ROUTINE_ACTIVITIES = [
@@ -48,7 +53,7 @@ export function defaultStudents(now = 0) {
     { id: 's03', nickname: '학생 3', characterId: 'student03', level: 'ga', routine: routine(['shower', 10], ['dress', 5], ['breakfast', 10]) },
     { id: 's04', nickname: '학생 4', characterId: 'student04', level: 'da', routine: routine(['wash', 10], ['dress', 15], ['breakfast', 20], ['medicine', 5], ['bag', 10]) },
     { id: 's05', nickname: '학생 5', characterId: 'student05', level: 'na', routine: routine(['wash', 5], ['hair', 10], ['dress', 10], ['breakfast', 15], ['bag', 5]) },
-  ].map((s) => ({ ...s, sensory: { ...DEFAULT_SENSORY }, timing: 'normal', assignment: { ...DEFAULT_ASSIGNMENT }, choice: 'class', createdAt: now }));
+  ].map((s) => ({ ...s, sensory: { ...DEFAULT_SENSORY }, timing: 'normal', assignment: { ...DEFAULT_ASSIGNMENT }, choice: 'class', openWorld: defaultOpenWorld(), createdAt: now }));
 }
 
 export function createDefaultState(now = 0) {
@@ -68,12 +73,6 @@ export function routineTotal(r = []) {
   return r.reduce((s, x) => s + (Number(x.minutes) || 0), 0);
 }
 
-// 주의: Number(null) === 0, Number('') === 0, Number(false) === 0 → 빈 값이 0(무음)이 되지 않도록 먼저 거른다 (M2 결과 검토)
-export const clamp = (v, lo, hi, d) => {
-  if (v === null || v === undefined || v === '' || typeof v === 'boolean') return d;
-  const n = Number(v);
-  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
-};
 
 export const CHARACTER_IDS = ['student01', 'student02', 'student03', 'student04', 'student05'];
 
@@ -135,6 +134,7 @@ function normalizeStudent(s, i, now) {
     assignment: normalizeAssignment(s?.assignment),
     choice: CHOICE_MODES.includes(s?.choice) ? s.choice : 'class', // 학생별 '내가 고르기' (M9)
     cbmPlan: normalizeCbmPlan(s?.cbmPlan),
+    openWorld: normalizeOpenWorld(s?.openWorld), // M11 (v1 → v2: 없으면 기본값)
     createdAt: Number(s?.createdAt) || now,
   };
 }
@@ -247,6 +247,14 @@ export function updateStudent(state, studentId, patch) {
   return {
     ...state,
     students: state.students.map((s, i) => (s.id === studentId ? normalizeStudent({ ...s, ...patch, sensory: { ...s.sensory, ...(patch.sensory ?? {}) } }, i, s.createdAt) : s)),
+  };
+}
+
+/** 오픈월드 상태 고치기 (그 학생만, 결과는 normalizeOpenWorld로 고쳐 저장) */
+export function updateOpenWorld(state, studentId, fn) {
+  return {
+    ...state,
+    students: state.students.map((s) => (s.id === studentId ? { ...s, openWorld: normalizeOpenWorld(fn(s.openWorld ?? defaultOpenWorld())) } : s)),
   };
 }
 

@@ -20,7 +20,7 @@ export function initBusStop(run, support) {
     phase: 'approaching',
     queue: run.busQueue,
     index: 0,
-    clock: run.plan.atStop,
+    clock: run.plan.atStop + (run.lateStartMin ?? 0), // 늦잠 등으로 늦게 나오면 그만큼 늦게 도착 (버스 순서도 같은 만큼 밀려 있음)
     support: {
       askAgain: Boolean(support?.askAgain),
       revealAfterErrors: support?.revealAfterErrors ?? null,

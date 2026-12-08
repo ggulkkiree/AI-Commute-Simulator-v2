@@ -45,6 +45,7 @@ export default function WalkScene({
   map, stops, support, startClock, paused, characterImg, hintSignal = 0,
   targetStopId, signalMode = 'auto', onClock, onFinish, onCoachEvent, chooseSide = false,
   quietStart = false, // 오리엔테이션: 장면 시작 음성 대신 코치 안내만 (시작 안내가 덮이지 않게)
+  startNote = null,   // 시작할 때 먼저 알려 줄 일 (사건 늦잠: '계획보다 15분 늦게 나왔어요', M8)
   companyGoal = null, // E6 회사 찾아가기: { name, job } — 내린 정류장(places.start)에서 회사 입구(places.company)까지
   traffic = false,      // E3 Lv.3 (M8): 신호 없는 횡단보도에 차가 지나감 — 차가 다가오거나 지나가는 중에 건너려 하면 멈춤(self 모드는 기록)
   blockedEdgeId = null, // 공사로 막힌 길 (사건 construction) — 들어가려 하면 막고 기록, 안내·발자국은 돌아가는 길 기준
@@ -172,9 +173,10 @@ export default function WalkScene({
   useEffect(() => { emit('walk:start'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const where = companyGoal ? `회사 ${companyGoal.name}` : targetStop ? `${targetStop.name} 정류장, ${targetStop.toward}` : '정류장';
-    if (!quietStart) speech.say(mode === 'tap'
+    const note = startNote ? `${startNote} ` : '';
+    if (!quietStart) speech.say(note + (mode === 'tap'
       ? `${josa(where, '으로/로')} 걸어가요. 동그라미를 누르면 거기까지 걸어가요.`
-      : `${josa(where, '으로/로')} 걸어가요. 가고 싶은 쪽으로 손가락을 대고 있어요.`, { id: 'walk.start' });
+      : `${josa(where, '으로/로')} 걸어가요. 가고 싶은 쪽으로 손가락을 대고 있어요.`), { id: 'walk.start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -513,6 +515,7 @@ export default function WalkScene({
           </span>
         </div>
         {noticeSeen && noticeNode && <p className="walk-scene__notice" role="status">📢 {g.node.get(noticeNode)?.notice}</p>}
+        {startNote && !(noticeSeen && noticeNode) && <p className="walk-scene__notice">⏰ {startNote}</p>}
         <div data-spot="walk-signal"><SignalWidget items={nearSignals} showRed={showRedRemain(signalMode)} /></div>
         <button
           type="button"

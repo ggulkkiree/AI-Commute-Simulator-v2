@@ -190,8 +190,8 @@ function Shell() {
     const st = world.stages.find((x) => x.id === p.stageId);
     setCoach(st?.guided ? initCoach(coachScript[step.scene] ?? []) : null);
     setRestore(null);
-    if (step.scene === 'walk') setGameClock(r.plan.leaveHome);
-    if (step.scene === 'busStop') setGameClock(r.plan.atStop);
+    if (step.scene === 'walk') setGameClock(r.plan.leaveHome + (r.lateStartMin ?? 0));
+    if (step.scene === 'busStop') setGameClock(r.plan.atStop + (r.lateStartMin ?? 0));
     if (step.scene === 'busRide') {
       const prevStop = [...p.summaries].reverse().find((x) => x.scene === 'busStop' && x.round === step.round);
       setBoardClock(prevStop?.summary?.clock ?? r.plan.busArrival);
@@ -280,9 +280,9 @@ function Shell() {
     <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast}>
       {inGame && (
         <Hud
-          clock={inBus ? gameClock : plan ? plan.wakeUp : null}
-          startTime={inBus ? run.plan.wakeUp : plan ? plan.wakeUp : null}
-          targetTime={inBus ? run.startTime : plan ? plan.startTime : null}
+          clock={inBus ? gameClock : plan && screen !== 'result' ? plan.wakeUp : null}
+          startTime={inBus ? run.plan.wakeUp : plan && screen !== 'result' ? plan.wakeUp : null}
+          targetTime={inBus ? run.startTime : plan && screen !== 'result' ? plan.startTime : null}
           timing={active?.timing}
           speaking={speech.speaking}
           onRepeat={speech.repeat}
@@ -441,7 +441,8 @@ function Shell() {
           quietStart={guided}
           stops={world.stops}
           support={supportLevels[active.level]}
-          startClock={walkToCompany ? (lastRideClock ?? run.plan.startTime - run.plan.arrivalBuffer - (runCompany.walkMinutes?.stopToCompany ?? 3)) : run.plan.leaveHome}
+          startClock={walkToCompany ? (lastRideClock ?? run.plan.startTime - run.plan.arrivalBuffer - (runCompany.walkMinutes?.stopToCompany ?? 3)) : run.plan.leaveHome + (run.lateStartMin ?? 0)}
+          startNote={!walkToCompany && run.lateStartMin > 0 ? `늦잠을 자서 계획보다 ${run.lateStartMin}분 늦게 나왔어요.` : null}
           paused={paused || cardOpen || gateOpen || settingsOpen || coachHold}
           onCoachEvent={onCoachEvent}
           characterImg={`/images/characters/poses/${active.characterId ?? 'student01'}-portrait-v2.png`}
@@ -507,7 +508,7 @@ function Shell() {
       {screen === 'contact' && run && active && (
         <ContactScene key={`scene-contact-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)}
           incidents={run.incidents} level={active.level} seed={`${run.seed}:contact`}
-          clockLate={gameClock != null ? gameClock + run.plan.ride + run.plan.walkToCompany - run.plan.startTime : null} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+          clockLate={gameClock != null && practice?.summaries?.some((x) => x.scene === 'busStop' && (x.round ?? 1) === (sceneStep?.round ?? 1)) ? gameClock + run.plan.ride + run.plan.walkToCompany - run.plan.startTime : null} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
 
       {/* E7 출근해서 일하기 (M8) */}

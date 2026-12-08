@@ -175,7 +175,23 @@ describe('applyIncidents', () => {
     assert.equal(out.incidentFx.rain, true);
   });
 
-  it('10. 복합 사건(지연+만원+잔액부족+비)을 충돌 없이 함께 반영한다', () => {
+  it('9-1. sudden-rain: 첫 버스가 회사 버스면 앞에 다른 버스를 넣어 비가 꼭 오게 한다', () => {
+    const base = makeRun();
+    const queue = base.busQueue.filter((b) => b.number !== '100' && b.number !== '305');
+    const out = applyIncidents(WORLD, deepFreeze(makeRun({ incidents: ['sudden-rain'], busQueue: queue })));
+    assert.equal(out.busQueue[0].target, false);
+    assert.ok(out.busQueue[0].arrivalMinute >= 460 && out.busQueue[0].arrivalMinute < 470);
+    assert.equal(out.busQueue.find((b) => b.target).arrivalMinute, 470);
+    // 빈 시각이 없으면(도착하자마자 회사 버스) 회사 버스를 2분 늦추고 그 자리에 다른 버스
+    const tight = applyIncidents(WORLD, makeRun({ incidents: ['sudden-rain'], busQueue: queue, plan: { atStop: 470, busArrival: 470 } }));
+    assert.equal(tight.busQueue[0].target, false);
+    assert.equal(tight.busQueue[0].arrivalMinute, 470);
+    assert.equal(tight.busQueue.find((b) => b.target).arrivalMinute, 472);
+    // 비가 없으면 그대로
+    assert.equal(applyIncidents(WORLD, makeRun({ busQueue: queue })).busQueue[0].target, true);
+  });
+
+  it('10.복합 사건(지연+만원+잔액부족+비)을 충돌 없이 함께 반영한다', () => {
     const out = applyIncidents(
       WORLD,
       makeRun({ incidents: ['crowded-bus', 'bus-delay', 'card-low-balance', 'sudden-rain'] }),

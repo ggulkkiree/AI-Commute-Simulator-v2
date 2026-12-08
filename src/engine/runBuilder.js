@@ -84,6 +84,14 @@ export function buildRun(world, { stageId, student, seed, level = student?.level
   });
   queue.sort((a, b) => a.arrivalMinute - b.arrivalMinute);
 
+  // 4-1) 늦잠 같은 '늦게 나오는' 사건(addMinutes): 집 아침 장면(morning)이 없는 판에서는 화면 시계로 겪게 함 (M8)
+  //   계획(출근 카드)은 그대로, 실제로 집에서 나오는 시각·정류장 도착·버스 순서만 그만큼 뒤로 민다.
+  const lateStartMin = stage.sequence.some((x) => x.scene === 'morning') ? 0
+    : world.incidents.filter((x) => incidents.includes(x.id))
+      .flatMap((x) => x.effects ?? []).filter((e) => e.type === 'addMinutes')
+      .reduce((a, e) => a + (e.minutes ?? 0), 0);
+  if (lateStartMin > 0) for (const b of queue) b.arrivalMinute += lateStartMin;
+
   // 5) 함정 정류장 (회사 정류장보다 앞이어야 함)
   const ids = companyRoute.directions[company.direction].stopIds;
   let trapStopId = stage.random.trapStopId ?? null;
@@ -103,6 +111,7 @@ export function buildRun(world, { stageId, student, seed, level = student?.level
     plan,
     busQueue: queue,
     trapStopId,
+    lateStartMin,
   };
 }
 

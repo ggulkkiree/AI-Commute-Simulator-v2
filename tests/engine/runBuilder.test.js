@@ -6,6 +6,22 @@ import { createDefaultState, saveCheckpoint, loadCheckpoint, clearCheckpoint } f
 
 const student = createDefaultState().students[0];
 
+test('늦잠(addMinutes): 아침 장면 없는 판은 버스 순서를 미루고 lateStartMin 기록, 계획(카드)은 그대로', () => {
+  let found = 0;
+  for (let i = 0; i < 300 && found < 3; i++) {
+    const r = buildRun(world, { stageId: 'INT-L3', student, seed: `late${i}` });
+    if (!r.incidents.includes('oversleep')) { assert.equal(r.lateStartMin, 0); continue; }
+    found++;
+    assert.equal(r.lateStartMin, 15);
+    assert.equal(r.busQueue.find((b) => b.target).arrivalMinute, r.plan.busArrival + 15);
+    assert.ok(r.busQueue.every((b) => b.arrivalMinute >= r.plan.atStop + 15 - 3));
+  }
+  assert.ok(found > 0, '늦잠 판을 찾지 못함');
+  // 아침 장면이 있는 단계(E2 Lv.3 늦잠 잔 날)는 장면 안에서 다루므로 미루지 않음
+  const e2 = world.stages.find((s) => s.sequence.some((x) => x.scene === 'morning') && s.random.incidentPool?.includes('oversleep'));
+  if (e2) assert.equal(buildRun(world, { stageId: e2.id, student, seed: 'm' }).lateStartMin, 0);
+});
+
 test('같은 시드는 같은 판, JSON으로 저장해도 그대로', () => {
   const a = buildRun(world, { stageId: 'INT-L1', student, seed: 'abc' });
   const b = buildRun(world, { stageId: 'INT-L1', student, seed: 'abc' });

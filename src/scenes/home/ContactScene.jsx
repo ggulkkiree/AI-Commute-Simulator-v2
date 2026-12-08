@@ -28,7 +28,9 @@ const SLOT_Q = { who: '👤 누구에게?', reason: '❓ 왜 늦어요?', eta: '
 // clockLate: 게임 시계로 계산한 예상 지각(분, 앞 장면에서 버스를 놓치거나 잘못 탄 시간 포함). 사건 표 값과 큰 쪽을 5분 단위로 올림
 export function ContactScene({ company, person, incidents, clockLate = null, level, seed, hintSignal, onFinish }) {
   const base = lateFromIncidents(incidents);
-  const worst = Math.max(base.minutes, clockLate ?? 0);
+  // 게임 시계가 있으면(정류장·버스를 실제로 겪은 판) 시계 기준 — 늦잠·지연·만원·잔액 부족은 이미 시계에 들어 있음.
+  // 여유 시간 덕분에 제시간이면 '연락 안 해도 돼요'가 정답 (M8 통합 확인: 시계는 제시간인데 '15분 늦어요'로 나오던 문제)
+  const worst = clockLate != null ? clockLate : base.minutes;
   const late = { reason: base.reason, minutes: worst > 0 ? Math.ceil(worst / 5) * 5 : 0 };
   const [s, dispatch] = useReducer(contactReducer, null, () => initContact({
     company: company?.name ?? '회사',
@@ -84,7 +86,8 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
             ))}
           </div>
         )}
-        {s.phase !== 'pickContact' && (
+        {s.phase === 'skipped' && <p className="contact__to">{s.needsContact ? '보낸 메시지가 없어요' : '✅ 연락하지 않아도 돼요'}</p>}
+        {s.phase !== 'pickContact' && s.phase !== 'skipped' && (
           <div className="contact__thread">
             <p className="contact__to">받는 사람: <b>{s.company} {s.person}님</b></p>
             {s.sentMessage

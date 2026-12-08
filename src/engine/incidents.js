@@ -150,6 +150,28 @@ function applySkipBus(world, queue, count) {
   return sortQueue(next);
 }
 
+// 정류장 비는 '버스 한 대가 떠난 뒤' 시작된다 → 첫 버스가 회사 버스면 비가 오기 전에 타 버려 사건이 사라짐.
+// 회사 버스 앞에 다른 버스가 없으면 다른 번호 버스 1대를 앞에 넣는다 (빈 시각이 없으면 회사 버스를 2분 늦춤).
+function ensureBusBeforeTarget(queue, atStop, rng) {
+  const targetIdx = queue.findIndex((b) => b.target);
+  if (targetIdx !== 0) return queue;
+  const templates = queue.filter((b) => !b.target);
+  if (!templates.length) return queue;
+  const next = queue.map((b) => ({ ...b }));
+  const target = next[0];
+  const occupied = new Set(next.map((b) => b.arrivalMinute));
+  const from = Number.isFinite(atStop) ? atStop : target.arrivalMinute - 2;
+  let slot = null;
+  for (let m = target.arrivalMinute - 1; m >= from; m -= 1) if (!occupied.has(m)) { slot = m; break; }
+  if (slot === null) {
+    slot = target.arrivalMinute;
+    target.arrivalMinute += 2;
+  }
+  const tpl = templates[Math.floor(rng() * templates.length)];
+  next.push({ ...stripIncidentFlags(tpl), arrivalMinute: slot, target: false });
+  return sortQueue(next);
+}
+
 function collectEffects(world, incidentIds) {
   const byId = new Map((world?.incidents ?? []).map((inc) => [inc.id, inc]));
   const effects = [];
@@ -210,6 +232,8 @@ export function applyIncidents(world, run) {
       incidentFx.rain = true;
     }
   }
+
+  if (rainAtBusStop) busQueue = ensureBusBeforeTarget(busQueue, (run.plan?.atStop ?? NaN) + (run.lateStartMin ?? 0), rng);
 
   const boardableTarget = [...busQueue].reverse().find((b) => b.target && !b.crowded)
     ?? busQueue.find((b) => b.target);

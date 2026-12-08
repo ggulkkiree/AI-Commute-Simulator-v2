@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import BigButton from '../../ui/BigButton.jsx';
 import { JOB_TYPES, WAGE_YEAR, MIN_WAGE, TRAINING_JOBS, AFTERNOON_FROM } from '../../data/openWorld.js';
 import { timeWords, withTraining, nextSkillGoal } from '../../engine/openWorld.js';
+import { interviewMode } from '../../engine/interview.js';
 import './openWorld.css';
 
 // 오픈월드 허브(동네 지도) + 오늘의 출근 퀘스트 카드 (OW2) + 우편함 취업 제안(OW3)
@@ -18,10 +19,11 @@ const PLACES = [
 ];
 const won = (n) => `${Number(n).toLocaleString('ko-KR')}원`;
 
-export default function OpenWorldHub({ student, ow, quest: baseQuest, companies, say, onBack, onDepart, onAcceptOffer }) {
+export default function OpenWorldHub({ student, ow, quest: baseQuest, companies, say, onBack, onDepart, onAcceptOffer, onInterview, initialNotice = null }) {
   const [view, setView] = useState('hub'); // 'hub' | 'quest' | 'mail' | 'offer'
   const [checked, setChecked] = useState(false);
-  const [notice, setNotice] = useState(null); // 허브로 돌아올 때 대신 읽을 말 (취업 축하)
+  const [notice, setNotice] = useState(initialNotice); // 허브로 돌아올 때 대신 읽을 말 (취업 축하·면접 결과)
+  const ivMode = interviewMode(student.level); // 가=구두 면접, 나=직무 수행 평가, 다=면접 없이 (OW5)
   const [training, setTraining] = useState(baseQuest.trainingJobType ?? null); // 취업센터에서 오늘 배울 일 (학생이 고름, OW4)
   const [offerId, setOfferId] = useState(null);
   const quest = training ? withTraining(baseQuest, training) : baseQuest;
@@ -150,11 +152,17 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
         </dl>
         <div className="ow-quest__actions">
           <BigButton size="sub" variant="ghost" ariaLabel="다른 제안 보기" onPress={() => setView('mail')}>← 우편함</BigButton>
-          <BigButton ariaLabel="이 회사에서 일하기로 해요" data-testid="ow-offer-accept" onPress={() => {
-            onAcceptOffer?.(offer.id);
-            setNotice(`축하해요! 이제 ${co?.name}에서 일해요. 내일부터 ${timeWords(offer.startTime)}까지 출근해요. 오늘의 출근 퀘스트를 확인해요.`);
-            setView('hub');
-          }}>일하기로 해요 ✓</BigButton>
+          {ivMode === 'skip' ? (
+            <BigButton ariaLabel="이 회사에서 일하기로 해요" data-testid="ow-offer-accept" onPress={() => {
+              onAcceptOffer?.(offer.id);
+              setNotice(`축하해요! 이제 ${co?.name}에서 일해요. 내일부터 ${timeWords(offer.startTime)}까지 출근해요. 오늘의 출근 퀘스트를 확인해요.`);
+              setView('hub');
+            }}>일하기로 해요 ✓</BigButton>
+          ) : (
+            <BigButton ariaLabel={ivMode === 'oral' ? '면접 보러 가기' : '직무 수행 평가 보러 가기'} data-testid="ow-offer-interview" onPress={() => onInterview?.(offer.id)}>
+              📝 {ivMode === 'oral' ? '면접 보러 가기' : '일 해 보이러 가기'} ▶
+            </BigButton>
+          )}
         </div>
       </main>
     );

@@ -77,3 +77,24 @@
 
 .practice-home__ow { min-height: 3.2em; padding: .5em 1.6em; border-radius: 1.6em; border: .15em solid #6fd3a0; background: rgba(111, 211, 160, .18);
   color: #fff; font: inherit; font-size: 1.15em; font-weight: 800; cursor: pointer; }
+
+/* OW5: 면접 */
+.ow-iv__steps { margin: 0; padding: 0; list-style: none; display: flex; gap: .8em; flex-wrap: wrap; justify-content: center; font-size: 1.1em; }
+.ow-iv__steps li { padding: .6em 1em; border-radius: 1em; background: rgba(255, 255, 255, .12); font-weight: 800; }
+.ow-iv__steps span { margin-right: .3em; font-size: 1.3em; }
+.ow-iv__ask { display: flex; align-items: flex-end; gap: .6em; width: min(38em, 100%); }
+.ow-iv__face { font-size: 3.2em; line-height: 1; }
+.ow-iv__bubble { flex: 1; margin: 0; padding: .7em 1.1em; border-radius: 1.1em 1.1em 1.1em .2em; background: #fff; color: #1b2430; font-size: 1.25em; font-weight: 800; text-align: left; }
+.ow-iv__bubble small { display: block; color: #6a7a8a; font-size: .65em; font-weight: 700; }
+.ow-iv__speak { display: flex; flex-direction: column; align-items: center; gap: .3em; }
+.ow-iv__mic { margin: 0; padding: .5em 1.4em; border-radius: 2em; background: rgba(255, 90, 79, .2); border: .18em solid #ff8a80; font-size: 1.35em; animation: ow-glow 1.4s ease-in-out infinite; }
+.ow-iv__hint { margin: 0; font-weight: 800; color: #ffd166; }
+.ow-iv__opts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .45em; width: min(36em, 100%); }
+.ow-iv__opt { width: 100%; min-height: 3.2em; padding: .5em 1em; border-radius: 1em; border: .18em solid transparent; background: #fff; color: #1b2430;
+  font: inherit; font-size: 1.1em; font-weight: 700; text-align: left; cursor: pointer; }
+.ow-iv__opt.is-off { opacity: .4; text-decoration: line-through; cursor: default; }
+.ow-iv__opt.is-good { border-color: #6fd3a0; background: #e7f8ef; }
+.ow-iv__opt:disabled:not(.is-good):not(.is-off) { opacity: .6; }
+.ow-iv__stars { margin: 0; font-size: 2em; letter-spacing: .2em; }
+.ow-result.is-retry { background: radial-gradient(120% 90% at 50% 0%, #4a3a1f 0%, #21190f 75%); }
+@media (prefers-reduced-motion: reduce) { .ow-iv__mic { animation: none; } }

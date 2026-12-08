@@ -30,6 +30,7 @@ export function defaultOpenWorld() {
     weekLog: [],  // 이번 주 하루 기록 최대 5개
     badges: [],
     strikes: 0,   // 근태 경고 (해고 규칙은 OW6)
+    interviews: [], // 면접 기록 최근 10개 { day, companyId, mode, passed, total } (OW5)
   };
 }
 
@@ -109,7 +110,21 @@ export function normalizeOpenWorld(raw) {
     weekLog: (Array.isArray(raw.weekLog) ? raw.weekLog : []).map(normalizeDayLog).filter(Boolean).slice(-MAX_WEEK_LOG),
     badges: [...new Set((Array.isArray(raw.badges) ? raw.badges : []).map((b) => str(b)).filter(Boolean))],
     strikes: int(raw.strikes, 0, MAX_STRIKES, 0),
+    interviews: (Array.isArray(raw.interviews) ? raw.interviews : []).map(normalizeInterview).filter(Boolean).slice(-MAX_INTERVIEWS),
   };
+}
+
+const MAX_INTERVIEWS = 10;
+const INTERVIEW_MODES = ['oral', 'sample', 'skip'];
+function normalizeInterview(x) {
+  if (!x || typeof x !== 'object' || !str(x.companyId) || !INTERVIEW_MODES.includes(x.mode)) return null;
+  return { day: int(x.day, 0, 100000, 0), companyId: str(x.companyId), mode: x.mode, passed: !!x.passed, total: x.total == null ? null : int(x.total, 0, 100, 0) };
+}
+
+/** 면접 결과 남기기 (OW5) — 떨어져도 제안은 그대로 */
+export function recordInterview(raw, entry) {
+  const o = normalizeOpenWorld(raw);
+  return normalizeOpenWorld({ ...o, interviews: [...o.interviews, { day: o.day, ...entry }] });
 }
 
 /**

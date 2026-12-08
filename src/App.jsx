@@ -38,7 +38,9 @@ import { briefOf, briefStrip } from './data/briefing.js';
 import { missionsOf, missionAdvance, missionAdvanceState } from './data/missions.js';
 import MissionTracker from './ui/MissionTracker.jsx';
 import OpenWorldHub, { OwDayResult } from './scenes/openWorld/OpenWorldHub.jsx';
-import { createDailyQuest, owDayScenes, evaluateDay, applyDayResult, acceptOffer } from './engine/openWorld.js';
+import { createDailyQuest, owDayScenes, evaluateDay, applyDayResult, acceptOffer, recordInterview, timeWords } from './engine/openWorld.js';
+import { interviewMode } from './engine/interview.js';
+import OwInterview from './scenes/openWorld/OwInterview.jsx';
 import { OW_STAGE, JOB_TYPES } from './data/openWorld.js';
 
 // '지금 할 일' 목록을 보여 줄 장면
@@ -140,6 +142,8 @@ function Shell() {
   const [homeSeed, setHomeSeed] = useState(() => newSeed()); // 학생 홈에서 보여 준 회사 = 실제로 시작할 회사
   const [lastResult, setLastResult] = useState(null);
   const [owResult, setOwResult] = useState(null); // 오픈월드 하루 정산 (OW3)
+  const [owInterview, setOwInterview] = useState(null); // 면접 중인 제안 { offerId, seed } (OW5)
+  const [hubNotice, setHubNotice] = useState(null); // 허브로 돌아갈 때 읽을 말 (면접 결과)
   const [coach, setCoach] = useState(null); // 오리엔테이션 코치 (장면마다 새로)
   const [roundCut, setRoundCut] = useState(null); // 라운드 전환 카드
   const [brief, setBrief] = useState(null); // 장면 시작 전 안내 카드 { p, r }
@@ -376,9 +380,9 @@ function Shell() {
     <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast}>
       {inGame && (
         <Hud
-          clock={inBus ? gameClock : plan && !['result', 'openWorld', 'owResult'].includes(screen) ? plan.wakeUp : null}
-          startTime={inBus ? run.plan.wakeUp : plan && !['result', 'openWorld', 'owResult'].includes(screen) ? plan.wakeUp : null}
-          targetTime={inBus ? run.startTime : plan && !['result', 'openWorld', 'owResult'].includes(screen) ? plan.startTime : null}
+          clock={inBus ? gameClock : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) ? plan.wakeUp : null}
+          startTime={inBus ? run.plan.wakeUp : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) ? plan.wakeUp : null}
+          targetTime={inBus ? run.startTime : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) ? plan.startTime : null}
           timing={active?.timing}
           speaking={speech.speaking}
           onRepeat={speech.repeat}
@@ -477,14 +481,34 @@ function Shell() {
           quest={createDailyQuest({ studentId: active.id, ow: active.openWorld, companies: world.companies })}
           companies={world.companies}
           say={speech.say}
-          onBack={() => { go('home'); speech.say('출근 연습 화면이에요.'); }}
-          onDepart={(quest) => startOwDay(quest)}
+          onBack={() => { setHubNotice(null); go('home'); speech.say('출근 연습 화면이에요.'); }}
+          onDepart={(quest) => { setHubNotice(null); startOwDay(quest); }}
           onAcceptOffer={(id) => updateOpenWorld(active.id, (ow) => acceptOffer(ow, id))}
+          onInterview={(offerId) => { setOwInterview({ offerId, seed: `ow-${active.id}-d${active.openWorld.day}-iv-${offerId}` }); setHubNotice(null); go('owInterview'); }}
+          initialNotice={hubNotice}
         />
       )}
 
+      {screen === 'owInterview' && owInterview && active && (() => {
+        const offer = active.openWorld.offers.find((x) => x.id === owInterview.offerId);
+        if (!offer) return null;
+        const company = world.companies.find((c) => c.id === offer.companyId);
+        const backToHub = (notice) => { setHubNotice(notice); setOwInterview(null); go('openWorld'); };
+        return (
+          <OwInterview student={active} offer={offer} company={company} person={world.people.find((x) => x.id === company?.contactPersonId)}
+            mode={interviewMode(active.level)} seed={owInterview.seed} say={speech.say} hintSignal={hintSignal} paused={paused}
+            onRecord={(r) => updateOpenWorld(active.id, (ow) => recordInterview(ow, { companyId: offer.companyId, mode: r.mode, passed: r.passed, total: r.total }))}
+            onExit={(passed, opt) => {
+              if (passed) {
+                updateOpenWorld(active.id, (ow) => acceptOffer(ow, offer.id));
+                backToHub(`축하해요! 이제 ${company?.name}에서 일해요. 내일부터 ${timeWords(offer.startTime)}까지 출근해요. 오늘의 출근 퀘스트를 확인해요.`);
+              } else backToHub(opt?.cancelled ? null : '제안은 우편함에 그대로 있어요. 연습하고 다시 도전해요. 오늘의 출근 퀘스트를 확인해요.');
+            }} />
+        );
+      })()}
+
       {screen === 'owResult' && owResult && active && (
-        <OwDayResult {...owResult} say={speech.say} onHub={() => { setOwResult(null); setRun(null); go('openWorld'); }} />
+        <OwDayResult {...owResult} say={speech.say} onHub={() => { setOwResult(null); setRun(null); setHubNotice(null); go('openWorld'); }} />
       )}
 
       {screen === 'result' && lastResult && active && (

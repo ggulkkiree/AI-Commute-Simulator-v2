@@ -76,8 +76,8 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
   useEffect(() => {
     if (s.phase !== 'dwelling') return;
     // 설명 틀(학생 검토 2026-12-09): 누를 버튼 이름을 그대로 말함
-    if (support.compareCard) speech.say(`이 버스는 ${bus.number}번이에요. 내 버스는 ${company ? world.routes.find((r) => r.id === company.routeId).number : ''}번이에요. 같으면 '타요', 다르면 '보내요'를 눌러요.`);
-    else speech.say("버스가 섰어요. 내 버스면 '타요', 아니면 '보내요'를 눌러요.");
+    // 처음엔 스스로 고르게 묻기만 (선생님 QA 2026-12-09: 번호를 먼저 읽어 주지 않음 — 도움 사다리가 필요할 때 한 칸씩)
+    speech.say("버스가 섰어요. 내 버스면 '타요', 아니면 '보내요'를 눌러요.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.phase === 'dwelling', s.index, s.restarts]);
 
@@ -119,15 +119,39 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
     dispatch({ type: 'hint' });
-    speech.say('버스 앞 번호판의 숫자와 종점을 내 카드와 하나씩 비교해 봐요.', { force: true });
+    // 정차 중이면 사다리 칸 말은 아래 효과가 함. 버스가 오는 중이면 기다리는 법만
+    if (s.phase === 'approaching') speech.say('버스가 서면 앞 번호를 내 카드의 번호와 비교해 봐요.', { force: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hintSignal]);
 
   // 정차 시간 (되묻기·카드 찍기·잠시 쉬기 중에는 멈춤)
-  const { timer } = useSceneTimer({
+  const { timer, guaranteeAtLeast } = useSceneTimer({
     kind: 'dwell', timing, paused: paused || s.phase !== 'dwelling',
     runKey: `${s.restarts}-${s.index}`, onDone: () => dispatch({ type: 'timeout' }),
   });
+
+  // ── 도움 사다리 (최소→최대 촉구, 선생님 QA 2026-12-09: "정답 알려 주면 애들이 뭘 배우겠어") ──
+  // 한 칸 올라가면 그 칸의 말을 하고, 버스가 바로 떠나지 않게 5초는 남겨 둠
+  useEffect(() => {
+    const r = s.hintRung ?? 0;
+    if (guided || !bus || r === 0 || !['dwelling', 'confirming'].includes(s.phase)) return;
+    const mine = world.routes.find((x) => x.id === company.routeId)?.number;
+    const same = Boolean(bus.target);
+    const msg = r === 1 ? '버스 앞 숫자를 봐요. 몇 번이에요?'
+      : r === 2 ? `내 버스는 ${mine}번이에요. 이 버스는 ${bus.number}번이에요. 같아요?`
+        : same ? "같아요. '타요'를 눌러요." : "달라요. '보내요'를 눌러요.";
+    speech.say(msg, { force: true });
+    guaranteeAtLeast?.(5000);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.hintRung, s.index, s.restarts]);
+  // 나·다: 기다려도 못 고르면 저절로 한 칸씩 (나 = 비교까지, 다 = 정답까지). 가 = 힌트 버튼을 눌러야만
+  const autoTop = guided ? 0 : level === 'da' ? 3 : level === 'na' ? 2 : 0;
+  useEffect(() => {
+    if (paused || s.phase !== 'dwelling' || (s.hintRung ?? 0) >= autoTop) return undefined;
+    const t = setTimeout(() => dispatch({ type: 'hint', auto: true }), level === 'da' ? 4500 : 5500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.phase, s.hintRung, s.index, s.restarts, paused, autoTop]);
 
   // 처음 배우기(guided): 스스로 고르게 두 버튼을 다 열어 두고, 틀리게 고르면 타거나 보내지 않고 다시 보게 함 + 코치가 한 칸 더 도와줌 (선생님 QA 2026-12-09)
   const choose = (board) => {
@@ -141,7 +165,8 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
   const companyRoute = world.routes.find((r) => r.id === company.routeId);
   const cardHeadsign = companyRoute.directions[company.direction].headsign;
   const showButtons = s.phase === 'dwelling';
-  const emphasize = support.emphasize && (s.phase === 'dwelling' || s.phase === 'confirming');
+  const rung = s.hintRung ?? 0; // 도움 사다리 칸 (0 스스로 / 1 번호 보기 / 2 비교 / 3 정답)
+  const emphasize = (support.emphasize || rung >= 1) && (s.phase === 'dwelling' || s.phase === 'confirming');
 
   // 결과 컷: 잘못 탄 버스 / 놓침
   if (s.phase === 'wrongBus' || s.phase === 'missed') {
@@ -209,7 +234,7 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
       </aside>
 
       {/* 다 수준: 내 카드와 나란히 비교 */}
-      {support.compareCard && bus && (s.phase === 'dwelling' || s.phase === 'confirming') && (
+      {(support.compareCard || rung >= 2) && bus && (s.phase === 'dwelling' || s.phase === 'confirming') && (
         <div className="bus-stop__compare" aria-live="polite">
           <span>내 카드 <b>{companyRoute.number}</b> {cardHeadsign}</span>
           <span className="bus-stop__compare-vs">↔</span>
@@ -221,8 +246,8 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
         <div className="bus-stop__actions">
           <TimerGauge timer={timer} label="버스가 서 있는 시간" />
           <div className="bus-stop__buttons" data-spot="bus-choice">
-            <BigButton variant="ghost" ariaLabel="이 버스 보내기" data-spot="btn-pass" reveal={s.revealed && !bus.target} onPress={() => choose(false)}>✋ 보내요</BigButton>
-            <BigButton ariaLabel="이 버스 타기" data-spot="btn-board" reveal={s.revealed && bus.target} onPress={() => choose(true)}>🚌 타요</BigButton>
+            <BigButton variant="ghost" ariaLabel="이 버스 보내기" data-spot="btn-pass" reveal={rung >= 3 && !bus.target} onPress={() => choose(false)}>✋ 보내요</BigButton>
+            <BigButton ariaLabel="이 버스 타기" data-spot="btn-board" reveal={rung >= 3 && bus.target} onPress={() => choose(true)}>🚌 타요</BigButton>
           </div>
         </div>
       )}

@@ -91,13 +91,38 @@ test('되묻기·카드 찍는 중에는 시간 끝남이 무시된다', () => {
   assert.equal(play(s, { type: 'timeout' }).phase, 'boardingCard');
 });
 
-test('다 수준: 1번 틀린 뒤 다음 버스부터 정답 강조', () => {
+test('다 수준: 1번 틀린 뒤 다음 버스는 정답이 아니라 "번호 보기" 칸부터 (선생님 QA 2026-12-09: 정답을 먼저 알려 주지 않기)', () => {
   let s = play(initBusStop(run, DA), { type: 'arrived' });
-  assert.equal(s.revealed, false);
+  assert.equal(s.hintRung, 0);
   s = play(s, { type: 'choose', board: true }, { type: 'confirmAnswer', keep: true }, { type: 'cardTapped' });
   s = play(s, { type: 'restartQueue', queue: run.busQueue, addMinutes: 15 }, { type: 'arrived' });
-  assert.equal(s.revealed, true);
-  assert.ok(s.events.some((e) => e.type === 'revealed'));
+  assert.equal(s.hintRung, 1);
+  assert.equal(s.revealed, false);
+});
+
+test('도움 사다리: 힌트를 누를 때마다 번호 보기 → 비교 → 정답, 버스마다 처음부터, 저절로 나온 도움도 기록', () => {
+  let s = play(initBusStop(run, NA), { type: 'arrived' });
+  s = play(s, { type: 'hint' });
+  assert.equal(s.hintRung, 1);
+  s = play(s, { type: 'hint', auto: true });
+  assert.equal(s.hintRung, 2);
+  assert.equal(s.revealed, false);
+  s = play(s, { type: 'hint' });
+  assert.equal(s.hintRung, 3);
+  assert.equal(s.revealed, true); // 마지막 칸 = 정답 강조
+  assert.equal(play(s, { type: 'hint', auto: true }), s); // 더 올라갈 칸이 없으면 그대로
+  const sum = busStopSummary(s);
+  assert.equal(sum.hints, 2);
+  assert.equal(sum.autoPrompts, 1);
+  assert.equal(sum.maxHintRung, 3);
+  s = play(s, { type: 'choose', board: !s.queue[s.index].target }, { type: 'confirmAnswer', keep: false });
+  if (s.phase === 'dwelling') {
+    s = play(s, { type: 'choose', board: Boolean(s.queue[s.index].target) });
+  }
+  if (s.phase === 'departing') {
+    s = play(s, { type: 'departed' }, { type: 'arrived' });
+    assert.equal(s.hintRung, 0); // 다음 버스는 다시 스스로부터
+  }
 });
 
 test('다시 시작: 새 큐, 게임 시계 +분, 횟수 기록', () => {

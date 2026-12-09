@@ -42,7 +42,7 @@ export function fromBusStop(s) {
   const byCode = {};
   for (const x of s.incidentErrors ?? []) { const k = `${x.grade}|${x.code}`; byCode[k] = (byCode[k] ?? 0) + 1; }
   for (const [k, n] of Object.entries(byCode)) { const [grade, code] = k.split('|'); errors.push(E(grade, code, n)); }
-  const hints = (s.hints ?? 0) + (s.asks ?? 0);
+  const hints = (s.hints ?? 0) + (s.asks ?? 0) + (s.autoPrompts ?? 0); // 저절로 나온 도움(나·다 도움 사다리)도 도움으로 셈
   return { errors, help: { hints, revealed: s.revealed ? 1 : 0, reasons: hints || s.revealed ? ['checkBus'] : [] } };
 }
 

@@ -28,7 +28,8 @@ export function initBusStop(run, support) {
     errors: 0,
     hints: 0,
     asks: 0,
-    revealed: false,
+    revealed: false,      // 도움 사다리 마지막 칸(정답 버튼 밝히기)까지 갔는지
+    hintRung: 0,          // 도움 사다리 (선생님 QA 2026-12-09): 0 스스로 / 1 번호 보기 / 2 내 번호와 비교 / 3 정답
     confirmFor: null,     // 되묻는 중인 선택 (true=타요, false=보내요)
     askedOnBus: false,    // 이 버스에서 이미 되물었는지 (같은 버스에서 되묻기는 한 번만: M3 결과 검토)
     boardingWrong: false, // 카드 찍는 버스가 잘못 탄 버스인지
@@ -97,9 +98,9 @@ export function busStopReducer(s, a) {
     case 'arrived': {
       if (s.phase !== 'approaching') return s;
       const bus = currentBus(s);
-      const revealed = s.support.revealAfterErrors !== null && s.errors >= s.support.revealAfterErrors;
-      const next = { ...s, phase: 'dwelling', clock: Math.max(s.clock, bus.arrivalMinute), revealed };
-      return revealed && !s.revealed ? log(next, { type: 'revealed' }) : next;
+      // 정답을 처음부터 밝히지 않음 (선생님 QA 2026-12-09) — 앞에서 틀렸으면 '번호 보기' 칸부터 시작
+      const startRung = s.support.revealAfterErrors !== null && s.errors >= s.support.revealAfterErrors ? 1 : 0;
+      return { ...s, phase: 'dwelling', clock: Math.max(s.clock, bus.arrivalMinute), hintRung: startRung };
     }
     case 'choose': {
       if (s.phase !== 'dwelling') return s;
@@ -239,8 +240,14 @@ export function busStopReducer(s, a) {
       );
     }
     case 'hint': {
+      // 힌트 버튼(학생이 요청) 또는 auto(나·다: 기다려도 못 고르면 저절로) — 정차 중이면 도움 사다리 한 칸 위로
       if (!['dwelling', 'approaching', 'confirming'].includes(s.phase)) return s;
-      return log({ ...s, hints: s.hints + 1 }, { type: 'hint' });
+      const rungable = s.phase !== 'approaching';
+      const rung = rungable ? Math.min((s.hintRung ?? 0) + 1, 3) : (s.hintRung ?? 0);
+      if (a.auto && rung === (s.hintRung ?? 0)) return s;
+      const next = { ...s, hints: a.auto ? s.hints : s.hints + 1, hintRung: rung, revealed: s.revealed || rung >= 3 };
+      const out = log(next, { type: a.auto ? 'prompt' : 'hint', rung });
+      return rung >= 3 && !s.revealed ? log(out, { type: 'revealed' }) : out;
     }
     case 'restartQueue': {
       if (s.phase !== 'missed' && s.phase !== 'wrongBus') return s;
@@ -281,6 +288,8 @@ export function busStopSummary(s) {
     hints: s.hints,
     asks: s.asks,
     revealed: s.revealed,
+    maxHintRung: Math.max(0, ...s.events.filter((e) => e.type === 'hint' || e.type === 'prompt').map((e) => e.rung ?? 0)),
+    autoPrompts: s.events.filter((e) => e.type === 'prompt').length,
     wrongBoards: s.events.filter((e) => e.type === 'choice' && e.board && !e.correct).length,
     missedTarget: s.events.filter((e) => e.type === 'missedTarget' || e.type === 'timeoutMissedTarget').length,
     restarts: s.restarts,

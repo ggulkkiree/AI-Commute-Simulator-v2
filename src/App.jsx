@@ -51,7 +51,7 @@ const MISSION_SCREENS = ['walk', 'busStop', 'busRide', 'card', 'alarm', 'bag', '
 import { IMPLEMENTED_SCENES } from './data/practice.js';
 import { scoreRun } from './engine/scoring.js';
 import { coach as coachScript } from './data/orientationCoach.js';
-import { initCoach, currentStep, coachEvent, coachTap, coachHolds, stepMessage } from './engine/coach.js';
+import { initCoach, currentStep, coachEvent, coachTap, coachHolds, stepMessage, ladderDelay, coachEscalate } from './engine/coach.js';
 
 // 정류장 임시 이동 사건이 이 판의 타는 정류장을 옮기는가 (M8) → { fromStopId, toStopId, notice } | null
 function relocationOf(run, company) {
@@ -198,7 +198,14 @@ function Shell() {
     if (!coachMsg) return;
     const intro = introRef.current; introRef.current = null;
     speech.say(intro ? `${intro} ${coachMsg}` : coachMsg, { force: true });
-  }, [coachStep?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [coachStep?.id, coachStep?.rung]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 도움 사다리: 스스로 못 하고 시간이 지나면 한 칸 더 도와줌 (잠시 쉬기·카드 보기 중에는 멈춤)
+  const ladderWait = coach ? ladderDelay(coach) : null;
+  useEffect(() => {
+    if (ladderWait == null || paused || cardOpen) return undefined;
+    const t = setTimeout(() => setCoach((c) => (c ? coachEscalate(c) : c)), ladderWait * 1000);
+    return () => clearTimeout(t);
+  }, [coachStep?.id, coachStep?.rung, ladderWait, paused, cardOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 걷기 장면의 지도: 집→정류장은 햇살동(또는 오리엔테이션 지도), 내린 정류장→회사(E6)는 회사 정류장의 동네 지도
   const runCompany = run ? world.companies.find((c) => c.id === run.companyId) : null;
@@ -822,7 +829,7 @@ function Shell() {
       {guided && coachStep && ['walk', 'busStop', 'busRide'].includes(screen) && !paused && (
         coachStep.target ? (
           <Spotlight
-            key={`coach-${coachStep.id}`}
+            key={`coach-${coachStep.id}-${coachStep.rung}`}
             target={coachStep.target}
             message={coachMsg}
             blocking={Boolean(coachStep.block)}

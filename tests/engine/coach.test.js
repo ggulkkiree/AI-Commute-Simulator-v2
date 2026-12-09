@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initCoach, currentStep, coachEvent, coachTap, coachHolds, stepMessage } from '../../src/engine/coach.js';
+import { initCoach, currentStep, coachEvent, coachTap, coachHolds, stepMessage, ladderDelay, coachEscalate } from '../../src/engine/coach.js';
 import { coach } from '../../src/data/orientationCoach.js';
 
 const steps = [
@@ -56,4 +56,40 @@ test('실제 오리엔테이션 대본: 걷기 장면을 이벤트대로 끝까�
   assert.equal(c.done, true);
   assert.equal(stepMessage(coach.walk[0], 'da'), coach.walk[0].levels.da);
   assert.equal(stepMessage(coach.walk[0], 'ga'), coach.walk[0].message);
+});
+
+test('도움 사다리: 처음엔 묻기만, 시간이 지나거나 틀리게 고르면 한 칸씩 더 도와주고 마지막 칸에서 정답 (선생님 QA 2026-12-09)', () => {
+  let c = initCoach(coach.busStop);
+  for (const ev of ['busStop:sign']) c = coachEvent(c, ev);
+  c = coachTap(c); c = coachTap(c); // 표지판·전광판 설명
+  c = coachEvent(c, 'busStop:approaching');
+  c = coachEvent(c, 'busStop:dwelling');
+  c = coachEvent(c, 'busStop:targetBusDwelling');
+  let s = currentStep(c);
+  assert.equal(s.id, 'stop-5');
+  assert.equal(s.rung, 0);
+  assert.doesNotMatch(stepMessage(s, 'na'), /타요를 눌러요|200번이에요\./); // 처음엔 정답을 말하지 않음
+  assert.equal(ladderDelay(c), 8);
+  c = coachEscalate(c); // 시간이 지남 → 볼 곳
+  assert.equal(currentStep(c).target, '[data-spot="bus-led"]');
+  c = coachEvent(c, 'busStop:wrongChoice'); // 틀리게 고름 → 비교
+  assert.match(stepMessage(currentStep(c), 'na'), /200번이에요\?/);
+  c = coachEscalate(c); // 마지막 칸 = 정답
+  s = currentStep(c);
+  assert.equal(s.target, '[data-spot="btn-board"]');
+  assert.match(stepMessage(s, 'da'), /타요를 눌러요/);
+  assert.equal(ladderDelay(c), null); // 더 올라갈 칸 없음
+  assert.equal(coachEscalate(c).rung, c.rung);
+  c = coachEvent(c, 'busStop:boarding'); // 타면 다음 단계, 사다리는 처음으로
+  assert.equal(currentStep(c).id, 'stop-6');
+  assert.equal(c.rung, 0);
+});
+
+test('횡단보도 앞에서는 게임을 멈추고 신호등부터 보게 한다 (선생님 QA 2026-12-09)', () => {
+  const s = coach.walk.find((x) => x.when === 'walk:nearCrossing');
+  assert.equal(s.target, '[data-spot="walk-signal"]');
+  assert.ok(s.block && s.advance.tap); // 누름으로 넘기는 막 단계 = 멈춤
+  let c = initCoach([s]);
+  c = coachEvent(c, 'walk:nearCrossing');
+  assert.equal(coachHolds(c), true);
 });

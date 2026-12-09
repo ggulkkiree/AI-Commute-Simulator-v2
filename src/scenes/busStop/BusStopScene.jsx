@@ -129,7 +129,15 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
     runKey: `${s.restarts}-${s.index}`, onDone: () => dispatch({ type: 'timeout' }),
   });
 
-  const choose = (board) => dispatch({ type: 'choose', board });
+  // 처음 배우기(guided): 스스로 고르게 두 버튼을 다 열어 두고, 틀리게 고르면 타거나 보내지 않고 다시 보게 함 + 코치가 한 칸 더 도와줌 (선생님 QA 2026-12-09)
+  const choose = (board) => {
+    if (guided && bus && board !== Boolean(bus.target)) {
+      // 말은 코치가 한 칸 올라가며 함 (말소리는 겹치면 앞 말이 끊김)
+      coachRef.current?.('busStop:wrongChoice');
+      return;
+    }
+    dispatch({ type: 'choose', board });
+  };
   const companyRoute = world.routes.find((r) => r.id === company.routeId);
   const cardHeadsign = companyRoute.directions[company.direction].headsign;
   const showButtons = s.phase === 'dwelling';
@@ -212,7 +220,7 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
       {showButtons && (
         <div className="bus-stop__actions">
           <TimerGauge timer={timer} label="버스가 서 있는 시간" />
-          <div className="bus-stop__buttons">
+          <div className="bus-stop__buttons" data-spot="bus-choice">
             <BigButton variant="ghost" ariaLabel="이 버스 보내기" data-spot="btn-pass" reveal={s.revealed && !bus.target} onPress={() => choose(false)}>✋ 보내요</BigButton>
             <BigButton ariaLabel="이 버스 타기" data-spot="btn-board" reveal={s.revealed && bus.target} onPress={() => choose(true)}>🚌 타요</BigButton>
           </div>
@@ -223,7 +231,7 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
         <div className="bus-stop__confirm" role="dialog" aria-label="다시 확인">
           <p className="bus-stop__confirm-title">{s.confirmFor ? '정말 이 버스를 탈까요?' : '정말 이 버스를 보낼까요?'}</p>
           <p className="bus-stop__confirm-body">내 카드의 번호·종점과 버스 전광판을 다시 비교해 봐요.</p>
-          <div className="bus-stop__buttons">
+          <div className="bus-stop__buttons" data-spot="bus-choice">
             <BigButton variant="ghost" ariaLabel="다시 볼게요" onPress={() => dispatch({ type: 'confirmAnswer', keep: false })}>다시 볼게요</BigButton>
             <BigButton ariaLabel={s.confirmFor ? '네, 탈래요' : '네, 보낼래요'} onPress={() => dispatch({ type: 'confirmAnswer', keep: true })}>{s.confirmFor ? '네, 탈래요' : '네, 보낼래요'}</BigButton>
           </div>
@@ -235,7 +243,7 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
         <div className="bus-stop__confirm" role="dialog" aria-label="만원 버스">
           <p className="bus-stop__confirm-title">😣 사람이 너무 많아 못 타요</p>
           <p className="bus-stop__confirm-body">버스 안이 꽉 찼어요. 다음 {companyRoute.number}번 버스를 기다려요.</p>
-          <div className="bus-stop__buttons">
+          <div className="bus-stop__buttons" data-spot="bus-choice">
             <BigButton ariaLabel="다음 버스 기다리기" onPress={() => dispatch({ type: 'crowdedOk' })}>다음 버스 기다리기</BigButton>
           </div>
         </div>

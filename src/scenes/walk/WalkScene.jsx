@@ -498,6 +498,7 @@ export default function WalkScene({
           tapNodes={tapNodes}
           onTapNode={onTapNode}
           blocked={blockedEdgeId ? [blockedEdgeId] : []}
+          nearCrosswalks={nearSignals.map((x) => x.id)}
         >
           {trafficPlan && <CarLayer map={map} plan={trafficPlan} tRef={sceneTRef} paused={paused || done} showDanger={support?.id !== 'ga'} />}
         </MapView>

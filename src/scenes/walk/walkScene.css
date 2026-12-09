@@ -36,18 +36,20 @@
 .signal-widget__lamp.is-flash { animation: walk-flash 1s steps(2, start) infinite; }
 .signal-widget__info { display: flex; flex-direction: column; flex: 1; }
 .signal-widget__info small { font-size: .8em; opacity: .75; }
-.signal-widget__info b { font-size: 1.05em; }
+.signal-widget__info b { font-size: 1.2em; word-break: keep-all; line-height: 1.25; } /* 선생님 QA 2026-12-09: 신호등이 잘 안 보임 → 램프·글자 크게 */
 .signal-widget__item.is-green .signal-widget__info b { color: #5ff0a0; }
 .signal-widget__item.is-flash .signal-widget__info b { color: #ffe066; }
 .signal-widget__item.is-red .signal-widget__info b { color: #ff8a8a; }
-.signal-widget__sec { font-size: 2em; font-weight: 900; min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
+.signal-widget__sec { font-size: 2.6em; font-weight: 900; min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
 .signal-widget__item.is-red .signal-widget__sec { color: #ff8a8a; }
 
 /* M4 결과 검토: 실루엣 램프, 깜빡임은 노란 경고 카드, 방향 화살표 */
-.signal-widget__lamp { width: 2em; height: 2em; display: grid; place-items: center; border-radius: .4em; background: #1a1d22; }
-.signal-widget__lamp svg { width: 1.5em; height: 1.5em; fill: #3a3f47; }
+.signal-widget__lamp { width: 3em; height: 3em; display: grid; place-items: center; border-radius: .4em; background: #1a1d22; }
+.signal-widget__lamp svg { width: 2.3em; height: 2.3em; fill: #3a3f47; }
 .signal-widget__lamp.is-red.is-on svg { fill: #ff4d4d; filter: drop-shadow(0 0 .25em #ff4d4d); }
 .signal-widget__lamp.is-green.is-on svg { fill: #34e08a; filter: drop-shadow(0 0 .25em #34e08a); }
+.signal-widget__item.is-red { outline: .2em solid #ff4d4d; }
+.signal-widget__item.is-green { outline: .2em solid #34e08a; }
 .signal-widget__item.is-flash { background: rgba(70, 56, 8, .94); outline: .2em solid #ffd43b; }
 .signal-widget__arrow { display: inline-block; font-weight: 900; font-size: 1.3em; color: #fff; }
 

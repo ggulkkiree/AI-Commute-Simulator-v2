@@ -11,12 +11,31 @@ export function initCoach(steps) {
   return { steps, index: 0, seen: [], done: steps.length === 0 };
 }
 
-/** 지금 보여 줄 단계 (기다리는 중이면 null) */
+/** 지금 보여 줄 단계 (기다리는 중이면 null). 도움 사다리(ladder)가 올라갔으면 그 칸의 문구·대상으로 */
 export function currentStep(c) {
   if (c.done) return null;
   const s = c.steps[c.index];
   if (s.when && !c.seen.includes(s.when)) return null;
-  return s;
+  const r = c.rung ?? 0;
+  return r && s.ladder?.[r - 1] ? { ...s, levels: null, ...s.ladder[r - 1], rung: r } : { ...s, rung: 0 };
+}
+
+// ── 도움 사다리 (최소→최대 촉구, 선생님 QA 2026-12-09: "정답을 바로 알려 주면 애들이 뭘 배우겠어") ──
+// 단계에 ladder: [{ after, message, levels, target, block }] 를 두면, 처음엔 스스로 해 보게 묻고
+// ① after초 동안 못 하거나 ② escalateOn 이벤트(틀린 선택)가 오면 한 칸씩 더 분명하게 도와준다. 마지막 칸 = 정답 알려 주기
+/** 다음 칸으로 올라가기 전 기다릴 초 (더 올라갈 칸이 없으면 null) */
+export function ladderDelay(c) {
+  const s = currentStep(c);
+  if (!s) return null;
+  const base = c.steps[c.index];
+  const r = c.rung ?? 0;
+  return base.ladder && r < base.ladder.length ? (base.ladder[r].after ?? 8) : null;
+}
+/** 한 칸 더 도와주기 */
+export function coachEscalate(c) {
+  const base = c.steps[c.index];
+  if (!base?.ladder || !currentStep(c)) return c;
+  return { ...c, rung: Math.min((c.rung ?? 0) + 1, base.ladder.length) };
 }
 
 /** 지금 학생 입력을 기다리며 장면을 멈춰야 하나 (block 단계가 떠 있을 때 — 버스가 떠나거나 신호가 바뀌지 않게) */
@@ -24,7 +43,7 @@ export function currentStep(c) {
 export const coachHolds = (c) => { const s = currentStep(c); return Boolean(s?.block && s.advance?.tap); };
 
 function next(c, index) {
-  return index >= c.steps.length ? { ...c, index, done: true } : { ...c, index };
+  return index >= c.steps.length ? { ...c, index, rung: 0, done: true } : { ...c, index, rung: 0 };
 }
 
 export function coachEvent(c, ev) {
@@ -34,6 +53,7 @@ export function coachEvent(c, ev) {
   let out = { ...c, seen };
   const active = !s.when || seen.includes(s.when);
   if (active && s.advance?.event && matches(s.advance.event, ev)) return next(out, c.index + 1);
+  if (active && s.escalateOn?.includes(ev)) return coachEscalate(out);
   // 기다리는 중(when 미충족)이거나 누름을 기다리는 중에 뒤쪽 갈래의 when 이벤트가 오면 그쪽으로
   if (!active || s.advance?.tap) {
     const k = c.steps.findIndex((x, i) => i > c.index && x.when === ev);

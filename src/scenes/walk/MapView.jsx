@@ -74,7 +74,7 @@ function RoadMarkings({ road, crossings }) {
 }
 
 // stopStyle: { [stopId]: { color, big } } — 정류장 카드 색 배지(다 수준 짝짓기)·큰 방면 글자(나 수준) (M6 검토, 길 건너편 고르기)
-export default function MapView({ map, stops = [], signalState = {}, character = null, characterImg, targetNodeId = null, footsteps = [], tapNodes = [], onTapNode, blocked = [], children, svgRef, stopStyle = {} }) {
+export default function MapView({ map, stops = [], signalState = {}, character = null, characterImg, targetNodeId = null, footsteps = [], tapNodes = [], onTapNode, blocked = [], children, svgRef, stopStyle = {}, nearCrosswalks = [] }) {
   const node = useMemo(() => new Map(map.nodes.map((n) => [n.id, n])), [map]);
   const crossings = useMemo(() => intersectionsOf(map.roads), [map]);
   const stopNodes = Object.entries(map.places?.stops ?? {}).map(([stopId, nodeId]) => ({ stop: stops.find((s) => s.id === stopId), n: node.get(nodeId), stopId }));
@@ -224,10 +224,14 @@ export default function MapView({ map, stops = [], signalState = {}, character =
         const len = Math.hypot(b.x - a.x, b.y - a.y);
         const ux = (b.x - a.x) / len; const uy = (b.y - a.y) / len;
         const sig = signalState[e.signalId];
+        // 가까이 간 횡단보도의 신호등은 크게 + 지금 색으로 둘레 빛 (선생님 QA 2026-12-09: 신호등이 잘 안 보임)
+        const near = nearCrosswalks.includes(e.id);
+        const lit = sig?.phase === 'red' ? '#ff4d4d' : '#3ddc84';
         return [a, b].map((p, i) => {
           const back = i === 0 ? -1 : 1; // 횡단보도 바깥쪽(인도 쪽)으로
           return (
-            <g key={`${e.id}-${i}`} transform={`translate(${p.x + ux * back * 14 + uy * 30}, ${p.y + uy * back * 14 - ux * 30})`}>
+            <g key={`${e.id}-${i}`} transform={`translate(${p.x + ux * back * 14 + uy * 30}, ${p.y + uy * back * 14 - ux * 30})${near ? ' scale(1.9)' : ''}`}>
+              {near && <rect x="-13" y="-21" width="26" height="42" rx="7" fill="none" stroke={lit} strokeWidth="3" opacity=".9" />}
               <rect x="-9" y="-17" width="18" height="34" rx="4" fill="#1f2328" />
               <circle cx="0" cy="-8" r="5.5" fill={sig?.phase === 'red' ? '#ff4d4d' : '#4a2020'} />
               <circle cx="0" cy="8" r="5.5" fill={sig && sig.phase !== 'red' ? '#3ddc84' : '#1f3d2a'} className={sig?.phase === 'flash' ? 'map-view__flash' : ''} />

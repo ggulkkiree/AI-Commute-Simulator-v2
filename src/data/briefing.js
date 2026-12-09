@@ -30,7 +30,7 @@ const HOME_NAME = { busStop: '집 가는 버스', busRide: '집 가는 버스 �
  */
 export function briefOf(step, ctx = {}) {
   const b = briefBase(step, ctx);
-  return { ...b, lead: b.lead ?? `${b.name} 연습을 해요.`, how: b.how ?? HOW[step?.scene]?.(step?.params ?? {}) ?? null };
+  return { ...b, lead: b.lead ?? `${b.name} 연습을 해요.`, how: b.how ?? HOW[step?.scene]?.(step?.params ?? {}, ctx.level) ?? null };
 }
 
 // 손으로 어떻게 하는지 (화면 조작) — 한 줄
@@ -41,7 +41,7 @@ const HOW = {
   morning: () => '화면에 나오는 버튼을 차례로 눌러요.',
   weatherApp: () => "챙길 것을 누르고 '이걸로 챙겨요'를 눌러요.",
   entryItems: () => "챙길 물건을 누르고 '나가요'를 눌러요.",
-  walk: () => '화면의 나(동그라미)를 손가락으로 끌어서 길을 따라 걸어요.',
+  walk: (p, level) => (level === 'da' ? '하얀 동그라미를 누르면 그쪽으로 걸어가요.' : '화면의 나(동그라미)를 손가락으로 끌어서 길을 따라 걸어요.'), // 다 = 누르며 걷기로 시작
   homeSide: () => '표지판을 눌러서 골라요.',
   busStop: () => "버스가 서면 '타요' 또는 '보내요'를 눌러요.",
   busRide: () => "내릴 곳이 나오면 빨간 '하차벨'을 눌러요.",

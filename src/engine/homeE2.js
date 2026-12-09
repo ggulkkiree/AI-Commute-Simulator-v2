@@ -56,13 +56,13 @@ function applyWrong(s, text, reason, highlight = null) {
   };
 }
 
-// 공통: 학생이 직접 도움 요청
+// 공통: 학생이 직접 도움 요청 — 도움 사다리: 첫 요청은 말로만(볼 곳), 두 번째부터 정답 자리 반짝 (선생님 QA 2026-12-09)
 function applyAskHint(s, text, highlight) {
   return {
     ...s,
     asks: s.asks + 1,
     helpReasons: [...s.helpReasons, '도움요청'],
-    feedback: { tone: 'warn', text, highlight },
+    feedback: { tone: 'warn', text: s.asks >= 1 && highlight ? '반짝이는 것을 눌러요.' : text, highlight: s.asks >= 1 ? highlight : null },
   };
 }
 

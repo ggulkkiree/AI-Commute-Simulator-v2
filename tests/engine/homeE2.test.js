@@ -270,7 +270,8 @@ test('morning 다 수준(da) 제약(보기 2개·필수 잠금), ASK_HINT 및 �
   // 도움 요청 및 전략 오답 후 정상 완료 → MORNING_STRATEGY_WRONG
   s = morningReducer(s, { type: 'ASK_HINT' });
   assert.equal(s.asks, 1);
-  assert.equal(s.feedback.highlight, 'rush');
+  assert.equal(s.feedback.highlight, null); // 도움 사다리: 첫 요청은 말로만 (두 번째부터 반짝)
+  assert.equal(morningReducer(s, { type: 'ASK_HINT' }).feedback.highlight, 'rush');
 
   s = morningReducer(s, { type: 'CHOOSE_STRATEGY', choiceId: 'normal' });
   s = morningReducer(s, { type: 'CHOOSE_STRATEGY', choiceId: 'rush' });
@@ -382,7 +383,8 @@ test('weatherApp 다 수준(da) 묶음 보기 2개 단일 선택, any 모드 및
   assert.equal(heat.multiSelect, false);
   heat = weatherAppReducer(heat, { type: 'ASK_HINT' });
   assert.equal(heat.asks, 1);
-  assert.deepEqual(heat.feedback.highlight, heat.correctOptionIds);
+  assert.equal(heat.feedback.highlight, null); // 도움 사다리: 첫 요청은 말로만 (두 번째부터 반짝)
+  assert.deepEqual(weatherAppReducer(heat, { type: 'ASK_HINT' }).feedback.highlight, heat.correctOptionIds);
 
   heat = weatherAppReducer(heat, { type: 'SELECT_OPTION', optionId: heat.correctOptionIds[0] });
   heat = weatherAppReducer(heat, { type: 'SUBMIT' });
@@ -521,7 +523,8 @@ test('entryItems 다 수준(da) 함정 없음·선반 6개·방해 물건 즉시
   // 도움 요청 후 우산 챙겨 완료
   s = entryItemsReducer(s, { type: 'ASK_HINT' });
   assert.equal(s.asks, 1);
-  assert.deepEqual(s.feedback.highlight, ['umbrella']);
+  assert.equal(s.feedback.highlight, null); // 도움 사다리: 첫 요청은 말로만 (두 번째부터 반짝)
+  assert.deepEqual(entryItemsReducer(s, { type: 'ASK_HINT' }).feedback.highlight, ['umbrella']);
 
   s = entryItemsReducer(s, { type: 'TOGGLE_ITEM', itemId: 'umbrella' });
   s = entryItemsReducer(s, { type: 'SUBMIT' });

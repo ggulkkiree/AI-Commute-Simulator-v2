@@ -99,13 +99,25 @@ export default function BusRideScene({ world, run, level, timing, paused, charac
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.phase === 'doorsOpen', paused]);
 
-  // 힌트
+  // 힌트 — 도움 사다리 (선생님 QA 2026-12-09: 정답부터 알려 주지 않기). 정류장 구간이 바뀌면 처음 칸부터
+  //   1칸 볼 곳(전광판) → 2칸 비교(내 카드와 같아요?) → 3칸 정답(벨 누르기 / 기다리기)
   const lastHint = useRef(hintSignal);
+  const hintRung = useRef({ seg: null, rung: 0 });
   useEffect(() => {
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
     dispatch({ type: 'hint' });
-    speech.say(`전광판의 이번 정류장을 봐요. 내 카드의 내리는 곳은 ${josa(stopName(company.alightStopId), '이에요/예요')}.`, { force: true });
+    if (hintRung.current.seg !== segKey) hintRung.current = { seg: segKey, rung: 0 };
+    const rung = Math.min(hintRung.current.rung + 1, 3);
+    hintRung.current.rung = rung;
+    const mine = stopName(company.alightStopId);
+    const here = stopName(thisStopId);
+    const isTarget = thisStopId === company.alightStopId;
+    const text = rung === 1 ? '전광판을 봐요. 이번 정류장은 어디예요?'
+      : rung === 2 ? `내 카드의 내리는 곳은 ${josa(mine, '이에요/예요')}. 이번 정류장은 ${josa(here, '이에요/예요')}. 같아요?`
+        : s.phase === 'doorsOpen' ? (s.atStopId === company.alightStopId ? '내릴 곳이에요. 카드를 찍고 내려요.' : '내릴 곳이 아니에요. 그대로 앉아 있어요.')
+          : isTarget ? (s.bell ? '하차벨을 눌렀어요. 버스가 설 때까지 기다려요.' : '같아요. 지금 하차벨을 눌러요.') : '달라요. 아직 내리지 않아요. 기다려요.';
+    speech.say(text, { force: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hintSignal]);
 

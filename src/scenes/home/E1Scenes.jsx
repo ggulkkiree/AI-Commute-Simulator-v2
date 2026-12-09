@@ -51,7 +51,10 @@ function useSceneShell(state, dispatch, { hintSignal, summary, onFinish, speechK
 export function CardScene({ plan, routine, company, level, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(cardReducer, null, () => initCard({ plan, routine, method: 'A', level, seed }));
   const speech = useSceneShell(s, dispatch, { hintSignal, summary: cardSummary, onFinish, onSceneState,
-    hintText: (st) => (st.revealed ? '밝게 빛나는 시각을 눌러요.' : st.matchMode ? "카드의 '일어날 시각'을 봐요. 아래에서 같은 시각을 눌러요." : `'집에서 나갈 시각'과 '나의 준비 시간'을 봐요.`) });
+    hintText: (st) => (st.revealed ? '밝게 빛나는 시각을 눌러요.'
+      : st.asks <= 1 ? (st.matchMode ? "카드를 봐요. '일어날 시각'이 어디 있어요?" : "카드에서 '집에서 나갈 시각'과 '나의 준비 시간'을 찾아봐요.")
+        : st.matchMode ? `카드의 일어날 시각은 ${fmt(st.correctWake)}이에요. 아래에서 같은 시각을 찾아요.`
+          : `집에서 나갈 시각 ${fmt(st.leaveHome)}에서 준비 시간 ${st.prepMinutes}분을 빼요.`) }); // 도움 사다리: 볼 곳 → 구체적으로 → 정답(세 번째)
   useEffect(() => {
     // 나·다 = 같은 시각 고르기 (선생님 확정 2026-12-09)
     if (s.matchMode) speech.say(`내일 ${josa(company.name, '은/는')} ${fmt(plan.startTime)} 출근이에요. 카드에서 일어날 시각을 찾아요. 아래에서 같은 시각을 눌러요.`, { id: 'card.start' });
@@ -187,8 +190,8 @@ export function CardCScene({ plan, routine, company, level, seed, hintSignal, on
 export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinish, onSceneState, owQuest = null }) {
   const [s, dispatch] = useReducer(alarmReducer, null, () => initAlarm({ correctWake, plan, level, seed, ow: Boolean(owQuest) }));
   const speech = useSceneShell(s, dispatch, { hintSignal, summary: alarmSummary, onFinish, onSceneState,
-    hintText: (st) => (owQuest && !st.revealed
-      ? "위의 '내 카드'를 눌러 일어날 시각을 봐요. 그 시각으로 맞춰요."
+    hintText: (st) => (st.asks <= 1 && !st.revealed // 도움 사다리: 볼 곳 → 구체적으로 → 정답(세 번째)
+      ? (owQuest ? "위의 '내 카드'를 눌러 일어날 시각을 봐요." : '휴대폰 위에 맞출 시각이 나왔어요. 봐요.')
       : `${fmt(st.correctWake)}에 맞춰요. 위아래 화살표로 시와 분을 맞추고, 켜짐을 보고 '저장'을 눌러요.`) });
   useEffect(() => {
     if (owQuest) speech.say(`오늘의 퀘스트는 ${owQuest.placeName}에 ${owQuest.timeText}까지예요. 출근 카드의 일어날 시각을 보고 알람을 맞춰요.`, { id: 'alarm.start' });
@@ -228,7 +231,7 @@ export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinis
 export function BagScene({ items, company, weather, level, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(bagReducer, null, () => initBag({ items, company, weather, level, seed }));
   const speech = useSceneShell(s, dispatch, { hintSignal, summary: bagSummary, onFinish, onSceneState,
-    hintText: (st) => (st.revealed ? '밝게 빛나는 물건을 눌러 가방에 넣어요.' : '위에 회사 준비물이 나왔어요. 그 물건을 눌러 가방에 넣어요.') });
+    hintText: (st) => (st.revealed ? '밝게 빛나는 물건을 눌러 가방에 넣어요.' : st.asks <= 1 ? '위에 회사 준비물이 나왔어요. 봐요.' : '그 물건을 아래에서 찾아 눌러요. 날씨에 필요한 것도 챙겨요.') }); // 도움 사다리
   useEffect(() => { speech.say(`내일 날씨는 ${weather?.name ?? '맑음'}이에요. 회사에 가져갈 것만 가방에 넣어요.`, { id: 'bag.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const required = new Set([...s.essentialIds, ...s.companyIds, ...s.weatherReqIds]);
   return (

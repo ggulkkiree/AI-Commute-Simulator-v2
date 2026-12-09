@@ -371,19 +371,35 @@ export default function WalkScene({
     return () => clearTimeout(t);
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 힌트 버튼
+  // 힌트 버튼 — 도움 사다리 (선생님 QA 2026-12-09: 정답부터 알려 주지 않기)
+  //   1칸 볼 곳 → 2칸 구체적으로(다음 길·방면) → 3칸 정답(발자국 길 / 맞는 정류장 색 표시)
+  const hintRungRef = useRef(0);
+  const [hintReveal, setHintReveal] = useState(false);
   useEffect(() => {
     if (!hintSignal) return;
     statsRef.current.hintsUsed += 1;
+    const rung = Math.min(hintRungRef.current + 1, 3);
+    hintRungRef.current = rung;
     const here = posRef.current.node ?? posRef.current.to;
     const path = shortestPath(gRoute, here, targetNode);
     const next = path?.nodes[1] ? g.node.get(path.nodes[1]) : null;
-    if (chooseSide) {
-      // 길 건너편 고르기: 목적지 동그라미가 숨겨져 있으니 '가야 할 곳' 카드의 방면을 보게 함 (학생 검토 2026-12-09)
-      if (support?.id === 'da') { cueRef.current = true; setCueOn(true); }
-      speech.say(`오른쪽 '가야 할 곳' 카드를 봐요. 지도에서 ${targetStop?.toward ?? '같은 방면'} 정류장을 찾아가요.`, { force: true });
-    } else if (next?.hint) speech.say(next.hint, { force: true });
-    else speech.say(`주황색 동그라미가 ${goalName}이에요. 인도를 따라가요.`, { force: true });
+    if (rung === 1) {
+      speech.say(chooseSide
+        ? "오른쪽 '가야 할 곳' 카드를 봐요. 어느 방면이에요?"
+        : `오른쪽 '가야 할 곳' 카드를 봐요. 지도에서 ${goalName}을 찾아봐요.`, { force: true });
+    } else if (rung === 2) {
+      if (chooseSide) {
+        // 길 건너편 고르기: 목적지 동그라미가 숨겨져 있으니 '가야 할 곳' 카드의 방면을 보게 함 (학생 검토 2026-12-09)
+        if (support?.id === 'da') { cueRef.current = true; setCueOn(true); }
+        speech.say(`지도에서 ${targetStop?.toward ?? '같은 방면'} 정류장을 찾아가요.`, { force: true });
+      } else if (next?.hint) speech.say(next.hint, { force: true });
+      else speech.say(`주황색 동그라미가 ${goalName}이에요. 인도를 따라가요.`, { force: true });
+    } else {
+      statsRef.current.revealed = true;
+      setHintReveal(true);
+      if (chooseSide) { cueRef.current = true; setCueOn(true); }
+      speech.say(chooseSide ? '색이 같은 정류장이 가야 할 곳이에요. 그쪽으로 가요.' : '주황색 발자국을 따라가요.', { force: true });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hintSignal]);
 
@@ -432,7 +448,7 @@ export default function WalkScene({
   };
 
   const footsteps = useMemo(() => {
-    if (guide !== 'footsteps' || done || chooseSide) return []; // 길 건너편 고르기: 정답 길을 보여 주지 않음
+    if ((guide !== 'footsteps' && !hintReveal) || done || chooseSide) return []; // 길 건너편 고르기: 정답 길을 보여 주지 않음 / 힌트 마지막 칸이면 발자국
     if (pos.node) return shortestPath(gRoute, pos.node, targetNode)?.nodes ?? [];
     // 길 위: 앞·뒤 끝 중 목적지까지 더 가까운 쪽으로
     const len = Math.hypot(g.node.get(pos.to).x - g.node.get(pos.from).x, g.node.get(pos.to).y - g.node.get(pos.from).y);
@@ -441,7 +457,7 @@ export default function WalkScene({
     const viaAhead = ahead ? ahead.length + (len - pos.d) : Infinity;
     const viaBack = back ? back.length + pos.d : Infinity;
     return (viaAhead <= viaBack ? ahead?.nodes : back?.nodes) ?? [];
-  }, [g, guide, pos, targetNode, done]);
+  }, [g, guide, pos, targetNode, done, hintReveal]);
 
   const character = pointOf(g, pos);
   // 길 건너편 고르기(E3 Lv.2, M6 검토): 목적지 동그라미를 숨기고 정류장 방면을 보고 스스로 고름
@@ -453,11 +469,11 @@ export default function WalkScene({
     if (!chooseSide) return {};
     const out = {};
     for (const [sid] of Object.entries(map.places.stops)) {
-      if (support?.id === 'da' && cueOn) out[sid] = { big: true, color: sid === targetStopId ? MATCH : '#8a94a8' };
+      if ((support?.id === 'da' || hintReveal) && cueOn) out[sid] = { big: true, color: sid === targetStopId ? MATCH : '#8a94a8' };
       else if (support?.id === 'da' || support?.id === 'na') out[sid] = { big: true };
     }
     return out;
-  }, [chooseSide, map, support, targetStopId, cueOn]);
+  }, [chooseSide, map, support, targetStopId, cueOn, hintReveal]);
   // 지금 서 있거나 다가가는 교차점의 보행 신호 (큰 신호등 위젯)
   const nearSignals = useMemo(() => {
     if (signalMode === 'off') return []; // 오리엔테이션: 신호 판단이 없으니 신호등도 크게 보여 주지 않음

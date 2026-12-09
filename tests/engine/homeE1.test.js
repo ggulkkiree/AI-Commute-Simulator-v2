@@ -77,7 +77,9 @@ test('4. card 방식 A: 가 수준 스스로 수정(allowed) vs 나 수준 되�
   na = cardReducer(na, { type: 'SUBMIT', wake: 480 }); // 1차 오답 → hints=1
   assert.equal(na.hints, 1);
   assert.equal(na.revealed, false);
-  na = cardReducer(na, { type: 'SUBMIT', wake: 570 }); // 2차 오답 → revealed=true
+  na = cardReducer(na, { type: 'SUBMIT', wake: 570 }); // 2차 오답 → 아직 되묻기 (도움 사다리)
+  assert.equal(na.revealed, false);
+  na = cardReducer(na, { type: 'SUBMIT', wake: 480 }); // 3차 오답 → revealed=true
   assert.equal(na.revealed, true);
   na = cardReducer(na, { type: 'SUBMIT', wake: 430 });
   const naScore = fromCard(cardSummary(na));
@@ -161,7 +163,8 @@ test('8. alarm: 11→12시 전환 시 오전/오후 유지 및 꺼짐·오전오
   const codes = score.errors.map((e) => e.code);
   assert.ok(codes.includes('ALARM_SAVED_OFF'));
   assert.ok(codes.includes('ALARM_WRONG_AMPM'));
-  assert.equal(score.help.revealed, true);
+  assert.equal(score.help.revealed, false); // 나 수준: 두 번 틀려도 아직 되묻기 (도움 사다리, 정답 강조는 세 번째)
+  assert.ok(score.help.hints >= 2);
 });
 
 test('9. alarm: 시드 재현성 및 다 수준 되묻기', () => {

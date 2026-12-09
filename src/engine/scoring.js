@@ -28,7 +28,7 @@ export function fromWalk(s) {
   if (s.signalAutoStops > 0) { hints += s.signalAutoStops; reasons.unshift('autoStop'); }
   // 차 자동 멈춤(auto 모드)도 시뮬레이터가 대신 멈춰 준 것
   if (s.carWaits > 0) { hints += s.carWaits; if (!reasons.includes('autoStop')) reasons.unshift('autoStop'); }
-  return { errors, help: { hints, revealed: 0, reasons } };
+  return { errors, help: { hints, revealed: s.revealed ? 1 : 0, reasons } }; // 힌트 마지막 칸(발자국 길)까지 가면 정답 강조
 }
 
 /** 정류장 요약 → 결과 (errors 총합은 중복이라 쓰지 않음) */

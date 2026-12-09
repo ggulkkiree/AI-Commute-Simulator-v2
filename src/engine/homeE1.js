@@ -14,13 +14,13 @@ const floor5 = (m) => Math.floor(m / 5) * 5;
 const uniq = (arr) => [...new Set(arr)];
 const optCount = (level) => (level === 'da' ? 2 : level === 'na' ? 3 : 4);
 
-// 지원 수준별 오답 처리(가: 독립, 나/다: 1차 되묻기·2차 정답 강조)
+// 지원 수준별 오답 처리(가: 독립, 나/다: 되묻기 → 정답 강조)
 function applyWrong(s, hintTarget) {
   const wrongAttempts = s.wrongAttempts + 1;
   if (s.level === 'ga') {
     return { wrongAttempts, hints: s.hints, revealed: s.revealed, hintTarget: null };
   }
-  const second = wrongAttempts >= 2;
+  const second = wrongAttempts >= (s.level === 'da' ? 2 : 3); // 도움 사다리: 나는 세 번째 틀릴 때, 다는 두 번째에 정답 강조 (선생님 QA 2026-12-09)
   return {
     wrongAttempts,
     hints: second ? s.hints : s.hints + 1,
@@ -134,7 +134,7 @@ export function cardReducer(state, action) {
   if (state.done) return state;
   if (action.type === 'ASK_HINT') {
     const asks = state.asks + 1;
-    return { ...state, asks, revealed: state.revealed || asks >= 2, hintTarget: asks >= 2 ? 'answer' : 'clue' };
+    return { ...state, asks, revealed: state.revealed || asks >= 3, hintTarget: asks >= 3 ? 'answer' : 'clue' };
   }
 
   // 방식 A
@@ -308,7 +308,7 @@ export function alarmReducer(state, action) {
     }
     case 'ASK_HINT': {
       const asks = state.asks + 1;
-      return { ...state, asks, revealed: state.revealed || asks >= 2, hintTarget: asks >= 2 ? 'answer' : 'badge' };
+      return { ...state, asks, revealed: state.revealed || asks >= 3, hintTarget: asks >= 3 ? 'answer' : 'badge' };
     }
     case 'SAVE': {
       const cur = toAlarmMin(state.isPM, state.hour12, state.minute);
@@ -462,7 +462,7 @@ export function bagReducer(state, action) {
   if (state.done) return state;
   if (action.type === 'ASK_HINT') {
     const asks = state.asks + 1;
-    return { ...state, asks, revealed: state.revealed || asks >= 2, hintTarget: asks >= 2 ? 'answer' : 'banner' };
+    return { ...state, asks, revealed: state.revealed || asks >= 3, hintTarget: asks >= 3 ? 'answer' : 'banner' };
   }
   if (action.type === 'PACK') return packItem(state, action.itemId);
   if (action.type === 'UNPACK') return { ...state, packed: state.packed.filter((id) => id !== action.itemId), feedback: '' };

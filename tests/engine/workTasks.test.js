@@ -35,6 +35,7 @@ test('sunshine-bakery(countPack): 주문 수량대로 담아 전 라운드 완�
     correct: expectedTotal,
     wrongPlacements: 0,
     hintsUsed: 0,
+    hintAsks: 0,
     revealed: 0,
     timedOut: false,
     durationSec: 0,
@@ -237,14 +238,26 @@ test('지원 수준별 구성 차이(칸 수·찌그러짐 수·레시피 카드
 
 test('힌트 허용 횟수 제한(가=0회, 나=1회)과 다음 라운드 갱신 확인', () => {
   const ga = createWorkTask('blue-library', { level: 'ga', seed: 88 });
-  assert.strictEqual(workReducer(ga, { type: 'hint' }), ga);
+  const gaHint = workReducer(ga, { type: 'hint' });
+  assert.equal(gaHint.activeHint, ga.activeHint);
+  assert.equal(gaHint.events.at(-1).type, 'hintLimit'); // 가: 힌트 없음 → 이유를 말함
 
+  // 도움 사다리: 1칸 말로만 → 2칸 고를 책만 반짝 → 3칸 놓을 칸까지 (정답 칸만 횟수 제한)
   const na = createWorkTask('blue-library', { level: 'na', seed: 88, rounds: 2 });
-  const hinted1 = workReducer(na, { type: 'hint' });
+  const r1 = workReducer(na, { type: 'hint' });
+  assert.equal(r1.hintRung, 1);
+  assert.equal(r1.activeHint, null);
+  assert.equal(r1.hintsUsed, 0);
+  const r2 = workReducer(r1, { type: 'hint' });
+  assert.ok(r2.activeHint?.itemId);
+  assert.equal(r2.activeHint?.slotId, undefined);
+  const hinted1 = workReducer(r2, { type: 'hint' });
   assert.equal(hinted1.hintsUsed, 1);
   assert.ok(hinted1.activeHint?.slotId);
+  assert.equal(hinted1.hintAsks, 2);
   const hinted2 = workReducer(hinted1, { type: 'hint' });
-  assert.strictEqual(hinted2, hinted1);
+  assert.equal(hinted2.hintsUsed, 1);
+  assert.equal(hinted2.events.at(-1).type, 'hintLimit');
 
   // 1라운드 완수 시 2라운드가 다른 시드로 자동 생성됨
   const round1Items = na.items;

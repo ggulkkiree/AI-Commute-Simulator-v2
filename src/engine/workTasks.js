@@ -540,9 +540,34 @@ function handleSubmitRound(state) {
   });
 }
 
+// 힌트 — 도움 사다리 (선생님 QA 2026-12-09: 정답부터 알려 주지 않기)
+//   같은 할 일에서 누를 때마다 1칸 볼 곳(말로만) → 2칸 구체적으로(고를 것만 반짝) → 3칸 정답(놓을 곳까지 반짝)
+//   할 일이 바뀌면(맞게 놓음·다음 라운드) 다시 1칸부터. 힌트 횟수 제한(maxHints)은 3칸(정답)에만 씀
+//   1·2칸은 hintAsks로 따로 세어 채점의 도움 횟수에 넣음. 가 수준(maxHints 0)은 힌트 없음
 function handleHint(state) {
-  if (state.phase !== 'working' || state.hintsUsed >= state.maxHints) return state;
+  if (state.phase !== 'working') return state;
+  const limitHit = (s) => ({ ...s, events: [...s.events, { type: 'hintLimit' }] });
+  if (state.maxHints === 0) return limitHit(state);
 
+  const hint = currentHint(state);
+  const key = JSON.stringify(hint);
+  const rung = key === state.hintKey ? Math.min((state.hintRung ?? 0) + 1, 3) : 1;
+  if (rung === 3 && state.hintsUsed >= state.maxHints) return limitHit(state);
+  const partial = rung === 1 ? null
+    : rung === 2 ? (state.kind === 'sequence' ? { slotId: hint?.slotId } : state.kind === 'countPack' ? (hint?.typeId ? { typeId: hint.typeId, required: hint.required, actual: hint.actual } : null) : (hint ? { itemId: hint.itemId } : null))
+      : hint;
+  return {
+    ...state,
+    hintKey: key,
+    hintRung: rung,
+    hintsUsed: rung === 3 ? state.hintsUsed + 1 : state.hintsUsed,
+    hintAsks: rung < 3 ? (state.hintAsks ?? 0) + 1 : (state.hintAsks ?? 0),
+    activeHint: state.target?.alwaysShowHint ? hint : partial, // 다 수준 음료 순서는 늘 보이는 단서를 끄지 않음
+    events: [...state.events, { type: 'hint', rung, hint }],
+  };
+}
+
+function currentHint(state) {
   let hint = null;
   if (state.kind === 'sequence') {
     hint = { stepId: state.target.nextStepId, slotId: `step-${state.target.stepIndex}` };
@@ -559,12 +584,7 @@ function handleHint(state) {
     if (nextItem) hint = { itemId: nextItem.id, slotId: nextItem.expectedSlotId };
   }
 
-  return {
-    ...state,
-    hintsUsed: state.hintsUsed + 1,
-    activeHint: hint,
-    events: [...state.events, { type: 'hint', hint }],
-  };
+  return hint;
 }
 
 function handleTick(state, { seconds }) {
@@ -646,6 +666,7 @@ export function workSummary(state) {
     correct: state.correct,
     wrongPlacements: state.errors.length,
     hintsUsed: state.hintsUsed,
+    hintAsks: state.hintAsks ?? 0, // 도움 사다리 1·2칸(볼 곳·구체적으로)
     revealed: state.revealed,
     timedOut: state.timedOut,
     durationSec: state.elapsedSec,

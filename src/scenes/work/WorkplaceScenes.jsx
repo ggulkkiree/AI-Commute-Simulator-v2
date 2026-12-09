@@ -4,6 +4,7 @@ import { createWorkTask, workReducer, workSummary, TASKS } from '../../engine/wo
 import { ITEM_EMOJI } from '../home/E1Scenes.jsx';
 import BigButton from '../../ui/BigButton.jsx';
 import { useSpeech } from '../../ui/useSpeech.jsx';
+import { josa } from '../../engine/korean.js';
 import './work.css';
 
 // E7 출근해서 일하기 (M8): 출근(도장·준비물·인사) → 일하기(회사별 직무 4종) → 퇴근(정리·도장·인사)
@@ -133,6 +134,29 @@ const SHELF_COLOR = { red: '#e5484d', blue: '#3e63dd', green: '#30a46c' };
 const BOOK = { red: '📕', blue: '📘', green: '📗' }; // 책 색 = 책장 색 단서 (M8 결과 검토 1-7)
 const BREAD = { 'white-bread': '🍞', croissant: '🥐', bagel: '🥯', muffin: '🧁', scone: '🍪' };
 
+// 일하기 힌트 도움 사다리의 말 (1 볼 곳 → 2 구체적으로 → 3 정답 자리)
+function hintLine(s, ev) {
+  if (ev.rung === 1) {
+    return {
+      countPack: '주문서를 봐요. 무엇을 몇 개 담아요?',
+      sequence: '음료 이름을 봐요. 무엇부터 넣을까요?',
+      sortByLabel: '책의 색과 번호를 봐요. 같은 표시의 책장이 있어요.',
+      sortWithReject: '상자의 스티커를 봐요. 찌그러진 상자도 있는지 봐요.',
+    }[s.kind] ?? '다시 잘 봐요.';
+  }
+  if (ev.rung === 2) {
+    const h = ev.hint ?? {};
+    if (s.kind === 'countPack') {
+      if (h.action === 'submitRound') return "다 담은 것 같아요. 주문서와 같은지 세어 봐요.";
+      const label = s.target.cards.find((c) => c.typeId === h.typeId)?.label ?? '빵';
+      return `${josa(label, '은/는')} ${h.required}개 필요해요. 지금 ${h.actual}개 담았어요.`;
+    }
+    if (s.kind === 'sequence') return `반짝이는 ${(s.target.stepIndex ?? 0) + 1}번째 칸에 넣을 재료를 떠올려 봐요.`;
+    return '반짝이는 것을 골라요. 어느 칸과 같은 표시예요?';
+  }
+  return '반짝이는 곳을 봐요.';
+}
+
 /** 일하기: 회사별 직무 (포장·도서 분류·음료 순서·상자 분류) */
 export function WorkScene({ company, level, seed, rounds, hintSignal, paused = false, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(workReducer, null, () => createWorkTask(company.id, { level, seed, rounds }));
@@ -148,7 +172,8 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
         ? (errCode === 'WRONG_STEP' && !s.target.recipeCardOpen && !s.target.alwaysShowHint
           ? (s.hintsUsed < s.maxHints ? "순서가 달라요. 생각나지 않으면 위의 '힌트'를 눌러요." : '순서가 달라요. 처음 재료부터 다시 생각해 봐요.') // 가 수준: 레시피를 외워서 함 (M8 결과 검토 1-6)
           : WORK_MSG[errCode] ?? '다시 해 봐요.')
-        : last?.type === 'hint' ? '반짝이는 곳을 봐요.' : null;
+        : last?.type === 'hint' ? hintLine(s, last)
+          : last?.type === 'hintLimit' ? (s.maxHints === 0 ? '이번 일은 스스로 해 봐요. 어려우면 선생님을 불러요.' : '힌트를 다 썼어요. 어려우면 선생님을 불러요.') : null;
   useShell(s, dispatch, { hintSignal, hintAction: { type: 'hint' }, summary: workSummary, onFinish, onSceneState, done, text, sayKey: s.events.length });
   const speech = useSpeech();
   // 시작 음성: ① 무슨 일 ② 누를 것 (학생 검토 2026-12-09: "○○을 해요" 한 줄뿐이라 조작을 몰랐음)
@@ -159,13 +184,7 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
     sortWithReject: '상자를 누르고, 맞는 칸을 눌러요.',
   };
   useEffect(() => { speech.say(`${TASKS[company.id]?.title ?? '오늘 일'}을 해요. ${HOW[s.kind] ?? ''}`, { id: 'work.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // 힌트를 다 썼거나 없는 수준이면 조용히 무시하지 않고 이유를 말함 (학생 검토 2026-12-09)
-  const lastHintSig = useRef(hintSignal);
-  useEffect(() => {
-    if (hintSignal === lastHintSig.current) return;
-    lastHintSig.current = hintSignal;
-    if (s.phase === 'working' && s.hintsUsed >= s.maxHints) speech.say(s.maxHints === 0 ? '이번 일은 스스로 해 봐요. 어려우면 선생님을 불러요.' : '힌트를 다 썼어요. 어려우면 선생님을 불러요.', { force: true });
-  }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 힌트를 다 썼거나 없는 수준이면 조용히 무시하지 않고 이유를 말함 (학생 검토 2026-12-09) — 엔진의 hintLimit 사건으로 위 text에서 말함
   // 제한 시간 (다 수준은 없음)
   useEffect(() => {
     if (s.timeLimitSec == null || done || paused) return undefined; // 잠시 쉬는 동안 시간 멈춤 (M8 결과 검토 1-8)

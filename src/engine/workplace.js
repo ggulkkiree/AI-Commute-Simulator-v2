@@ -585,6 +585,6 @@ export function fromWork(summary) {
   }
   return {
     errors,
-    help: { hints: summary.hintsUsed ?? 0, revealed: summary.revealed ?? 0, reasons: [] },
+    help: { hints: (summary.hintsUsed ?? 0) + (summary.hintAsks ?? 0), revealed: summary.revealed ?? 0, reasons: [] },
   };
 }

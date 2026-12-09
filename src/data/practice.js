@@ -14,7 +14,7 @@ export const COMPANY_POOL = ['sunshine-bakery', 'blue-library']; // 지금 동�
 const sunny = { startTime: true, weather: ['sunny'], incidents: 0, busPool: 'plain' };
 
 export const orientation = {
-  id: 'ORI', name: '오리엔테이션', icon: '🧭', guided: true,
+  id: 'ORI', name: '처음 배우기', icon: '🧭', guided: true, // 학생에게 보이는 이름 — '오리엔테이션'은 어려운 말 (선생님 QA 2026-12-09)
   taskAnalysis: ['밝게 보이는 곳 누르기', '손가락으로 끌어 걷기', '버스 번호 보기', '하차벨 누르기'],
   levels: {
     1: {

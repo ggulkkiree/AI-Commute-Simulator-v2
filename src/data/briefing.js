@@ -22,82 +22,102 @@ export const SCENE_BRIEF_NAME = {
 const HOME_NAME = { busStop: '집 가는 버스', busRide: '집 가는 버스 안' }; // 퇴근길 (OW8)
 
 /**
+ * 선생님 QA(2026-12-09): "설명 없이 막 시작한다. 애들은 구조를 모른다. 대신 딱 필요한 설명만."
+ * → 안내 카드 = ① 한 문장: 지금부터 무슨 연습인지(lead) ② 할 일 2~3줄(todo) ③ 이렇게 해요: 손으로 어떻게 하는지 한 줄(how)
  * @param step  연습 장면 { scene, params }
  * @param ctx   { plan, company, boardStop, alightStop, person, level }
- * @returns { icon, name, todo: string[], bg, pose }
+ * @returns { icon, name, lead, todo: string[], how, bg, pose }
  */
 export function briefOf(step, ctx = {}) {
+  const b = briefBase(step, ctx);
+  return { ...b, lead: b.lead ?? `${b.name} 연습을 해요.`, how: b.how ?? HOW[step?.scene]?.(step?.params ?? {}) ?? null };
+}
+
+// 손으로 어떻게 하는지 (화면 조작) — 한 줄
+const HOW = {
+  card: (p) => (p.timePlan === 'B' ? '블록을 눌러 시간표 칸에 놓아요.' : '아래에 있는 시각 중 하나를 눌러 골라요.'),
+  alarm: () => "▲▼ 버튼으로 시·분을 맞추고 '저장'을 눌러요.",
+  bag: () => '물건을 누르면 가방에 들어가요. 다시 누르면 빠져요.',
+  morning: () => '화면에 나오는 버튼을 차례로 눌러요.',
+  weatherApp: () => "챙길 것을 누르고 '이걸로 챙겨요'를 눌러요.",
+  entryItems: () => "챙길 물건을 누르고 '나가요'를 눌러요.",
+  walk: () => '화면의 나(동그라미)를 손가락으로 끌어서 길을 따라 걸어요.',
+  homeSide: () => '표지판을 눌러서 골라요.',
+  busStop: () => "버스가 서면 '타요' 또는 '보내요'를 눌러요.",
+  busRide: () => "내릴 곳이 나오면 빨간 '하차벨'을 눌러요.",
+  contact: () => '휴대폰 화면에서 누를 것을 차례로 눌러요.',
+  clockIn: () => '화면에 나오는 버튼을 차례로 눌러요.',
+  work: () => '주문서를 보고 하나씩 눌러서 해요.',
+  clockOut: () => '화면에 나오는 버튼을 차례로 눌러요.',
+};
+
+function briefBase(step, ctx) {
   const { plan, company, boardStop, alightStop, person } = ctx;
   const p = step?.params ?? {};
   const t = (m) => (Number.isFinite(m) ? formatClock(m) : null);
   switch (step?.scene) {
     case 'card':
-      return { icon: '🗂️', name: '출근 계획 세우기', bg: BG.info, todo: [
+      return { icon: '🗂️', name: '출근 계획 세우기', lead: '출근 계획을 세우는 연습을 해요.', bg: BG.info, todo: [
         t(plan?.startTime) ? `오늘은 ${t(plan.startTime)}까지 출근해요.` : '오늘 출근 시간을 확인해요.',
         p.timePlan === 'B' ? '준비하는 시간을 순서대로 놓아 봐요.' : p.timePlan === 'C' ? '지도 앱으로 걸리는 시간을 알아봐요.' : '언제 일어나고 언제 나가야 하는지 봐요.',
       ] };
     case 'alarm':
-      return { icon: '⏰', name: '알람 맞추기', bg: BG.evening, todo: ['내일 아침 일어날 시각을 생각해요.', '그 시각에 알람을 맞춰요.'] };
+      return { icon: '⏰', name: '알람 맞추기', lead: '내일 아침에 일어날 알람을 맞추는 연습을 해요.', bg: BG.evening, todo: ['내일 아침 일어날 시각을 생각해요.', '그 시각에 알람을 맞춰요.'] };
     case 'bag':
-      return { icon: '🎒', name: '가방 챙기기', bg: BG.evening, todo: ['내일 회사에 가져갈 물건을 가방에 넣어요.', '필요 없는 물건은 넣지 않아요.'] };
+      return { icon: '🎒', name: '가방 챙기기', lead: '내일 회사에 들고 갈 가방을 챙기는 연습을 해요.', bg: BG.evening, todo: ['내일 회사에 가져갈 물건을 가방에 넣어요.', '필요 없는 물건은 넣지 않아요.'] };
     case 'morning':
-      return { icon: '🪥', name: '아침 준비', bg: BG.morning, todo: ['나의 아침 준비를 순서대로 해요.', '시계를 보면서 늦지 않게 준비해요.'] };
+      return { icon: '🪥', name: '아침 준비', lead: '아침에 일어나서 준비하는 연습을 해요.', bg: BG.morning, todo: ['나의 아침 준비를 순서대로 해요.', '시계를 보면서 늦지 않게 준비해요.'] };
     case 'weatherApp':
-      return { icon: '🌦️', name: '날씨 보기', bg: BG.morning, todo: ['휴대폰 날씨 앱을 열어요.', '오늘 날씨가 어떤지 확인해요.'] };
+      return { icon: '🌦️', name: '날씨 보기', lead: '휴대폰으로 오늘 날씨를 보는 연습을 해요.', bg: BG.morning, todo: ['휴대폰 날씨 앱을 열어요.', '오늘 날씨가 어떤지 확인해요.'] };
     case 'entryItems':
-      return { icon: '🚪', name: '나가기 전에 챙기기', bg: BG.morning, todo: [
+      return { icon: '🚪', name: '나가기 전에 챙기기', lead: '집을 나가기 전에 물건을 챙기는 연습을 해요.', bg: BG.morning, todo: [
         '현관에서 오늘 필요한 물건을 챙겨요.',
         p.itemsMode === 'weather' ? '오늘 날씨에 맞는 물건도 생각해요.' : '회사에 꼭 가져갈 물건을 잊지 않아요.',
       ] };
     case 'walk':
       if (p.from === 'alight') {
-        return { icon: '🚶', name: '회사까지 걷기', bg: BG.map, todo: [
-          `버스에서 내려 ${company?.name ?? '회사'}까지 걸어가요.`,
+        return { icon: '🚶', name: '회사까지 걷기', lead: `버스에서 내려 ${company?.name ?? '회사'}까지 걸어가는 연습을 해요.`, bg: BG.map, todo: [
           '간판을 보고 회사를 찾아요.',
-          '길을 건널 때는 초록불에 건너요.',
+          '횡단보도에서는 신호등을 봐요. 빨간불이면 기다리고, 초록불이면 건너요.',
         ] };
       }
-      return { icon: '🚶', name: '정류장까지 걷기', bg: BG.map, todo: [
-        `집에서 ${boardStop?.name ?? '정류장'} 정류장까지 걸어가요.`,
+      return { icon: '🚶', name: '정류장까지 걷기', lead: `집에서 ${boardStop?.name ? `"${boardStop.name}" ` : ''}정류장까지 걸어가는 연습을 해요.`, bg: BG.map, todo: [
         p.chooseSide ? '버스를 타는 쪽 정류장(방면)을 골라요.' : '지도를 보고 길을 따라가요.',
-        '길을 건널 때는 초록불에 건너요.',
+        '횡단보도에서는 신호등을 봐요. 빨간불이면 기다리고, 초록불이면 건너요.',
       ] };
     case 'homeSide':
-      return { icon: '🏠', name: '퇴근길 정류장 고르기', bg: BG.stop, todo: [
+      return { icon: '🏠', name: '퇴근길 정류장 고르기', lead: '집에 가는 버스 정류장을 찾는 연습을 해요.', bg: BG.stop, todo: [
         '일이 끝났어요. 이제 버스를 타고 집에 가요.',
         `정류장 표지판 두 개를 봐요. 노선도에 ${alightStop?.name ?? '우리 집 정류장'}이 있는 쪽을 눌러요.`,
       ] };
     case 'busStop':
       if (p.home) {
-        return { icon: '🚏', name: '집에 가는 버스 타기', bg: BG.stop, todo: [
+        return { icon: '🚏', name: '집에 가는 버스 타기', lead: '집에 가는 버스를 찾아서 타는 연습을 해요.', bg: BG.stop, todo: [
           plan?.busNumber ? `집에 가는 ${plan.busNumber}번 버스를 기다려요.` : '집에 가는 버스를 기다려요.',
-          '버스가 오면 앞에 있는 번호를 봐요.',
-          '내 버스면 타고, 아니면 보내요.',
+          '버스가 오면 앞 번호를 보고, 내 버스인지 확인해요.',
         ] };
       }
-      return { icon: '🚏', name: '버스 타기', bg: BG.stop, todo: [
+      return { icon: '🚏', name: '버스 타기', lead: '내가 탈 버스를 찾아서 타는 연습을 해요.', bg: BG.stop, todo: [
         plan?.busNumber ? `${plan.busNumber}번 버스를 기다려요.` : '내 버스를 기다려요.',
-        '버스가 오면 앞에 있는 번호를 봐요.',
-        '내 버스면 타고, 아니면 보내요.',
+        '버스가 오면 앞 번호를 보고, 내 버스인지 확인해요.',
       ] };
     case 'busRide':
-      return { icon: '🚌', name: p.home ? '집에 가는 버스 안' : '버스 안', bg: BG.ride, pose: 'seated', todo: [
-        alightStop?.name ? `${alightStop.name}에서 내려요.` : '내릴 정류장을 기억해요.',
+      return { icon: '🚌', name: p.home ? '집에 가는 버스 안' : '버스 안', lead: alightStop?.name ? `버스 안에서 "${alightStop.name}"에 내리는 연습을 해요.` : '버스 안에서 내릴 곳에 내리는 연습을 해요.', bg: BG.ride, pose: 'seated', todo: [
         "전광판의 '이번 정류장'을 잘 봐요.",
         '하차벨을 누르고, 버스가 멈추면 일어나요.',
       ] };
     case 'contact':
-      return { icon: '📱', name: '회사에 연락하기', bg: BG.stop, todo: [
+      return { icon: '📱', name: '회사에 연락하기', lead: '회사에 연락하는 연습을 해요.', bg: BG.stop, todo: [
         '오늘 출근길에 문제가 생겼어요.',
         '회사에 늦을 것 같은지 생각해요.',
         `늦을 것 같으면 ${person?.name ?? '담당자'}께 문자로 알려요.`,
       ] };
     case 'clockIn':
-      return { icon: '🏢', name: '출근하기', bg: BG.work, todo: ['회사에 들어가서 인사해요.', '출근 도장을 찍어요.'] };
+      return { icon: '🏢', name: '출근하기', lead: '회사에 도착해서 출근하는 연습을 해요.', bg: BG.work, todo: ['회사에 들어가서 인사해요.', '출근 도장을 찍어요.'] };
     case 'work':
-      return { icon: '🧑‍🔧', name: '일하기', bg: BG.work, todo: [`오늘 할 일은 '${company?.job ?? '회사 일'}'이에요.`, '알려 준 순서대로 차근차근 해요.'] };
+      return { icon: '🧑‍🔧', name: '일하기', lead: '회사에서 일하는 연습을 해요.', bg: BG.work, todo: [`오늘 할 일은 '${company?.job ?? '회사 일'}'이에요.`, '알려 준 순서대로 차근차근 해요.'] };
     case 'clockOut':
-      return { icon: '👋', name: '퇴근하기', bg: BG.work, todo: ['일이 끝나면 자리를 정리해요.', '인사하고 퇴근 도장을 찍어요.'] };
+      return { icon: '👋', name: '퇴근하기', lead: '일을 마치고 퇴근하는 연습을 해요.', bg: BG.work, todo: ['일이 끝나면 자리를 정리해요.', '인사하고 퇴근 도장을 찍어요.'] };
     default:
       return { icon: '▶️', name: SCENE_BRIEF_NAME[step?.scene] ?? '연습', bg: BG.info, todo: ['차근차근 해 봐요.'] };
   }

@@ -12,12 +12,23 @@ test('구현된 장면마다 안내 카드(이름·할 일 2~3개·그림)가 �
   }
 });
 
+test('안내 카드마다 "무슨 연습인지" 한 문장과 "이렇게 해요(손으로 어떻게)" 한 줄이 있다 (선생님 QA 2026-12-09)', () => {
+  for (const scene of IMPLEMENTED_SCENES.filter((s) => s !== 'result')) {
+    for (const params of [{}, { home: true }, { from: 'alight' }]) {
+      const b = briefOf({ scene, params }, {});
+      assert.match(b.lead, /연습을 해요\.$/, scene);
+      assert.ok(b.how && b.how.length <= 40, `${scene}: ${b.how}`);
+    }
+  }
+});
+
 test('판에 맞는 내용: 버스 번호·내릴 곳·회사 이름', () => {
   const ctx = { plan: { busNumber: '201', startTime: 540 }, company: { name: '한빛 베이커리', job: '빵 포장' }, alightStop: { name: '시장 앞' }, boardStop: { name: '한빛고' } };
-  assert.match(briefOf({ scene: 'busStop' }, ctx).todo[0], /201번/);
-  assert.match(briefOf({ scene: 'busRide' }, ctx).todo[0], /시장 앞/);
-  assert.match(briefOf({ scene: 'walk', params: { from: 'alight' } }, ctx).todo[0], /한빛 베이커리/);
-  assert.match(briefOf({ scene: 'walk', params: { from: 'home' } }, ctx).todo[0], /한빛고/);
+  const all = (step) => { const b = briefOf(step, ctx); return [b.lead, ...b.todo].join(' '); };
+  assert.match(all({ scene: 'busStop' }), /201번/);
+  assert.match(all({ scene: 'busRide' }), /시장 앞/);
+  assert.match(all({ scene: 'walk', params: { from: 'alight' } }), /한빛 베이커리/);
+  assert.match(all({ scene: 'walk', params: { from: 'home' } }), /한빛고/);
 });
 
 test('회사 연락 안내는 늦는 이유·시간을 미리 말하지 않는다 (가 수준 결정과 같게)', () => {

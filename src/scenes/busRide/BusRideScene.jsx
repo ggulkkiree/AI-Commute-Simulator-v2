@@ -204,8 +204,9 @@ export default function BusRideScene({ world, run, level, timing, paused, charac
       </button>
 
       {s.phase === 'alightingCard' && (
-        <div data-spot="door-card" className="bus-ride__card-spot"><CardTap
+        <div className="bus-ride__card-spot"><CardTap
           mode="alight"
+          spot="door-card"
           tapMode={Boolean(support.tapMode)}
           onBeep={(t) => speech.say(t, { force: true })}
           onMiss={(msg) => speech.say(msg, { force: true })}

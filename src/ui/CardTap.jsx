@@ -14,7 +14,8 @@ export const CARD_TEXT = {
 
 const overlaps = (a, b, slop = 16) => a.left < b.right + slop && a.right > b.left - slop && a.top < b.bottom + slop && a.bottom > b.top - slop;
 
-export default function CardTap({ mode = 'board', tapMode = false, onBeep, onDone, onMiss }) {
+// spot: 튜토리얼 스포트라이트가 밝힐 자리(data-spot) — 감싸는 div는 높이가 0이라(카드 창이 absolute) 창 자체에 붙인다 (QA 2026-12-09: 첫 연습에서 카드 찍기 버튼이 막혀 진행 불가)
+export default function CardTap({ mode = 'board', tapMode = false, spot, onBeep, onDone, onMiss }) {
   const text = CARD_TEXT[mode];
   const [done, setDone] = useState(false);
   const [drag, setDrag] = useState(null); // { dx, dy }
@@ -54,7 +55,7 @@ export default function CardTap({ mode = 'board', tapMode = false, onBeep, onDon
   };
 
   return (
-    <div className={`card-tap card-tap--${mode}`} role="dialog" aria-label={`교통카드 찍기 (${text.where})`}>
+    <div className={`card-tap card-tap--${mode}`} data-spot={spot} role="dialog" aria-label={`교통카드 찍기 (${text.where})`}>
       <p className="card-tap__where">{text.where}</p>
       <div ref={terminalRef} className={`card-tap__terminal ${done ? 'is-ok' : ''} ${drag ? 'is-target' : ''}`}>
         {done ? <><b>{text.ok}</b><span>{text.beep.replace('.', '')}</span></> : <><b>카드를 대 주세요</b><span>여기에 카드를 대요</span></>}

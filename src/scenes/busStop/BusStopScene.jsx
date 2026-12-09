@@ -266,8 +266,9 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
       )}
 
       {(s.phase === 'boardingCard') && (
-        <div data-spot="card" className="bus-stop__card-spot"><CardTap
+        <div className="bus-stop__card-spot"><CardTap
           mode="board"
+          spot="card"
           tapMode={Boolean(support.tapMode)}
           onBeep={(t) => speech.say(s.cardLowBalance && !s.lowBalanceResolved && !s.boardingWrong ? '삐삐. 잔액이 부족합니다.' : t, { force: true })}
           onMiss={(msg) => speech.say(msg, { force: true })}

@@ -124,9 +124,9 @@ export function EntryItemsScene({ company, weather, items, bagItems = null, leve
   const itemName = (id) => items.find((x) => x.id === id)?.name ?? id;
   return (
     <main className="home-scene home-scene--entry">
-      <p className="home-banner">🚪 현관 · 오늘 날씨 {WEATHER_ICON[weather?.id] ?? '☀️'} {weather?.name ?? '맑음'} · 🏢 {company?.name}</p>
+      <p className="home-banner"><span>🚪 현관 · 오늘 날씨 {WEATHER_ICON[weather?.id] ?? '☀️'} {weather?.name ?? '맑음'} · 🏢 {company?.name}</span></p>
       {/* 가방 안에 든 물건을 보여 줌 — 보이지 않는 가방으로 판단시키던 문제 (학생 검토 2026-12-09) */}
-      <p className="home-banner entry__bag" data-testid="entry-bag">🎒 가방 안: {s.bagItems.length ? s.bagItems.map((id) => `${ITEM_EMOJI[id] ?? ''}${itemName(id)}`).join(' · ') : '비어 있어요'}</p>
+      <p className="home-banner entry__bag" data-testid="entry-bag"><span>🎒 가방 안: {s.bagItems.length ? s.bagItems.map((id) => `${ITEM_EMOJI[id] ?? ''}${itemName(id)}`).join(' · ') : '비어 있어요'}</span></p>
       <div className="bag">
         <section className="bag__shelf" aria-label="현관에 있는 물건">
           {s.shelfItems.filter((it) => !s.grabbed.includes(it.id)).map((it) => (

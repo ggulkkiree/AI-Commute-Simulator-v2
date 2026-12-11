@@ -19,6 +19,7 @@ const SUBTITLE_SHARE = 0.13; // 무대 아래 13%는 자막 자리 → 말풍선
 // keep: 어둡게 덮지 않고 같이 보여 줄 곳(선택자 목록) — 누를 수는 없음. 예: 갈 곳을 밝힐 때 '나'도 보이게 (3자 검토 2026-12-10)
 export default function Spotlight({ target, keep, message, onOutsidePress, onHolePress, blocking = true, dim = 0.6, paddingEm = 0.75, actionLabel, onAction }) {
   const ref = useRef(null);
+  const bubbleRef = useRef(null);
   const [geo, setGeo] = useState(null);
   const lastOutside = useRef(-Infinity);
   const [nudge, setNudge] = useState(0);
@@ -37,7 +38,8 @@ export default function Spotlight({ target, keep, message, onOutsidePress, onHol
     const hole = holeRect(tr, sr, pad);
     const extra = (keep ?? []).filter((sel) => sel !== target).map((sel) => host.querySelector(sel)).filter(Boolean)
       .map((k) => holeRect(k.getBoundingClientRect(), sr, pad * 0.5));
-    const next = { hole, extra, w: sr.width, h: sr.height, place: bubblePlacement(hole, sr.height * (1 - SUBTITLE_SHARE)) };
+    const next = { hole, extra, w: sr.width, h: sr.height,
+      place: bubblePlacement(hole, sr.height * (1 - SUBTITLE_SHARE), bubbleRef.current?.scrollHeight ?? 120) };
     const same = (a, b) => a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
     setGeo((g) => (g && g.w === next.w && g.h === next.h && g.place === next.place && same(g.hole, hole)
       && g.extra.length === extra.length && g.extra.every((r, i) => same(r, extra[i])) ? g : next));
@@ -102,6 +104,8 @@ export default function Spotlight({ target, keep, message, onOutsidePress, onHol
     onOutsidePress?.();
   };
 
+  const bubbleX = geo ? Math.min(Math.max(geo.hole.left + geo.hole.width / 2, geo.w * 0.2), geo.w * 0.8) : 0;
+
   return (
     <div ref={ref} className="spotlight" aria-hidden={geo ? undefined : true}>
       {/* 대상을 찾기 전에도 화면 전체를 막아 엉뚱한 곳이 눌리지 않게 */}
@@ -140,14 +144,19 @@ export default function Spotlight({ target, keep, message, onOutsidePress, onHol
           )}
           {message && (
             <div
+              ref={bubbleRef}
               className={`spotlight__bubble spotlight__bubble--${geo.place}`}
               style={{
-                left: Math.min(Math.max(geo.hole.left + geo.hole.width / 2, geo.w * 0.2), geo.w * 0.8),
+                left: bubbleX,
+                maxWidth: `min(34em, ${Math.min(bubbleX, geo.w - bubbleX) * 2 - 16}px)`,
+                maxHeight: Math.max(0, geo.place === 'below'
+                  ? geo.h * (1 - SUBTITLE_SHARE) - geo.hole.top - geo.hole.height - 20
+                  : geo.hole.top - 20),
                 top: geo.place === 'below' ? geo.hole.top + geo.hole.height + 16 : geo.hole.top - 16,
               }}
               role="status"
             >
-              {message}
+              <span className="spotlight__message">{message}</span>
               {actionLabel && (
                 <button type="button" className="spotlight__action" onClick={onAction}>{actionLabel}</button>
               )}

@@ -15,3 +15,10 @@
   box-shadow: 0 1.5em 3em rgba(0, 0, 0, .35);
 }
 .modal__close { width: 100%; margin-top: 1.2em; }
+
+.modal { bottom: 13%; }
+.modal__card { max-height: 96%; word-break: keep-all; overflow-wrap: anywhere; }
+.modal__card > p { font-size: calc(1em * var(--text-scale, 1)); }
+.modal__title { font-size: calc(2em * var(--text-scale, 1)); }
+.modal__trip { font-size: calc(1.4em * var(--text-scale, 1)); }
+.modal__plan { font-size: calc(1.2em * var(--text-scale, 1)); }

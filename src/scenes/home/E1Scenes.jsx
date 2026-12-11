@@ -203,9 +203,9 @@ export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinis
   return (
     <main className="home-scene home-scene--alarm">
       {owQuest && (
-        <p className={`home-banner ${s.wrongAttempts > 0 && !s.done ? 'is-recheck' : ''}`} data-testid="alarm-quest">
+        <p className={`home-banner ${s.wrongAttempts > 0 && !s.done ? 'is-recheck' : ''}`} data-testid="alarm-quest"><span>
           📜 오늘의 퀘스트: <b>{owQuest.placeName}</b> · <b>{owQuest.timeText}</b>까지 {owQuest.afternoon ? '🌇 오후 출근' : ''} · 일어날 시각은 출근 카드(위 &apos;내 카드&apos;)에
-        </p>
+        </span></p>
       )}
       <section className="phone" aria-label="휴대폰 알람">
         <p className="phone__app">⏰ 알람</p>
@@ -218,7 +218,7 @@ export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinis
           <div className="phone__col">{btn('분 올리기', 'INC_MIN')}<b aria-live="polite">{String(s.minute).padStart(2, '0')}</b>{btn('분 내리기', 'DEC_MIN')}</div>
         </div>
         <button type="button" className={`phone__switch ${s.enabled ? 'is-on' : ''}`} role="switch" aria-checked={s.enabled} onClick={() => dispatch({ type: 'TOGGLE_ENABLED' })}>
-          <span className="phone__knob" /> {s.enabled ? '켜짐' : '꺼짐'}
+          <span className="phone__knob" /> <span className="phone__switch-label">{s.enabled ? '켜짐' : '꺼짐'}</span>
         </button>
         <FeedbackNote text={s.feedback} />
         <BigButton ariaLabel="알람 저장" onPress={() => dispatch({ type: 'SAVE' })}>저장</BigButton>
@@ -236,7 +236,7 @@ export function BagScene({ items, company, weather, level, seed, hintSignal, onF
   const required = new Set([...s.essentialIds, ...s.companyIds, ...s.weatherReqIds]);
   return (
     <main className="home-scene home-scene--bag">
-      <p className="home-banner">{WEATHER_ICON[weather?.id] ?? '☀️'} 내일 날씨: <b>{weather?.name ?? '맑음'}</b> · 🏢 {company.name}{s.hintTarget ? ` · 준비물: ${s.companyIds.map((id) => items.find((x) => x.id === id)?.name ?? id).join(', ')}` : ''}</p>
+      <p className="home-banner"><span>{WEATHER_ICON[weather?.id] ?? '☀️'} 내일 날씨: <b>{weather?.name ?? '맑음'}</b> · 🏢 {company.name}{s.hintTarget ? ` · 준비물: ${s.companyIds.map((id) => items.find((x) => x.id === id)?.name ?? id).join(', ')}` : ''}</span></p>
       <div className="bag">
         <section className="bag__shelf" aria-label="방에 있는 물건">
           {s.pool.filter((it) => !s.packed.includes(it.id)).map((it) => (

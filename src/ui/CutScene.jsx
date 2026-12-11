@@ -24,7 +24,7 @@ export default function CutScene({
         {body && <p className="cut__body">{body}</p>}
         {children}
         {actionLabel && (
-          <BigButton ariaLabel={actionLabel} onPress={onAction}>{actionLabel}</BigButton>
+          <div className="cut__action"><BigButton ariaLabel={actionLabel} onPress={onAction}>{actionLabel}</BigButton></div>
         )}
       </div>
     </section>

@@ -25,12 +25,12 @@
   box-shadow: 0 .3em 1em rgba(0, 0, 0, .18);
   font-weight: 700;
 }
-.hud__clock-label { color: var(--ink-soft); font-size: .95em; }
-.hud__clock-time { font-size: 1.7em; letter-spacing: .02em; }
-.hud__clock-target { color: var(--ink-soft); font-size: 1em; padding-left: .6em; border-left: 1px solid var(--line); }
+.hud__clock-label { color: var(--ink-soft); font-size: calc(.95em * var(--text-scale, 1)); }
+.hud__clock-time { font-size: calc(1.7em * var(--text-scale, 1)); letter-spacing: .02em; }
+.hud__clock-target { color: var(--ink-soft); font-size: calc(1em * var(--text-scale, 1)); padding-left: .6em; border-left: 1px solid var(--line); }
 .hud__clock-target b { color: var(--ink); font-size: 1.15em; }
 .hud__clock--quiet { opacity: .7; }
-.hud__clock--quiet .hud__clock-time { font-size: 1.3em; }
+.hud__clock--quiet .hud__clock-time { font-size: calc(1.3em * var(--text-scale, 1)); }
 
 /* 차분한 진행 막대 (빨간 깜빡임 없음) */
 .hud__progress {
@@ -79,3 +79,10 @@
   font-size: 1em;
   font-weight: 800;
 }
+
+.hud__btn span { font-size: calc(1em * var(--text-scale, 1)); word-break: keep-all; }
+.hud__clock { flex-wrap: wrap; gap: .3em .6em; min-width: 0; }
+.hud__clock-target { overflow-wrap: anywhere; word-break: keep-all; }
+.hud__actions { gap: .6em; }
+.hud__btn { min-width: 0; padding-inline: .8em; }
+.hud__pause, .hud__btn svg { flex-shrink: 0; }

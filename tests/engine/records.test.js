@@ -7,6 +7,30 @@ import { planCommute, tryPlanCommute } from '../../src/engine/commutePlan.js';
 import { clamp } from '../../src/engine/records.js';
 import { world } from '../../src/data/index.js';
 
+test('글자 크기: 기본·옛 저장·알 수 없는 값은 보통, 세 가지 크기는 유지', () => {
+  assert.ok(createDefaultState().students.every((s) => s.sensory.textSize === 'normal'));
+  assert.equal(addStudent(createDefaultState(), '새 학생').students.at(-1).sensory.textSize, 'normal');
+  for (const value of [undefined, null, '', 'huge', 1, {}, 'normal', 'large', 'xlarge']) {
+    const expected = ['normal', 'large', 'xlarge'].includes(value) ? value : 'normal';
+    const raw = { schemaVersion: 2, students: [{ id: 'a', sensory: { textSize: value } }, { id: 'b' }] };
+    const { state } = migrate(raw);
+    assert.equal(state.students[0].sensory.textSize, expected);
+    assert.equal(state.students[1].sensory.textSize, 'normal');
+  }
+});
+
+test('글자 크기: 학생별 변경·부분 설정 유지·백업 왕복', () => {
+  let s = updateStudent(createDefaultState(), 's01', { sensory: { textSize: 'xlarge' } });
+  s = updateStudent(s, 's02', { sensory: { textSize: 'large' } });
+  s = updateStudent(s, 's01', { sensory: { highContrast: true } });
+  assert.deepEqual(s.students.slice(0, 3).map((x) => x.sensory.textSize), ['xlarge', 'large', 'normal']);
+  assert.equal(s.students[0].sensory.highContrast, true);
+  assert.equal(s.students[0].sensory.speechRate, 1);
+  const restored = readBackup(JSON.parse(JSON.stringify(makeBackup(s)))).state;
+  assert.deepEqual(restored.students.map((x) => x.sensory), s.students.map((x) => x.sensory));
+  assert.equal(updateStudent(s, 's01', { sensory: { textSize: 'invalid' } }).students[0].sensory.textSize, 'normal');
+});
+
 test('기본 상태: 학생 5명, 학생마다 설정이 따로 있다', () => {
   const s = createDefaultState(1);
   assert.equal(s.schemaVersion, SCHEMA_VERSION);

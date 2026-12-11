@@ -436,7 +436,7 @@ function Shell() {
   }, [inGame, state, active, settingsOpen]);
 
   return (
-    <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast}>
+    <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast} textSize={active?.sensory.textSize}>
       {inGame && (
         <Hud
           clock={briefClock ?? (inBus ? gameClock : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.wakeUp : null)}
@@ -865,7 +865,7 @@ function Shell() {
           // 퇴근길 (OW8 리뷰): 출근 카드 대신 집 가는 정보만 — 회사 하차 정류장을 보여 주지 않음
           <>
             <p style={{ margin: 0, color: 'var(--brand-deep)', fontWeight: 800 }}>집에 가는 카드 · {active?.nickname}</p>
-            <ul style={{ listStyle: 'none', padding: 0, margin: '.6em 0 0', fontSize: '1.4em', lineHeight: 2 }}>
+            <ul className="modal__trip" style={{ listStyle: 'none', padding: 0, margin: '.6em 0 0', lineHeight: 2 }}>
               <li>🚏 <b>{stopName(run.trip.boardStopId)}</b>에서 타요</li>
               <li>🚌 <b>{run.plan?.busNumber}번</b>을 타요</li>
               <li>🏠 <b>{stopName(run.trip.alightStopId)}</b>에서 내려요</li>
@@ -873,9 +873,9 @@ function Shell() {
           </>
         ) : (<>
         <p style={{ margin: 0, color: 'var(--brand-deep)', fontWeight: 800 }}>나의 출근 카드 · {active?.nickname}</p>
-        <h2 style={{ margin: '.3em 0 .6em', fontSize: '2em' }}>{cardCompany?.name} · 출근 {plan ? formatClock(plan.startTime) : ''}</h2>
+        <h2 className="modal__title" style={{ margin: '.3em 0 .6em' }}>{cardCompany?.name} · 출근 {plan ? formatClock(plan.startTime) : ''}</h2>
         {plan && (
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '1.2em', lineHeight: 1.9 }}>
+          <ul className="modal__plan" style={{ listStyle: 'none', padding: 0, margin: 0, lineHeight: 1.9 }}>
             <li>⏰ <b>{formatClock(plan.wakeUp)}</b>에 일어나요 (나의 준비 시간 {plan.routineMinutes}분)</li>
             <li>🚪 <b>{formatClock(plan.leaveHome)}</b>에 집에서 나와요</li>
             <li>🚏 우리 집 앞 정류장: <b>{stopName(cardCompany?.boardStopId)}</b></li>

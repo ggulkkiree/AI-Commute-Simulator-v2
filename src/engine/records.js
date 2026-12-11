@@ -39,6 +39,7 @@ export const TIMINGS = ['normal', 'slow', 'unlimited'];
 export const DEFAULT_SENSORY = {
   reduceMotion: false,
   highContrast: false,
+  textSize: 'normal',
   speechRate: 1,      // 0.7 ~ 1.0
   voiceVolume: 1,     // 0 ~ 1
   sfxVolume: 0.7,     // 0 ~ 1 (효과음 따로: 청각 과민 대응)
@@ -126,6 +127,7 @@ function normalizeStudent(s, i, now) {
     sensory: {
       reduceMotion: Boolean(s?.sensory?.reduceMotion),
       highContrast: Boolean(s?.sensory?.highContrast),
+      textSize: ['normal', 'large', 'xlarge'].includes(s?.sensory?.textSize) ? s.sensory.textSize : 'normal',
       speechRate: clamp(s?.sensory?.speechRate, 0.7, 1, 1),
       voiceVolume: clamp(s?.sensory?.voiceVolume, 0, 1, 1),
       sfxVolume: clamp(s?.sensory?.sfxVolume, 0, 1, 0.7),

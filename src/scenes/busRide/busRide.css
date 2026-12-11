@@ -15,20 +15,20 @@
   font-weight: 800;
 }
 .bus-ride__row { margin: .15em 0; display: flex; align-items: baseline; gap: .8em; }
-.bus-ride__label { font-size: .85em; color: #ffb08f; min-width: 6.5em; }
-.bus-ride__this { font-size: 2em; color: #ff8a5c; text-shadow: 0 0 .3em rgba(255, 120, 80, .6); }
+.bus-ride__label { font-size: calc(.85em * var(--text-scale, 1)); color: #ffb08f; min-width: 6.5em; }
+.bus-ride__this { font-size: calc(2em * var(--text-scale, 1)); color: #ff8a5c; text-shadow: 0 0 .3em rgba(255, 120, 80, .6); }
 .bus-ride__row--next { color: #e7b7a4; font-size: 1.1em; }
 
 .bus-ride__stoplamp {
   position: absolute; right: 4%; top: 14%;
   padding: .4em .9em; border-radius: .4em; font-weight: 900; letter-spacing: .1em;
   background: #3a1d1d; color: #6b3a3a; border: .15em solid #5a2a2a;
-}
+ font-size: calc(1em * var(--text-scale, 1)); }
 .bus-ride__stoplamp.is-on { background: #d6262b; color: #fff; border-color: #ff8a8a; box-shadow: 0 0 1em rgba(214, 38, 43, .7); }
 
 .bus-ride__card-hint {
   position: absolute; left: 3%; top: 14%;
-  padding: .6em 1em; border-radius: .8em; background: var(--paper); font-size: 1.15em;
+  padding: .6em 1em; border-radius: .8em; background: var(--paper); font-size: calc(1.15em * var(--text-scale, 1));
 }
 
 .bus-ride__controls {
@@ -36,7 +36,7 @@
   display: flex; flex-direction: column; align-items: center; gap: .9em;
 }
 .bus-ride__buttons { display: flex; gap: 1.5em; }
-.bus-ride__wait { margin: 0; padding: .6em 1.2em; border-radius: 1em; background: var(--paper); font-size: 1.3em; font-weight: 800; }
+.bus-ride__wait { margin: 0; padding: .6em 1.2em; border-radius: 1em; background: var(--paper); font-size: calc(1.3em * var(--text-scale, 1)); font-weight: 800; }
 
 /* 하차벨: 오른쪽 기둥의 빨간 버튼 */
 .bus-ride__bell {
@@ -52,3 +52,11 @@
 .bus-ride__bell:disabled { opacity: .55; }
 .bus-ride__bell.is-pressed { opacity: 1; filter: brightness(1.2); }
 .bus-ride__bell-dot { width: 1.2em; height: 1.2em; border-radius: 50%; background: #fff; opacity: .85; }
+
+.bus-ride__row--next > span:last-child, .bus-ride__bell > span:last-child { font-size: calc(1em * var(--text-scale, 1)); }
+.bus-ride__board { min-width: 0; width: 54%; }
+.bus-ride__row, .bus-ride__buttons { flex-wrap: wrap; }
+.bus-ride__row, .bus-ride__card-hint, .bus-ride__wait { word-break: keep-all; overflow-wrap: anywhere; }
+.bus-ride__card-hint { max-width: 23%; }
+.bus-ride__wait { max-width: 90%; }
+.bus-ride__bell { height: auto; min-height: 9.5em; padding-block: .6em; }

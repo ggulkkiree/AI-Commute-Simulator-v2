@@ -206,16 +206,25 @@ export default function MapView({ map, stops = [], signalState = {}, character =
       })}
 
       {/* 건물: 그림자 → 지붕(위가 밝은 그라데이션) → 앞면 띠 → 간판 */}
-      {map.buildings.map((b) => (
+      {map.buildings.map((b) => {
+        // Reserve sign lines at the largest text size, keeping each label inside its building.
+        const chars = Array.from(b.name);
+        const perLine = Math.max(1, Math.floor((b.w - 28) / (20 * 1.4)));
+        const lines = Array.from({ length: Math.ceil(chars.length / perLine) }, (_, i) => chars.slice(i * perLine, (i + 1) * perLine).join(''));
+        const signY = b.y + b.h - 8 - (lines.length * 30 + 8);
+        return (
         <g key={b.id}>
           <rect x={b.x + 9} y={b.y + 12} width={b.w} height={b.h} rx="10" fill="rgba(40,45,30,.28)" filter="url(#mv-soft)" />
           <rect x={b.x} y={b.y} width={b.w} height={b.h} rx="10" fill={`url(#mv-roof-${ROOF[b.kind] ? b.kind : 'shop'})`} stroke="rgba(70,60,45,.45)" strokeWidth="2.5" />
           {b.kind !== 'park' && <rect x={b.x + 8} y={b.y + 8} width={b.w - 16} height={b.h - 52} rx="6" fill="none" stroke="rgba(255,255,255,.45)" strokeWidth="2" />}
           {b.kind === 'park' && [0.2, 0.5, 0.8].map((t) => <circle key={t} cx={b.x + b.w * t} cy={b.y + b.h * 0.38} r="16" fill="url(#mv-tree)" />)}
-          <rect x={b.x + 10} y={b.y + b.h - 40} width={b.w - 20} height="32" rx="7" fill="#ffffff" stroke="#3b4458" strokeWidth="2" />
-          <text x={b.x + b.w / 2} y={b.y + b.h - 17} className="map-view__sign" textAnchor="middle">{b.name}</text>
+          <rect x={b.x + 10} y={signY} width={b.w - 20} height={lines.length * 30 + 8} rx="7" fill="#ffffff" stroke="#3b4458" strokeWidth="2" />
+          <text y={signY + 27} className="map-view__sign" textAnchor="middle">
+            {lines.map((line, i) => <tspan key={i} x={b.x + b.w / 2} dy={i ? 30 : 0}>{line}</tspan>)}
+          </text>
         </g>
-      ))}
+        );
+      })}
 
       {/* 가로수 */}
       {map.trees.map(([x, y], i) => (

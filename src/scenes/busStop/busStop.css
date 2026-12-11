@@ -31,8 +31,8 @@
   color: var(--led); text-shadow: 0 0 .35em rgba(255, 176, 32, .85);
   font-family: "Consolas", "D2Coding", monospace; font-weight: 800; white-space: nowrap;
 }
-.bus-stop__led-num { font-size: 1.75em; }
-.bus-stop__led-dest { font-size: .62em; font-family: var(--font); }
+.bus-stop__led-num { font-size: calc(1.75em * var(--text-scale, 1)); }
+.bus-stop__led-dest { font-size: calc(.62em * var(--text-scale, 1)); font-family: var(--font); }
 .is-approaching .bus-stop__led { animation: led-sharpen 2.2s ease-in both; }
 @keyframes led-sharpen { from { filter: blur(6px); opacity: .55; } to { filter: blur(0); opacity: 1; } }
 .bus-stop__led.is-emphasized { outline: .22em solid #fff; outline-offset: .15em; box-shadow: 0 0 0 .5em rgba(255, 138, 31, .75); }
@@ -43,8 +43,8 @@
   padding: .8em 1em; border-radius: .8em;
   background: #fff; box-shadow: 0 .4em 1em rgba(0, 0, 0, .25);
 }
-.bus-stop__sign-name { margin: 0; font-size: 1.5em; font-weight: 900; color: var(--bus-trunk); }
-.bus-stop__sign-meta { margin: .2em 0 .5em; color: var(--ink-soft); font-weight: 700; }
+.bus-stop__sign-name { margin: 0; font-size: calc(1.5em * var(--text-scale, 1)); font-weight: 900; color: var(--bus-trunk); }
+.bus-stop__sign-meta { margin: .2em 0 .5em; color: var(--ink-soft); font-weight: 700; font-size: calc(1em * var(--text-scale, 1)); }
 .bus-stop__sign-routes { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3em; }
 
 .route-badge { display: inline-block; min-width: 2.4em; padding: .1em .45em; border-radius: .35em; color: #fff; font-weight: 800; text-align: center; }
@@ -61,17 +61,17 @@
   background: #0f1720; color: #ffd36b; font-weight: 700;
   box-shadow: 0 .4em 1em rgba(0, 0, 0, .3);
 }
-.bus-stop__bit-title { margin: 0 0 .4em; color: #9fb3c8; font-size: .9em; }
+.bus-stop__bit-title { margin: 0 0 .4em; color: #9fb3c8; font-size: calc(.9em * var(--text-scale, 1)); }
 .bus-stop__bit-row { margin: .25em 0; display: flex; align-items: center; gap: .5em; }
-.bus-stop__bit-dest { flex: 1; color: #e7edf3; }
-.bus-stop__bit-eta { color: #ffd36b; white-space: nowrap; }
-.bus-stop__bit-away { color: #9fb3c8; font-size: .8em; }
+.bus-stop__bit-dest { flex: 1; color: #e7edf3; font-size: calc(1em * var(--text-scale, 1)); }
+.bus-stop__bit-eta { color: #ffd36b; white-space: nowrap; font-size: calc(1em * var(--text-scale, 1)); }
+.bus-stop__bit-away { color: #9fb3c8; font-size: .8em; } /* inherits the scaled ETA */
 
 .bus-stop__compare {
   position: absolute; left: 50%; top: 34%; transform: translateX(-50%);
   display: flex; gap: 1em; align-items: center;
   padding: .7em 1.2em; border-radius: 1em; background: var(--paper);
-  font-size: 1.3em; box-shadow: 0 .5em 1.4em rgba(0, 0, 0, .25);
+  font-size: calc(1.3em * var(--text-scale, 1)); box-shadow: 0 .5em 1.4em rgba(0, 0, 0, .25);
 }
 .bus-stop__compare b { font-size: 1.3em; }
 .bus-stop__compare-vs { color: var(--ink-soft); }
@@ -87,10 +87,18 @@
   width: 40%; padding: 1.6em 1.8em; border-radius: var(--radius);
   background: var(--paper); text-align: center; box-shadow: 0 1.2em 3em rgba(0, 0, 0, .4);
 }
-.bus-stop__confirm-title { margin: 0; font-size: 1.8em; font-weight: 900; }
-.bus-stop__confirm-body { margin: .5em 0 1.2em; color: var(--ink-soft); font-size: 1.2em; }
+.bus-stop__confirm-title { margin: 0; font-size: calc(1.8em * var(--text-scale, 1)); font-weight: 900; }
+.bus-stop__confirm-body { margin: .5em 0 1.2em; color: var(--ink-soft); font-size: calc(1.2em * var(--text-scale, 1)); }
 
 
 /* 돌발 사건 (M8) */
 .bus-stop__choices { display: flex; flex-direction: column; gap: .5em; margin-top: .6em; }
 .bus-stop__bit-delay { color: #e5484d; font-weight: 900; }
+
+.bus-stop__sign, .bus-stop__bit, .bus-stop__confirm { word-break: keep-all; overflow-wrap: anywhere; }
+.bus-stop__led { white-space: normal; flex-wrap: wrap; height: auto; min-height: 6%; padding: .15em; }
+.bus-stop__bit-row, .bus-stop__buttons { flex-wrap: wrap; }
+.bus-stop__bit-eta { white-space: normal; }
+.bus-stop__confirm { top: 49%; max-height: 70%; overflow-y: auto; width: 52%; }
+.bus-stop__compare { max-width: 90%; flex-wrap: wrap; justify-content: center; }
+.bus-stop__sign .route-badge, .bus-stop__bit .route-badge { font-size: calc(1em * var(--text-scale, 1)); }

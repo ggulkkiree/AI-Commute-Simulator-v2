@@ -40,3 +40,6 @@
 .big-btn--reveal { outline: .22em solid #fff; box-shadow: 0 0 0 .55em var(--ok), 0 .7em 1.4em rgba(0, 0, 0, .22); }
 
 .big-btn__icon { font-size: 1.2em; line-height: 1; }
+
+.big-btn { max-width: 100%; padding-block: .4em; }
+.big-btn__label { min-width: 0; font-size: calc(1em * var(--text-scale, 1)); line-height: 1.25; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }

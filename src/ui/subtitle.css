@@ -32,6 +32,7 @@
   -webkit-line-clamp: 2; /* 안전망: 긴 한 문장은 splitSubtitle(speechCore.js)이 44자 이하 조각으로 나눔 */
   -webkit-box-orient: vertical;
   overflow: hidden;
+  font-size: calc(1em * var(--text-scale, 1));
 }
 .subtitle__wave { display: inline-flex; gap: .18em; align-items: flex-end; height: 1em; flex: none; opacity: .35; }
 .subtitle__wave i { display: block; width: .22em; height: .4em; border-radius: .1em; background: #8fb0ff; }
@@ -40,3 +41,8 @@
 .subtitle__wave--on i:nth-child(2) { animation-delay: .15s; }
 .subtitle__wave--on i:nth-child(3) { animation-delay: .3s; }
 @keyframes subtitle-wave { 50% { height: 1em; } }
+
+.stage--text-large .subtitle__box, .stage--text-xlarge .subtitle__box { max-width: 94%; padding: .1em .8em; }
+.stage--text-large .subtitle__text { line-height: 1.1; }
+.stage--text-xlarge .subtitle__box { padding-block: 0; }
+.stage--text-xlarge .subtitle__text { -webkit-line-clamp: 3; line-height: 1; }

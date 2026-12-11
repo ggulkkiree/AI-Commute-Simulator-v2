@@ -8,7 +8,7 @@ import './stage.css';
 // - 움직임 줄이기: reduceMotion(학생 설정) 또는 기기의 prefers-reduced-motion — 둘 다 stage.css에서 같은 규칙
 // - 핀치 줌·더블탭 확대·길게 눌러 메뉴·이미지 끌기 막기
 // - 세로 모드면 "가로로 돌려 주세요" 안내
-export default function Stage({ children, reduceMotion = false, highContrast = false }) {
+export default function Stage({ children, reduceMotion = false, highContrast = false, textSize = 'normal' }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -30,7 +30,8 @@ export default function Stage({ children, reduceMotion = false, highContrast = f
     };
   }, []);
 
-  const cls = ['stage', reduceMotion && 'stage--reduce-motion', highContrast && 'stage--high-contrast'].filter(Boolean).join(' ');
+  const cls = ['stage', reduceMotion && 'stage--reduce-motion', highContrast && 'stage--high-contrast',
+    textSize === 'large' && 'stage--text-large', textSize === 'xlarge' && 'stage--text-xlarge'].filter(Boolean).join(' ');
   return (
     <div className="stage-host">
       <div ref={ref} className={cls} role="application" aria-label="햇살시 출근 시뮬레이터">

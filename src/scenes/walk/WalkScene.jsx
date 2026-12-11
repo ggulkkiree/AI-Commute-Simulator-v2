@@ -573,7 +573,7 @@ export default function WalkScene({
           }}
           aria-label={mode === 'tap' ? '지금은 누르며 걷기. 끌며 걷기로 바꾸기' : '지금은 끌며 걷기. 누르며 걷기로 바꾸기'}
         >
-          <small>지금</small> {mode === 'tap' ? '⭕ 누르며 걷기' : '👆 끌며 걷기'} <small>· 바꾸기</small>
+          <span><small>지금</small> {mode === 'tap' ? '⭕ 누르며 걷기' : '👆 끌며 걷기'} <small>· 바꾸기</small></span>
         </button>
       </aside>
     </div>

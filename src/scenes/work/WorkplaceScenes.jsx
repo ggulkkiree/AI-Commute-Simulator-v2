@@ -55,7 +55,7 @@ export function ClockInScene({ company, person, items, packedItemIds, level, see
   return (
     <main className="wp-scene">
       {/* 단계 표시는 앱의 '지금 할 일' 목록이 대신함 (선생님 요청 2026-12-08) */}
-      <p className="home-banner">🏢 {company.name} · {company.job}</p>
+      <p className="home-banner"><span>🏢 {company.name} · {company.job}</span></p>
       <Note fb={s.feedback} />
       {s.phase === 'stamp' && <Terminal label="사원증 찍기" reveal={s.revealTarget === 'stamp-card'} onStamp={() => dispatch({ type: 'STAMP_CARD' })} onWrong={() => dispatch({ type: 'TAP_WRONG' })} />}
       {s.phase === 'items' && (
@@ -96,7 +96,7 @@ export function ClockOutScene({ company, person, level, seed, errorless = false,
   return (
     <main className="wp-scene">
 
-      <p className="home-banner">🏢 {company.name} · 오늘 일 끝!</p>
+      <p className="home-banner"><span>🏢 {company.name} · 오늘 일 끝!</span></p>
       <Note fb={s.feedback} />
       {s.phase === 'tidy' && (
         <section className="wp-tidy">
@@ -212,7 +212,7 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
   return (
     <main className="wp-scene wp-scene--work">
       <div className="wp-work__head">
-        <p className="home-banner">🏢 {company.name} · {TASKS[company.id]?.title} · {Math.min(s.round, s.rounds)}/{s.rounds}번째</p>
+        <p className="home-banner"><span>🏢 {company.name} · {TASKS[company.id]?.title} · {Math.min(s.round, s.rounds)}/{s.rounds}번째</span></p>
         {s.timeLimitSec != null && <div className="wp-timer" aria-label={`남은 시간 ${Math.max(0, s.timeLimitSec - s.elapsedSec)}초`}><span style={{ width: `${Math.max(0, 100 - (s.elapsedSec / s.timeLimitSec) * 100)}%` }} /></div>}
       </div>
       {(tip || text) && <p className={`home-note is-${tip ? 'info' : tone}`} role="status">{tip ?? text}</p>}

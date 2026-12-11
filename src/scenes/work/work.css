@@ -7,7 +7,7 @@
 .wp-progress li.is-done { background: #dff7e8; color: #136b3a; }
 .wp-scene .home-banner { left: 2em; top: 7.4em; transform: none; }
 .wp-terminal { display: flex; flex-direction: column; align-items: center; gap: .8em; background: #fff; border-radius: 1.4em; padding: 1.2em 2em; box-shadow: 0 .4em 1.2em rgba(0,0,0,.12); }
-.wp-terminal__screen { font: inherit; font-weight: 900; font-size: 1.3em; background: #111827; color: #a7f3d0; border: none; border-radius: .8em; padding: .8em 1.4em; cursor: pointer; }
+.wp-terminal__screen { font: inherit; font-weight: 900; font-size: calc(1.3em * var(--text-scale, 1)); background: #111827; color: #a7f3d0; border: none; border-radius: .8em; padding: .8em 1.4em; cursor: pointer; }
 .wp-items { display: flex; flex-direction: column; align-items: center; gap: .7em; }
 .wp-items__grid { display: grid; grid-template-columns: repeat(4, 7.5em); gap: .6em; }
 .wp-greets, .wp-tidy__opts { display: flex; flex-direction: column; gap: .5em; align-items: stretch; min-width: 24em; }
@@ -24,12 +24,12 @@
 .wp-pack > .wp-tray { grid-column: 2; grid-row: 1 / span 2; }
 .wp-pack > .wp-box { grid-column: 3; grid-row: 1 / span 2; }
 .wp-order { background: #fff; border-radius: 1em; padding: .7em 1em; box-shadow: 0 .2em .6em rgba(0,0,0,.08); }
-.wp-order p { margin: .15em 0; font-size: 1.1em; padding: .1em .3em; border-radius: .4em; }
+.wp-order p { margin: .15em 0; font-size: calc(1.1em * var(--text-scale, 1)); padding: .1em .3em; border-radius: .4em; }
 .wp-order p.is-reveal { background: #fff3c4; }
 .wp-order__t { font-weight: 900; }
 .wp-recipe { font-weight: 800; color: #1d3c8a; }
 .wp-tray { display: flex; flex-wrap: wrap; gap: .5em; align-content: flex-start; justify-content: center; }
-.wp-chip { font: inherit; font-weight: 800; min-height: 3.5em; min-width: 5.4em; padding: .4em .5em; border-radius: .9em; border: .14em solid #cbd5e1; background: #fff; cursor: pointer; }
+.wp-chip { font: inherit; font-weight: 800; min-height: 3.5em; min-width: 5.4em; padding: .4em .5em; border-radius: .9em; border: .14em solid #cbd5e1; background: #fff; cursor: pointer; font-size: calc(1em * var(--text-scale, 1)); }
 .wp-chip.is-on { border-color: #2563eb; background: #e0eaff; }
 .wp-chip.is-in { background: #fff1de; border-color: #e56f00; }
 .wp-chip.is-damaged { background: #fde8e8; }
@@ -38,10 +38,25 @@
 .wp-box .wp-order__t { width: 100%; margin: 0; }
 .wp-seq { display: flex; flex-direction: column; align-items: center; gap: .8em; }
 .wp-seq__slots { display: flex; gap: .5em; }
-.wp-slot { min-width: 6em; min-height: 3em; display: grid; place-items: center; border-radius: .8em; border: .15em dashed #94a3b8; background: #fff; font-weight: 800; }
+.wp-slot { min-width: 6em; min-height: 3em; display: grid; place-items: center; border-radius: .8em; border: .15em dashed #94a3b8; background: #fff; font-weight: 800; font-size: calc(1em * var(--text-scale, 1)); }
 .wp-slot.is-filled { border-style: solid; border-color: #16a34a; background: #dff7e8; }
 .wp-sort { display: flex; flex-direction: column; align-items: center; gap: .7em; width: 100%; }
 .wp-bins { display: flex; gap: .7em; }
 .wp-bin { font: inherit; min-width: 8em; min-height: 5em; border-radius: 1em; border: .16em solid #94a3b8; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2em; cursor: pointer; }
 .wp-bin b { font-size: 1.15em; }
 .wp-bin.is-reject { background: #fff3c4; border-color: #d4a017; }
+
+.wp-scene { bottom: 13%; padding-bottom: 1em; overflow-y: auto; word-break: keep-all; overflow-wrap: anywhere; }
+.wp-scene > * { flex-shrink: 0; max-width: 100%; }
+.wp-progress li, .wp-tidy__done li, .wp-bin span, .wp-box > .wp-order__t { font-size: calc(1em * var(--text-scale, 1)); }
+.wp-bin b { font-size: calc(1.15em * var(--text-scale, 1)); }
+.wp-progress, .wp-tidy__done, .wp-out, .wp-seq__slots, .wp-bins { flex-wrap: wrap; }
+.wp-items__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.wp-greets, .wp-tidy__opts { min-width: 0; }
+.wp-pack { grid-template-columns: minmax(0, 12em) repeat(2, minmax(0, 1fr)); }
+.wp-slot { min-width: 0; padding: .4em; }
+
+:is(.stage--text-large, .stage--text-xlarge) .wp-scene { padding-top: 6.6em; }
+:is(.stage--text-large, .stage--text-xlarge) .wp-scene .home-banner { position: static; transform: none; }
+:is(.stage--text-large, .stage--text-xlarge) .wp-progress { position: static; }
+.wp-work__head { flex-wrap: wrap; }

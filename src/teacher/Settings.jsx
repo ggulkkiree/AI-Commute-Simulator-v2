@@ -273,6 +273,21 @@ export default function Settings({ onClose }) {
             <h3>감각·접근성</h3>
             <label className="settings__check"><input type="checkbox" checked={s.sensory.reduceMotion} onChange={(e) => updateStudent(s.id, { sensory: { reduceMotion: e.target.checked } })} /> 움직임 줄이기</label>
             <label className="settings__check"><input type="checkbox" checked={s.sensory.highContrast} onChange={(e) => updateStudent(s.id, { sensory: { highContrast: e.target.checked } })} /> 고대비</label>
+            <fieldset className="settings__text-size">
+              <legend>글자 크기</legend>
+              <div className="settings__text-options">
+                {[['normal', '보통'], ['large', '크게'], ['xlarge', '아주 크게']].map(([value, label]) => (
+                  <label key={value}>
+                    <input type="radio" name={`text-size-${s.id}`} value={value}
+                      checked={s.sensory.textSize === value}
+                      onChange={() => updateStudent(s.id, { sensory: { textSize: value } })} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              <p className="settings__text-sample" aria-live="polite"
+                style={{ '--sample-text-scale': { normal: 1, large: 1.2, xlarge: 1.4 }[s.sensory.textSize] ?? 1 }}>가나다 8:20</p>
+            </fieldset>
             <label className="settings__range">음성 속도 {s.sensory.speechRate.toFixed(2)}
               <input type="range" min="0.7" max="1" step="0.05" value={s.sensory.speechRate} onChange={(e) => updateStudent(s.id, { sensory: { speechRate: Number(e.target.value) } })} />
             </label>

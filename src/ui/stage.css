@@ -82,3 +82,10 @@
 @media (orientation: portrait) {
   .stage-host__rotate { display: grid; }
 }
+
+/* Scale reading text only; stage geometry stays at width / 80. */
+.stage { --text-scale: 1; }
+.stage--text-large { --text-scale: 1.2; }
+.stage--text-xlarge { --text-scale: 1.4; }
+/* Shared student controls also appear in these teacher screens. */
+.settings, .gate, .editor { --text-scale: 1; }

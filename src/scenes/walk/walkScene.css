@@ -14,9 +14,9 @@
   background: #fff; border: .18em solid #1a4fd6; box-shadow: 0 .2em .6em rgba(0, 0, 0, .12);
 }
 .walk-scene__goal-icon { font-size: 1.8em; }
-.walk-scene__goal b { display: block; font-size: 1.1em; color: #1a4fd6; }
-.walk-scene__goal small { display: block; font-size: .8em; font-weight: 700; color: #5b6476; }
-.walk-scene__goal .walk-scene__toward { font-size: 1em; color: #1d2433; }
+.walk-scene__goal b { display: block; font-size: calc(1.1em * var(--text-scale, 1)); color: #1a4fd6; }
+.walk-scene__goal small { display: block; font-size: calc(.8em * var(--text-scale, 1)); font-weight: 700; color: #5b6476; }
+.walk-scene__goal .walk-scene__toward { font-size: calc(1em * var(--text-scale, 1)); color: #1d2433; }
 
 /* 조작 바꾸기 (옆 패널 아래) */
 .walk-scene__mode {
@@ -35,12 +35,12 @@
 
 .signal-widget__lamp.is-flash { animation: walk-flash 1s steps(2, start) infinite; }
 .signal-widget__info { display: flex; flex-direction: column; flex: 1; }
-.signal-widget__info small { font-size: .8em; opacity: .75; }
-.signal-widget__info b { font-size: 1.2em; word-break: keep-all; line-height: 1.25; } /* 선생님 QA 2026-12-09: 신호등이 잘 안 보임 → 램프·글자 크게 */
+.signal-widget__info small { font-size: calc(.8em * var(--text-scale, 1)); opacity: .75; }
+.signal-widget__info b { font-size: calc(1.2em * var(--text-scale, 1)); word-break: keep-all; line-height: 1.25; } /* 선생님 QA 2026-12-09: 신호등이 잘 안 보임 → 램프·글자 크게 */
 .signal-widget__item.is-green .signal-widget__info b { color: #5ff0a0; }
 .signal-widget__item.is-flash .signal-widget__info b { color: #ffe066; }
 .signal-widget__item.is-red .signal-widget__info b { color: #ff8a8a; }
-.signal-widget__sec { font-size: 2.6em; font-weight: 900; min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
+.signal-widget__sec { font-size: calc(2.6em * var(--text-scale, 1)); font-weight: 900; min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
 .signal-widget__item.is-red .signal-widget__sec { color: #ff8a8a; }
 
 /* M4 결과 검토: 실루엣 램프, 깜빡임은 노란 경고 카드, 방향 화살표 */
@@ -60,9 +60,9 @@
   background: rgba(255, 255, 255, .97); box-shadow: 0 .5em 1.4em rgba(0, 0, 0, .25); pointer-events: none;
 }
 .walk-scene__compare-card { display: flex; flex-direction: column; align-items: center; padding: .5em 1em; border-radius: .8em; border: .18em solid; min-width: 9em; }
-.walk-scene__compare-card small { font-size: .85em; font-weight: 700; color: #5b6476; }
-.walk-scene__compare-card b { font-size: 1.15em; color: #1d2433; }
-.walk-scene__compare-card span { font-size: 1.15em; font-weight: 900; }
+.walk-scene__compare-card small { font-size: calc(.85em * var(--text-scale, 1)); font-weight: 700; color: #5b6476; }
+.walk-scene__compare-card b { font-size: calc(1.15em * var(--text-scale, 1)); color: #1d2433; }
+.walk-scene__compare-card span { font-size: calc(1.15em * var(--text-scale, 1)); font-weight: 900; }
 .walk-scene__compare-card.is-here { border-color: #d6262b; }
 .walk-scene__compare-card.is-here span { color: #d6262b; }
 .walk-scene__compare-card.is-target { border-color: #1a4fd6; }
@@ -70,4 +70,14 @@
 .walk-scene__compare-vs { font-size: 2em; font-weight: 900; color: #d6262b; }
 .walk-scene__mode small { font-size: .75em; font-weight: 700; opacity: .75; }
 /* 정류장 임시 이동 안내문 (M8) */
-.walk-scene__notice { margin: 0; padding: .55em .7em; border-radius: .7em; background: #fff6d6; border: .15em solid #e2b100; color: #5a4300; font-size: .85em; font-weight: 700; line-height: 1.35; }
+.walk-scene__notice { margin: 0; padding: .55em .7em; border-radius: .7em; background: #fff6d6; border: .15em solid #e2b100; color: #5a4300; font-size: calc(.85em * var(--text-scale, 1)); font-weight: 700; line-height: 1.35; }
+
+.walk-scene__side { overflow-y: auto; overflow-x: hidden; touch-action: pan-y; }
+.walk-scene__side > * { flex-shrink: 0; }
+.walk-scene__goal > span:last-child, .signal-widget__info { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.signal-widget__item { flex-wrap: wrap; }
+.signal-widget__head { flex-shrink: 0; }
+.walk-scene__mode { word-break: keep-all; overflow-wrap: anywhere; }
+.walk-scene__mode > span { font-size: calc(1em * var(--text-scale, 1)); }
+.walk-scene__compare { max-width: 96%; }
+.walk-scene__compare-card { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }

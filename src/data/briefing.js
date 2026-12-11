@@ -1,6 +1,7 @@
 // 장면 시작 전 안내 카드 (선생님 요청 2026-12-08: "버스 타기!" 하고 바로 시작하지 말고, 이번에는 뭘 해 볼지 먼저 설명)
 // 장면마다: 아이콘·짧은 이름·이번에 할 일 2~3개(쉬운 해요체). 답을 미리 알려 주지 않게 '무엇을 할지'만 말한다
 // (예: 회사 연락은 늦는지 스스로 판단, 출근 준비물 빠짐 같은 함정은 말하지 않음)
+import { josa } from '../engine/korean.js';
 import { formatClock } from '../engine/clock.js';
 
 const BG = {
@@ -86,7 +87,7 @@ function briefBase(step, ctx) {
     case 'homeSide':
       return { icon: '🏠', name: '퇴근길 정류장 고르기', lead: '집에 가는 버스 정류장을 찾는 연습을 해요.', bg: BG.stop, todo: [
         '일이 끝났어요. 이제 버스를 타고 집에 가요.',
-        `정류장 표지판 두 개를 봐요. 노선도에 ${alightStop?.name ?? '우리 집 정류장'}이 있는 쪽을 눌러요.`,
+        `정류장 표지판 두 개를 봐요. 노선도에 ${josa(alightStop?.name ?? '우리 집 정류장', '이/가')} 있는 쪽을 눌러요.`,
       ] };
     case 'busStop':
       if (p.home) {

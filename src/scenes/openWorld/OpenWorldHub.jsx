@@ -1,3 +1,4 @@
+import { josa } from '../../engine/korean.js';
 import { avatarUrl } from '../../ui/avatarArt.js';
 import { useEffect, useState } from 'react';
 import BigButton from '../../ui/BigButton.jsx';
@@ -355,7 +356,7 @@ export function OwDayResult({ quest, result, offers = [], levelUp, trustBefore, 
             : '🏠 퇴근길: 집 앞 정류장을 지나쳤어요. 전광판을 보고 하차벨을 눌러요';
   useEffect(() => {
     if (steps[step] !== 'day') return;
-    say?.(`${head.replace(/^[^\s]+\s/, '')}. ${detail}${homeText ? ` ${homeText.replace(/^🏠 /, '')}.` : ''}${warnText ? ` ${warnText}` : ''}${levelUp ? ` ${lt?.name} 기술이 레벨 ${levelUp.level}이 되었어요.` : ''}${offer ? ` ${offerText}` : ''}`, { force: true });
+    say?.(`${head.replace(/^[^\s]+\s/, '')}. ${detail}${homeText ? ` ${homeText.replace(/^🏠 /, '')}.` : ''}${warnText ? ` ${warnText}` : ''}${levelUp ? ` ${lt?.name} 기술이 ${josa(`레벨 ${levelUp.level}`, '이/가')} 되었어요.` : ''}${offer ? ` ${offerText}` : ''}`, { force: true });
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   if (steps[step] === 'pay') return <PaydayCard payday={payday} questsDone={questsDone} newBadges={newBadges} say={say} onNext={next} nextLabel={lastLabel} />;
   if (steps[step] === 'fired') return <FiredCard fired={fired} companies={companies} say={say} onNext={next} />;
@@ -389,7 +390,7 @@ function PaydayCard({ payday, questsDone, newBadges = [], say, onNext, nextLabel
   const wageLine = dw > 0 ? `다음 주부터 시급이 ${dw}원 올라요.` : dw < 0 ? `다음 주부터 시급이 ${-dw}원 내려가요.` : '다음 주 시급은 그대로예요.';
   const done = questsDone.map((id) => SETTLE_QUESTS.find((x) => x.id === id)).filter(Boolean);
   const got = newBadges.map((id) => BADGES.find((x) => x.id === id)).filter(Boolean);
-  const promo = payday.promoted ? `축하해요! ${payday.promoted.name}이 되었어요. ` : '';
+  const promo = payday.promoted ? `축하해요! ${josa(payday.promoted.name, '이/가')} 되었어요. ` : '';
   useEffect(() => {
     say?.(`주급날이에요! 이번 주 ${payday.hours}시간 일해서 ${payday.pay}원을 받았어요. 주간 평가는 ${g.name}. ${promo}${wageLine}${done.length ? ` 퀘스트 완료: ${done.map((s) => s.title).join(', ')}.` : ''}`, { force: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

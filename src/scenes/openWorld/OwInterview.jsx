@@ -1,3 +1,4 @@
+import { josa } from '../../engine/korean.js';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import BigButton from '../../ui/BigButton.jsx';
 import { WorkScene } from '../work/WorkplaceScenes.jsx';
@@ -20,7 +21,7 @@ export default function OwInterview({ student, offer, company, person, mode, see
   useEffect(() => {
     if (stage === 'intro') {
       say?.(mode === 'oral'
-        ? `${company?.name} 면접이에요. ${who}이 질문해요. 잘 듣고, 알맞은 대답을 고른 다음, 소리 내어 따라서 말해요. 준비되면 '시작해요'를 눌러요.`
+        ? `${company?.name} 면접이에요. ${josa(who, '이/가')} 질문해요. 잘 듣고, 알맞은 대답을 고른 다음, 소리 내어 따라서 말해요. 준비되면 '시작해요'를 눌러요.`
         : `${company?.name} 직무 수행 평가예요. ${jt?.name} 일을 직접 해서 보여 줘요. 준비되면 '시작해요'를 눌러요.`, { force: true });
     }
   }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -37,7 +38,7 @@ export default function OwInterview({ student, offer, company, person, mode, see
             <li><span aria-hidden="true">🎤</span> 소리 내어 따라서 말해요</li>
           </ol>
         ) : (
-          <p className="ow-result__detail">{who}이 보는 앞에서 <b>{jt?.name}</b> 일을 해 봐요. 취업센터에서 배운 대로 하면 돼요.</p>
+          <p className="ow-result__detail">{josa(who, '이/가')} 보는 앞에서 <b>{jt?.name}</b> 일을 해 봐요. 취업센터에서 배운 대로 하면 돼요.</p>
         )}
         <div className="ow-quest__actions">
           <BigButton size="sub" variant="ghost" ariaLabel="면접 그만두고 동네로" onPress={() => onExit?.(false, { cancelled: true })}>← 나중에</BigButton>

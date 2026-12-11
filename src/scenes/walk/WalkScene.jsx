@@ -393,7 +393,7 @@ export default function WalkScene({
     if (rung === 1) {
       speech.say(chooseSide
         ? "오른쪽 '가야 할 곳' 카드를 봐요. 어느 방면이에요?"
-        : `오른쪽 '가야 할 곳' 카드를 봐요. 지도에서 ${goalName}을 찾아봐요.`, { force: true });
+        : `오른쪽 '가야 할 곳' 카드를 봐요. 지도에서 ${josa(goalName, '을/를')} 찾아봐요.`, { force: true });
     } else if (rung === 2) {
       if (chooseSide) {
         // 길 건너편 고르기: 목적지 동그라미가 숨겨져 있으니 '가야 할 곳' 카드의 방면을 보게 함 (학생 검토 2026-12-09)

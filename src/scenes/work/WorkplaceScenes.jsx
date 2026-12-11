@@ -188,7 +188,7 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
     sortByLabel: '책을 누르고, 같은 표시의 책장을 눌러요.',
     sortWithReject: '상자를 누르고, 맞는 칸을 눌러요.',
   };
-  useEffect(() => { speech.say(`${TASKS[company.id]?.title ?? '오늘 일'}을 해요. ${HOW[s.kind] ?? ''}`, { id: 'work.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { speech.say(`${josa(TASKS[company.id]?.title ?? '오늘 일', '을/를')} 해요. ${HOW[s.kind] ?? ''}`, { id: 'work.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 힌트를 다 썼거나 없는 수준이면 조용히 무시하지 않고 이유를 말함 (학생 검토 2026-12-09) — 엔진의 hintLimit 사건으로 위 text에서 말함
   // 제한 시간 (다 수준은 없음)
   useEffect(() => {

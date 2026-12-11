@@ -8,7 +8,7 @@ const FONT = "bold 48px 'Pretendard', 'Noto Sans KR', sans-serif";
 const ROOF = {
   apartment: ['#e9dcc6', '#cdb894'], shop: ['#f6c3a0', '#e39c6e'],
   store: ['#a9e0c4', '#6fbf98'], pharmacy: ['#c4dcf3', '#8fb7e0'],
-  public: ['#dcd8ef', '#b2abd6'], bank: ['#f3e2a2', '#d9bf5f'],
+  public: ['#e2dfd5', '#d7d4cb'], bank: ['#f3e2a2', '#d9bf5f'],
   park: ['#bfe3a6', '#93c977'],
 };
 const hiddenButton = {
@@ -17,11 +17,254 @@ const hiddenButton = {
 };
 const anchorStyle = { position: 'absolute', pointerEvents: 'none', opacity: 0 };
 const isH = (road) => road.w > road.h;
+const SIGN_STYLE = {
+  apartment: { color: '#515d70', face: '#f5f1e8', icon: 'apartment' },
+  shop: { color: '#775243', face: '#fff4e8', icon: 'bag', short: '상점' },
+  store: { color: '#166961', face: '#edf9f4', icon: 'bag', short: '가게' },
+  pharmacy: { color: '#20623e', face: '#f0faed', icon: 'pharmacy', short: '약국' },
+  bank: { color: '#293955', face: '#f2f4fa', icon: 'bank', short: '은행' },
+  post: { color: '#a84025', face: '#fff2e8', icon: 'post', short: '우체국' },
+  cafe: { color: '#684632', face: '#fff4e6', icon: 'cafe', short: '카페' },
+  bakery: { color: '#795428', face: '#fff6df', icon: 'bread', short: '빵집' },
+  snack: { color: '#98400c', face: '#fff4df', icon: 'snack', short: '분식' },
+  flower: { color: '#923b63', face: '#fff0f5', icon: 'flower', short: '꽃집' },
+  stationery: { color: '#285b87', face: '#eef7ff', icon: 'pencil', short: '문구' },
+  school: { color: '#4e6476', face: '#f4f2e8', icon: 'school' },
+  library: { color: '#4e6476', face: '#f4f2e8', icon: 'book', short: '서점' },
+  public: { color: '#4e6476', face: '#f4f2e8', icon: 'public' },
+  park: { color: '#42632c', face: '#f3f8e8', icon: 'park' },
+};
+
+function buildingStyle(b) {
+  const identity = `${b.id} ${b.name}`;
+  const type = /post|우체국/.test(identity) ? 'post'
+    : /cafe|카페/.test(identity) ? 'cafe'
+      : /bakery|베이커리|빵집/.test(identity) ? 'bakery'
+        : /snack|분식/.test(identity) ? 'snack'
+          : /flower|꽃집/.test(identity) ? 'flower'
+            : /stationery|문구/.test(identity) ? 'stationery'
+              : /school|학교/.test(identity) ? 'school'
+                : /library|bookshop|도서관|서점/.test(identity) ? 'library' : b.kind;
+  return SIGN_STYLE[type] ?? SIGN_STYLE.shop;
+}
+
+// Canvas pictograms stay recognizable without emoji fonts or brand marks.
+function signIcon(ctx, icon, x, y, size, color) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(size / 128, size / 128);
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(64, 64, 62, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffffff'; ctx.fillStyle = '#ffffff'; ctx.lineWidth = 7;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const path = (points, close = false) => {
+    ctx.beginPath(); points.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+    if (close) ctx.closePath(); ctx.stroke();
+  };
+  switch (icon) {
+    case 'pharmacy':
+      ctx.fillRect(48, 23, 32, 82); ctx.fillRect(23, 48, 82, 32);
+      ctx.fillStyle = color; ctx.font = FONT.replace('48px', '29px');
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('약', 64, 65);
+      break;
+    case 'bank':
+      ctx.beginPath(); ctx.arc(64, 64, 42, 0, Math.PI * 2); ctx.stroke();
+      ctx.font = FONT.replace('48px', '62px'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('₩', 64, 67); break;
+    case 'post':
+      ctx.strokeRect(23, 37, 82, 56); path([[24, 38], [64, 68], [104, 38]]); break;
+    case 'cafe':
+      path([[30, 48], [34, 88], [83, 88], [88, 48]], true);
+      path([[90, 53], [103, 53], [105, 70], [87, 75]]);
+      path([[25, 100], [98, 100]]); path([[46, 33], [44, 23]]); path([[69, 33], [67, 23]]); break;
+    case 'bread':
+      ctx.beginPath(); ctx.roundRect(23, 37, 82, 56, 22); ctx.stroke();
+      for (const px of [43, 64, 85]) path([[px - 4, 48], [px + 2, 63]]);
+      break;
+    case 'snack':
+      ctx.beginPath(); ctx.arc(64, 65, 39, 0, Math.PI); ctx.closePath(); ctx.stroke();
+      path([[79, 26], [44, 57]]); path([[98, 29], [56, 57]]); break;
+    case 'flower':
+      path([[64, 65], [64, 106]]); path([[64, 91], [85, 78]]);
+      for (let i = 0; i < 5; i++) {
+        const a = i * Math.PI * 2 / 5;
+        ctx.beginPath(); ctx.arc(64 + Math.sin(a) * 21, 50 + Math.cos(a) * 21, 14, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(64, 50, 9, 0, Math.PI * 2); ctx.fill(); break;
+    case 'pencil':
+      path([[31, 97], [39, 72], [86, 25], [103, 42], [56, 89], [31, 97]], true);
+      path([[76, 35], [93, 52]]); break;
+    case 'book':
+      path([[64, 38], [26, 28], [26, 91], [64, 101], [102, 91], [102, 28], [64, 38], [64, 101]]);
+      path([[37, 49], [52, 53]]); path([[76, 53], [91, 49]]); break;
+    case 'apartment':
+    case 'school':
+    case 'public':
+      if (icon === 'school') path([[22, 45], [64, 23], [106, 45]]);
+      ctx.strokeRect(30, icon === 'school' ? 48 : 25, 68, icon === 'school' ? 54 : 77);
+      for (const px of [46, 78]) for (const py of [55, 76]) ctx.fillRect(px - 5, py - 5, 10, 10);
+      ctx.fillRect(57, 89, 14, 16); break;
+    case 'park':
+      path([[64, 76], [64, 105]]);
+      ctx.beginPath(); ctx.arc(64, 49, 32, 0, Math.PI * 2); ctx.fill();
+      path([[37, 105], [91, 105]]); break;
+    default:
+      path([[30, 47], [98, 47], [105, 101], [23, 101]], true);
+      ctx.beginPath(); ctx.arc(64, 46, 20, Math.PI, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function buildingSignTexture(name, style, anisotropy, vertical = false) {
+  const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
+  const letters = Array.from(name);
+  ctx.font = FONT.replace('bold 48px', '900 160px');
+  canvas.width = vertical ? 512 : THREE.MathUtils.ceilPowerOfTwo(Math.max(1024, ctx.measureText(name).width + 400));
+  canvas.height = vertical ? THREE.MathUtils.ceilPowerOfTwo(350 + letters.length * 176) : 512;
+  ctx.fillStyle = style.face; ctx.strokeStyle = style.color; ctx.lineWidth = 20;
+  ctx.beginPath(); ctx.roundRect(12, 12, canvas.width - 24, canvas.height - 24, vertical ? 40 : 76);
+  ctx.fill(); ctx.stroke();
+  signIcon(ctx, style.icon, vertical ? 136 : 54, vertical ? 45 : 136, 240, style.color);
+  ctx.font = FONT.replace('bold 48px', '900 160px'); ctx.textBaseline = 'middle';
+  ctx.fillStyle = style.color; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 8;
+  ctx.shadowColor = '#26303c66'; ctx.shadowOffsetX = 3; ctx.shadowOffsetY = 7; ctx.shadowBlur = 3;
+  const text = (value, x, y) => { ctx.strokeText(value, x, y); ctx.fillText(value, x, y); };
+  if (vertical) {
+    ctx.textAlign = 'center';
+    letters.forEach((letter, i) => text(letter, 256, 380 + i * 176));
+  } else {
+    // Fill the available face with large type without stretching Korean glyphs.
+    const fontSize = Math.min(340, Math.floor((canvas.width - 400) / ctx.measureText(name).width * 160));
+    ctx.font = FONT.replace('bold 48px', `900 ${Math.max(160, fontSize)}px`);
+    ctx.textAlign = 'center'; text(name, (canvas.width + 300) / 2, 265);
+  }
+  const texture = canvasTexture(canvas); texture.anisotropy = anisotropy;
+  return texture;
+}
+
+// Local +Z is the entrance wall. Choose the nearest outward road, south on ties/no roads.
+function buildingFront(b, roads) {
+  const cx = b.x + b.w / 2; const cz = b.y + b.h / 2;
+  const sides = [
+    { x: cx, z: b.y + b.h, width: b.w, angle: 0, nx: 0, nz: 1 },
+    { x: cx, z: b.y, width: b.w, angle: Math.PI, nx: 0, nz: -1 },
+    { x: b.x + b.w, z: cz, width: b.h, angle: Math.PI / 2, nx: 1, nz: 0 },
+    { x: b.x, z: cz, width: b.h, angle: -Math.PI / 2, nx: -1, nz: 0 },
+  ];
+  let front = sides[0]; let nearest = Infinity;
+  for (const side of sides) for (const road of roads ?? EMPTY) {
+    const dx = THREE.MathUtils.clamp(side.x, road.x, road.x + road.w) - side.x;
+    const dz = THREE.MathUtils.clamp(side.z, road.y, road.y + road.h) - side.z;
+    const distance = Math.hypot(dx, dz);
+    if (dx * side.nx + dz * side.nz > 0 && distance < nearest) { front = side; nearest = distance; }
+  }
+  return front;
+}
+
+function buildingDetails(group, b, height, map, details, anisotropy) {
+  const style = buildingStyle(b); const front = buildingFront(b, map.roads);
+  const facade = new THREE.Group(); facade.position.set(front.x, 0, front.z); facade.rotation.y = front.angle;
+  group.add(facade);
+  const material = (color) => {
+    if (!details.materials.has(color)) details.materials.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
+    return details.materials.get(color);
+  };
+  const block = (parent, x, y, z, w, h, d, color) => {
+    const object = new THREE.Mesh(details.cube, material(color));
+    object.position.set(x, y, z); object.scale.set(w, h, d);
+    object.castShadow = true; object.receiveShadow = true; parent.add(object); return object;
+  };
+  const panel = (parent, texture, x, y, z, w, h, angle = 0) => {
+    const object = new THREE.Mesh(details.plane, new THREE.MeshBasicMaterial({
+      map: texture, transparent: true, toneMapped: false,
+    }));
+    object.position.set(x, y, z); object.scale.set(w, h, 1); object.rotation.y = angle;
+    parent.add(object); return object;
+  };
+  const texture = buildingSignTexture(b.name, style, anisotropy);
+  const signWidth = front.width * 0.9;
+  const signHeight = Math.min(26, signWidth * texture.image.height / texture.image.width);
+  const park = b.kind === 'park'; const apartment = b.kind === 'apartment'; const civic = b.kind === 'public';
+  if (park) {
+    for (const x of [-signWidth / 2 + 9, signWidth / 2 - 9]) block(facade, x, 24, 2, 7, 48, 7, '#6b6045');
+    block(facade, 0, 45, 2, signWidth, 28, 6, style.color);
+    panel(facade, texture, 0, 45, 5.1, signWidth - 4, 25);
+  } else {
+    // All repeated windows use one draw call per building, including the visible side wall.
+    const rows = apartment ? 4 : civic ? 2 : 0;
+    if (rows) {
+      const columns = Math.max(1, Math.floor((b.w - 24) / 36));
+      const sideColumns = Math.max(1, Math.floor((b.h - 20) / 36));
+      const windows = new THREE.InstancedMesh(details.cube, details.glass, rows * (columns + sideColumns));
+      const transform = new THREE.Object3D(); let index = 0;
+      const east = b.x + b.w / 2 < map.size.w / 2;
+      for (let row = 0; row < rows; row++) {
+        const y = (apartment ? 24 : 48) + row * (apartment ? 28 : 25);
+        for (let col = 0; col < columns; col++) {
+          transform.position.set(b.x + (col + 0.5) * b.w / columns, y, b.y + b.h + 0.8);
+          transform.scale.set(17, 17, 1.5); transform.updateMatrix(); windows.setMatrixAt(index++, transform.matrix);
+        }
+        for (let col = 0; col < sideColumns; col++) {
+          transform.position.set(east ? b.x + b.w + 0.8 : b.x - 0.8, y, b.y + (col + 0.5) * b.h / sideColumns);
+          transform.scale.set(1.5, 17, 17); transform.updateMatrix(); windows.setMatrixAt(index++, transform.matrix);
+        }
+      }
+      group.add(windows);
+    }
+    if (apartment) {
+      const east = b.x + b.w / 2 < map.size.w / 2;
+      const side = new THREE.Group(); side.position.set(east ? b.x + b.w : b.x, 0, b.y + b.h * 0.68);
+      side.rotation.y = east ? Math.PI / 2 : -Math.PI / 2; group.add(side);
+      const vertical = buildingSignTexture(b.name, style, anisotropy, true);
+      block(side, 0, height * 0.61, 2, 27, height * 0.73, 4, style.color);
+      panel(side, vertical, 0, height * 0.61, 4.1, 25, height * 0.71);
+    } else {
+      // Entrance glass sits in a metal surround; opaque mullions keep the door clear.
+      const openingWidth = front.width * (civic ? 0.36 : 0.82);
+      const entranceX = civic ? front.width * 0.22 : 0;
+      block(facade, entranceX, 18, 1, openingWidth + 5, 34, 3, '#52616a');
+      const glass = new THREE.InstancedMesh(details.cube, details.glass, 3);
+      const transform = new THREE.Object3D();
+      for (let i = 0; i < 3; i++) {
+        transform.position.set(entranceX + (i - 1) * openingWidth / 3, 18, 3);
+        transform.scale.set(openingWidth / 3 - 3, 30, 1.5); transform.updateMatrix(); glass.setMatrixAt(i, transform.matrix);
+      }
+      facade.add(glass);
+      block(facade, entranceX + openingWidth / 6 - 4, 17, 4.5, 2, 10, 2, '#e1e7e7');
+      if (civic) {
+        const plaqueWidth = Math.min(signWidth * 0.5, front.width * 0.42);
+        block(facade, -front.width * 0.27, 23, 3, plaqueWidth, 19, 6, '#ada895');
+        panel(facade, texture, -front.width * 0.27, 23, 6.1, plaqueWidth - 2, 17);
+      }
+      // The post office gets both its public entrance plaque and a street fascia.
+      if (!civic || style.icon === 'post') {
+        block(facade, 0, 46, 3, signWidth, signHeight + 3, 6, style.color);
+        panel(facade, texture, 0, 46, 6.1, signWidth - 3, signHeight);
+        block(facade, 0, 32, 6, signWidth, 4, 13, style.color);
+        // A corner bracket supports a vertical blade, with correctly oriented faces on both sides.
+        const corner = -front.width * 0.43;
+        block(facade, corner, 47, 12, 3, 4, 24, '#53616a');
+        block(facade, corner, 35, 22, 5, 40, 23, style.color);
+        const key = style.short ?? b.name;
+        if (!details.blades.has(key)) details.blades.set(key, buildingSignTexture(key, style, anisotropy, true));
+        for (const direction of [-1, 1]) panel(facade, details.blades.get(key), corner + direction * 2.6,
+          35, 22, 21, 38, direction * Math.PI / 2);
+      }
+    }
+  }
+  // Wall signs are foreshortened at the fixed overhead camera: retain every full map name.
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+  }));
+  const width = Math.max(140, Array.from(b.name).length * 27 + 65);
+  label.name = b.name;
+  label.scale.set(width, width * texture.image.height / texture.image.width, 1);
+  label.position.set(b.x + b.w / 2, park ? 66 : height * 0.55 + 30, b.y + b.h + 9);
+  label.renderOrder = 8; group.add(label);
+}
 
 // 그룹별 자원을 한 번씩 정리한다.
 function clearGroup(group) {
   const geometries = new Set(); const materials = new Set(); const textures = new Set();
   group.traverse((object) => {
+    if (object.isInstancedMesh) object.dispose();
     if (object.geometry) geometries.add(object.geometry);
     for (const material of [].concat(object.material ?? [])) {
       materials.add(material);
@@ -197,7 +440,7 @@ function roadDetails(group, map) {
   return main;
 }
 
-function buildWorld(group, map, nodes, stops, blocked, stopStyle) {
+function buildWorld(group, map, nodes, stops, blocked, stopStyle, anisotropy) {
   box(group, map.size.w / 2, map.size.h / 2, map.size.w * 4, map.size.h * 4, 3, '#cfe3b8', -3); // 땅은 지도 밖까지 넓게 (허공에 뜬 판처럼 안 보이게)
   const main = roadDetails(group, map);
   const signals = [];
@@ -245,18 +488,24 @@ function buildWorld(group, map, nodes, stops, blocked, stopStyle) {
       sign(group, ['공사 중'], (a.x + b.x) / 2, 65, (a.y + b.y) / 2, 130, { border: ORANGE });
     }
   }
+  const details = {
+    cube: new THREE.BoxGeometry(1, 1, 1), plane: new THREE.PlaneGeometry(1, 1),
+    glass: new THREE.MeshStandardMaterial({ color: '#385969', roughness: 0.24, metalness: 0.2, transparent: true, opacity: 0.86 }),
+    materials: new Map(), blades: new Map(),
+  };
   for (const b of map.buildings ?? EMPTY) {
     const [roof, wall] = ROOF[b.kind] ?? ROOF.shop;
     const height = b.kind === 'park' ? 3 : b.kind === 'apartment' ? 140 : b.kind === 'public' ? 90 : 60;
     box(group, b.x + b.w / 2, b.y + b.h / 2, b.w, b.h, height, wall);
     box(group, b.x + b.w / 2, b.y + b.h / 2, b.w + 3, b.h + 3, 4, roof, height);
     if (b.kind === 'park') [0.2, 0.5, 0.8].forEach((t) => tree(group, b.x + b.w * t, b.y + b.h * 0.38));
-    else for (let x = b.x + 24; x < b.x + b.w - 12; x += 42) {
-      box(group, x, b.y + b.h + 0.6, 18, 1, 18, '#eff8fa', height - 25);
-    }
-    sign(group, [b.name], b.x + b.w / 2, b.kind === 'park' ? 25 : height * 0.48,
-      b.y + b.h + 5, Math.max(130, Math.min(b.w - 12, b.name.length * 27 + 28)));
+    buildingDetails(group, b, height, map, details, anisotropy);
   }
+  // Shared resources are disposed by clearGroup when attached; release any unused ones now.
+  const usedGeometries = new Set(); const usedMaterials = new Set();
+  group.traverse((object) => { usedGeometries.add(object.geometry); usedMaterials.add(object.material); });
+  for (const geometry of [details.cube, details.plane]) if (!usedGeometries.has(geometry)) geometry.dispose();
+  if (!usedMaterials.has(details.glass)) details.glass.dispose();
   for (const [x, z] of map.trees ?? EMPTY) tree(group, x, z);
   const home = nodes.get(map.places?.home);
   if (home) {
@@ -373,7 +622,7 @@ function createRuntime(canvas, anchors, latest) {
   };
   runtime.build = (map, nodes, stops, blocked, stopStyle) => {
     clearGroup(world); runtime.map = map; runtime.nodes = nodes;
-    runtime.signals = buildWorld(world, map, nodes, stops, blocked, stopStyle);
+    runtime.signals = buildWorld(world, map, nodes, stops, blocked, stopStyle, renderer.capabilities.getMaxAnisotropy());
     const span = Math.max(map.size.w, map.size.h);
     sun.position.set(map.size.w / 2 - span * 0.3, span * 0.85, map.size.h / 2 + span * 0.4);
     sun.target.position.set(map.size.w / 2, 0, map.size.h / 2);

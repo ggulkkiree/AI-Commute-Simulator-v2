@@ -194,4 +194,6 @@
 .owt__day { display: flex; flex-direction: column; align-items: center; padding: .25em 0; border-radius: 8px; font-size: .8rem; background: #eef7ee; border: 1px solid #b9dcb9; }
 .owt__day b { font-size: 1.15rem; line-height: 1.1; }
 .owt__day.is-early { background: #fff8e1; border-color: #f0d070; }
-.owt__day.is-late { background: #fdecec; border-color: #e7a3a3; color: #a02020; }
+.owt__day.is-late { background: #fdecec; border-color: #e7a3a3; color: #a02020; }/* 학생 모습 (커스텀 캐릭터, 2026-12-11) */
+.settings__avatar { display: flex; align-items: center; gap: 1em; }
+.settings__avatar img { width: 4.6em; height: 4.6em; border-radius: 50%; object-fit: cover; object-position: top; background: #fff; box-shadow: 0 0 0 .15em rgba(0, 0, 0, .12); }

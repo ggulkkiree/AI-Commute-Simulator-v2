@@ -1,3 +1,4 @@
+import { avatarUrl } from '../../ui/avatarArt.js';
 import { tripCompany } from '../../engine/homeTrip.js';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { initBusStop, busStopReducer, currentBus, upcomingBuses, busStopSummary, isBusStopSavePoint, restoreBusStop } from '../../engine/sceneMachines/busStop.js';
@@ -30,7 +31,7 @@ const INCIDENT_MSG = {
   rain_waitUnderShelter: '챙겨 온 우산이 있어요! 다른 방법을 골라 봐요.',
 };
 
-export default function BusStopScene({ world, run, level, timing, paused, characterId, hintSignal = 0, onFinish, onClock, initialState = null, onProgress, onCoachEvent, guided = false, boardStopId = null }) {
+export default function BusStopScene({ world, run, level, timing, paused, avatar, hintSignal = 0, onFinish, onClock, initialState = null, onProgress, onCoachEvent, guided = false, boardStopId = null }) {
   const speech = useSpeech();
   // 오리엔테이션(guided): 대본에 없는 되묻기 창이 끼어들지 않게 되묻기·정답 강조 끔
   const baseSupport = world.supportLevels[level] ?? world.supportLevels.na;
@@ -176,7 +177,7 @@ export default function BusStopScene({ world, run, level, timing, paused, charac
       <CutScene
         bg={wrong ? '/images/scenes/bus-ride-clean-v1.png' : '/images/scenes/bus-stop-clean-v1.png'}
         bgPosition={wrong ? 'center' : '8% 60%'}
-        character={`/images/characters/poses/${characterId}-${wrong ? 'seated-bus' : 'standing-workwear'}-v2.png`}
+        character={avatarUrl(avatar, wrong ? 'seated' : 'work')}
         characterStyle={wrong ? { left: '12%', height: '80%' } : undefined}
         tag={wrong ? `${missedBus.number}번 버스 안` : '정류장'}
         title={wrong ? '어? 창밖이 낯설어요' : `방금 버스가 ${companyRoute.number}번이었어요`}

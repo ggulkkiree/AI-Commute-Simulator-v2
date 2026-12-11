@@ -1,3 +1,4 @@
+import { avatarUrl } from '../ui/avatarArt.js';
 import { useAppState } from '../storage/useAppState.jsx';
 import { useSpeech } from '../ui/useSpeech.jsx';
 import { guardInput } from '../ui/inputGuard.js';
@@ -30,7 +31,7 @@ export default function StudentSelect({ onSelected }) {
                 onSelected?.(s);
               }}
             >
-              <img src={`/images/characters/poses/${s.characterId}-portrait-v2.png`} alt="" draggable="false" />
+              <img src={avatarUrl(s.avatar, 'portrait')} alt="" draggable="false" />
               <span className="student-select__name">{s.nickname}</span>
             </button>
           </li>

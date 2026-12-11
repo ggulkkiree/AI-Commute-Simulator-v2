@@ -5,6 +5,10 @@ import { resolvePractice, stageIdOf, stageStatus, targetsOf } from '../../engine
 import BigButton from '../../ui/BigButton.jsx';
 import { josa } from '../../engine/korean.js';
 import './practiceHome.css';
+import AvatarEditor from '../../ui/AvatarEditor.jsx';
+import { avatarUrl } from '../../ui/avatarArt.js';
+import { useAppState } from '../../storage/useAppState.jsx';
+import { useSpeech } from '../../ui/useSpeech.jsx';
 
 // 학생 첫 화면 (M5 계획·검토): 지금 학생 이름·캐릭터 + 학생 바꾸기, 오늘의 연습 큰 버튼, 오늘 출근할 회사 예고,
 // 선생님이 허용하면 '내가 고르기'(준비 중 항목은 아예 숨김)
@@ -38,12 +42,18 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
   const [chooseOpen, setChooseOpen] = useState(false);
   const [pickedId, setPickedId] = useState(null);
   const picked = choices.find((t) => t.id === pickedId) ?? null;
+  const [editing, setEditing] = useState(false); // 내 모습 꾸미기 (2026-12-11)
+  const { updateStudent } = useAppState();
+  const speech = useSpeech();
   const start = (t, lv) => onStart({ ...a, targetId: t.id, level: lv, cbm: false, chosen: true }, null);
 
   return (
     <main className="practice-home">
       <header className="practice-home__me">
-        <img src={`/images/characters/poses/${student.characterId}-portrait-v2.png`} alt="" className="practice-home__face" />
+        <button type="button" className="practice-home__face-btn" onClick={() => setEditing(true)} aria-label="내 모습 꾸미기" data-testid="avatar-open">
+          <img src={avatarUrl(student.avatar, 'portrait')} alt="" className="practice-home__face" draggable="false" />
+          <span>꾸미기</span>
+        </button>
         <div>
           <b>{student.nickname}</b>
           <small>오늘도 출근 연습을 해요</small>
@@ -117,6 +127,14 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
         </section>
       )}
       {devButtons}
+      {editing && (
+        <AvatarEditor
+          value={student.avatar}
+          say={speech.say}
+          onCancel={() => setEditing(false)}
+          onSave={(avatar) => { updateStudent(student.id, { avatar }); setEditing(false); speech.say('저장했어요.'); }}
+        />
+      )}
     </main>
   );
 }

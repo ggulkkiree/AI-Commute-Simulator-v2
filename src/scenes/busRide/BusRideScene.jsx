@@ -1,3 +1,4 @@
+import { avatarUrl } from '../../ui/avatarArt.js';
 import { tripCompany } from '../../engine/homeTrip.js';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { initBusRide, busRideReducer, rideDisplay, upcomingStopId, busRideSummary, isBusRideSavePoint, restoreBusRide } from '../../engine/sceneMachines/busRide.js';
@@ -20,7 +21,7 @@ const DECEL_MS = 1800;
 const EARLY_WALK_MIN = 6;
 const OVERSHOT_WALK_MIN = 8;
 
-export default function BusRideScene({ world, run, level, timing, paused, characterId, boardClock, hintSignal = 0, onClock, onFinish, initialState = null, onProgress, onCoachEvent, boardStopId = null }) {
+export default function BusRideScene({ world, run, level, timing, paused, avatar, boardClock, hintSignal = 0, onClock, onFinish, initialState = null, onProgress, onCoachEvent, boardStopId = null }) {
   const speech = useSpeech();
   const support = world.supportLevels[level] ?? world.supportLevels.na;
   const coachRef = useRef(onCoachEvent); coachRef.current = onCoachEvent;
@@ -136,7 +137,7 @@ export default function BusRideScene({ world, run, level, timing, paused, charac
       return (
         <CutScene
           bg={run.trip ? '/images/scenes/bus-stop-clean-v1.png' : '/images/scenes/v3/bon-highlee-arrival-clean-v3.png'} bgPosition={run.trip ? '8% 60%' : 'center'}
-          character={`/images/characters/poses/${characterId}-standing-workwear-v2.png`}
+          character={avatarUrl(avatar, 'work')}
           tag={here} title={run.trip ? '집 앞 정류장에서 내렸어요' : '내릴 곳에서 내렸어요'}
           body={s.bellStop
             ? `전광판의 '이번 정류장'을 보고 하차벨을 눌렀어요. 이제 ${josa(goal, '으로/로')} 걸어가요.${run.trip ? ' 오늘 하루 수고했어요!' : ''}`
@@ -148,7 +149,7 @@ export default function BusRideScene({ world, run, level, timing, paused, charac
     return (
       <CutScene
         bg="/images/scenes/bus-stop-clean-v1.png" bgPosition="8% 60%"
-        character={`/images/characters/poses/${characterId}-standing-workwear-v2.png`}
+        character={avatarUrl(avatar, 'work')}
         tag={here}
         title={st === 'early' ? `여기는 ${josa(here, '이에요/예요')}` : '내릴 곳을 지나쳤어요'}
         body={st === 'early'

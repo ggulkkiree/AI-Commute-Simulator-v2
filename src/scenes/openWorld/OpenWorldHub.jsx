@@ -1,3 +1,4 @@
+import { avatarUrl } from '../../ui/avatarArt.js';
 import { useEffect, useState } from 'react';
 import BigButton from '../../ui/BigButton.jsx';
 import { JOB_TYPES, WAGE_YEAR, MIN_WAGE, TRAINING_JOBS, AFTERNOON_FROM, SETTLE_QUESTS, WORK_RULES, RANKS, CARD_RULES, BADGES } from '../../data/openWorld.js';
@@ -252,7 +253,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
   return (
     <main className="ow-hub" aria-label="오픈월드 동네 지도">
       <header className="ow-hub__top">
-        <img src={`/images/characters/poses/${student.characterId}-portrait-v2.png`} alt="" className="ow-hub__face" />
+        <img src={avatarUrl(student.avatar, 'portrait')} alt="" className="ow-hub__face" />
         <div className="ow-hub__who">
           <b>{student.nickname}</b>
           <small data-testid="ow-who-job">{ow.job ? `${placeName(ow.job.companyId, '')} ${rankName}` : '일자리를 찾는 중'}</small>

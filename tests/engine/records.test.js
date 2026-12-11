@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDefaultState, migrate, routineTotal, updateStudent, addStudent, SCHEMA_VERSION, makeBackup, readBackup, backupFileName } from '../../src/engine/records.js';
+import { AVATAR_PRESETS, AVATAR_PARTS } from '../../src/engine/avatar.js';
+import { avatarSvg, avatarUrl } from '../../src/ui/avatarArt.js';
 import { planCommute, tryPlanCommute } from '../../src/engine/commutePlan.js';
 import { clamp } from '../../src/engine/records.js';
 import { world } from '../../src/data/index.js';
@@ -140,8 +142,45 @@ test('별명 공백·같은 활동 중복·없는 캐릭터를 고친다', () =>
   const { state } = migrate({ schemaVersion: 1, students: [{ id: 'a', nickname: '   ', characterId: 'ghost', routine: [{ activityId: 'wash', minutes: 5 }, { activityId: 'wash', minutes: 9 }] }] });
   const s = state.students[0];
   assert.equal(s.nickname, '학생 1');
-  assert.equal(s.characterId, 'student01');
+  assert.deepEqual(s.avatar, AVATAR_PRESETS[0]);
+  assert.equal('characterId' in s, false);
   assert.equal(s.routine.length, 1);
+});
+
+test('커스텀 캐릭터: 예전 characterId 는 처음 모습으로 옮기고, 깨진 부품만 고친다', () => {
+  const { state } = migrate({ schemaVersion: 2, students: [
+    { id: 'a', characterId: 'student03' },
+    { id: 'b', characterId: 'student05', avatar: { skin: 'deep', hair: '???', hairColor: 'red', top: 'green', glasses: 'thin' } },
+    { id: 'c' },
+  ] });
+  const [a, b, c] = state.students;
+  assert.deepEqual(a.avatar, AVATAR_PRESETS[2]);
+  assert.deepEqual(b.avatar, { skin: 'deep', hair: AVATAR_PRESETS[4].hair, hairColor: 'red', top: 'green', glasses: 'thin' });
+  assert.deepEqual(c.avatar, AVATAR_PRESETS[2]); // 순번(3번째)대로
+  // 새 학생·기본 학생도 모습이 있음, 다시 읽어도 그대로
+  const d = createDefaultState();
+  assert.ok(d.students.every((s) => s.avatar && !('characterId' in s)));
+  assert.deepEqual(migrate(JSON.parse(JSON.stringify(state))).state.students.map((s) => s.avatar), state.students.map((s) => s.avatar));
+  const added = addStudent(d, '새 학생').students.at(-1);
+  assert.ok(added.avatar.skin);
+  const changed = updateStudent(d, 's01', { avatar: { ...d.students[0].avatar, top: 'pink' } });
+  assert.equal(changed.students[0].avatar.top, 'pink');
+});
+
+test('커스텀 캐릭터 그림: 4가지 모습 SVG, 같은 얼굴 부품, 선택지 개수 4~6', () => {
+  for (const p of AVATAR_PARTS) assert.ok(p.options.length >= 4 && p.options.length <= 6, p.id);
+  assert.ok(AVATAR_PARTS.length >= 4 && AVATAR_PARTS.length <= 5);
+  const a = { skin: 'tan', hair: 'pony', hairColor: 'red', top: 'green', glasses: 'round' };
+  for (const pose of ['portrait', 'work', 'sleep', 'seated']) {
+    const svg = avatarSvg(a, pose);
+    assert.match(svg, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="\d+" height="\d+"/);
+    assert.ok(svg.includes('#c98f62'), `${pose}: 피부색`);
+    assert.ok(svg.includes('#80362c'), `${pose}: 머리색`);
+    assert.ok(!svg.includes('undefined') && !svg.includes('NaN'), pose);
+    assert.match(avatarUrl(a, pose), /^data:image\/svg\+xml/);
+  }
+  // 바깥 그림·주소를 부르지 않음 (기기 안에서만 그림)
+  assert.ok(!/href=|https?:\/\/(?!www\.w3\.org)/.test(avatarSvg(a, 'work')));
 });
 
 test('오늘 연습 배정: 기본은 오리엔테이션, 깨진 값은 고치고, 바꾸면 그 학생 이어하기를 지움 (M5)', async () => {

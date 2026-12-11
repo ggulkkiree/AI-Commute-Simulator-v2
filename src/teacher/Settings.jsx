@@ -14,6 +14,8 @@ import RecentRecords from './RecentRecords.jsx';
 import CbmChart from './CbmChart.jsx';
 import Editor from './Editor.jsx';
 import { diffCount } from '../engine/customData.js';
+import AvatarEditor from '../ui/AvatarEditor.jsx';
+import { avatarUrl } from '../ui/avatarArt.js';
 import './settings.css';
 
 // 선생님 설정 (M2): 학생별 가/나/다, 나의 아침 루틴, 감각 설정, 타이밍 여유
@@ -25,6 +27,7 @@ export default function Settings({ onClose }) {
   const [sid, setSid] = useState(state?.activeStudentId ?? state?.students[0]?.id);
   const [pending, setPending] = useState(null);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false); // 학생 모습 꾸미기 (2026-12-11)
   if (!state) return null;
   const s = state.students.find((x) => x.id === sid) ?? state.students[0];
 
@@ -90,6 +93,13 @@ export default function Settings({ onClose }) {
               onChange={(e) => updateStudent(s.id, { nickname: e.target.value })}
             />
             <p className="settings__help">실명 대신 별명을 써 주세요.</p>
+
+            <h3>모습</h3>
+            <div className="settings__avatar">
+              <img src={avatarUrl(s.avatar, 'portrait')} alt={`${s.nickname} 모습`} draggable="false" />
+              <BigButton size="sub" variant="ghost" ariaLabel="모습 바꾸기" onPress={() => setAvatarOpen(true)} data-testid="teacher-avatar-open">모습 바꾸기</BigButton>
+            </div>
+            <p className="settings__help">학생도 연습 홈에서 얼굴을 눌러 직접 꾸밀 수 있어요.</p>
 
             <h3>지원 수준</h3>
             <div className="settings__seg">
@@ -174,6 +184,11 @@ export default function Settings({ onClose }) {
           <BigButton size="sub" variant="ghost" ariaLabel="편집 화면 열기" onPress={() => setEditorOpen(true)}>편집 화면 열기</BigButton>
         </section>
         {editorOpen && <Editor custom={state.custom} onSave={setCustom} onClose={() => setEditorOpen(false)} />}
+        {avatarOpen && (
+          <AvatarEditor teacher key={s.id} name={s.nickname} value={s.avatar}
+            onCancel={() => setAvatarOpen(false)}
+            onSave={(avatar) => { updateStudent(s.id, { avatar }); setAvatarOpen(false); }} />
+        )}
 
         <section className="settings__backup">
           <h3>기록 백업</h3>

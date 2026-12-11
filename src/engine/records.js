@@ -3,6 +3,7 @@
 import { normalizeCustom } from './customData.js';
 import { clamp } from './clamp.js';
 import { defaultOpenWorld, normalizeOpenWorld } from './openWorld.js';
+import { normalizeAvatar, presetAvatar } from './avatar.js';
 export { clamp };
 //
 // v2 (M11): 학생마다 openWorld (engine/openWorld.js) — 연습 기록(records)과 완전히 분리
@@ -10,7 +11,7 @@ export { clamp };
 // state = {
 //   schemaVersion,
 //   device:   { pinHash, recoveryHash, maxVolume, studentChoice }      ← 기기 공통 (교사). studentChoice = 학생 '내가 고르기' 허용
-//   students: [{ id, nickname, characterId, level, routine[], sensory{}, timing, assignment{}, createdAt }]
+//   students: [{ id, nickname, avatar, level, routine[], sensory{}, timing, assignment{}, createdAt }]
 //             assignment = 선생님이 정한 '오늘 연습' { targetId: 'ORI'|'E1'~'E8'|'INT', level: 1~3, companyId: 'random'|회사 id, cbm }
 //   records:  [ 판 기록 ]  { studentId, at, targetId, level, support, companyId, seed, dataVersion, scoringVersion,
 //               areaScores, sceneScores, total, errors, errorFree, cbm, isFullSequence, executedScenes, skippedScenes, durationSec }
@@ -45,15 +46,15 @@ export const DEFAULT_SENSORY = {
 
 const routine = (...pairs) => pairs.map(([activityId, minutes]) => ({ activityId, minutes }));
 
-/** 기본 학생 5명 (v2 캐릭터 그림 재사용). 실명 대신 별명 */
+/** 기본 학생 5명. 실명 대신 별명, 모습은 처음 모습 5가지 (학생·선생님이 꾸미기로 바꿈) */
 export function defaultStudents(now = 0) {
   return [
-    { id: 's01', nickname: '학생 1', characterId: 'student01', level: 'na', routine: routine(['wash', 5], ['shower', 15], ['dress', 10], ['breakfast', 15], ['bag', 5]) },
-    { id: 's02', nickname: '학생 2', characterId: 'student02', level: 'na', routine: routine(['wash', 5], ['dress', 10], ['breakfast', 10], ['bag', 5]) },
-    { id: 's03', nickname: '학생 3', characterId: 'student03', level: 'ga', routine: routine(['shower', 10], ['dress', 5], ['breakfast', 10]) },
-    { id: 's04', nickname: '학생 4', characterId: 'student04', level: 'da', routine: routine(['wash', 10], ['dress', 15], ['breakfast', 20], ['medicine', 5], ['bag', 10]) },
-    { id: 's05', nickname: '학생 5', characterId: 'student05', level: 'na', routine: routine(['wash', 5], ['hair', 10], ['dress', 10], ['breakfast', 15], ['bag', 5]) },
-  ].map((s) => ({ ...s, sensory: { ...DEFAULT_SENSORY }, timing: 'normal', assignment: { ...DEFAULT_ASSIGNMENT }, choice: 'class', openWorld: defaultOpenWorld(), createdAt: now }));
+    { id: 's01', nickname: '학생 1', avatarFrom: 'student01', level: 'na', routine: routine(['wash', 5], ['shower', 15], ['dress', 10], ['breakfast', 15], ['bag', 5]) },
+    { id: 's02', nickname: '학생 2', avatarFrom: 'student02', level: 'na', routine: routine(['wash', 5], ['dress', 10], ['breakfast', 10], ['bag', 5]) },
+    { id: 's03', nickname: '학생 3', avatarFrom: 'student03', level: 'ga', routine: routine(['shower', 10], ['dress', 5], ['breakfast', 10]) },
+    { id: 's04', nickname: '학생 4', avatarFrom: 'student04', level: 'da', routine: routine(['wash', 10], ['dress', 15], ['breakfast', 20], ['medicine', 5], ['bag', 10]) },
+    { id: 's05', nickname: '학생 5', avatarFrom: 'student05', level: 'na', routine: routine(['wash', 5], ['hair', 10], ['dress', 10], ['breakfast', 15], ['bag', 5]) },
+  ].map(({ avatarFrom, ...s }) => ({ ...s, avatar: presetAvatar(avatarFrom), sensory: { ...DEFAULT_SENSORY }, timing: 'normal', assignment: { ...DEFAULT_ASSIGNMENT }, choice: 'class', openWorld: defaultOpenWorld(), createdAt: now }));
 }
 
 export function createDefaultState(now = 0) {
@@ -73,8 +74,6 @@ export function routineTotal(r = []) {
   return r.reduce((s, x) => s + (Number(x.minutes) || 0), 0);
 }
 
-
-export const CHARACTER_IDS = ['student01', 'student02', 'student03', 'student04', 'student05'];
 
 // 연습 대상 id (data/practice.js와 같은 목록 — 저장값 검사용으로 여기에도 둠)
 export const TARGET_IDS = ['ORI', 'E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8', 'INT'];
@@ -118,7 +117,8 @@ function normalizeStudent(s, i, now) {
   return {
     id: String(s?.id ?? `s${String(i + 1).padStart(2, '0')}`),
     nickname: nick || `학생 ${i + 1}`,
-    characterId: CHARACTER_IDS.includes(s?.characterId) ? s.characterId : CHARACTER_IDS[i % CHARACTER_IDS.length],
+    // 커스텀 캐릭터 (2026-12-11). 예전 characterId 는 비슷한 처음 모습으로 옮기고 버림
+    avatar: normalizeAvatar(s?.avatar, presetAvatar(s?.characterId, i)),
     level: LEVELS.includes(s?.level) ? s.level : 'na',
     routine: (Array.isArray(s?.routine) ? s.routine : [])
       .filter((x) => known.has(x?.activityId) && !seenActivity.has(x.activityId) && seenActivity.add(x.activityId))
@@ -264,7 +264,7 @@ export function addStudent(state, nickname, now = 0) {
   let id = `s${String(n).padStart(2, '0')}`;
   const ids = new Set(state.students.map((s) => s.id));
   while (ids.has(id)) id = `s${String(++n).padStart(2, '0')}`;
-  const s = normalizeStudent({ id, nickname, characterId: `student0${((n - 1) % 5) + 1}`, routine: defaultStudents()[0].routine }, n - 1, now);
+  const s = normalizeStudent({ id, nickname, avatar: presetAvatar(null, n - 1), routine: defaultStudents()[0].routine }, n - 1, now);
   return { ...state, students: [...state.students, s] };
 }
 

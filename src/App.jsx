@@ -86,6 +86,7 @@ import { routineTotal, choiceAllowed } from './engine/records.js';
 import { tryPlanCommute } from './engine/commutePlan.js';
 import { formatClock } from './engine/clock.js';
 import { supportLevels } from './data/supportLevels.js';
+import { avatarUrl } from './ui/avatarArt.js'; // 학생이 꾸민 캐릭터 (2026-12-11)
 
 // v3 뼈대: 화면 전환은 라우터 없이 상태로 한다 (ARCHITECTURE.md).
 // M2 진행 중: 시작 → 학생 선택 → (부품 확인 화면). 장면들은 이후 마일스톤에서 붙는다.
@@ -573,7 +574,7 @@ function Shell() {
           timing={guided ? 'unlimited' : active.timing}
           paused={paused || cardOpen || gateOpen || settingsOpen || coachHold}
           onCoachEvent={onCoachEvent}
-          characterId={active.characterId}
+          avatar={active.avatar}
           hintSignal={hintSignal}
           onClock={setGameClock}
           initialState={restore}
@@ -598,7 +599,7 @@ function Shell() {
           timing={guided ? 'slow' : active.timing}
           paused={paused || cardOpen || gateOpen || settingsOpen || coachHold}
           onCoachEvent={onCoachEvent}
-          characterId={active.characterId}
+          avatar={active.avatar}
           boardClock={boardClock}
           hintSignal={hintSignal}
           onClock={setGameClock}
@@ -631,7 +632,7 @@ function Shell() {
                 : run.lateStartMin > 0 ? `늦잠을 자서 계획보다 ${run.lateStartMin}분 늦게 나왔어요.` : null}
           paused={paused || cardOpen || gateOpen || settingsOpen || coachHold}
           onCoachEvent={onCoachEvent}
-          characterImg={`/images/characters/poses/${active.characterId ?? 'student01'}-portrait-v2.png`}
+          characterImg={avatarUrl(active.avatar, 'portrait')}
           hintSignal={hintSignal}
           targetStopId={relocation && walkMap === haessalDongRelocated ? relocation.toStopId : world.companies.find((c) => c.id === run.companyId).boardStopId}
           usualStopId={relocation && walkMap === haessalDongRelocated ? relocation.fromStopId : null}
@@ -658,7 +659,7 @@ function Shell() {
           map={haessalDong}
           stops={world.stops}
           character={{ x: 1000, y: 250 }}
-          characterImg={`/images/characters/poses/${active?.characterId ?? 'student01'}-portrait-v2.png`}
+          characterImg={avatarUrl(active?.avatar, 'portrait')}
           targetNodeId="stopA"
           signalState={{ 'sig-main': { phase: 'red' }, 'sig-side-n': { phase: 'green' }, 'sig-side-s': { phase: 'flash' }, 'sig-west': { phase: 'red' } }}
         />
@@ -723,7 +724,7 @@ function Shell() {
         <CutScene
           bg="/images/scenes/bus-stop-clean-v1.png"
           bgPosition="8% 60%"
-          character={`/images/characters/poses/${active?.characterId ?? 'student01'}-standing-workwear-v2.png`}
+          character={avatarUrl(active?.avatar, 'work')}
           tag={`${roundCut.next}/${roundCut.total}`}
           title={`${roundCut.done}번째를 마쳤어요!`}
           body={`이제 ${roundCut.next}번째예요. (${roundCut.total}번 중 ${roundCut.next}번째) 출근 시간과 버스가 바뀌었어요.`}
@@ -761,7 +762,7 @@ function Shell() {
           else { const h = (x1 - x0) / ratio; const cy = (y0 + y1) / 2; y0 = cy - h / 2; y1 = cy + h / 2; }
           preview = (
             <div className="brief__map" aria-label="걸어갈 지도">
-              <MapView map={walkMap} stops={world.stops} character={me} characterImg={`/images/characters/poses/${active.characterId ?? 'student01'}-portrait-v2.png`}
+              <MapView map={walkMap} stops={world.stops} character={me} characterImg={avatarUrl(active.avatar, 'portrait')}
                 targetNodeId={step.params?.chooseSide ? null : goalId} view={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} />
             </div>
           );
@@ -772,7 +773,7 @@ function Shell() {
             preview={preview}
             brief={b}
             strip={briefStrip(p.scenes, p.index)}
-            characterId={active.characterId}
+            avatar={active.avatar}
             tag={tg ? `${tg.icon} ${tg.name}${tg.id === 'ORI' ? '' : ` · ${st.level}단계`}` : undefined}
             say={(text) => speech.say(text, { force: true })}
             onStart={() => enterScene(p, r)}
@@ -788,7 +789,7 @@ function Shell() {
           <CutScene
             bg="/images/scenes/bus-ride-clean-v1.png"
             bgPosition="center"
-            character={`/images/characters/poses/${active.characterId}-seated-bus-v2.png`}
+            character={avatarUrl(active.avatar, 'seated')}
             characterStyle={{ left: '12%', height: '80%' }}
             tag={`${r.number}번 버스 안`}
             title={`${r.number}번 버스를 탔어요`}
@@ -802,7 +803,7 @@ function Shell() {
       {screen === 'cut' && (        <CutScene
           bg="/images/scenes/bus-stop-clean-v1.png"
           bgPosition="8% 60%"
-          character={`/images/characters/poses/${active?.characterId ?? 'student01'}-standing-workwear-v2.png`}
+          character={avatarUrl(active?.avatar, 'work')}
           tag="M2 부품 확인 · 캐릭터 컷"
           title="정류장에 도착했어요"
           body="다음 화면에서 눌러야 할 곳만 밝게 보여 줄게요."

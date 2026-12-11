@@ -1,3 +1,4 @@
+import { avatarUrl } from './avatarArt.js';
 import { useEffect } from 'react';
 import CutScene from './CutScene.jsx';
 import './brief.css';
@@ -7,7 +8,7 @@ import './brief.css';
 // 설명은 딱 필요한 만큼만. 말소리로도 한 번 읽어 줌. 내용은 data/briefing.js
 // 3자 검토(2026-12-10): 음성은 짧게 — (첫 장면이면 몇 가지인지) + 목표 + 할 일 + "준비되면 시작하기". 자막은 한 문장씩 넘어감
 // 지도 미리보기가 있는 장면(걷기)은 조작 방법을 첫 코치·할 일이 알려 주므로 음성에서는 뺌 (카드 글에는 남김)
-export default function BriefScene({ brief, strip = [], characterId = 'student01', tag, say, onStart, preview = null }) {
+export default function BriefScene({ brief, strip = [], avatar, tag, say, onStart, preview = null }) {
   const first = strip.length > 1 && strip[0]?.state === 'now';
   useEffect(() => {
     const ORD = ['첫째', '둘째', '셋째', '넷째'];
@@ -16,12 +17,11 @@ export default function BriefScene({ brief, strip = [], characterId = 'student01
     const how = brief.how && !preview ? ` 이렇게 해요. ${brief.how}` : '';
     say?.(`${today}지금부터 ${brief.lead} ${lines.join(' ')}${how} 준비되면 '시작하기'를 눌러요.`);
   }, [brief.name]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pose = brief.pose === 'seated' ? 'seated-bus' : 'standing-workwear';
   return (
     <CutScene
       bg={brief.bg}
       bgPosition="center"
-      character={`/images/characters/poses/${characterId}-${pose}-v2.png`}
+      character={avatarUrl(avatar, brief.pose === 'seated' ? 'seated' : 'work')}
       characterStyle={brief.pose === 'seated' ? { left: '12%', height: '80%' } : undefined}
       tag={tag}
       panel={preview}

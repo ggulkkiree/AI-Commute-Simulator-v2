@@ -1,5 +1,40 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import './mapView.css';
+
+// 누를 수 있는 지점 하나 — 터치·마우스(click)와 키보드·스위치(Enter·Space) 모두 같은 이동
+// SVG 요소는 브라우저마다 outline이 안 보일 수 있어 초점 링을 직접 그림
+function TapNode({ n, onPress }) {
+  const [focused, setFocused] = useState(false);
+  const onKeyDown = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+    e.preventDefault();
+    if (e.repeat) return;
+    onPress();
+  };
+  return (
+    <g
+      className="map-view__tap"
+      transform={`translate(${n.x}, ${n.y})`}
+      onClick={onPress}
+      onKeyDown={onKeyDown}
+      onFocus={(e) => {
+        // 손가락으로 눌러 생긴 초점에는 링을 그리지 않음 (키보드·스위치 초점만)
+        let visible = true;
+        try { visible = e.currentTarget.matches(':focus-visible'); } catch { /* 옛 브라우저: 항상 표시 */ }
+        setFocused(visible);
+      }}
+      onBlur={() => setFocused(false)}
+      tabIndex={0}
+      role="button"
+      aria-label={`${n.label ?? '이 지점'}까지 걷기`}
+    >
+      <circle r="46" fill="rgba(255,255,255,.001)" />
+      {focused && <circle r="34" fill="none" stroke="#1d2433" strokeWidth="6" />}
+      {focused && <circle r="34" fill="none" stroke="#ffd36b" strokeWidth="3" />}
+      <circle r="19" fill="#fff" stroke="#e56f00" strokeWidth="6" />
+    </g>
+  );
+}
 
 // 위에서 내려다본 넓은 동네 지도 (SVG, 지도 단위 1600×900)
 // 동네 배치는 실제처럼, 인도·횡단보도·간판·캐릭터는 도식적으로 크게 (M4 검토)
@@ -254,12 +289,7 @@ export default function MapView({ map, stops = [], signalState = {}, character =
       {/* 누를 수 있는 다음 교차점 (터치 영역 크게) */}
       {tapNodes.length > 0 && <g data-spot="walk-taps">{tapNodes.map((id) => {
         const n = node.get(id);
-        return (
-          <g key={id} className="map-view__tap" transform={`translate(${n.x}, ${n.y})`} onClick={() => onTapNode?.(id)} role="button" aria-label={`${n.label ?? '이 지점'}까지 걷기`}>
-            <circle r="46" fill="rgba(255,255,255,.001)" />
-            <circle r="19" fill="#fff" stroke="#e56f00" strokeWidth="6" />
-          </g>
-        );
+        return <TapNode key={id} n={n} onPress={() => onTapNode?.(id)} />;
       })}</g>}
 
       {/* 캐릭터 (발밑 후광 링) */}

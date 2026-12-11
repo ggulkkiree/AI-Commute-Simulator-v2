@@ -53,3 +53,55 @@ export function registerAttempt(lock, ok, now) {
   return fails >= MAX_ATTEMPTS ? { fails: 0, until: now + LOCKOUT_MS } : { fails, until: lock?.until ?? 0 };
 }
 export const lockedFor = (lock, now) => Math.max(0, (lock?.until ?? 0) - now);
+
+// 잠금 상태 보관: 새로고침해도 쉬는 시간이 풀리지 않게 sessionStorage와 localStorage 둘 다에 작은 JSON {until, fails}
+// (보안 장치가 아니라 장난 방지. 저장소를 지우면 풀림)
+export const LOCK_STORAGE_KEY = 'haessal-v3-pinlock';
+const EMPTY_LOCK = Object.freeze({ fails: 0, until: 0 });
+
+/** 저장된 글을 잠금 상태로. 깨진 값·이상한 값은 빈 잠금, 너무 먼 미래(시계 조작·오류)는 최대 30초로 자름 */
+export function parseLock(raw, now) {
+  if (typeof raw !== 'string' || !raw) return { ...EMPTY_LOCK };
+  let v;
+  try { v = JSON.parse(raw); } catch { return { ...EMPTY_LOCK }; }
+  if (!v || typeof v !== 'object') return { ...EMPTY_LOCK };
+  const f = Number(v.fails);
+  const fails = Number.isInteger(f) && f > 0 ? Math.min(f, MAX_ATTEMPTS - 1) : 0;
+  const u = Number(v.until);
+  const until = Number.isFinite(u) && u > now ? Math.min(u, now + LOCKOUT_MS) : 0;
+  return { fails, until };
+}
+
+export const serializeLock = (lock) => JSON.stringify({ until: Math.max(0, Number(lock?.until) || 0), fails: Math.max(0, Number(lock?.fails) || 0) });
+
+/** 여러 저장소(sessionStorage, localStorage)에서 읽어 더 엄한 쪽(늦게 풀리는 쪽·많이 틀린 쪽)을 씀 */
+export function loadLock(storages, now) {
+  let out = { ...EMPTY_LOCK };
+  for (const s of storages ?? []) {
+    let raw = null;
+    try { raw = s?.getItem?.(LOCK_STORAGE_KEY) ?? null; } catch { raw = null; }
+    const l = parseLock(raw, now);
+    out = { fails: Math.max(out.fails, l.fails), until: Math.max(out.until, l.until) };
+  }
+  return out;
+}
+
+/** 저장소마다 기록. 빈 잠금이면 지움. 저장이 막힌 기기(사생활 모드 등)에서도 오류 없이 */
+export function saveLock(storages, lock) {
+  const empty = !(lock?.fails > 0) && !(lock?.until > 0);
+  for (const s of storages ?? []) {
+    try {
+      if (empty) s?.removeItem?.(LOCK_STORAGE_KEY);
+      else s?.setItem?.(LOCK_STORAGE_KEY, serializeLock(lock));
+    } catch { /* 무시 */ }
+  }
+}
+
+/** 브라우저 저장소 목록 (없거나 막힌 곳은 뺌) */
+export function browserLockStorages() {
+  const out = [];
+  for (const name of ['sessionStorage', 'localStorage']) {
+    try { const s = globalThis[name]; if (s) out.push(s); } catch { /* 접근 막힘 */ }
+  }
+  return out;
+}

@@ -272,7 +272,7 @@ export function weakAreas(records = [], { lastN = 5 } = {}) {
 
 function csvCell(value) {
   if (value == null) return '';
-  const str = String(value);
+  const str = typeof value === 'string' && /^[=+\-@\t\r]/.test(value) ? `'${value}` : String(value);
   if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
     return `"${str.replace(/"/g, '""')}"`;
   }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import BigButton from '../ui/BigButton.jsx';
 import { useAppState } from '../storage/useAppState.jsx';
-import { setPin, hasPin, checkPin, checkRecovery, isWeakPin, registerAttempt, lockedFor, PIN_LENGTH } from '../engine/teacherLock.js';
+import { setPin, hasPin, checkPin, checkRecovery, isWeakPin, registerAttempt, lockedFor, PIN_LENGTH, loadLock, saveLock, browserLockStorages } from '../engine/teacherLock.js';
 import './teacherGate.css';
 
 // 교사 잠금 화면 (M2 검토 반영, M2 결과 검토로 보강)
@@ -10,8 +10,11 @@ import './teacherGate.css';
 // - 비밀번호를 잊으면: 복구 번호 → 새 비밀번호. 성공하면 틀린 횟수 초기화
 // - 학생이 실수로 들어왔을 때 바로 나갈 수 있게 '돌아가기'를 키패드와 떨어진 곳에
 // - 숫자 버튼은 연타 방지를 짧게(80ms)
-let lockState = { fails: 0, until: 0 }; // 화면을 닫았다 열어도 유지 (새로고침하면 초기화: 보안 장치가 아니라 장난 방지)
-export function resetTeacherLockForTests() { lockState = { fails: 0, until: 0 }; }
+// 틀린 횟수·쉬는 시간: 화면을 닫았다 열어도, 새로고침해도 유지 (sessionStorage+localStorage 'haessal-v3-pinlock')
+// 보안 장치가 아니라 장난 방지. 저장소를 지우면 풀림
+let lockState = loadLock(browserLockStorages(), Date.now());
+const setLock = (next) => { lockState = next; saveLock(browserLockStorages(), next); };
+export function resetTeacherLockForTests() { setLock({ fails: 0, until: 0 }); }
 
 const spaced = (code) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
@@ -22,6 +25,9 @@ export default function TeacherGate({ onUnlock, onCancel }) {
   const [digits, setDigits] = useState('');
   const [first, setFirst] = useState(null);
   const [message, setMessage] = useState(() => {
+    // 다른 탭에서 잠긴 경우도 반영 (더 엄한 쪽)
+    const stored = loadLock(browserLockStorages(), Date.now());
+    lockState = { fails: Math.max(lockState.fails, stored.fails), until: Math.max(lockState.until, stored.until) };
     const wait = lockedFor(lockState, Date.now());
     return wait ? `여러 번 틀려서 잠시 잠겼어요. ${Math.ceil(wait / 1000)}초 뒤에 다시 해 주세요.` : '';
   });
@@ -51,7 +57,7 @@ export default function TeacherGate({ onUnlock, onCancel }) {
     if (mode === 'enter' || mode === 'recover') {
       if (tooMany(now)) return;
       const ok = mode === 'enter' ? checkPin(device, value) : checkRecovery(device, value);
-      lockState = registerAttempt(lockState, ok, now);
+      setLock(registerAttempt(lockState, ok, now));
       if (ok && mode === 'enter') { onUnlock(); return; }
       if (ok) { setMode('create'); setFirst(null); setMessage('새 비밀번호를 만들어 주세요.'); return; }
       if (!tooMany(now)) setMessage(mode === 'enter' ? '비밀번호가 맞지 않아요.' : '복구 번호가 맞지 않아요.');
@@ -66,7 +72,7 @@ export default function TeacherGate({ onUnlock, onCancel }) {
     if (value !== first) { setFirst(null); setMessage('두 번 누른 번호가 달라요. 처음부터 다시 만들어요.'); return; }
     const { device: next, recoveryCode } = setPin(device, value);
     setDevice(next);
-    lockState = { fails: 0, until: 0 };
+    setLock({ fails: 0, until: 0 });
     setRecovery(recoveryCode);
     setMode('shown');
   };

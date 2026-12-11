@@ -5,6 +5,7 @@ import { ITEM_EMOJI } from '../home/E1Scenes.jsx';
 import BigButton from '../../ui/BigButton.jsx';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import { josa } from '../../engine/korean.js';
+import { useAppState } from '../../storage/useAppState.jsx';
 import './work.css';
 
 // E7 출근해서 일하기 (M8): 출근(도장·준비물·인사) → 일하기(회사별 직무 4종) → 퇴근(정리·도장·인사)
@@ -158,8 +159,12 @@ function hintLine(s, ev) {
 }
 
 /** 일하기: 회사별 직무 (포장·도서 분류·음료 순서·상자 분류) */
-export function WorkScene({ company, level, seed, rounds, hintSignal, paused = false, onFinish, onSceneState }) {
-  const [s, dispatch] = useReducer(workReducer, null, () => createWorkTask(company.id, { level, seed, rounds }));
+// timing: 학생 시간 여유('normal'|'slow'|'unlimited'). 부르는 쪽이 넘기지 않으면 지금 학생 설정(students[].timing)을 앱 상태에서 읽음
+//   — 버스 장면과 같은 규칙: 제한 없음이면 남은 시간 막대·시간 끝 종료가 없고, 느리게는 1.6배 (engine/workTasks.js: timeLimitFor)
+export function WorkScene({ company, level, seed, rounds, hintSignal, paused = false, timing, onFinish, onSceneState }) {
+  const { active } = useAppState();
+  const studentTiming = timing ?? active?.timing ?? 'normal';
+  const [s, dispatch] = useReducer(workReducer, null, () => createWorkTask(company.id, { level, seed, rounds, timing: studentTiming }));
   const [picked, setPicked] = useState(null);
   const [tip, setTip] = useState(null); // 화면에서만 주는 안내 (물건을 먼저 고르지 않고 칸을 누름 등)
   const last = s.events[s.events.length - 1];

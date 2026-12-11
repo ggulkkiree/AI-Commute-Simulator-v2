@@ -16,7 +16,7 @@
 .big-btn--sub { min-height: 4.3em; min-width: 4.3em; padding: 0 1.2em; font-size: 1.1em; }
 
 .big-btn--primary {
-  background: linear-gradient(180deg, #ffa043, var(--brand-deep));
+  background: linear-gradient(180deg, var(--brand-btn), var(--brand-btn-deep));
   color: #fff;
   box-shadow: 0 .3em 0 #b85700, 0 .7em 1.4em rgba(0, 0, 0, .22);
 }

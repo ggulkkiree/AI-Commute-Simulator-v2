@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { loadState, saveState } from './localStore.js';
+import { loadState, saveState, lastLoadProblem, saveBeforeRestore, readBeforeRestore, hasBeforeRestore } from './localStore.js';
 import { applyWorldCustom } from '../data/index.js';
-import { updateStudent as upd, addStudent as add, saveCheckpoint as saveCp, clearCheckpoint as clearCp, setAssignment as setAsg, addRecord as addRec, setRecordExcluded as setExcl, updateOpenWorld as updOw } from '../engine/records.js';
+import { updateStudent as upd, addStudent as add, removeStudents as remove, saveCheckpoint as saveCp, clearCheckpoint as clearCp, setAssignment as setAsg, addRecord as addRec, setRecordExcluded as setExcl, updateOpenWorld as updOw } from '../engine/records.js';
 
 // 앱 전체 상태 (학생 목록·설정·기록). 바뀔 때마다 저장.
 const AppStateContext = createContext(null);
@@ -10,23 +10,53 @@ export function AppStateProvider({ children }) {
   const [state, setState] = useState(null);
   const [persistent, setPersistent] = useState(true);
   const [problems, setProblems] = useState([]);
+  const [storageProblem, setStorageProblem] = useState(false);
+  const [canUndoRestore, setCanUndoRestore] = useState(false);
   const loaded = useRef(false);
 
   useEffect(() => {
-    loadState().then((r) => { setState(r.state); setPersistent(r.persistent); setProblems(r.problems); loaded.current = true; });
+    loadState().then((r) => {
+      setState(r.state); setPersistent(r.persistent); setProblems(r.problems);
+      if (!r.persistent || lastLoadProblem()) setStorageProblem(true);
+      setCanUndoRestore(hasBeforeRestore());
+      loaded.current = true;
+    });
   }, []);
 
   useEffect(() => {
     if (!loaded.current || !state) return;
-    saveState(state).then((r) => setPersistent(r.persistent));
+    saveState(state).then((r) => {
+      setPersistent(r.persistent);
+      if (!r.ok) setStorageProblem(true);
+    });
   }, [state]);
 
   const selectStudent = useCallback((id) => setState((s) => ({ ...s, activeStudentId: id })), []);
   const updateStudent = useCallback((id, patch) => setState((s) => upd(s, id, patch)), []);
   const addStudent = useCallback((nickname) => setState((s) => add(s, nickname, Date.now())), []);
+  /** { state, reason } — 거절 이유가 있으면 현재 상태를 유지한다. */
+  const removeStudents = useCallback((ids) => {
+    const result = remove(state, ids);
+    if (!result.reason) setState((s) => remove(s, ids).state);
+    return result;
+  }, [state]);
   const setDevice = useCallback((patch) => setState((s) => ({ ...s, device: { ...s.device, ...patch } })), []);
   /** 백업 복원: 기기 PIN은 지금 기기 것을 유지 (백업 파일로 잠금이 풀리거나 바뀌지 않게) */
-  const replaceState = useCallback((next) => setState((s) => ({ ...next, device: { ...next.device, pinHash: s.device.pinHash, recoveryHash: s.device.recoveryHash }, activeStudentId: null })), []);
+  // 반환값은 복원 전 사본 저장 성공 여부. 사본 실패도 storageProblem으로 알린다.
+  const replaceState = useCallback((next) => {
+    const saved = saveBeforeRestore(state);
+    setCanUndoRestore(hasBeforeRestore());
+    if (!saved) setStorageProblem(true);
+    setState((s) => ({ ...next, device: { ...next.device, pinHash: s.device.pinHash, recoveryHash: s.device.recoveryHash }, activeStudentId: null }));
+    return saved;
+  }, [state]);
+  /** 복원 직전 사본으로 되돌리기. 사본이 없거나 망가졌으면 false. */
+  const undoRestore = useCallback(() => {
+    const saved = readBeforeRestore();
+    if (!saved) return false;
+    setState((s) => ({ ...saved.state, device: { ...saved.state.device, pinHash: s.device.pinHash, recoveryHash: s.device.recoveryHash }, activeStudentId: null }));
+    return true;
+  }, []);
 
   const saveCheckpoint = useCallback((studentId, cp) => setState((s) => saveCp(s, studentId, { ...cp, savedAt: Date.now() })), []);
   const clearCheckpoint = useCallback((studentId) => setState((s) => clearCp(s, studentId)), []);
@@ -41,8 +71,8 @@ export function AppStateProvider({ children }) {
   const value = useMemo(() => {
     applyWorldCustom(state?.custom);
     const active = state?.students.find((s) => s.id === state.activeStudentId) ?? null;
-    return { state, active, persistent, problems, selectStudent, updateStudent, addStudent, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom, updateOpenWorld };
-  }, [state, persistent, problems, selectStudent, updateStudent, addStudent, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom, updateOpenWorld]);
+    return { state, active, persistent, storageProblem, problems, canUndoRestore, hasUndoRestore: hasBeforeRestore, undoRestore, selectStudent, updateStudent, addStudent, removeStudents, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom, updateOpenWorld };
+  }, [state, persistent, storageProblem, problems, canUndoRestore, undoRestore, selectStudent, updateStudent, addStudent, removeStudents, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom, updateOpenWorld]);
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }

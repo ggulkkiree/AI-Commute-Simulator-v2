@@ -46,7 +46,7 @@ test('알 수 없는 값은 고쳐서 읽는다', () => {
   assert.deepEqual(s.routine, [{ activityId: 'wash', minutes: 60 }]);
   assert.equal(s.sensory.speechRate, 0.7);
   assert.equal(s.timing, 'normal');
-  assert.deepEqual(Object.keys(state.checkpoints), ['x']); // 없는 학생의 이어하기는 버림
+  assert.deepEqual(Object.keys(state.checkpoints), []); // 깨졌거나 없는 학생의 이어하기는 버림
   assert.equal(state.activeStudentId, null);
 });
 
@@ -208,8 +208,8 @@ test('오늘 연습 배정: 기본은 오리엔테이션, 깨진 값은 고치�
 test('판 기록: 학생당 최근 300판만, 없는 학생 기록은 마이그레이션 때 버림 (M5)', async () => {
   const { createDefaultState: cds, addRecord, recordsOf, migrate: mg, MAX_RECORDS_PER_STUDENT } = await import('../../src/engine/records.js');
   let s = cds();
-  for (let i = 0; i < MAX_RECORDS_PER_STUDENT + 5; i++) s = addRecord(s, { studentId: 's01', at: i, total: i });
-  s = addRecord(s, { studentId: 's02', at: 0, total: 1 });
+  for (let i = 0; i < MAX_RECORDS_PER_STUDENT + 5; i++) s = addRecord(s, { studentId: 's01', at: i, total: i, areaScores: {} });
+  s = addRecord(s, { studentId: 's02', at: 0, total: 1, areaScores: {} });
   assert.equal(recordsOf(s, 's01').length, MAX_RECORDS_PER_STUDENT);
   assert.equal(recordsOf(s, 's01')[0].at, 5);
   assert.equal(recordsOf(s, 's02').length, 1);

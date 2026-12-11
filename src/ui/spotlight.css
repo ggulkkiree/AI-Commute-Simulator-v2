@@ -29,4 +29,4 @@
 .coach-note { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 60; background: #fff; color: #1d2433; border-radius: 1em; padding: .8em 1.2em; box-shadow: 0 .4em 1.2em rgba(0,0,0,.25); display: flex; align-items: center; gap: 1em; font-size: 1.15em; font-weight: 800; }
 .coach-note p { margin: 0; }
 .spotlight__bubble { pointer-events: auto; }
-.spotlight__action { display: block; margin: .5em auto 0; font: inherit; font-weight: 900; font-size: 1em; padding: .4em 1.6em; min-height: 2.6em; border-radius: .8em; border: none; background: #ff8a1f; color: #fff; cursor: pointer; box-shadow: 0 .2em .5em rgba(0,0,0,.2); }
+.spotlight__action { display: block; margin: .5em auto 0; font: inherit; font-weight: 900; font-size: 1em; padding: .4em 1.6em; min-height: 2.6em; border-radius: .8em; border: none; background: var(--brand-btn); color: #fff; cursor: pointer; box-shadow: 0 .2em .5em rgba(0,0,0,.2); }

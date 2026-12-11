@@ -9,6 +9,9 @@
   place-items: center;
   background: #10141c;
   overflow: hidden;
+  /* 무대 기준 글자(.stage font-size)가 '바깥 화면의 안쪽(safe-area 뺀) 크기'를 재도록 크기 컨테이너로 둠.
+     fixed + inset 0 + 높이 지정이라 내용과 무관하게 크기가 정해져 size 컨테이너여도 안전함 */
+  container-type: size;
 }
 
 .stage {
@@ -18,8 +21,16 @@
   max-height: 100%;
   overflow: hidden;
   overflow: clip; /* 포커스가 옮겨질 때 무대가 몰래 스크롤되어 위가 잘려 보이던 문제 (학생 검토 2026-12-09: 카드 찍기 창) */
-  container-type: size;
-  font-size: 1.25cqw;       /* 1280px 무대에서 16px */
+  container-type: size;     /* 무대 안 요소의 cqw·cqh는 무대 크기 기준 */
+  /* 기준 글자: 1em = 무대 너비 / 80 (1280×720 무대에서 16px)
+     주의: 자기 자신의 cq 단위는 자기 컨테이너가 아니라 '조상' 컨테이너(없으면 small viewport)를 잰다.
+     예전 'font-size: 1.25cqw'는 조상 컨테이너가 없어 1.25svw = 화면 너비/80 이었음.
+     그래서 화면이 16:9보다 넓을 때(가로가 긴 폰·와이드 모니터: 무대 좌우에 검은 띠) 또는 좌우 safe-area가 있을 때
+     글자가 무대보다 커져 넘쳤음. 이제 .stage-host(안쪽 = safe-area 뺀 화면)를 컨테이너로 재고,
+     무대 너비와 같은 식 min(가로, 세로×16/9)으로 계산 → 언제나 무대 너비/80.
+     (4:3 태블릿처럼 위아래 띠가 생기는 화면은 무대 너비 = 화면 너비라 예전과 같음) */
+  font-size: min(1.25vw, 2.2222vh); /* 컨테이너 단위를 모르는 옛 브라우저용 근사값 */
+  font-size: calc(min(100cqw, 100cqh * 16 / 9) / 80);
   background: radial-gradient(circle at 50% 40%, #2b3346, var(--night));
   color: var(--ink);
   touch-action: manipulation;
@@ -29,12 +40,23 @@
 }
 
 /* 감각 설정 */
+/* 움직임 줄이기: 학생 설정(.stage--reduce-motion)과 기기(OS)의 '동작 줄이기' 설정을 똑같이 따름.
+   어느 쪽이든 켜져 있으면 무대 안 CSS 애니메이션·전환을 0초로. 장면별 추가 규칙(신호 깜빡임·버스 흔들림)은 각 CSS에서 같은 두 조건으로 끔 */
 .stage--reduce-motion *,
 .stage--reduce-motion *::before,
 .stage--reduce-motion *::after {
   animation-duration: 0s !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0s !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage *,
+  .stage *::before,
+  .stage *::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+  }
 }
 .stage--high-contrast {
   --ink-soft: #1d2433;

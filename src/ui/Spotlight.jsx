@@ -43,14 +43,35 @@ export default function Spotlight({ target, keep, message, onOutsidePress, onHol
       && g.extra.length === extra.length && g.extra.every((r, i) => same(r, extra[i])) ? g : next));
   }, [findTarget, paddingEm, keep, target]);
 
-  // 키보드·스위치 탐색: 대상과 구석 일시정지 말고는 포커스가 가지 않게
+  // 키보드·스위치 탐색: 대상·말풍선(다음 버튼)·구석 일시정지 말고는 포커스가 가지 않게
+  // - 대상에서 Tab으로 벗어나면 말풍선 버튼으로, 그 밖에서 오면 대상으로 (둘 사이를 오감)
+  // - 대상이 포커스를 못 받으면(표지판 그림 등) 안쪽 버튼 → 말풍선 버튼 순으로, 둘 다 없으면 그대로 둠(뺏지 않음)
   useEffect(() => {
     const host = ref.current?.closest('.stage');
     if (!host) return undefined;
+    let redirecting = false;
+    const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+    const tryFocus = (node) => {
+      if (!node) return false;
+      try { node.focus?.({ preventScroll: true }); } catch { return false; }
+      return document.activeElement === node;
+    };
     const onFocus = (e) => {
+      if (redirecting) return;
+      const t = e.target;
       const el = findTarget(host);
-      if (!el || el.contains(e.target) || e.target.closest?.('.hud__pause') || e.target.closest?.('.pause, .gate, .settings')) return;
-      el.focus?.();
+      if (!el || el.contains(t) || ref.current?.contains(t) || t.closest?.('.hud__pause') || t.closest?.('.pause, .gate, .settings, .modal')) return;
+      const action = ref.current?.querySelector('.spotlight__action, .spotlight__hole');
+      const from = e.relatedTarget;
+      redirecting = true;
+      try {
+        if (action && from && el.contains(from) && tryFocus(action)) return;
+        if (tryFocus(el)) return;
+        if (tryFocus(el.querySelector?.(FOCUSABLE))) return;
+        tryFocus(action);
+      } finally {
+        redirecting = false;
+      }
     };
     host.addEventListener('focusin', onFocus);
     return () => host.removeEventListener('focusin', onFocus);
@@ -107,8 +128,15 @@ export default function Spotlight({ target, keep, message, onOutsidePress, onHol
             <div key={b.key} className="spotlight__blocker" style={{ left: b.left, top: b.top, width: b.width, height: b.height }} onPointerDown={outside} />
           ))}
           {onHolePress && (
-            <div className="spotlight__blocker" style={{ left: geo.hole.left, top: geo.hole.top, width: geo.hole.width, height: geo.hole.height, background: 'transparent' }}
-              onPointerDown={(e) => { e.preventDefault(); onHolePress(); }} role="button" aria-label={message ? `${message} 확인` : '확인'} />
+            <div className="spotlight__blocker spotlight__hole" style={{ left: geo.hole.left, top: geo.hole.top, width: geo.hole.width, height: geo.hole.height, background: 'transparent' }}
+              onPointerDown={(e) => { e.preventDefault(); onHolePress(); }}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+                e.preventDefault();
+                if (!e.repeat) onHolePress();
+              }}
+              role="button" aria-label={message ? `${message} 확인` : '확인'} />
           )}
           {message && (
             <div

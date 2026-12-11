@@ -1,9 +1,11 @@
 .bus-ride { position: absolute; inset: 0; background: #1d2433; }
 .bus-ride__view { position: absolute; inset: 0; overflow: hidden; }
 .bus-ride__view img { width: 100%; height: 100%; object-fit: cover; }
-/* 달리는 중: 아주 작게 흔들림 (움직임 줄이기 설정이면 꺼짐) */
+/* 달리는 중: 아주 작게 흔들림 (움직임 줄이기 — 학생 설정·기기 설정 — 이면 꺼짐) */
 .bus-ride__view.is-moving img { animation: bus-sway 3s ease-in-out infinite; }
 @keyframes bus-sway { 50% { transform: translateY(.15em) scale(1.005); } }
+.stage--reduce-motion .bus-ride__view.is-moving img { animation: none; }
+@media (prefers-reduced-motion: reduce) { .bus-ride__view.is-moving img { animation: none; } }
 
 /* 버스 안 전광판: 검정 바탕 빨강·주황 글씨 */
 .bus-ride__board {

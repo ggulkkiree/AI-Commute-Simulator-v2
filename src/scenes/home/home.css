@@ -25,10 +25,10 @@
 .phone__time { display: flex; align-items: center; gap: .5em; }
 .phone__ampm { font: inherit; font-weight: 800; border: .12em solid #4b5563; background: transparent; color: #cbd5e1; border-radius: .6em; padding: .4em .5em; cursor: pointer; }
 .phone__ampm.is-on { background: #2563eb; border-color: #2563eb; color: #fff; }
-.phone__col { display: flex; flex-direction: column; align-items: center; }
+.phone__col { display: flex; flex-direction: column; align-items: center; gap: .5em; }
 .phone__col b { font-size: 2.6em; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .phone__colon { font-size: 2.4em; font-weight: 900; }
-.phone__step { font: inherit; width: 2.6em; height: 2.2em; border: none; border-radius: .6em; background: #374151; color: #fff; cursor: pointer; }
+.phone__step { font: inherit; min-width: 3.5em; min-height: 3.5em; flex-shrink: 0; border: none; border-radius: .6em; background: #374151; color: #fff; cursor: pointer; }
 .phone__switch { font: inherit; font-weight: 800; display: flex; align-items: center; gap: .5em; border: none; background: #374151; color: #e5e7eb; border-radius: 2em; padding: .35em 1em .35em .35em; cursor: pointer; }
 .phone__switch.is-on { background: #16a34a; color: #fff; }
 .phone__knob { width: 1.4em; height: 1.4em; border-radius: 50%; background: #fff; }
@@ -91,11 +91,11 @@
 .bubble--me { align-self: flex-end; background: #facc15; color: #1d2433; }
 .bubble--draft { align-self: flex-end; background: #374151; border: .12em dashed #9ca3af; }
 .bubble--them { align-self: flex-start; background: #fff; color: #1d2433; }
-.contact__choices { max-width: 34em; align-items: stretch; gap: .45em; }
+.contact__choices { max-width: 40em; min-width: 0; align-items: stretch; gap: .5em; }
 .contact__slot { display: flex; flex-direction: column; gap: .3em; }
 .contact__q { margin: 0; font-weight: 900; }
-.contact__chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35em; }
-.chip { font: inherit; font-weight: 700; min-height: 2.75em; padding: .3em .5em; border-radius: .8em; border: .14em solid #d8cbb8; background: #fff; cursor: pointer; }
+.contact__chips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(3.5em, 1fr); gap: .5em; }
+.chip { font: inherit; font-weight: 700; min-height: 3.5em; min-width: 3.5em; padding: .3em .5em; border-radius: .8em; border: .14em solid #d8cbb8; background: #fff; cursor: pointer; }
 .chip.is-on { background: #fff1de; border-color: #e56f00; }
 .chip.is-reveal, .contact__sentence.is-reveal { box-shadow: 0 0 0 .2em rgba(255,138,31,.45); }
 .contact__sentence { font: inherit; text-align: left; line-height: 1.4; min-height: 3.4em; padding: .6em .9em; border-radius: .9em; border: .14em solid #d8cbb8; background: #fff; cursor: pointer; }

@@ -128,6 +128,8 @@ function DwellDemo({ timing, paused, onDone }) {
   );
 }
 
+const SETTINGS_IDLE_MS = 5 * 60 * 1000; // 선생님 설정 자동 잠금
+
 function Shell() {
   const speech = useSpeech();
   const { state, active, saveCheckpoint, clearCheckpoint, selectStudent, addRecord, setAssignment, updateOpenWorld } = useAppState();
@@ -403,6 +405,30 @@ function Shell() {
     if (st?.scene === 'busStop' && !st.params?.home) return rp.atStop + late;
     return null;
   })();
+
+  const inGameRef = useRef(inGame);
+  inGameRef.current = inGame;
+  // 선생님 설정 자동 잠금: 열어 둔 채 5분 동안 누르기·키·터치가 없으면 조용히 닫음 (학생에게 보이는 말 없음)
+  // 다시 들어가면 지금처럼 길게 누르기 → PIN을 거침
+  useEffect(() => {
+    if (!settingsOpen) return undefined;
+    let last = Date.now();
+    const touch = () => { last = Date.now(); };
+    const events = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel'];
+    for (const ev of events) document.addEventListener(ev, touch, { capture: true, passive: true });
+    const check = () => {
+      if (Date.now() - last < SETTINGS_IDLE_MS) return;
+      setSettingsOpen(false);
+      if (inGameRef.current) setPaused(true); // 장면 중이었으면 쉬기 화면으로 (시계가 혼자 흐르지 않게)
+    };
+    const t = setInterval(check, 10_000);
+    document.addEventListener('visibilitychange', check); // 숨긴 탭에서 돌아왔을 때도 바로 확인
+    return () => {
+      for (const ev of events) document.removeEventListener(ev, touch, { capture: true });
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [settingsOpen]);
 
   // 백업 복원 등으로 선택된 학생이 사라지면 학생 선택으로 (빈 화면 방지)
   useEffect(() => {

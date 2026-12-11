@@ -6,6 +6,10 @@
   --night: #121722;
   --brand: #ff8a1f;
   --brand-deep: #e56f00;
+  /* White text: #bf5400 = 4.684:1 (worst stop), #a94400 = 5.976:1.
+     Both channels darken along the button gradient; all intermediate colors pass 4.5:1. */
+  --brand-btn: #bf5400;
+  --brand-btn-deep: #a94400;
   --ok: #1f9d6b;
   --line: rgba(29, 36, 51, 0.12);
 

@@ -39,17 +39,39 @@ function HoldButton({ onHold }) {
     timer.current = null;
     setProgress(0);
   };
-  const begin = (e) => {
-    if (e.isPrimary === false) return;
-    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* 무시 */ }
+  const run = () => {
     start.current = performance.now();
     timer.current?.();
     timer.current = startTicker(() => {
       const p = Math.min(1, (performance.now() - start.current) / HOLD_MS);
       setProgress(p);
-      if (p >= 1) { stop(); onHold?.(); }
+      if (p >= 1) { stop(); keyHeld.current = null; onHold?.(); }
     });
   };
+  const begin = (e) => {
+    if (e.isPrimary === false) return;
+    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* 무시 */ }
+    run();
+  };
+  // 키보드·스위치: Enter나 Space를 1.5초 누르고 있으면 같은 진입 (떼면 취소, 자동 반복 키는 무시)
+  // 짧게 눌러 click이 생겨도 아무 일 없음(이 버튼에는 onClick이 없음)
+  const keyHeld = useRef(null);
+  const isHoldKey = (k) => k === 'Enter' || k === ' ' || k === 'Spacebar';
+  const onKeyDown = (e) => {
+    if (!isHoldKey(e.key)) return;
+    e.preventDefault();
+    if (e.repeat || keyHeld.current) return;
+    keyHeld.current = e.key;
+    run();
+  };
+  const onKeyUp = (e) => {
+    if (!isHoldKey(e.key)) return;
+    e.preventDefault();
+    if (keyHeld.current !== e.key) return;
+    keyHeld.current = null;
+    stop();
+  };
+  const onBlur = () => { if (keyHeld.current) { keyHeld.current = null; stop(); } };
   useEffect(() => () => timer.current?.(), []);
   const deg = Math.round(progress * 360);
   return (
@@ -60,6 +82,9 @@ function HoldButton({ onHold }) {
       onPointerDown={begin}
       onPointerUp={stop}
       onPointerCancel={stop}
+      onKeyDown={onKeyDown}
+      onKeyUp={onKeyUp}
+      onBlur={onBlur}
       onContextMenu={(e) => e.preventDefault()}
     >
       <span className="pause__ring" style={{ background: `conic-gradient(var(--brand) ${deg}deg, rgba(29,36,51,.12) ${deg}deg)` }}>

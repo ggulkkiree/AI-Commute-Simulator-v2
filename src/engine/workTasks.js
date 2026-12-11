@@ -1,4 +1,16 @@
 import { createRng, pick, shuffle, randInt, sample } from './random.js';
+import { SLOW_FACTOR } from './sceneTimer.js';
+
+/**
+ * 학생 시간 여유(students[].timing)를 직무 제한 시간에 적용 (DESIGN.md 9장: '제한 없음'이 직무에 안 먹던 빈틈)
+ * - 'unlimited': 제한 없음(null) — 남은 시간 막대도, 시간 끝 종료도 없음
+ * - 'slow': 버스 장면과 같은 배수(SLOW_FACTOR 1.6)로 늘림
+ * - 'normal'·모르는 값: 수준 기본값 그대로. 수준 자체가 제한 없음(null)이면 그대로 null
+ */
+export function timeLimitFor(baseSec, timing = 'normal') {
+  if (baseSec == null || timing === 'unlimited') return null;
+  return timing === 'slow' ? Math.round(baseSec * SLOW_FACTOR) : baseSec;
+}
 
 // 회사별 근무 과제 정의 및 지원 수준(가/나/다) 설정
 export const TASKS = Object.freeze({
@@ -360,7 +372,7 @@ export function createWorkTask(companyId, options = {}) {
   const taskDef = TASKS[companyId];
   if (!taskDef) throw new Error(`알 수 없는 회사입니다: ${companyId}`);
 
-  const { level = 'na', seed = 1, rounds, autoAdvance = true } = options;
+  const { level = 'na', seed = 1, rounds, autoAdvance = true, timing = 'normal' } = options;
   const levelCfg = taskDef.levels[level];
   if (!levelCfg) throw new Error(`알 수 없는 지원 수준입니다: ${level}`);
 
@@ -391,7 +403,7 @@ export function createWorkTask(companyId, options = {}) {
     revealed: 0,
     timedOut: false,
     elapsedSec: 0,
-    timeLimitSec: levelCfg.timeLimitSec,
+    timeLimitSec: timeLimitFor(levelCfg.timeLimitSec, timing),
     inputMode: levelCfg.inputMode,
     maxHints: levelCfg.maxHints,
     activeHint: roundData.activeHint,

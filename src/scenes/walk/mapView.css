@@ -12,6 +12,9 @@
 .map-view__me-label { font-size: 22px; font-weight: 900; fill: #e56f00; paint-order: stroke; stroke: #fff; stroke-width: 6px; }
 .map-view__blocked { font-size: 26px; font-weight: 900; fill: #fff; paint-order: stroke; stroke: #d6262b; stroke-width: 10px; }
 .map-view__tap { cursor: pointer; }
+/* 깜빡임: 1초에 1번(초당 3번 미만 기준 지킴). 움직임 줄이기(학생 설정·기기 설정)면 깜빡이지 않고 그대로 보임 */
 .map-view__flash { animation: walk-flash 1s steps(2, start) infinite; }
 @keyframes walk-flash { to { opacity: .15; } }
+.stage--reduce-motion .map-view__flash { animation: none; }
+@media (prefers-reduced-motion: reduce) { .map-view__flash { animation: none; } }
 .map-view__stop-toward.is-big { font-size: 22px; font-weight: 900; fill: #1d2433; }

@@ -26,8 +26,10 @@
   line-height: 1.45;
 }
 .subtitle__text {
+  word-break: keep-all;      /* 한국어 낱말 가운데에서 줄이 바뀌지 않게 (어절 단위 줄바꿈) */
+  overflow-wrap: anywhere;   /* 띄어쓰기 없는 아주 긴 이름만 예외로 끊음 */
   display: -webkit-box;
-  -webkit-line-clamp: 2; /* 긴 한 문장의 안전망 */
+  -webkit-line-clamp: 2; /* 안전망: 긴 한 문장은 splitSubtitle(speechCore.js)이 44자 이하 조각으로 나눔 */
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

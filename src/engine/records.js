@@ -152,13 +152,43 @@ function normalizeCbmPlan(p) {
   return { goal, phases };
 }
 
+const isPlainObject = (value) => value !== null && typeof value === 'object'
+  && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+
+function validRecord(record) {
+  return isPlainObject(record) && typeof record.studentId === 'string' && record.studentId.length > 0
+    && typeof record.at === 'number' && Number.isFinite(record.at)
+    // 예전 기록(v1)엔 areaScores가 없을 수 있음 — 없으면 살리고, 있는데 모양이 틀릴 때만 뺀다
+    && (record.areaScores == null || isPlainObject(record.areaScores));
+}
+
+function validCheckpoint(cp) {
+  if (!isPlainObject(cp) || !isPlainObject(cp.runSpec)
+    || typeof cp.runSpec.dataVersion !== 'string' || !cp.runSpec.dataVersion
+    || !Number.isInteger(cp.sceneIndex) || cp.sceneIndex < 0) return false;
+  if (cp.runSpec.plan != null && !isPlainObject(cp.runSpec.plan)) return false;
+  if (cp.runSpec.busQueue != null && (!Array.isArray(cp.runSpec.busQueue) || !cp.runSpec.busQueue.every(isPlainObject))) return false;
+  if (cp.scene != null && (typeof cp.scene !== 'string' || !cp.scene)) return false;
+  if (cp.sceneState != null && !isPlainObject(cp.sceneState)) return false;
+  if (cp.clock != null && !Number.isFinite(cp.clock)) return false;
+  if (cp.boardClock != null && !Number.isFinite(cp.boardClock)) return false;
+  if (cp.savedAt != null && !Number.isFinite(cp.savedAt)) return false;
+  if (cp.practice != null) {
+    const p = cp.practice;
+    if (!isPlainObject(p) || !Array.isArray(p.scenes) || !Array.isArray(p.summaries)
+      || p.index !== cp.sceneIndex || cp.sceneIndex >= p.scenes.length
+      || !p.scenes.every((s) => isPlainObject(s) && typeof s.scene === 'string')) return false;
+  }
+  return true;
+}
+
 /**
  * 저장된 값을 현재 스키마로 바꾼다. 알 수 없는 값·깨진 값은 기본값으로 고친다.
  * 반환: { state, migrated: boolean, problems: string[] }
  */
 export function migrate(raw, now = 0) {
   const problems = [];
-  if (!raw || typeof raw !== 'object') {
+  if (!isPlainObject(raw)) {
     return { state: createDefaultState(now), migrated: true, problems: raw == null ? [] : ['저장 값이 객체가 아님 → 새로 시작'] };
   }
   let data = { ...raw };
@@ -175,8 +205,24 @@ export function migrate(raw, now = 0) {
   const seen = new Set();
   const uniq = students.filter((s) => (seen.has(s.id) ? (problems.push(`학생 id 중복 ${s.id}`), false) : seen.add(s.id)));
   const ids = new Set(uniq.map((s) => s.id));
-  const checkpoints = {};
-  for (const [k, v] of Object.entries(data.checkpoints ?? {})) if (ids.has(k)) checkpoints[k] = v;
+  const checkpointEntries = isPlainObject(data.checkpoints) ? Object.entries(data.checkpoints) : [];
+  const checkpoints = Object.fromEntries(checkpointEntries.filter(([id, cp]) => ids.has(id) && validCheckpoint(cp)));
+  const badCheckpoints = checkpointEntries.length - Object.keys(checkpoints).length;
+  if (badCheckpoints) problems.push(`이어하기 ${badCheckpoints}개가 망가졌거나 학생이 없어 뺐어요.`);
+  if (data.checkpoints != null && !isPlainObject(data.checkpoints)) problems.push('이어하기 목록이 망가져서 뺐어요.');
+  const inputRecords = Array.isArray(data.records) ? data.records : [];
+  const validRecords = inputRecords.filter((r) => validRecord(r) && ids.has(r.studentId));
+  const badRecords = inputRecords.length - validRecords.length;
+  if (badRecords) problems.push(`기록 ${badRecords}개가 망가졌거나 학생이 없어 뺐어요.`);
+  // 날짜순으로 최근 300개를 고르되, 남긴 기록의 원래 순서는 유지한다.
+  const counts = new Map();
+  const kept = new Set(validRecords.map((r, i) => ({ r, i })).sort((a, b) => b.r.at - a.r.at || b.i - a.i).filter(({ r }) => {
+    const n = (counts.get(r.studentId) ?? 0) + 1;
+    counts.set(r.studentId, n);
+    return n <= MAX_RECORDS_PER_STUDENT;
+  }).map(({ i }) => i));
+  const records = validRecords.filter((r, i) => kept.has(i));
+  if (records.length < validRecords.length) problems.push(`학생당 최근 ${MAX_RECORDS_PER_STUDENT}개만 남겨 오래된 기록 ${validRecords.length - records.length}개를 뺐어요.`);
   const state = {
     schemaVersion: SCHEMA_VERSION,
     device: {
@@ -187,7 +233,7 @@ export function migrate(raw, now = 0) {
       studentChoice: Boolean(data.device?.studentChoice),
     },
     students: uniq,
-    records: Array.isArray(data.records) ? data.records.filter((r) => r && typeof r === 'object' && ids.has(r.studentId)) : [],
+    records,
     checkpoints,
     activeStudentId: ids.has(data.activeStudentId) ? data.activeStudentId : null,
     custom: normalizeCustom(data.custom), // 선생님 편집(M9): 고친 이름·추가한 연습
@@ -206,6 +252,9 @@ export function makeBackup(state, now = 0) {
 export function readBackup(obj, now = 0) {
   if (!obj || typeof obj !== 'object' || obj.app !== BACKUP_APP || !obj.state) {
     return { ok: false, reason: '햇살시 출근 시뮬레이터 백업 파일이 아니에요.' };
+  }
+  if (!isPlainObject(obj.state) || !Array.isArray(obj.state.students) || !Array.isArray(obj.state.records)) {
+    return { ok: false, reason: '백업의 학생 목록이나 기록 목록이 올바르지 않아요.' };
   }
   const { state, problems } = migrate(obj.state, now);
   return {
@@ -266,6 +315,24 @@ export function addStudent(state, nickname, now = 0) {
   while (ids.has(id)) id = `s${String(++n).padStart(2, '0')}`;
   const s = normalizeStudent({ id, nickname, avatar: presetAvatar(null, n - 1), routine: defaultStudents()[0].routine }, n - 1, now);
   return { ...state, students: [...state.students, s] };
+}
+
+/** 학생과 그 학생의 모든 데이터를 삭제. 빈 학급은 현재 화면에서 지원하지 않는다.
+ * 반환: { state, reason: string | null } (거절하면 원래 state 그대로) */
+export function removeStudents(state, ids) {
+  const removed = new Set(ids);
+  const students = state.students.filter((s) => !removed.has(s.id));
+  if (!students.length) return { state, reason: '학생은 적어도 한 명 남겨 주세요.' };
+  return {
+    state: {
+      ...state,
+      students,
+      records: state.records.filter((r) => !removed.has(r.studentId)),
+      checkpoints: Object.fromEntries(Object.entries(state.checkpoints).filter(([id]) => !removed.has(id))),
+      activeStudentId: removed.has(state.activeStudentId) ? null : state.activeStudentId,
+    },
+    reason: null,
+  };
 }
 
 // ── 판 기록 (M5) ──

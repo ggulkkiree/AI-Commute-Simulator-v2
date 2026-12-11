@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView from './MapView.jsx';
+// 3D 걷기 지도 시험 (선생님 요청 2026-12-11): 주소에 ?walk3d 가 있을 때만. three.js는 그때만 불러옴
+const MapView3D = lazy(() => import('./MapView3D.jsx'));
+const WALK_3D = typeof location !== 'undefined' && new URLSearchParams(location.search).has('walk3d');
 import { buildGraph, shortestPath, minutesPerUnit } from '../../engine/mapGraph.js';
 import { pointOf, tapTargets, dragStep, stepToward, distanceToPath } from '../../engine/walk.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
@@ -98,6 +101,7 @@ export default function WalkScene({
   const hintSaidRef = useRef(null);
   const offPathAtRef = useRef(-Infinity); // 장면 시간(초) 기준
   const svgRef = useRef(null);
+  const api3dRef = useRef(null); // 3D 지도: 화면 좌표 → 지도 좌표
   // 신호: 장면 시간(초, 잠시 쉬기 중엔 멈춤)으로 흐름
   const sceneTRef = useRef(0);
   const statesRef = useRef(signalStates(map, 0));
@@ -411,6 +415,7 @@ export default function WalkScene({
 
   // 화면 좌표 → 지도 좌표
   const toMap = (e) => {
+    if (WALK_3D) return api3dRef.current?.toMap(e.clientX, e.clientY) ?? null;
     const svg = svgRef.current;
     const ctm = svg?.getScreenCTM();
     if (!ctm) return null;
@@ -501,7 +506,25 @@ export default function WalkScene({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <MapView
+        {WALK_3D ? (
+          <Suspense fallback={null}>
+            <MapView3D
+              map={map}
+              stops={stops}
+              apiRef={api3dRef}
+              signalState={sigStates}
+              character={character}
+              characterImg={characterImg}
+              targetNodeId={chooseSide ? null : targetNode}
+              stopStyle={stopStyle}
+              footsteps={footsteps}
+              tapNodes={tapNodes}
+              onTapNode={onTapNode}
+              blocked={blockedEdgeId ? [blockedEdgeId] : []}
+              nearCrosswalks={nearSignals.map((x) => x.id)}
+            />
+          </Suspense>
+        ) : <MapView
           map={map}
           stops={stops}
           svgRef={svgRef}
@@ -517,7 +540,7 @@ export default function WalkScene({
           nearCrosswalks={nearSignals.map((x) => x.id)}
         >
           {trafficPlan && <CarLayer map={map} plan={trafficPlan} tRef={sceneTRef} paused={paused || done} showDanger={support?.id !== 'ga'} />}
-        </MapView>
+        </MapView>}
         {wrongStop && (
           <div className="walk-scene__compare" role="status">
             <div className="walk-scene__compare-card is-here"><small>여기</small><b>{wrongStop.here.name}</b><span>{wrongStop.here.toward}</span></div>

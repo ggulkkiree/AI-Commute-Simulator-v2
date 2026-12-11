@@ -11,12 +11,45 @@ export const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAE
 const CONJ = /^(그리고|그래서|그런데|하지만|그러면)(?=[\s,]|$)/;
 const BREAK_WEIGHT = 0.12; // 자연스러운 자리 1단계가 가운데에서 벗어나도 되는 만큼(전체 길이 비율)
 
+// '-고'·'-서'로 끝나는 이름씨(냉장고·창고·문서·순서…) 뒤는 말 끝이 아니므로 나누지 않음 (M12 결과 검토)
+// - '-서': 이음 '-아서/-어서/-해서'와 '-에서'는 바로 앞 글자가 받침 없는 ㅏ·ㅐ·ㅓ·ㅔ·ㅕ·ㅘ·ㅙ·ㅝ·ㅞ (가서·해서·걸어서·와서·줘서·집에서)
+//   → 문서·순서·계산서(받침 있음), 도서·부서(ㅗ·ㅜ)는 저절로 빠짐
+// - '-고': 움직씨 줄기는 받침 ㅇ으로 끝나지 않음 → 냉장고·창고·광고·경고는 저절로 빠짐
+// - 그래도 걸리는 낱말은 아래 목록으로 뺌
+const NOUN_GO = new Set(['사고', '최고', '금고', '원고', '재고', '연고']);
+const NOUN_SEO = new Set(['교과서']);
+const SEO_VOWELS = new Set([0, 1, 4, 5, 6, 9, 10, 14, 15]); // ㅏ ㅐ ㅓ ㅔ ㅕ ㅘ ㅙ ㅝ ㅞ
+
+function hangul(ch) {
+  const code = (ch ?? '').charCodeAt(0) - 0xac00;
+  if (!(code >= 0 && code < 11172)) return null;
+  return { vowel: Math.floor(code / 28) % 21, final: code % 28 };
+}
+
+/** '찍고'·'걸어가서'처럼 이어 주는 말로 끝나는 낱말인가 (이름씨 끝 '고·서'는 아님) */
+export function endsWithConnective(word) {
+  const w = String(word ?? '');
+  if (w.length < 2) return false;
+  const last = w[w.length - 1];
+  const prev = hangul(w[w.length - 2]);
+  if (!prev) return false;
+  if (last === '고') return !NOUN_GO.has(w) && prev.final !== 21; // 21 = 받침 ㅇ
+  if (last === '서') return !NOUN_SEO.has(w) && prev.final === 0 && SEO_VOWELS.has(prev.vowel);
+  return false;
+}
+
 function breakTier(left, right) {
   if (/[,，]$/.test(left)) return 3;
   if (CONJ.test(right)) return 3;
   const lastWord = left.slice(left.lastIndexOf(' ') + 1);
-  if (lastWord.length >= 2 && /[고서]$/.test(lastWord)) return 2;
+  if (endsWithConnective(lastWord)) return 2;
   return 0;
+}
+
+/** 학생 글자 크기에 맞춘 자막 한 조각의 최대 글자 수 (글자가 클수록 짧게 — 두 줄을 넘지 않게) */
+export const SUBTITLE_MAX_CHARS = { normal: 44, large: 36, xlarge: 30 };
+export function subtitleMaxChars(textSize) {
+  return SUBTITLE_MAX_CHARS[textSize] ?? SUBTITLE_MAX_CHARS.normal;
 }
 
 function splitLong(sentence, maxChars) {

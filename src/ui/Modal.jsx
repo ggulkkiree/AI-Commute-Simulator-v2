@@ -10,6 +10,21 @@ import './modal.css';
 // - 닫히면 열기 전에 초점이 있던 곳으로 돌려 줌
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** 모달이 닫힌 뒤 돌아갈 곳이 없을 때: 다른 곳이 이미 초점을 가져갔으면 그대로, 아니면 무대 안 첫 버튼 → 무대 */
+export function focusStageFallback(closedCard) {
+  if (typeof document === 'undefined') return;
+  const now = document.activeElement;
+  if (now && now !== document.body && now.isConnected && !closedCard?.contains(now)) return;
+  const stage = document.querySelector('.stage');
+  if (!stage) return;
+  const first = [...stage.querySelectorAll(FOCUSABLE)].find((n) => !closedCard?.contains(n) && n.getClientRects().length > 0);
+  try {
+    if (first) { first.focus({ preventScroll: true }); return; }
+    if (!stage.hasAttribute('tabindex')) stage.setAttribute('tabindex', '-1');
+    stage.focus({ preventScroll: true });
+  } catch { /* 무시 */ }
+}
+
 export default function Modal({ open, label, children, closeLabel = '확인했어요', onClose, width = '44%' }) {
   const ref = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -20,11 +35,14 @@ export default function Modal({ open, label, children, closeLabel = '확인했�
     const before = document.activeElement;
     const btn = ref.current?.querySelector('button');
     if (btn) btn.focus?.(); else ref.current?.focus?.({ preventScroll: true }); // 버튼이 없으면 카드에 초점 → 키 처리가 모달 안에서
+    const card = ref.current;
     return () => {
-      // 돌아갈 곳이 아직 화면에 있을 때만 (장면이 바뀌어 사라졌으면 그대로)
+      // 돌아갈 곳이 아직 화면에 있으면 그곳으로
       if (before && before !== document.body && before.isConnected && typeof before.focus === 'function') {
-        try { before.focus({ preventScroll: true }); } catch { /* 무시 */ }
+        try { before.focus({ preventScroll: true }); return; } catch { /* 아래로 */ }
       }
+      // 사라졌으면(장면이 바뀜 등) 초점이 <body>로 떨어져 키보드 사용자가 길을 잃지 않게: 무대 안 첫 버튼, 없으면 무대
+      focusStageFallback(card);
     };
   }, [open]);
 

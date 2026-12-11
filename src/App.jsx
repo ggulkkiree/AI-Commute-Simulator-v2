@@ -111,6 +111,7 @@ function WithStudentSettings() {
       volume={sensory?.voiceVolume ?? 1}
       maxVolume={state?.device.maxVolume ?? 1}
       auto={level ? level.tts !== 'onDemand' : true}
+      textSize={sensory?.textSize ?? 'normal'} // 무대(Stage)와 같은 값: 글자가 크면 자막 조각을 짧게
     >
       <Shell />
     </SpeechProvider>
@@ -129,10 +130,12 @@ function DwellDemo({ timing, paused, onDone }) {
 }
 
 const SETTINGS_IDLE_MS = 5 * 60 * 1000; // 선생님 설정 자동 잠금
+// 지우기·복원 확인, 편집 화면처럼 하던 일이 열려 있으면 바로 닫지 않음. 그래도 끝없이 열어 두지는 않게 더 긴 한도
+const SETTINGS_BUSY_IDLE_MS = 30 * 60 * 1000;
 
 function Shell() {
   const speech = useSpeech();
-  const { state, active, saveCheckpoint, clearCheckpoint, selectStudent, addRecord, setAssignment, updateOpenWorld } = useAppState();
+  const { state, active, saveCheckpoint, clearCheckpoint, selectStudent, addRecord, setAssignment, updateOpenWorld, dataEpoch } = useAppState();
   const [screen, setScreen] = useState('start');
   const [paused, setPaused] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
@@ -408,6 +411,8 @@ function Shell() {
 
   const inGameRef = useRef(inGame);
   inGameRef.current = inGame;
+  const settingsBusy = useRef(false); // 설정 화면이 알려 줌: 확인 창·편집 화면이 열려 있음
+  const onSettingsBusy = useCallback((busy) => { settingsBusy.current = busy; }, []);
   // 선생님 설정 자동 잠금: 열어 둔 채 5분 동안 누르기·키·터치가 없으면 조용히 닫음 (학생에게 보이는 말 없음)
   // 다시 들어가면 지금처럼 길게 누르기 → PIN을 거침
   useEffect(() => {
@@ -417,7 +422,7 @@ function Shell() {
     const events = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel'];
     for (const ev of events) document.addEventListener(ev, touch, { capture: true, passive: true });
     const check = () => {
-      if (Date.now() - last < SETTINGS_IDLE_MS) return;
+      if (Date.now() - last < (settingsBusy.current ? SETTINGS_BUSY_IDLE_MS : SETTINGS_IDLE_MS)) return;
       setSettingsOpen(false);
       if (inGameRef.current) setPaused(true); // 장면 중이었으면 쉬기 화면으로 (시계가 혼자 흐르지 않게)
     };
@@ -429,6 +434,18 @@ function Shell() {
       document.removeEventListener('visibilitychange', check);
     };
   }, [settingsOpen]);
+
+  // 백업 복원·되돌리기로 데이터가 통째로 바뀌면 진행 중이던 연습을 정리 (화면은 예전 판, 데이터는 새 것으로 어긋나지 않게)
+  // 학생 선택은 복원에서 이미 비워짐 → 설정을 닫으면 아래 효과가 학생 선택 화면으로 보냄
+  const epochSeen = useRef(dataEpoch);
+  useEffect(() => {
+    if (epochSeen.current === dataEpoch) return;
+    epochSeen.current = dataEpoch;
+    setPractice(null); setRun(null); setCoach(null); setMission(null); setBrief(null); setRoundCut(null);
+    setRestore(null); setResumeCp(null); setLastResult(null); setOwResult(null); setOwInterview(null); setHubNotice(null);
+    setCardOpen(false); setPaused(false); setLastSummary(null); setBoardClock(null); setGameClock(null);
+    if (inGameRef.current) setScreen('select');
+  }, [dataEpoch]);
 
   // 백업 복원 등으로 선택된 학생이 사라지면 학생 선택으로 (빈 화면 방지)
   useEffect(() => {
@@ -922,7 +939,7 @@ function Shell() {
           onCancel={() => { guardInput(400); setGateOpen(false); }}
         />
       )}
-      {settingsOpen && <Settings onClose={() => { guardInput(400); setSettingsOpen(false); }} />}
+      {settingsOpen && <Settings onBusy={onSettingsBusy} onClose={() => { guardInput(400); setSettingsOpen(false); }} />}
     </Stage>
   );
 }

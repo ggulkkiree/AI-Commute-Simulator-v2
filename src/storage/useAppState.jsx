@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { loadState, saveState, lastLoadProblem, saveBeforeRestore, readBeforeRestore, hasBeforeRestore } from './localStore.js';
+import { loadState, saveState, lastLoadProblem, saveBeforeRestore, readBeforeRestore, hasBeforeRestore, scrubRemovedStudents } from './localStore.js';
 import { applyWorldCustom } from '../data/index.js';
 import { updateStudent as upd, addStudent as add, removeStudents as remove, saveCheckpoint as saveCp, clearCheckpoint as clearCp, setAssignment as setAsg, addRecord as addRec, setRecordExcluded as setExcl, updateOpenWorld as updOw } from '../engine/records.js';
 
@@ -12,12 +12,18 @@ export function AppStateProvider({ children }) {
   const [problems, setProblems] = useState([]);
   const [storageProblem, setStorageProblem] = useState(false);
   const [canUndoRestore, setCanUndoRestore] = useState(false);
+  const [loadIssue, setLoadIssue] = useState(null); // lastLoadProblem()을 화면이 다시 그려지게 따라감
+  const [corruptTick, setCorruptTick] = useState(0); // 망가진 원본 사본 목록이 바뀜
+  const [dataEpoch, setDataEpoch] = useState(0); // 백업 복원·되돌리기로 데이터가 통째로 바뀐 횟수 (진행 중 장면 정리용)
   const loaded = useRef(false);
+  const issueRef = useRef(null);
 
   useEffect(() => {
     loadState().then((r) => {
       setState(r.state); setPersistent(r.persistent); setProblems(r.problems);
       if (!r.persistent || lastLoadProblem()) setStorageProblem(true);
+      issueRef.current = lastLoadProblem();
+      setLoadIssue(issueRef.current);
       setCanUndoRestore(hasBeforeRestore());
       loaded.current = true;
     });
@@ -28,18 +34,26 @@ export function AppStateProvider({ children }) {
     saveState(state).then((r) => {
       setPersistent(r.persistent);
       if (!r.ok) setStorageProblem(true);
+      const p = lastLoadProblem();
+      if (p !== issueRef.current) { issueRef.current = p; setLoadIssue(p); setCorruptTick((n) => n + 1); }
     });
   }, [state]);
+  /** 망가진 원본 사본을 지운 뒤 등: 저장소 쪽 상태를 다시 읽음 */
+  const refreshStorageInfo = useCallback(() => { issueRef.current = lastLoadProblem(); setLoadIssue(issueRef.current); setCorruptTick((n) => n + 1); setCanUndoRestore(hasBeforeRestore()); }, []);
 
   const selectStudent = useCallback((id) => setState((s) => ({ ...s, activeStudentId: id })), []);
   const updateStudent = useCallback((id, patch) => setState((s) => upd(s, id, patch)), []);
   const addStudent = useCallback((nickname) => setState((s) => add(s, nickname, Date.now())), []);
   /** { state, reason } — 거절 이유가 있으면 현재 상태를 유지한다. */
+  // 지운 학생은 기기에 남은 사본(복원 전 사본·망가진 원본)에서도 지움 → { ..., scrub: { beforeRestore, corruptRemoved } }
   const removeStudents = useCallback((ids) => {
     const result = remove(state, ids);
-    if (!result.reason) setState((s) => remove(s, ids).state);
-    return result;
-  }, [state]);
+    if (result.reason) return result;
+    setState((s) => remove(s, ids).state);
+    const scrub = scrubRemovedStudents(state.students.filter((s) => ids.includes(s.id)));
+    refreshStorageInfo();
+    return { ...result, scrub };
+  }, [state, refreshStorageInfo]);
   const setDevice = useCallback((patch) => setState((s) => ({ ...s, device: { ...s.device, ...patch } })), []);
   /** 백업 복원: 기기 PIN은 지금 기기 것을 유지 (백업 파일로 잠금이 풀리거나 바뀌지 않게) */
   // 반환값은 복원 전 사본 저장 성공 여부. 사본 실패도 storageProblem으로 알린다.
@@ -48,6 +62,7 @@ export function AppStateProvider({ children }) {
     setCanUndoRestore(hasBeforeRestore());
     if (!saved) setStorageProblem(true);
     setState((s) => ({ ...next, device: { ...next.device, pinHash: s.device.pinHash, recoveryHash: s.device.recoveryHash }, activeStudentId: null }));
+    setDataEpoch((n) => n + 1);
     return saved;
   }, [state]);
   /** 복원 직전 사본으로 되돌리기. 사본이 없거나 망가졌으면 false. */
@@ -55,6 +70,7 @@ export function AppStateProvider({ children }) {
     const saved = readBeforeRestore();
     if (!saved) return false;
     setState((s) => ({ ...saved.state, device: { ...saved.state.device, pinHash: s.device.pinHash, recoveryHash: s.device.recoveryHash }, activeStudentId: null }));
+    setDataEpoch((n) => n + 1);
     return true;
   }, []);
 
@@ -71,8 +87,8 @@ export function AppStateProvider({ children }) {
   const value = useMemo(() => {
     applyWorldCustom(state?.custom);
     const active = state?.students.find((s) => s.id === state.activeStudentId) ?? null;
-    return { state, active, persistent, storageProblem, problems, canUndoRestore, hasUndoRestore: hasBeforeRestore, undoRestore, selectStudent, updateStudent, addStudent, removeStudents, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom, updateOpenWorld };
-  }, [state, persistent, storageProblem, problems, canUndoRestore, undoRestore, selectStudent, updateStudent, addStudent, removeStudents, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom, updateOpenWorld]);
+    return { state, active, persistent, storageProblem, problems, canUndoRestore, loadIssue, corruptTick, dataEpoch, refreshStorageInfo, hasUndoRestore: hasBeforeRestore, undoRestore, selectStudent, updateStudent, addStudent, removeStudents, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom, updateOpenWorld };
+  }, [state, persistent, storageProblem, problems, canUndoRestore, loadIssue, corruptTick, dataEpoch, refreshStorageInfo, undoRestore, selectStudent, updateStudent, addStudent, removeStudents, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom, updateOpenWorld]);
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }

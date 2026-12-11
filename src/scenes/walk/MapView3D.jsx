@@ -619,6 +619,8 @@ function createRuntime(canvas, anchors, latest) {
     camera.position.copy(center).addScaledVector(direction, distance);
     camera.far = Math.max(20000, distance + w + h + 1000);
     camera.lookAt(center); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    // Camera changes already jump directly; repaint even without the idle loop.
+    runtime.invalidate();
   };
   runtime.build = (map, nodes, stops, blocked, stopStyle) => {
     clearGroup(world); runtime.map = map; runtime.nodes = nodes;
@@ -675,20 +677,24 @@ function createRuntime(canvas, anchors, latest) {
     return [[x - radius, height, z - radius], [x + radius, height, z - radius],
       [x - radius, height, z + radius], [x + radius, height, z + radius]];
   }
-  let frame; let previous = performance.now(); const started = previous;
+  let frame = null; let previous = performance.now(); const started = previous;
+  runtime.invalidate = () => {
+    if (frame === null) frame = requestAnimationFrame(animate);
+  };
   function animate(now) {
-    frame = requestAnimationFrame(animate);
+    frame = null;
     const dt = Math.min((now - previous) / 1000, 0.1); previous = now;
     const time = (now - started) / 1000; const props = latest.current;
+    const reduced = props.reducedMotion;
     me.group.visible = !!props.character;
     if (props.character) {
       const goal = new THREE.Vector3(props.character.x, 0, props.character.y);
-      if (!runtime.characterPlaced) { me.group.position.copy(goal); runtime.characterPlaced = true; }
+      if (reduced || !runtime.characterPlaced) { me.group.position.copy(goal); runtime.characterPlaced = true; }
       else me.group.position.lerp(goal, 1 - Math.exp(-14 * dt));
     } else runtime.characterPlaced = false;
     for (const signal of runtime.signals) {
       const phase = props.signalState[signal.signalId]?.phase ?? 'red';
-      const red = phase === 'red'; const green = phase === 'green' || (phase === 'flash' && Math.floor(time * 3) % 2 === 0);
+      const red = phase === 'red'; const green = phase === 'green' || (phase === 'flash' && (reduced || Math.floor(time * 3) % 2 === 0));
       for (const [lamp, lit, color, dim] of [[signal.red, red, '#ff4d4d', '#542e30'], [signal.green, green, '#3ddc84', '#254536']]) {
         lamp.material.color.set(lit ? color : dim);
         lamp.material.emissive.set(lit ? color : '#000000'); lamp.material.emissiveIntensity = lit ? 1.8 : 0;
@@ -696,10 +702,11 @@ function createRuntime(canvas, anchors, latest) {
       const near = props.nearCrosswalks.includes(signal.edgeId);
       signal.pole.scale.setScalar(near ? 1.8 : 1); signal.glow.visible = near;
       signal.glow.material.color.set(red ? '#ff4d4d' : '#3ddc84');
-      signal.glow.material.opacity = 0.45 + Math.sin(time * 4) * 0.15;
+      signal.glow.material.opacity = reduced ? 0.45 : 0.45 + Math.sin(time * 4) * 0.15;
     }
-    target.rotation.y = time * 0.3; target.scale.setScalar(1 + Math.sin(time * 2.5) * 0.06);
-    for (const object of taps.children) object.position.y = Math.sin(time * 2.7 + object.position.x) * 1.5;
+    target.rotation.y = reduced ? 0 : time * 0.3;
+    target.scale.setScalar(reduced ? 1 : 1 + Math.sin(time * 2.5) * 0.06);
+    for (const object of taps.children) object.position.y = reduced ? 0 : Math.sin(time * 2.7 + object.position.x) * 1.5;
     scene.updateMatrixWorld();
     const pos = me.group.position;
     placeAnchor(anchors.me.current, props.character ? [
@@ -711,8 +718,9 @@ function createRuntime(canvas, anchors, latest) {
       const node = runtime.nodes.get(id); return node ? groundBounds(node.x, node.y, 24, 8) : [];
     }));
     if (runtime.width && runtime.height) renderer.render(scene, camera);
+    if (!reduced) runtime.invalidate();
   }
-  frame = requestAnimationFrame(animate);
+  runtime.invalidate();
   runtime.dispose = () => {
     cancelAnimationFrame(frame); observer.disconnect(); canvas.removeEventListener('pointerdown', onPointerDown);
     clearGroup(scene); sun.shadow.dispose(); renderer.dispose(); // forceContextLoss 금지: 개발 모드(StrictMode)에서 같은 canvas로 다시 붙을 때 컨텍스트가 죽어 빈 화면이 됨
@@ -724,6 +732,7 @@ export default function MapView3D({
   map, stops = EMPTY, signalState = NONE, character = null, characterImg,
   targetNodeId = null, footsteps = EMPTY, tapNodes = EMPTY, onTapNode,
   blocked = EMPTY, stopStyle = NONE, nearCrosswalks = EMPTY, apiRef,
+  reducedMotion = false,
 }) {
   const canvasRef = useRef(null); const runtimeRef = useRef(null); const latest = useRef(null);
   const meAnchor = useRef(null); const targetAnchor = useRef(null); const tapsAnchor = useRef(null);
@@ -732,7 +741,7 @@ export default function MapView3D({
   const staticKey = JSON.stringify([stops, blocked, stopStyle]);
   const tapsKey = JSON.stringify(tapNodes); const trailKey = JSON.stringify(footsteps);
   useLayoutEffect(() => {
-    latest.current = { stops, blocked, stopStyle, signalState, character, targetNodeId, tapNodes, onTapNode, nearCrosswalks, footsteps };
+    latest.current = { stops, blocked, stopStyle, signalState, character, targetNodeId, tapNodes, onTapNode, nearCrosswalks, footsteps, reducedMotion };
   });
   useEffect(() => {
     const runtime = createRuntime(canvasRef.current, { me: meAnchor, target: targetAnchor, taps: tapsAnchor }, latest);
@@ -751,7 +760,10 @@ export default function MapView3D({
   useEffect(() => {
     const runtime = runtimeRef.current; const material = runtime.me.head.material;
     let cancelled = false; let image;
-    const replace = (texture) => { material.map?.dispose(); material.map = texture; material.needsUpdate = true; };
+    const replace = (texture) => {
+      material.map?.dispose(); material.map = texture; material.needsUpdate = true;
+      runtime.invalidate();
+    };
     replace(faceTexture());
     if (characterImg) {
       image = new Image(); image.crossOrigin = 'anonymous';
@@ -797,6 +809,8 @@ export default function MapView3D({
       carry = d - length;
     }
   }, [nodes, trailKey]);
+  // Coalesce prop/geometry changes into one frame; reduced motion has no idle frames.
+  useEffect(() => { runtimeRef.current.invalidate(); });
   return (
     <div className="map-view3d" style={{ position: 'relative', width: '100%', height: '100%' }}
       role="img" aria-label={`${map.name} 3D 지도`}>

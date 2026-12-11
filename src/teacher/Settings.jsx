@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAppState } from '../storage/useAppState.jsx';
 import { ROUTINE_ACTIVITIES, routineTotal } from '../engine/records.js';
 import { setOpenWorldOverride } from '../engine/openWorld.js';
 import { supportLevels } from '../data/supportLevels.js';
 import BigButton from '../ui/BigButton.jsx';
-import { downloadBackup, readBackupFile } from '../storage/backup.js';
-import { lastLoadProblem, readBeforeRestore } from '../storage/localStore.js';
+import { downloadBackup, readBackupFile, downloadCorruptCopy } from '../storage/backup.js';
+import { readBeforeRestore, listCorruptCopies, readCorruptCopy, removeCorruptCopies } from '../storage/localStore.js';
 import { tryPlanCommute } from '../engine/commutePlan.js';
 import { formatClock } from '../engine/clock.js';
 import { world } from '../data/index.js';
@@ -36,7 +36,8 @@ function deleteSummary(state, s) {
 }
 
 /** 학생 지우기 2단계 확인: ① 무엇이 지워지는지 + 백업 ② 별명(또는 '지우기')을 적어야 빨간 버튼이 켜짐 */
-function DeletePanel({ state, ids, onCancel, onDelete }) {
+// extras: { corruptCount, beforeRestore } — 기기에 따로 둔 사본에서도 함께 지워지는 것 (미리 알림)
+function DeletePanel({ state, ids, extras, onCancel, onDelete }) {
   const [step, setStep] = useState(1);
   const [typed, setTyped] = useState('');
   const [backedUp, setBackedUp] = useState(false);
@@ -69,6 +70,14 @@ function DeletePanel({ state, ids, onCancel, onDelete }) {
                 );
               })}
             </ul>
+            {(extras?.beforeRestore || extras?.corruptCount > 0) && (
+              <p className="settings__help">
+                이 기기에 따로 둔 사본에서도 함께 지워요:
+                {extras.beforeRestore ? ' 백업으로 바꾸기 전 사본 속 이 학생 내용' : ''}
+                {extras.beforeRestore && extras.corruptCount > 0 ? ',' : ''}
+                {extras.corruptCount > 0 ? ` 망가진 저장 원본 사본 ${extras.corruptCount}개(안을 고칠 수 없어 통째로)` : ''}.
+              </p>
+            )}
             <p className="settings__del-warn">지운 뒤에는 되돌릴 수 없어요. 나중에 다시 보려면 먼저 백업을 받아 두세요.</p>
             <div className="settings__backup-row">
               <BigButton size="sub" ariaLabel="먼저 백업 받기" onPress={() => { downloadBackup(state); setBackedUp(true); }}>먼저 백업 받기</BigButton>
@@ -79,6 +88,12 @@ function DeletePanel({ state, ids, onCancel, onDelete }) {
           </>
         ) : (
           <>
+            {!single && (
+              <div className="settings__del-names">
+                <p>지울 학생 {targets.length}명이 맞는지 한 번 더 봐 주세요.</p>
+                <ul>{targets.map((x) => <li key={x.id}><b>{name(x)}</b></li>)}</ul>
+              </div>
+            )}
             <p>
               정말 지우려면 아래 칸에 똑같이 적어 주세요{expected !== '지우기' ? '(학생 별명)' : ''}:{' '}
               <b className="settings__del-word">{expected}</b>
@@ -107,8 +122,9 @@ function DeletePanel({ state, ids, onCancel, onDelete }) {
   );
 }
 
-export default function Settings({ onClose }) {
-  const { state, updateStudent, addStudent, removeStudents, persistent, storageProblem, replaceState, canUndoRestore, undoRestore, setAssignment, setDevice, setRecordExcluded, setCustom, updateOpenWorld } = useAppState();
+// onBusy(true|false): 확인 창·편집 화면이 열려 있는지 App에 알림 (자동 잠금이 하던 일을 끊지 않게)
+export default function Settings({ onClose, onBusy }) {
+  const { state, updateStudent, addStudent, removeStudents, persistent, storageProblem, replaceState, canUndoRestore, undoRestore, setAssignment, setDevice, setRecordExcluded, setCustom, updateOpenWorld, loadIssue, corruptTick, refreshStorageInfo } = useAppState();
   const [sid, setSid] = useState(state?.activeStudentId ?? state?.students[0]?.id);
   const [pending, setPending] = useState(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -121,11 +137,20 @@ export default function Settings({ onClose }) {
   const [undoAsk, setUndoAsk] = useState(false);
   const [undone, setUndone] = useState(false);
   const [restoreTick, setRestoreTick] = useState(0);
-  // 복원 전 사본은 큰 JSON이라 그릴 때마다 읽지 않음 (복원·되돌리기 뒤에만 다시 읽음)
-  const beforeRestore = useMemo(() => (canUndoRestore && !undone ? readBeforeRestore() : null), [canUndoRestore, undone, restoreTick]);
+  const [corruptAsk, setCorruptAsk] = useState(false);
+  const [corruptMsg, setCorruptMsg] = useState(null);
+  // 복원 전 사본은 큰 JSON이라 그릴 때마다 읽지 않음 (복원·되돌리기·학생 지우기 뒤에만 다시 읽음)
+  const beforeRestore = useMemo(() => (canUndoRestore && !undone ? readBeforeRestore() : null), [canUndoRestore, undone, restoreTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const corruptCopies = useMemo(() => listCorruptCopies(), [corruptTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 하던 일이 열려 있으면 자동 잠금을 미룸 (지우기·복원·되돌리기·사본 지우기 확인, 편집·모습 꾸미기 화면)
+  const busy = Boolean(deleteIds || pending?.ok || undoAsk || editorOpen || avatarOpen || corruptAsk);
+  useEffect(() => { onBusy?.(busy); }, [busy, onBusy]);
+  useEffect(() => () => onBusy?.(false), [onBusy]);
   if (!state) return null;
   const s = state.students.find((x) => x.id === sid) ?? state.students[0];
-  const loadProblem = lastLoadProblem();
+  const loadProblem = loadIssue;
+  const recordsSinceRestore = beforeRestore ? state.records.filter((r) => r.at > beforeRestore.savedAt).length : 0;
+  const when = (t) => new Date(t).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
 
   const askDelete = (ids) => { setNotice(null); setDeleteIds(ids); };
   const doDelete = (ids) => {
@@ -136,7 +161,14 @@ export default function Settings({ onClose }) {
     setMulti(false);
     setPicked([]);
     if (!r.state.students.some((x) => x.id === s.id)) setSid(r.state.students[0]?.id);
-    setNotice(names.length === 1 ? `'${names[0]}' 학생을 지웠어요.` : `학생 ${names.length}명을 지웠어요.`);
+    const extra = [
+      r.scrub?.beforeRestore === 'scrubbed' ? '백업으로 바꾸기 전 사본에서도 지웠어요.' : '',
+      r.scrub?.beforeRestore === 'removed' ? '백업으로 바꾸기 전 사본도 함께 지워서, 이제 바꾸기 전으로 되돌릴 수 없어요.' : '',
+      r.scrub?.corruptRemoved > 0 ? `망가진 저장 원본 사본 ${r.scrub.corruptRemoved}개도 지웠어요.` : '',
+    ].filter(Boolean).join(' ');
+    setRestoreTick((n) => n + 1);
+    const done = names.length === 1 ? `'${names[0]}' 학생을 지웠어요.` : `학생 ${names.length}명을 지웠어요.`;
+    setNotice(extra ? `${done} ${extra}` : done);
     return null;
   };
   const togglePick = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
@@ -173,7 +205,10 @@ export default function Settings({ onClose }) {
           <div className="settings__warn" role="alert">
             <p>저장된 기록을 읽다가 문제가 있었어요. {loadProblem.reason}</p>
             {loadProblem.corruptKey && (
-              <p>망가진 원본은 지우지 않고 이 기기에 <code>{loadProblem.corruptKey}</code> 이름으로 따로 두었어요.</p>
+              <p>망가진 원본은 지우지 않고 이 기기에 <code>{loadProblem.corruptKey}</code> 이름으로 따로 두었어요. 아래 '망가진 저장 원본'에서 파일로 내려받을 수 있어요.</p>
+            )}
+            {loadProblem.corruptLost && (
+              <p>저장 공간이 모자라 망가진 원본을 이 기기에 따로 두지 못하고, 새 기록을 저장하기 시작했어요. 원본은 앱을 닫기 전까지만 아래 '망가진 저장 원본'에서 파일로 내려받을 수 있어요.</p>
             )}
             <p>지금 바로 백업 파일을 저장해 두세요. 가지고 있는 백업이 있으면 아래 '백업 파일에서 복원'으로 되살릴 수 있어요.</p>
             <BigButton size="sub" variant="ghost" ariaLabel="지금 백업 파일 저장" onPress={() => downloadBackup(state)}>지금 백업 파일 저장</BigButton>
@@ -220,7 +255,8 @@ export default function Settings({ onClose }) {
           </div>
         )}
         {deleteIds && (
-          <DeletePanel key={deleteIds.join(',')} state={state} ids={deleteIds} onCancel={() => setDeleteIds(null)} onDelete={doDelete} />
+          <DeletePanel key={deleteIds.join(',')} state={state} ids={deleteIds}
+            extras={{ corruptCount: corruptCopies.length, beforeRestore: Boolean(beforeRestore) }} onCancel={() => setDeleteIds(null)} onDelete={doDelete} />
         )}
 
         <TodayPractice
@@ -417,14 +453,22 @@ export default function Settings({ onClose }) {
               {!undoAsk ? (
                 <>
                   <p className="settings__help">
-                    복원하기 전 내용을 한 칸 보관하고 있어요
-                    {` (${new Date(beforeRestore.savedAt).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })})`}.
+                    백업으로 바꾸기 전 내용을 한 칸 보관하고 있어요 ({when(beforeRestore.savedAt)}에 보관).
+                    {' '}보관한 내용: 학생 {beforeRestore.state.students.length}명 · 기록 {beforeRestore.state.records.length}개
+                    {' '}/ 지금: 학생 {state.students.length}명 · 기록 {state.records.length}개.
+                  </p>
+                  <p className="settings__help">
+                    '방금 바꾼 설정 취소'가 아니에요. 되돌리면 지금 학생·기록 전체가 보관한 내용으로 바뀌고,
+                    {recordsSinceRestore > 0 ? ` 바꾼 뒤에 한 연습 기록 ${recordsSinceRestore}개와` : ' 바꾼 뒤에 한 연습 기록과'} 설정은 사라져요.
                   </p>
                   <BigButton size="sub" variant="ghost" ariaLabel="백업으로 바꾸기 전으로 되돌리기" onPress={() => setUndoAsk(true)}>백업으로 바꾸기 전으로 되돌리기</BigButton>
                 </>
               ) : (
                 <div className="settings__confirm" role="alert">
-                  <p>학생·기록이 복원하기 전 내용으로 돌아가요. 복원한 뒤에 한 연습 기록은 사라져요. 되돌릴까요?</p>
+                  <p>
+                    학생·기록이 {when(beforeRestore.savedAt)}에 보관한 내용(학생 {beforeRestore.state.students.length}명 · 기록 {beforeRestore.state.records.length}개)으로 돌아가요.
+                    {recordsSinceRestore > 0 ? ` 그 뒤에 한 연습 기록 ${recordsSinceRestore}개는 사라져요.` : ' 그 뒤에 한 연습 기록은 사라져요.'} 되돌리기 전에 지금 내용을 백업 파일로 저장해 두면 안전해요. 되돌릴까요?
+                  </p>
                   <div className="settings__backup-row">
                     <BigButton size="sub" variant="danger" ariaLabel="되돌리기" onPress={() => {
                       const ok = undoRestore();
@@ -432,6 +476,7 @@ export default function Settings({ onClose }) {
                       if (ok) { setUndone(true); setSid(beforeRestore.state.students[0]?.id); }
                       setRestoreMsg(ok ? '복원하기 전으로 되돌렸어요.' : '되돌릴 내용을 읽지 못했어요. 백업 파일로 복원해 주세요.');
                     }}>되돌리기</BigButton>
+                    <BigButton size="sub" variant="ghost" ariaLabel="지금 내용 백업 파일 저장" onPress={() => downloadBackup(state)}>지금 내용 백업</BigButton>
                     <BigButton size="sub" variant="ghost" ariaLabel="되돌리기 취소" onPress={() => setUndoAsk(false)}>취소</BigButton>
                   </div>
                 </div>
@@ -439,6 +484,51 @@ export default function Settings({ onClose }) {
             </div>
           )}
         </section>
+
+        {(corruptCopies.length > 0 || corruptMsg) && (
+          <section className="settings__backup">
+            <h3>망가진 저장 원본</h3>
+            {corruptCopies.length > 0 && (
+              <>
+                <p className="settings__help">
+                  읽지 못한 저장 값을 지우지 않고 그대로 두었어요. 파일로 내려받아 두면 나중에 살펴볼 수 있어요.
+                  학생 정보가 들어 있을 수 있으니 필요 없으면 지워 주세요.
+                </p>
+                <ul className="settings__corrupt-list">
+                  {corruptCopies.map((c) => (
+                    <li key={c.key}>
+                      <span>
+                        {c.savedAt ? when(c.savedAt) : '때 모름'} · {Math.max(1, Math.round(c.size / 1024))}KB
+                        {c.inMemory ? ' (이 기기에 두지 못함 — 앱을 닫으면 사라져요)' : ''}
+                      </span>
+                      <BigButton size="sub" variant="ghost" ariaLabel={`${c.savedAt ? when(c.savedAt) : ''} 원본 파일로 내려받기`}
+                        onPress={() => { const raw = readCorruptCopy(c.key); if (raw !== null) downloadCorruptCopy(raw, c.savedAt); }}>
+                        파일로 내려받기
+                      </BigButton>
+                    </li>
+                  ))}
+                </ul>
+                {!corruptAsk ? (
+                  <BigButton size="sub" variant="ghost" ariaLabel="망가진 저장 원본 모두 지우기" onPress={() => { setCorruptMsg(null); setCorruptAsk(true); }}>모두 지우기</BigButton>
+                ) : (
+                  <div className="settings__confirm" role="alert">
+                    <p>망가진 저장 원본 {corruptCopies.length}개를 이 기기에서 지워요. 지우면 되살릴 수 없어요. 지울까요?</p>
+                    <div className="settings__backup-row">
+                      <BigButton size="sub" variant="danger" ariaLabel="망가진 원본 지우기" onPress={() => {
+                        const n = removeCorruptCopies();
+                        setCorruptAsk(false);
+                        refreshStorageInfo();
+                        setCorruptMsg(`망가진 저장 원본 ${n}개를 지웠어요.`);
+                      }}>지우기</BigButton>
+                      <BigButton size="sub" variant="ghost" ariaLabel="원본 지우기 취소" onPress={() => setCorruptAsk(false)}>취소</BigButton>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+            {corruptMsg && <p className="settings__ok" role="status">{corruptMsg}</p>}
+          </section>
+        )}
       </div>
     </div>
   );

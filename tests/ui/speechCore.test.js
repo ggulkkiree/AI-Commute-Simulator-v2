@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { splitSubtitle, chunkMs } from '../../src/ui/speechCore.js';
+import { splitSubtitle, chunkMs, subtitleMaxChars, endsWithConnective } from '../../src/ui/speechCore.js';
 
 const expect = (a) => ({ toEqual: (b) => assert.deepEqual(a, b), toBe: (b) => assert.equal(a, b) });
 
@@ -28,6 +28,32 @@ describe('splitSubtitle', () => {
       '지금부터 집에서 햇살아파트 정류장까지 걸어가서',
       '200번 버스를 타고 별빛도서관 앞에서 내리는 연습을 해요.',
     ]);
+  });
+
+  it("'냉장고·창고·사고·문서·순서'처럼 '고·서'로 끝나는 이름씨 뒤에서는 나누지 않는다", () => {
+    for (const w of ['냉장고', '창고', '사고', '광고', '문서', '순서', '교과서', '도서', '계산서', '부서']) {
+      assert.equal(endsWithConnective(w), false, w);
+    }
+    for (const w of ['찍고', '타고', '보고', '먹고', '누르고', '걸어가서', '가서', '해서', '와서', '늦어서', '기다려서', '집에서']) {
+      assert.equal(endsWithConnective(w), true, w);
+    }
+    const chunks = splitSubtitle('오늘 아침에는 집에 있는 냉장고 문을 열어서 우유를 꺼내고 식탁 위에 올려 두는 연습을 해요.');
+    for (const c of chunks) assert.ok(!/냉장고$/.test(c), c);
+    assert.equal(chunks.join(' '), '오늘 아침에는 집에 있는 냉장고 문을 열어서 우유를 꺼내고 식탁 위에 올려 두는 연습을 해요.');
+  });
+
+  it('글자 크기에 따라 한 조각 한도가 짧아진다 (보통 44 · 크게 36 · 아주 크게 30)', () => {
+    expect(subtitleMaxChars('normal')).toBe(44);
+    expect(subtitleMaxChars('large')).toBe(36);
+    expect(subtitleMaxChars('xlarge')).toBe(30);
+    expect(subtitleMaxChars(undefined)).toBe(44);
+    const text = '지금부터 집에서 햇살아파트 정류장까지 걸어가서 200번 버스를 타고 별빛도서관 앞에서 내리는 연습을 해요.';
+    for (const size of ['normal', 'large', 'xlarge']) {
+      const max = subtitleMaxChars(size);
+      const chunks = splitSubtitle(text, max);
+      for (const c of chunks) assert.ok(c.length <= max, `${size}: ${c}`);
+      assert.equal(chunks.join(' '), text);
+    }
   });
 
   it('자연스러운 자리가 없으면 가운데 가까운 띄어쓰기에서 나누고, 나눈 조각에 다른 문장을 붙이지 않는다', () => {

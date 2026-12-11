@@ -3,18 +3,33 @@ import { makeBackup, readBackup, backupFileName } from '../engine/records.js';
 
 export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 
-/** 브라우저에서 백업 파일 내려받기 */
-export function downloadBackup(state) {
-  const data = JSON.stringify(makeBackup(state, Date.now()), null, 2);
-  const blob = new Blob([data], { type: 'application/json' });
+function downloadBlob(blob, fileName) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = backupFileName(new Date());
+  a.download = fileName;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/** 브라우저에서 백업 파일 내려받기 */
+export function downloadBackup(state) {
+  const data = JSON.stringify(makeBackup(state, Date.now()), null, 2);
+  downloadBlob(new Blob([data], { type: 'application/json' }), backupFileName(new Date()));
+}
+
+/** 망가진 저장 원본 파일 이름: haessal-v3-corrupt-YYYYMMDD-HHMM.txt (JSON이 아닐 수 있어 .txt) */
+export function corruptFileName(savedAt) {
+  const d = new Date(Number.isFinite(savedAt) ? savedAt : Date.now());
+  const p = (n) => String(n).padStart(2, '0');
+  return `haessal-v3-corrupt-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`;
+}
+
+/** 망가진 저장 원본을 글자 그대로 파일로 내려받기 (나중에 고치거나 살펴보게) */
+export function downloadCorruptCopy(raw, savedAt) {
+  downloadBlob(new Blob([raw], { type: 'text/plain;charset=utf-8' }), corruptFileName(savedAt));
 }
 
 /** 고른 파일을 읽어 검사 결과를 돌려줌 (바로 덮어쓰지 않음: 화면에서 한 번 더 확인) */

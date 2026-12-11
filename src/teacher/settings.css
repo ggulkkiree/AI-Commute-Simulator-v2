@@ -220,6 +220,14 @@
 .settings__fixed { margin: .2em 0 .6em; font-size: .92em; }
 .settings__fixed ul { margin: .2em 0 0; padding-left: 1.2em; color: var(--ink-soft); }
 .settings__undo { margin-top: .8em; }
+/* 여러 명 지우기 마지막 확인: 고른 별명을 한 번 더 */
+.settings__del-names { margin: 0 0 .6em; padding: .5em .8em; border-radius: .7em; background: #fff1f1; border: .1em solid #e7b9b9; }
+.settings__del-names p { margin: 0 0 .3em; font-weight: 800; }
+.settings__del-names ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3em .9em; max-height: 8em; overflow: auto; }
+/* 망가진 저장 원본 목록 */
+.settings__corrupt-list { list-style: none; margin: .4em 0 .6em; padding: 0; display: flex; flex-direction: column; gap: .4em; }
+.settings__corrupt-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4em 1em; padding: .4em .8em; border-radius: .7em; background: #fff; border: .1em solid var(--line); }
+.settings__corrupt-list .big-btn, .settings__backup .settings__confirm .big-btn { min-height: 3.5em; }
 div.settings__warn p { margin: 0 0 .4em; }
 div.settings__warn code { font-weight: 800; background: #fff; padding: 0 .3em; border-radius: .3em; }
 

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { splitSubtitle, chunkMs, speechTimeoutMs, cleanForSpeech, pickKoreanVoice, clampRate, SILENT_WAV } from './speechCore.js';
+import { splitSubtitle, subtitleMaxChars, chunkMs, speechTimeoutMs, cleanForSpeech, pickKoreanVoice, clampRate, SILENT_WAV } from './speechCore.js';
 
 // 음성 안내 (M2 계획·검토 반영, M2 결과 검토로 보강)
 // - 1순위: 녹음 파일(audioMap[id]) → 실패하면 2순위: Web Speech(ko-KR) → 없으면 자막만
@@ -13,7 +13,8 @@ import { splitSubtitle, chunkMs, speechTimeoutMs, cleanForSpeech, pickKoreanVoic
 const SpeechContext = createContext(null);
 const DEV_MUTE = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('mute');
 
-export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, auto = true, audioMap = {} }) {
+// textSize: 학생 글자 크기(normal·large·xlarge) — 글자가 클수록 자막 조각을 짧게 (M12 결과 검토)
+export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, auto = true, audioMap = {}, textSize = 'normal' }) {
   const [lastText, setLastText] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [speaking, setSpeaking] = useState(false);
@@ -60,7 +61,7 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
     stopAll();
     const my = seq.current;
     const r = clampRate(rate);
-    const chunks = splitSubtitle(text);
+    const chunks = splitSubtitle(text, subtitleMaxChars(textSize));
     setSubtitle(chunks[0] ?? '');
     if (!chunks.length) return;
     const done = () => {
@@ -176,7 +177,7 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
       return;
     }
     speakTTS();
-  }, [audioMap, hasTTS, rate, stopAll, vol]);
+  }, [audioMap, hasTTS, rate, stopAll, vol, textSize]);
 
   /** 안내하기: 이전 음성은 항상 멈추고 자막을 바꾼다. 음성은 auto이거나 force일 때만 */
   const say = useCallback((text, { id = null, force = false } = {}) => {

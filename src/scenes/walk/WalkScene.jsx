@@ -8,6 +8,7 @@ import { pointOf, tapTargets, dragStep, stepToward, distanceToPath } from '../..
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import { isInputGuarded } from '../../ui/inputGuard.js';
 import { startTicker } from '../../ui/ticker.js';
+import { useReducedMotion } from '../../ui/useReducedMotion.js';
 import { josa } from '../../engine/korean.js';
 import { signalStates, crossingDecision, showRedRemain } from '../../engine/signals.js';
 import SignalWidget from './SignalWidget.jsx';
@@ -60,6 +61,7 @@ export default function WalkScene({
   const sentRef = useRef(new Set());
   const emit = (ev, once = true) => { if (once && sentRef.current.has(ev)) return; sentRef.current.add(ev); coachRef.current?.(ev); };
   const speech = useSpeech();
+  const reducedMotion = useReducedMotion();
   const g = useMemo(() => buildGraph(map), [map]);
   const mpu = useMemo(() => minutesPerUnit(map), [map]);
   // 길 찾기(발자국·힌트·최단 거리)는 막힌 길을 뺀 그래프로
@@ -291,6 +293,7 @@ export default function WalkScene({
   }, [g, guide, speech, stopAtNode, targetNode, targetStop, beforeNotice, noticeNode]);
 
   // 걷기 고리 (손가락을 대고 있거나 누른 곳으로 가는 동안만)
+  // Keep gameplay movement/timing in reduced motion; only the view's decorative motion stops.
   useEffect(() => {
     if (paused || done) return undefined;
     let last = performance.now();
@@ -509,6 +512,7 @@ export default function WalkScene({
         {WALK_3D ? (
           <Suspense fallback={null}>
             <MapView3D
+              reducedMotion={reducedMotion}
               map={map}
               stops={stops}
               apiRef={api3dRef}

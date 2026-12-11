@@ -80,7 +80,19 @@ test('corrupt copies retain the two newest keys without touching unrelated stora
   assert.equal([...ls.data.keys()].filter((k) => k.startsWith(PREFIX)).length, 2);
 });
 
-test('failure to archive corruption blocks overwriting the main key until a copy succeeds', async (t) => {
+test('unwritable storage is detected on load (write test), before any save is attempted', async (t) => {
+  const { ls, store } = await setup(t);
+  ls.fail = () => true; // 읽기는 되지만 쓰기는 안 됨 (개인정보 보호 모드·용량 가득)
+  const result = await store.loadState(1);
+  assert.equal(result.persistent, false);
+  assert.equal(store.storageStatus().persistent, false);
+  assert.equal(ls.getItem('__haessal_test__'), null);
+  ls.fail = () => false;
+  const ok = await (await setup(t)).store.loadState(1);
+  assert.equal(ok.persistent, true);
+});
+
+test('when the corrupt copy cannot be archived, one retry at save; then the new state is saved and the raw kept in memory', async (t) => {
   const { ls, store } = await setup(t);
   const raw = '{original';
   ls.setItem(KEY, raw);
@@ -89,11 +101,56 @@ test('failure to archive corruption blocks overwriting the main key until a copy
   assert.equal(result.persistent, false);
   assert.equal(result.corruptKey, null);
   assert.ok(store.lastLoadProblem());
+  // 저장을 영영 막지 않음: 다시 보관해 보고 안 되면 새 상태를 저장
+  assert.equal((await store.saveState(result.state)).ok, true);
+  assert.notEqual(ls.getItem(KEY), raw);
+  assert.equal(store.lastLoadProblem().corruptLost, true);
+  assert.equal(store.lastLoadProblem().corruptKey, null);
+  const copies = store.listCorruptCopies();
+  assert.equal(copies.length, 1);
+  assert.equal(copies[0].inMemory, true);
+  assert.equal(store.readCorruptCopy(copies[0].key), raw);
+  assert.equal([...ls.data.keys()].filter((k) => k.startsWith(PREFIX)).length, 0);
+});
+
+test('if the main write also fails, the raw stays protected and is archived once space frees up', async (t) => {
+  const { ls, store } = await setup(t);
+  const raw = '{original';
+  ls.setItem(KEY, raw);
+  ls.fail = () => true;
+  const result = await store.loadState(1);
   assert.deepEqual(await store.saveState(result.state), { ok: false, persistent: false });
   assert.equal(ls.getItem(KEY), raw);
   ls.fail = () => false;
   assert.equal((await store.saveState(result.state)).ok, true);
   assert.equal(ls.getItem(store.lastLoadProblem().corruptKey), raw);
+  assert.equal(store.lastLoadProblem().corruptLost, undefined);
+});
+
+test('archiving a new corrupt copy drops older corrupt copies first when space is short', async (t) => {
+  const { ls, store } = await setup(t);
+  ls.setItem(`${PREFIX}1`, 'old-a');
+  ls.setItem(`${PREFIX}2`, 'old-b');
+  ls.setItem(KEY, '{newest');
+  // 예전 사본이 남아 있으면 새 사본을 쓸 공간이 없음
+  ls.fail = (key) => key.startsWith(PREFIX) && [...ls.data.keys()].some((k) => k.startsWith(PREFIX));
+  const result = await store.loadState(5);
+  assert.equal(result.corruptKey, `${PREFIX}5`);
+  assert.equal(ls.getItem(`${PREFIX}5`), '{newest');
+  assert.deepEqual([...ls.data.keys()].filter((k) => k.startsWith(PREFIX)), [`${PREFIX}5`]);
+});
+
+test('corrupt copies can be listed, read verbatim and removed (including the in-memory one)', async (t) => {
+  const { ls, store } = await setup(t);
+  ls.setItem(KEY, '{bad');
+  const result = await store.loadState(10);
+  assert.equal(store.listCorruptCopies().length, 1);
+  assert.equal(store.listCorruptCopies()[0].savedAt, 10);
+  assert.equal(store.readCorruptCopy(result.corruptKey), '{bad');
+  assert.equal(store.readCorruptCopy('other-key'), null);
+  assert.equal(store.removeCorruptCopies(), 1);
+  assert.equal(store.listCorruptCopies().length, 0);
+  assert.equal(store.lastLoadProblem().corruptKey, null);
 });
 
 test('snapshot is a single overwritten slot with savedAt and can be read after reload', async (t) => {
@@ -113,13 +170,15 @@ test('snapshot is a single overwritten slot with savedAt and can be read after r
   assert.equal(reloaded.readBeforeRestore().state.students.length, 4);
 });
 
-test('snapshot quota failures return false and retain the preceding snapshot; malformed copies are ignored', async (t) => {
+test('snapshot quota failures return false and remove the older snapshot (no stale undo); malformed copies are ignored', async (t) => {
   const { ls, store } = await setup(t);
   const state = createDefaultState();
   store.saveBeforeRestore(state, 100);
   ls.fail = () => true;
   assert.equal(store.saveBeforeRestore({ ...state, students: [] }, 200), false);
-  assert.equal(store.readBeforeRestore().savedAt, 100);
+  assert.equal(store.readBeforeRestore(), null);
+  assert.equal(store.hasBeforeRestore(), false);
+  assert.equal(ls.getItem(`${KEY}-before-restore`), null);
   ls.fail = () => false;
   for (const raw of ['{broken', JSON.stringify({ state: [], savedAt: 1 }), JSON.stringify({ state })]) {
     ls.setItem(`${KEY}-before-restore`, raw);
@@ -140,4 +199,45 @@ test('save failure and unavailable localStorage return persistent=false while ke
   assert.equal(loaded.persistent, false);
   assert.equal(loaded.state.students.length, state.students.length);
   assert.equal((await store.saveState(state)).ok, false);
+});
+
+test('removing students scrubs them (by id or nickname) and their records from the before-restore copy and deletes corrupt copies', async (t) => {
+  const { ls, store } = await setup(t);
+  const base = createDefaultState();
+  const copy = {
+    ...base,
+    students: base.students.map((s) => (s.id === 's03' ? { ...s, id: 'other-device-id' } : s)),
+    records: [{ studentId: 's01', at: 1 }, { studentId: 'other-device-id', at: 2 }, { studentId: 's02', at: 3 }],
+  };
+  store.saveBeforeRestore(copy, 50);
+  ls.setItem(`${PREFIX}7`, '{graduate data');
+  const graduates = base.students.filter((s) => ['s01', 's03'].includes(s.id)); // s03은 사본에서 id가 달라도 같은 별명
+  const r = store.scrubRemovedStudents(graduates);
+  assert.deepEqual(r, { beforeRestore: 'scrubbed', corruptRemoved: 1 });
+  const saved = JSON.parse(ls.getItem(`${KEY}-before-restore`));
+  assert.equal(saved.savedAt, 50);
+  assert.deepEqual(saved.state.students.map((s) => s.id), ['s02', 's04', 's05']);
+  assert.deepEqual(saved.state.records, [{ studentId: 's02', at: 3 }]);
+  assert.equal(ls.getItem(`${PREFIX}7`), null);
+  assert.equal(store.readBeforeRestore().state.students.length, 3);
+});
+
+test('scrub removes the whole before-restore copy when no student would remain or it cannot be rewritten; no-op when absent', async (t) => {
+  const { ls, store } = await setup(t);
+  const base = createDefaultState();
+  assert.deepEqual(store.scrubRemovedStudents(base.students.slice(0, 1)), { beforeRestore: 'none', corruptRemoved: 0 });
+  store.saveBeforeRestore({ ...base, students: base.students.slice(0, 1) }, 10);
+  assert.equal(store.scrubRemovedStudents(base.students.slice(0, 1)).beforeRestore, 'removed');
+  assert.equal(ls.getItem(`${KEY}-before-restore`), null);
+  store.saveBeforeRestore(base, 20);
+  ls.fail = (key) => key === `${KEY}-before-restore`;
+  assert.equal(store.scrubRemovedStudents(base.students.slice(0, 1)).beforeRestore, 'removed');
+  assert.equal(ls.getItem(`${KEY}-before-restore`), null);
+  ls.fail = () => false;
+  store.saveBeforeRestore(base, 30);
+  assert.equal(store.scrubRemovedStudents([{ id: 'nobody', nickname: '없는 학생' }]).beforeRestore, 'none');
+  assert.equal(store.readBeforeRestore().savedAt, 30);
+  ls.setItem(`${KEY}-before-restore`, '{broken');
+  assert.equal(store.scrubRemovedStudents(base.students.slice(0, 1)).beforeRestore, 'removed');
+  assert.equal(ls.getItem(`${KEY}-before-restore`), null);
 });

@@ -70,3 +70,5 @@ export function coachTap(c) {
 
 /** 지원 수준별 문구 */
 export const stepMessage = (s, level) => (s ? s.levels?.[level] ?? s.message : null);
+/** 지원 수준별 밝힐 곳 (예: 다 = 누르며 걷기라 '나' 대신 누를 점) */
+export const stepTarget = (s, level) => (s ? s.levelTargets?.[level] ?? s.target : null);

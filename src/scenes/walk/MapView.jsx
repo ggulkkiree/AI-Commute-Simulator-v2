@@ -74,7 +74,7 @@ function RoadMarkings({ road, crossings }) {
 }
 
 // stopStyle: { [stopId]: { color, big } } — 정류장 카드 색 배지(다 수준 짝짓기)·큰 방면 글자(나 수준) (M6 검토, 길 건너편 고르기)
-export default function MapView({ map, stops = [], signalState = {}, character = null, characterImg, targetNodeId = null, footsteps = [], tapNodes = [], onTapNode, blocked = [], children, svgRef, stopStyle = {}, nearCrosswalks = [] }) {
+export default function MapView({ map, stops = [], signalState = {}, character = null, characterImg, targetNodeId = null, footsteps = [], tapNodes = [], onTapNode, blocked = [], children, svgRef, stopStyle = {}, nearCrosswalks = [], view = null }) {
   const node = useMemo(() => new Map(map.nodes.map((n) => [n.id, n])), [map]);
   const crossings = useMemo(() => intersectionsOf(map.roads), [map]);
   const stopNodes = Object.entries(map.places?.stops ?? {}).map(([stopId, nodeId]) => ({ stop: stops.find((s) => s.id === stopId), n: node.get(nodeId), stopId }));
@@ -82,7 +82,7 @@ export default function MapView({ map, stops = [], signalState = {}, character =
   const mainRoad = map.roads.find((r) => r.towardWest || r.towardEast) ?? map.roads.find(isH);
 
   return (
-    <svg ref={svgRef} className="map-view" viewBox={`0 0 ${map.size.w} ${map.size.h}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`${map.name} 지도`}>
+    <svg ref={svgRef} className="map-view" viewBox={view ?? `0 0 ${map.size.w} ${map.size.h}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`${map.name} 지도`}>
       <defs>
         <pattern id="mv-paving" width="22" height="22" patternUnits="userSpaceOnUse">
           <rect width="22" height="22" fill="#eee8dc" />
@@ -252,7 +252,7 @@ export default function MapView({ map, stops = [], signalState = {}, character =
       )}
 
       {/* 누를 수 있는 다음 교차점 (터치 영역 크게) */}
-      {tapNodes.map((id) => {
+      {tapNodes.length > 0 && <g data-spot="walk-taps">{tapNodes.map((id) => {
         const n = node.get(id);
         return (
           <g key={id} className="map-view__tap" transform={`translate(${n.x}, ${n.y})`} onClick={() => onTapNode?.(id)} role="button" aria-label={`${n.label ?? '이 지점'}까지 걷기`}>
@@ -260,7 +260,7 @@ export default function MapView({ map, stops = [], signalState = {}, character =
             <circle r="19" fill="#fff" stroke="#e56f00" strokeWidth="6" />
           </g>
         );
-      })}
+      })}</g>}
 
       {/* 캐릭터 (발밑 후광 링) */}
       {character && (

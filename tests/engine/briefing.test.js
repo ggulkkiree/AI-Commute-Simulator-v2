@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { briefOf, briefStrip, SCENE_BRIEF_NAME } from '../../src/data/briefing.js';
 import { IMPLEMENTED_SCENES } from '../../src/data/practice.js';
 
-test('구현된 장면마다 안내 카드(이름·할 일 2~3개·그림)가 있다', () => {
+test('구현된 장면마다 안내 카드(이름·할 일 1~3개·그림 — 걷기는 목표 하나만(3자 검토 2026-12-10))가 있다', () => {
   for (const scene of IMPLEMENTED_SCENES.filter((s) => s !== 'result')) {
     const b = briefOf({ scene, params: {} }, {});
     assert.ok(SCENE_BRIEF_NAME[scene], scene);
     assert.ok(b.name && b.icon && b.bg, scene);
-    assert.ok(b.todo.length >= 2 && b.todo.length <= 3, scene);
+    assert.ok(b.todo.length >= (scene === 'walk' ? 1 : 2) && b.todo.length <= 3, scene);
   }
 });
 

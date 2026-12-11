@@ -8,12 +8,15 @@ import './cutscene.css';
 export default function CutScene({
   bg, bgPosition = 'center', character, characterAlt = '나', characterStyle,
   tag, title, body, actionLabel, onAction, children, ariaLabel,
+  panel = null, // 그림 대신 보여 줄 것 (예: 걷기 안내 카드의 실제 지도 미리보기)
 }) {
   return (
     <section className="cut" aria-label={ariaLabel ?? (typeof title === 'string' ? title : undefined)}>
-      <div className="cut__panel">
+      <div className={`cut__panel ${panel ? 'cut__panel--custom' : ''}`}>
+        {panel ?? <>
         <div className="cut__bg" style={{ backgroundImage: bg ? `url('${bg}')` : undefined, backgroundPosition: bgPosition }} />
         {character && <img className="cut__who" src={character} alt={characterAlt} style={characterStyle} draggable="false" />}
+        </>}
       </div>
       <div className="cut__text">
         {tag && <span className="cut__tag">{tag}</span>}

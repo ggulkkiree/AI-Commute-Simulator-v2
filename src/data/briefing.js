@@ -41,7 +41,8 @@ const HOW = {
   morning: () => '화면에 나오는 버튼을 차례로 눌러요.',
   weatherApp: () => "챙길 것을 누르고 '이걸로 챙겨요'를 눌러요.",
   entryItems: () => "챙길 물건을 누르고 '나가요'를 눌러요.",
-  walk: (p, level) => (level === 'da' ? '하얀 동그라미를 누르면 그쪽으로 걸어가요.' : '화면의 나(동그라미)를 손가락으로 끌어서 길을 따라 걸어요.'), // 다 = 누르며 걷기로 시작
+  // 다 = 누르며 걷기로 시작. '동그라미'는 정류장 표시와 헷갈려서 '내 얼굴'·'하얀 점'으로 (3자 검토 2026-12-10)
+  walk: (p, level) => (level === 'da' ? '길 위의 하얀 점을 누르면 그쪽으로 걸어가요.' : '지도 위의 내 얼굴을 손가락으로 끌어서 길을 따라 걸어요.'),
   homeSide: () => '표지판을 눌러서 골라요.',
   busStop: () => "버스가 서면 '타요' 또는 '보내요'를 눌러요.",
   busRide: () => "내릴 곳이 나오면 빨간 '하차벨'을 눌러요.",
@@ -76,14 +77,11 @@ function briefBase(step, ctx) {
       ] };
     case 'walk':
       if (p.from === 'alight') {
-        return { icon: '🚶', name: '회사까지 걷기', lead: `버스에서 내려 ${company?.name ?? '회사'}까지 걸어가는 연습을 해요.`, bg: BG.map, todo: [
-          '간판을 보고 회사를 찾아요.',
-          '횡단보도에서는 신호등을 봐요. 빨간불이면 기다리고, 초록불이면 건너요.',
-        ] };
+        // 선생님 QA·3자 검토(2026-12-10): 목표 한 문장 + 할 일 하나. 신호등 규칙은 첫 횡단보도 앞에서 알려 줌
+        return { icon: '🚶', name: '회사까지 걷기', lead: `${company?.name ?? '회사'}까지 걸어가는 연습을 해요.`, bg: BG.map, mapPreview: true, todo: ['간판을 보고 회사를 찾아요.'] };
       }
-      return { icon: '🚶', name: '정류장까지 걷기', lead: `집에서 ${boardStop?.name ? `"${boardStop.name}" ` : ''}정류장까지 걸어가는 연습을 해요.`, bg: BG.map, todo: [
-        p.chooseSide ? '버스를 타는 쪽 정류장(방면)을 골라요.' : '지도를 보고 길을 따라가요.',
-        '횡단보도에서는 신호등을 봐요. 빨간불이면 기다리고, 초록불이면 건너요.',
+      return { icon: '🚶', name: '정류장까지 걷기', lead: `${boardStop?.name ? `${boardStop.name} ` : ''}정류장까지 걸어가는 연습을 해요.`, bg: BG.map, mapPreview: true, todo: [
+        p.chooseSide ? '버스를 타는 쪽 정류장(방면)을 골라요.' : '지도에서 나와 정류장을 찾아요.',
       ] };
     case 'homeSide':
       return { icon: '🏠', name: '퇴근길 정류장 고르기', lead: '집에 가는 버스 정류장을 찾는 연습을 해요.', bg: BG.stop, todo: [

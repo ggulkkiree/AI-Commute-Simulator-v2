@@ -16,7 +16,8 @@ const SUBTITLE_SHARE = 0.13; // 무대 아래 13%는 자막 자리 → 말풍선
 // blocking=false: 막 없이 어둡게+말풍선만(대상 밖도 조작 가능 — 끌기 단계 등, M6 검토)
 // onHolePress: 밝힌 자리를 누르면 호출(누르는 버튼이 아닌 대상 — 표지판·전광판 — 을 '봤어요'로 넘길 때)
 // actionLabel/onAction: 말풍선 안 버튼 ([다음]) — 보기만 하는 단계는 이 버튼으로 넘김 (M6 결과 검토: 표지판·전광판을 누르는 습관 방지)
-export default function Spotlight({ target, message, onOutsidePress, onHolePress, blocking = true, dim = 0.6, paddingEm = 0.75, actionLabel, onAction }) {
+// keep: 어둡게 덮지 않고 같이 보여 줄 곳(선택자 목록) — 누를 수는 없음. 예: 갈 곳을 밝힐 때 '나'도 보이게 (3자 검토 2026-12-10)
+export default function Spotlight({ target, keep, message, onOutsidePress, onHolePress, blocking = true, dim = 0.6, paddingEm = 0.75, actionLabel, onAction }) {
   const ref = useRef(null);
   const [geo, setGeo] = useState(null);
   const lastOutside = useRef(-Infinity);
@@ -34,10 +35,13 @@ export default function Spotlight({ target, message, onOutsidePress, onHolePress
     // 여유도 글자 크기(em) 비례 → 화면 크기가 달라도 같은 비율 (BigButton 미끄러짐 허용과 단위 맞춤)
     const pad = (parseFloat(getComputedStyle(host).fontSize) || 16) * paddingEm;
     const hole = holeRect(tr, sr, pad);
-    const next = { hole, w: sr.width, h: sr.height, place: bubblePlacement(hole, sr.height * (1 - SUBTITLE_SHARE)) };
-    setGeo((g) => (g && g.w === next.w && g.h === next.h && g.place === next.place
-      && g.hole.left === hole.left && g.hole.top === hole.top && g.hole.width === hole.width && g.hole.height === hole.height ? g : next));
-  }, [findTarget, paddingEm]);
+    const extra = (keep ?? []).filter((sel) => sel !== target).map((sel) => host.querySelector(sel)).filter(Boolean)
+      .map((k) => holeRect(k.getBoundingClientRect(), sr, pad * 0.5));
+    const next = { hole, extra, w: sr.width, h: sr.height, place: bubblePlacement(hole, sr.height * (1 - SUBTITLE_SHARE)) };
+    const same = (a, b) => a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
+    setGeo((g) => (g && g.w === next.w && g.h === next.h && g.place === next.place && same(g.hole, hole)
+      && g.extra.length === extra.length && g.extra.every((r, i) => same(r, extra[i])) ? g : next));
+  }, [findTarget, paddingEm, keep, target]);
 
   // 키보드·스위치 탐색: 대상과 구석 일시정지 말고는 포커스가 가지 않게
   useEffect(() => {
@@ -88,6 +92,7 @@ export default function Spotlight({ target, message, onOutsidePress, onHolePress
               <mask id="spotlight-mask">
                 <rect x="0" y="0" width={geo.w} height={geo.h} fill="white" />
                 <rect x={geo.hole.left} y={geo.hole.top} width={geo.hole.width} height={geo.hole.height} rx="18" fill="black" />
+                {geo.extra.map((r, i) => <rect key={i} x={r.left} y={r.top} width={r.width} height={r.height} rx="18" fill="black" />)}
               </mask>
             </defs>
             <rect x="0" y="0" width={geo.w} height={geo.h} fill={`rgba(10,14,22,${dim})`} mask="url(#spotlight-mask)" />

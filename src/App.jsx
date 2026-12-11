@@ -51,7 +51,7 @@ const MISSION_SCREENS = ['walk', 'busStop', 'busRide', 'card', 'alarm', 'bag', '
 import { IMPLEMENTED_SCENES } from './data/practice.js';
 import { scoreRun } from './engine/scoring.js';
 import { coach as coachScript } from './data/orientationCoach.js';
-import { initCoach, currentStep, coachEvent, coachTap, coachHolds, stepMessage, ladderDelay, coachEscalate } from './engine/coach.js';
+import { initCoach, currentStep, coachEvent, coachTap, coachHolds, stepMessage, stepTarget, ladderDelay, coachEscalate } from './engine/coach.js';
 
 // 정류장 임시 이동 사건이 이 판의 타는 정류장을 옮기는가 (M8) → { fromStopId, toStopId, notice } | null
 function relocationOf(run, company) {
@@ -295,9 +295,9 @@ function Shell() {
     };
     setRun(r); setPractice(p); setHomeSeed(newSeed());
     enterScene(p, r);
-    if (resolved.stage.guided) introRef.current = '실패 없는 연습이에요. 밝게 보이는 곳을 따라 해 봐요.';
+    // (3자 검토 2026-12-10: '실패 없는 연습이에요' 같은 할 일 없는 설명은 뺌)
     // 통합 단계에서 출근 카드 장면(M7 전)을 건너뛰면: 시작할 때 '나의 출근 카드'를 한 번 보여 주고 확인하면 출발 (M6 검토)
-    else if (resolved.stage.targetId === 'INT' && seq.skipped.includes('card')) { setCardOpen(true); speech.say('오늘의 출근 카드를 확인해요.', { force: true }); }
+    if (!resolved.stage.guided && resolved.stage.targetId === 'INT' && seq.skipped.includes('card')) { setCardOpen(true); speech.say('오늘의 출근 카드를 확인해요.', { force: true }); }
   }
   // ── 오픈월드 하루 (OW3): 퀘스트 → 연습 실행기로 집 준비·출근·훈련/근무 → 정산 (연습 기록에는 넣지 않음) ──
   function startOwDay(quest) {
@@ -393,6 +393,15 @@ function Shell() {
   const stopName = (id) => world.stops.find((s) => s.id === id)?.name ?? '';
 
   const inGame = !['start', 'select'].includes(screen);
+  // 안내 카드의 시계 = 곧 시작할 장면의 시각 (카드 7:30 → 걷기 8:20으로 갑자기 바뀌지 않게, 3자 검토 2026-12-10)
+  const briefClock = (() => {
+    if (screen !== 'brief' || !brief?.r || practice?.ow) return null;
+    const st = brief.p.scenes[brief.p.index];
+    const rp = brief.r.plan; const late = brief.r.lateStartMin ?? 0;
+    if (st?.scene === 'walk') return st.params?.from === 'alight' ? (lastRideClock ?? rp.startTime - rp.arrivalBuffer - (runCompany?.walkMinutes?.stopToCompany ?? 3)) : rp.leaveHome + late;
+    if (st?.scene === 'busStop' && !st.params?.home) return rp.atStop + late;
+    return null;
+  })();
 
   // 백업 복원 등으로 선택된 학생이 사라지면 학생 선택으로 (빈 화면 방지)
   useEffect(() => {
@@ -403,7 +412,7 @@ function Shell() {
     <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast}>
       {inGame && (
         <Hud
-          clock={inBus ? gameClock : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.wakeUp : null}
+          clock={briefClock ?? (inBus ? gameClock : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.wakeUp : null)}
           startTime={inBus ? run.plan.wakeUp : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.wakeUp : null}
           targetTime={inBus ? (run.trip ? null : run.startTime) : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.startTime : null}
           timing={active?.timing}
@@ -733,9 +742,34 @@ function Shell() {
         // 움직이는 장면은 카드의 할 일 = 장면 안 '지금 할 일' 목록 (설명한 그대로 하나씩 해 나감)
         const ms = st?.guided ? null : missionsOf(step, ctx);
         if (ms) { b.todo = ms.map((m) => m.text); b.numbered = true; }
+        // 걷기: 카드 그림 = 곧 걸을 실제 지도 (나 = 내 얼굴, 갈 곳 = 주황 점선). 길 건너편 고르기는 정답 정류장을 미리 보여 주지 않음
+        let preview = null;
+        if (b.mapPreview && step.scene === 'walk') {
+          const toCo = step.params?.from === 'alight';
+          const at = (id) => walkMap.nodes.find((n) => n.id === id);
+          const me = at(toCo ? walkMap.places.start : walkMap.places.home);
+          const goalId = toCo ? walkMap.places.company
+            : relocation && walkMap === haessalDongRelocated ? (walkMap.nodes.find((n) => n.notice)?.id ?? null) // 정류장 임시 이동: 걷기도 늘 가던 정류장(안내문)부터
+              : walkMap.places.stops[world.companies.find((c) => c.id === r.companyId)?.boardStopId];
+          // 나와 갈 곳이 크게 보이게 둘레만 잘라 보여 줌 (카드 그림 칸 비율 ≈ 1.15:1)
+          const goal = at(goalId) ?? me;
+          const pad = 230;
+          let x0 = Math.min(me.x, goal.x) - pad; let x1 = Math.max(me.x, goal.x) + pad;
+          let y0 = Math.min(me.y, goal.y) - pad; let y1 = Math.max(me.y, goal.y) + pad;
+          const ratio = 1.15;
+          if ((x1 - x0) / (y1 - y0) < ratio) { const w = (y1 - y0) * ratio; const cx = (x0 + x1) / 2; x0 = cx - w / 2; x1 = cx + w / 2; }
+          else { const h = (x1 - x0) / ratio; const cy = (y0 + y1) / 2; y0 = cy - h / 2; y1 = cy + h / 2; }
+          preview = (
+            <div className="brief__map" aria-label="걸어갈 지도">
+              <MapView map={walkMap} stops={world.stops} character={me} characterImg={`/images/characters/poses/${active.characterId ?? 'student01'}-portrait-v2.png`}
+                targetNodeId={step.params?.chooseSide ? null : goalId} view={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} />
+            </div>
+          );
+        }
         return (
           <BriefScene
             key={`brief-${p.index}`}
+            preview={preview}
             brief={b}
             strip={briefStrip(p.scenes, p.index)}
             characterId={active.characterId}
@@ -827,10 +861,11 @@ function Shell() {
 
       {!guided && mission && MISSION_SCREENS.includes(screen) && <MissionTracker missions={mission.list} index={mission.index} placement={['walk', 'busStop', 'busRide'].includes(screen) ? 'left' : 'corner'} />}
       {guided && coachStep && ['walk', 'busStop', 'busRide'].includes(screen) && !paused && (
-        coachStep.target ? (
+        stepTarget(coachStep, active?.level) ? (
           <Spotlight
             key={`coach-${coachStep.id}-${coachStep.rung}`}
-            target={coachStep.target}
+            target={stepTarget(coachStep, active?.level)}
+            keep={coachStep.keep}
             message={coachMsg}
             blocking={Boolean(coachStep.block)}
             dim={coachStep.block ? 0.6 : 0.2}
@@ -846,7 +881,7 @@ function Shell() {
         )
       )}
 
-      <Subtitle text={speech.lastText} speaking={speech.speaking} />
+      <Subtitle text={speech.subtitle} speaking={speech.speaking} />
 
       <PauseOverlay
         open={paused}

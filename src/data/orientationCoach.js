@@ -21,49 +21,40 @@
  */
 
 export const coach = {
+  // 3자 검토(2026-12-10): 첫 안내는 나 → 갈 곳 → 직접 한 번 움직이기. '다음'만 누르다 끝나지 않게, 설명 단계는 둘만
   walk: [
+    {
+      id: 'walk-0',
+      target: '[data-spot="walk-me"]',
+      message: '여기가 나예요. 지금 집 앞이에요.',
+      advance: { tap: true },
+      block: true,
+      levels: {
+        da: '여기가 나예요.',
+      },
+    },
     {
       id: 'walk-1',
       target: '[data-spot="walk-target"]',
+      keep: ['[data-spot="walk-me"]'], // 갈 곳을 밝힐 때도 '나'는 보이게 (어디서 어디로 가는지)
       message: '여기가 가야 할 정류장이에요.',
       advance: { tap: true },
       block: true,
       levels: {
-        na: '표시된 정류장까지 걸어가요.',
-        da: '저기 정류장으로 가요.',
-      },
-    },
-    {
-      id: 'walk-2',
-      target: '[data-spot="walk-goal"]',
-      message: '어디로 갈지 여기서 확인해요.',
-      advance: { tap: true },
-      block: true,
-      levels: {
-        na: '목적지를 여기서 다시 봐요.',
-        da: '갈 곳을 여기서 봐요.',
-      },
-    },
-    {
-      id: 'walk-3',
-      target: '[data-spot="hud-repeat"]',
-      message: '다시 들으려면 여기를 눌러요.',
-      advance: { tap: true },
-      block: true,
-      levels: {
-        na: '설명을 다시 들을 수 있어요.',
-        da: '누르면 다시 들려줘요.',
+        da: '저기가 정류장이에요.',
       },
     },
     {
       id: 'walk-4',
       target: '[data-spot="walk-me"]',
-      message: '나를 손가락으로 끌어 걸어요.',
-      advance: { event: 'walk:dragStart' },
+      levelTargets: { da: '[data-spot="walk-taps"]' }, // 다 = 누를 점을 밝힘
+      keep: ['[data-spot="walk-target"]', '[data-spot="walk-me"]'],
+      message: '나를 손가락으로 끌어서 정류장 쪽으로 걸어요.',
+      advance: { event: 'walk:dragStart' }, // 누르며 걷기(tapNode)로도 통과
       block: false,
       levels: {
-        na: '나를 길 따라 끌어 보세요.',
-        da: '하얀 동그라미를 누르면 걸어가요.', // 다 수준은 '누르며 걷기'로 시작 (QA 2026-12-09: 끌라고 하면 맞지 않음)
+        na: '나를 길을 따라 끌어 봐요.',
+        da: '길 위의 하얀 점을 눌러요. 그쪽으로 걸어가요.', // 다 수준은 '누르며 걷기'로 시작 (QA 2026-12-09: 끌라고 하면 맞지 않음)
       },
     },
     // 선생님 QA(2026-12-09): 스포트라이트가 나오면 게임이 잠깐 멈춰야 — 횡단보도 앞에서 멈추고 신호등을 먼저 보게 한 뒤([다음]) 건너기

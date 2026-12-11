@@ -27,7 +27,7 @@
 }
 .subtitle__text {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 2; /* 긴 한 문장의 안전망 */
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

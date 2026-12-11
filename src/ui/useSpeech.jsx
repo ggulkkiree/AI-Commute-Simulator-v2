@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { speechTimeoutMs, cleanForSpeech, pickKoreanVoice, clampRate, SILENT_WAV } from './speechCore.js';
+import { splitSubtitle, chunkMs, speechTimeoutMs, cleanForSpeech, pickKoreanVoice, clampRate, SILENT_WAV } from './speechCore.js';
 
 // 음성 안내 (M2 계획·검토 반영, M2 결과 검토로 보강)
 // - 1순위: 녹음 파일(audioMap[id]) → 실패하면 2순위: Web Speech(ko-KR) → 없으면 자막만
-// - 자막은 항상 표시 (lastText → Subtitle)
+// - 자막은 현재 문장만 표시 (subtitle → Subtitle)
 // - 재생 '세대' 토큰: 앞 음성의 늦은 onend/onerror/AbortError가 새 음성의 상태를 망가뜨리지 않게
 // - say()는 언제나 이전 음성을 멈춘다 (자동 읽기를 안 하는 '가' 수준에서도 이전 장면 음성이 남지 않게)
 // - iOS: 첫 '시작' 터치의 동기 핸들러에서 unlock() → 무음 wav 재생 + 빈 발화로 TTS·오디오 둘 다 잠금 해제
@@ -15,9 +15,11 @@ const DEV_MUTE = import.meta.env.DEV && typeof location !== 'undefined' && new U
 
 export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, auto = true, audioMap = {} }) {
   const [lastText, setLastText] = useState('');
+  const [subtitle, setSubtitle] = useState('');
   const [speaking, setSpeaking] = useState(false);
   const lastId = useRef(null);
   const timeout = useRef(null);
+  const chunkTimer = useRef(null);
   const audioEl = useRef(null);
   const voice = useRef(null);
   const utter = useRef(null);      // Chrome GC로 onend가 사라지는 것 방지
@@ -39,66 +41,149 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
   const stopAll = useCallback(() => {
     seq.current += 1; // 이전 세대의 콜백은 모두 무시
     clearTimeout(timeout.current);
+    clearTimeout(chunkTimer.current);
     if (hasTTS) window.speechSynthesis.cancel();
     const a = audioEl.current;
-    if (a) { a.onended = null; a.onerror = null; a.pause(); }
+    if (a) {
+      a.onended = null;
+      a.onerror = null;
+      a.ontimeupdate = null;
+      a.onloadedmetadata = null;
+      a.ondurationchange = null;
+      a.pause();
+    }
     utter.current = null;
     setSpeaking(false);
   }, [hasTTS]);
 
-  const speakTTS = useCallback((text, my, r, done) => {
-    if (hasTTS && !voice.current) voice.current = pickKoreanVoice(window.speechSynthesis.getVoices());
-    if (!hasTTS || !voice.current || vol === 0) return done();
-    const clean = cleanForSpeech(text);
-    if (!clean) return done();
-    const u = new SpeechSynthesisUtterance(clean);
-    u.lang = 'ko-KR';
-    u.voice = voice.current;
-    u.rate = r;
-    u.volume = vol;
-    u.onend = done;
-    u.onerror = done;
-    utter.current = u;
-    // cancel() 직후 같은 틱의 speak()가 무시되는 브라우저가 있어 한 틱 미룸
-    setTimeout(() => { if (seq.current === my) window.speechSynthesis.speak(u); }, 0);
-    return undefined;
-  }, [hasTTS, vol]);
-
-  const play = useCallback((text, id) => {
+  const play = useCallback((text, id, withAudio = true) => {
     stopAll();
     const my = seq.current;
     const r = clampRate(rate);
+    const chunks = splitSubtitle(text);
+    setSubtitle(chunks[0] ?? '');
+    if (!chunks.length) return;
     const done = () => {
       if (seq.current !== my) return; // 늦게 온 이전 세대 신호
-      clearTimeout(timeout.current);
-      setSpeaking(false);
+      setSubtitle(chunks[chunks.length - 1]);
+      stopAll();
     };
-    timeout.current = setTimeout(done, speechTimeoutMs(text, r));
-    setSpeaking(true);
+    const safetyMs = Math.max(speechTimeoutMs(text, r), chunks.reduce((ms, chunk) => ms + chunkMs(chunk, r), 0) + 3000);
+    const resetSafety = (ms = safetyMs) => {
+      clearTimeout(timeout.current);
+      timeout.current = setTimeout(done, ms);
+    };
+    resetSafety();
+    if (withAudio) setSpeaking(true); // 소리 없이 자막만 넘길 때는 '말하는 중' 표시 안 함
 
+    const showTimed = (index = 0) => {
+      if (seq.current !== my) return;
+      clearTimeout(chunkTimer.current);
+      setSubtitle(chunks[index]);
+      chunkTimer.current = setTimeout(() => {
+        if (seq.current !== my) return;
+        if (index + 1 < chunks.length) showTimed(index + 1);
+        else done();
+      }, chunkMs(chunks[index], r));
+    };
+
+    const speakTTS = () => {
+      if (seq.current !== my) return;
+      clearTimeout(chunkTimer.current);
+      if (hasTTS && !voice.current) voice.current = pickKoreanVoice(window.speechSynthesis.getVoices());
+      if (!hasTTS || !voice.current) return showTimed();
+      const speakChunk = (index) => {
+        if (seq.current !== my) return;
+        if (index >= chunks.length) return done();
+        setSubtitle(chunks[index]);
+        const clean = cleanForSpeech(chunks[index]);
+        if (!clean) return showTimed(index);
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = 'ko-KR';
+        u.voice = voice.current;
+        u.rate = r;
+        u.volume = vol;
+        const next = () => {
+          if (seq.current === my && utter.current === u) {
+            utter.current = null;
+            speakChunk(index + 1);
+          }
+        };
+        u.onend = next;
+        u.onerror = next;
+        utter.current = u;
+        // cancel() 직후의 speak()는 한 틱 미룸
+        setTimeout(() => {
+          if (seq.current === my && utter.current === u) window.speechSynthesis.speak(u);
+        }, 0);
+      };
+      speakChunk(0);
+    };
+
+    if (!withAudio || vol === 0) return showTimed();
     const src = id ? audioMap[id] : null;
     const a = audioEl.current;
     if (src && a) {
-      const fallback = () => { if (seq.current === my) speakTTS(text, my, r, done); };
+      const lengths = chunks.map((chunk) => chunk.replace(/\s+/g, '').length);
+      const total = lengths.reduce((sum, length) => sum + length, 0);
+      let usingAudio = true;
+      let timing = false;
+      const fallback = () => {
+        if (seq.current !== my || !usingAudio) return;
+        usingAudio = false;
+        a.onended = null;
+        a.onerror = null;
+        a.ontimeupdate = null;
+        a.onloadedmetadata = null;
+        a.ondurationchange = null;
+        a.pause();
+        resetSafety();
+        speakTTS();
+      };
+      const progress = () => {
+        if (seq.current !== my || !usingAudio) return;
+        if (!Number.isFinite(a.duration) || a.duration <= 0) {
+          if (!timing) { timing = true; showTimed(); }
+          return;
+        }
+        clearTimeout(chunkTimer.current);
+        timing = false;
+        const position = a.currentTime / a.duration * total;
+        let index = 0;
+        let end = lengths[0];
+        while (index + 1 < chunks.length && position >= end) end += lengths[++index];
+        setSubtitle(chunks[index]);
+      };
+      const metadata = () => {
+        if (seq.current !== my || !usingAudio) return;
+        if (Number.isFinite(a.duration) && a.duration > 0) {
+          resetSafety(Math.max(safetyMs, (a.duration - a.currentTime) / r * 1000 + 3000));
+        }
+        progress();
+      };
       a.onended = done;
       a.onerror = fallback;
+      a.ontimeupdate = progress;
+      a.onloadedmetadata = metadata;
+      a.ondurationchange = metadata;
       a.src = src;
-      a.muted = vol === 0;
+      a.muted = false;
       try { a.volume = vol; } catch { /* iOS 읽기 전용 */ }
       a.playbackRate = r;
-      a.play().catch(fallback);
+      timing = true;
+      showTimed();
+      try { a.play().catch(fallback); } catch { fallback(); }
       return;
     }
-    speakTTS(text, my, r, done);
-  }, [audioMap, rate, speakTTS, stopAll, vol]);
+    speakTTS();
+  }, [audioMap, hasTTS, rate, stopAll, vol]);
 
   /** 안내하기: 이전 음성은 항상 멈추고 자막을 바꾼다. 음성은 auto이거나 force일 때만 */
   const say = useCallback((text, { id = null, force = false } = {}) => {
     setLastText(text);
     lastId.current = id;
-    if (auto || force) play(text, id);
-    else stopAll();
-  }, [auto, play, stopAll]);
+    play(text, id, auto || force);
+  }, [auto, play]);
 
   /** 다시 듣기 */
   const repeat = useCallback(() => {
@@ -132,7 +217,7 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
     return () => { document.removeEventListener('visibilitychange', onVis); stopAll(); };
   }, [stopAll]);
 
-  const value = useMemo(() => ({ say, repeat, stop: stopAll, unlock, lastText, speaking }), [say, repeat, stopAll, unlock, lastText, speaking]);
+  const value = useMemo(() => ({ say, repeat, stop: stopAll, unlock, lastText, subtitle, speaking }), [say, repeat, stopAll, unlock, lastText, subtitle, speaking]);
   return (
     <SpeechContext.Provider value={value}>
       {children}

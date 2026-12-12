@@ -51,6 +51,7 @@
 .settings__check input { width: 1.4em; height: 1.4em; }
 .settings__range { display: flex; flex-direction: column; gap: .3em; margin: .5em 0; font-weight: 700; }
 .settings__range input { width: 100%; }
+.settings__range select { font: inherit; padding: .45em .6em; min-height: 2.6em; border: 1px solid var(--line); border-radius: .6em; color: var(--ink); background: #fff; }
 .settings__total { margin-left: .5em; color: var(--brand-deep); }
 .settings__routine { list-style: none; margin: 0; padding: 0; }
 .settings__routine li { display: flex; justify-content: space-between; align-items: center; padding: .3em 0; border-bottom: 1px solid var(--line); }

@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { splitSubtitle, subtitleMaxChars, chunkMs, speechTimeoutMs, cleanForSpeech, pickKoreanVoice, clampRate, SILENT_WAV } from './speechCore.js';
+import { lookupVoice, voiceKey } from './voicePack.js';
 
 // 음성 안내 (M2 계획·검토 반영, M2 결과 검토로 보강)
-// - 1순위: 녹음 파일(audioMap[id]) → 실패하면 2순위: Web Speech(ko-KR) → 없으면 자막만
+// - audioMap[id] → AI 설정이면 조각별 F1 파일 → Web Speech(ko-KR) → 없으면 자막만
 // - 자막은 현재 문장만 표시 (subtitle → Subtitle)
 // - 재생 '세대' 토큰: 앞 음성의 늦은 onend/onerror/AbortError가 새 음성의 상태를 망가뜨리지 않게
 // - say()는 언제나 이전 음성을 멈춘다 (자동 읽기를 안 하는 '가' 수준에서도 이전 장면 음성이 남지 않게)
@@ -12,9 +13,34 @@ import { splitSubtitle, subtitleMaxChars, chunkMs, speechTimeoutMs, cleanForSpee
 
 const SpeechContext = createContext(null);
 const DEV_MUTE = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('mute');
+let packPromise;
+function loadVoicePack() {
+  packPromise ??= Promise.resolve().then(async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}voice/f1/manifest.json`, { signal: controller.signal });
+      return response.ok ? await response.json() : null;
+    } finally { clearTimeout(timer); }
+  })
+    .catch(() => null);
+  return packPromise;
+}
+
+function recordVoiceMiss(text) {
+  if (!import.meta.env.DEV) return;
+  try {
+    const key = voiceKey(text);
+    const saved = JSON.parse(localStorage.getItem('haessal-voice-misses') ?? '[]');
+    const misses = Array.isArray(saved) ? saved.filter((s) => typeof s === 'string') : [];
+    if (key && !misses.includes(key)) {
+      localStorage.setItem('haessal-voice-misses', JSON.stringify([...new Set([...misses, key])].slice(-500)));
+    }
+  } catch { /* Private mode / storage quota must never interrupt speech. */ }
+}
 
 // textSize: 학생 글자 크기(normal·large·xlarge) — 글자가 클수록 자막 조각을 짧게 (M12 결과 검토)
-export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, auto = true, audioMap = {}, textSize = 'normal' }) {
+export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, auto = true, audioMap = {}, textSize = 'normal', voiceSetting = 'ai' }) {
   const [lastText, setLastText] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [speaking, setSpeaking] = useState(false);
@@ -30,6 +56,8 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
   const vol = DEV_MUTE ? 0 : Math.max(0, Math.min(1, volume * maxVolume));
 
   const hasTTS = typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+  useEffect(() => { void loadVoicePack(); }, []);
 
   useEffect(() => {
     if (!hasTTS) return undefined;
@@ -88,35 +116,73 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
       }, chunkMs(chunks[index], r));
     };
 
-    const speakTTS = () => {
+    const speakTTS = async () => {
       if (seq.current !== my) return;
       clearTimeout(chunkTimer.current);
+      const pack = voiceSetting === 'ai' ? await loadVoicePack() : null;
+      if (seq.current !== my) return;
       if (hasTTS && !voice.current) voice.current = pickKoreanVoice(window.speechSynthesis.getVoices());
-      if (!hasTTS || !voice.current) return showTimed();
       const speakChunk = (index) => {
         if (seq.current !== my) return;
         if (index >= chunks.length) return done();
+        clearTimeout(chunkTimer.current);
         setSubtitle(chunks[index]);
-        const clean = cleanForSpeech(chunks[index]);
-        if (!clean) return showTimed(index);
-        const u = new SpeechSynthesisUtterance(clean);
-        u.lang = 'ko-KR';
-        u.voice = voice.current;
-        u.rate = r;
-        u.volume = vol;
-        const next = () => {
-          if (seq.current === my && utter.current === u) {
-            utter.current = null;
-            speakChunk(index + 1);
+        const deviceTTS = () => {
+          if (seq.current !== my) return;
+          const clean = cleanForSpeech(chunks[index]);
+          if (!hasTTS || !voice.current || !clean) {
+            chunkTimer.current = setTimeout(() => speakChunk(index + 1), chunkMs(chunks[index], r));
+            return;
           }
+          const u = new SpeechSynthesisUtterance(clean);
+          u.lang = 'ko-KR';
+          u.voice = voice.current;
+          u.rate = r;
+          u.volume = vol;
+          const next = () => {
+            if (seq.current === my && utter.current === u) {
+              utter.current = null;
+              speakChunk(index + 1);
+            }
+          };
+          u.onend = next;
+          u.onerror = next;
+          utter.current = u;
+          // cancel() 직후의 speak()는 한 틱 미룸
+          setTimeout(() => {
+            if (seq.current === my && utter.current === u) window.speechSynthesis.speak(u);
+          }, 0);
         };
-        u.onend = next;
-        u.onerror = next;
-        utter.current = u;
-        // cancel() 직후의 speak()는 한 틱 미룸
-        setTimeout(() => {
-          if (seq.current === my && utter.current === u) window.speechSynthesis.speak(u);
-        }, 0);
+        const src = voiceSetting === 'ai' ? lookupVoice(pack, chunks[index], import.meta.env.BASE_URL) : null;
+        if (voiceSetting === 'ai' && !src) recordVoiceMiss(chunks[index]);
+        const a = audioEl.current;
+        if (!src || !a) return deviceTTS();
+        let active = true;
+        const finish = (failed) => {
+          if (seq.current !== my || !active) return;
+          active = false;
+          a.onended = null;
+          a.onerror = null;
+          a.onloadedmetadata = null;
+          a.ondurationchange = null;
+          a.pause();
+          if (failed) deviceTTS();
+          else speakChunk(index + 1);
+        };
+        const metadata = () => {
+          if (seq.current !== my || !active || !Number.isFinite(a.duration) || a.duration <= 0) return;
+          const rest = chunks.slice(index + 1).reduce((ms, chunk) => ms + chunkMs(chunk, r), 0);
+          resetSafety(Math.max(safetyMs, a.duration / r * 1000 + rest + 3000));
+        };
+        a.onended = () => finish(false);
+        a.onerror = () => finish(true);
+        a.onloadedmetadata = metadata;
+        a.ondurationchange = metadata;
+        a.src = src;
+        a.muted = false;
+        try { a.volume = vol; } catch { /* iOS 읽기 전용 */ }
+        a.playbackRate = r;
+        try { a.play().catch(() => finish(true)); } catch { finish(true); }
       };
       speakChunk(0);
     };
@@ -177,7 +243,7 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
       return;
     }
     speakTTS();
-  }, [audioMap, hasTTS, rate, stopAll, vol, textSize]);
+  }, [audioMap, hasTTS, rate, stopAll, vol, textSize, voiceSetting]);
 
   /** 안내하기: 이전 음성은 항상 멈추고 자막을 바꾼다. 음성은 auto이거나 force일 때만 */
   const say = useCallback((text, { id = null, force = false } = {}) => {

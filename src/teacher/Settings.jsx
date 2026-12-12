@@ -327,6 +327,13 @@ export default function Settings({ onClose, onBusy }) {
             <label className="settings__range">음성 속도 {s.sensory.speechRate.toFixed(2)}
               <input type="range" min="0.7" max="1" step="0.05" value={s.sensory.speechRate} onChange={(e) => updateStudent(s.id, { sensory: { speechRate: Number(e.target.value) } })} />
             </label>
+            <label className="settings__range">목소리
+              <select value={s.sensory.voice} onChange={(e) => updateStudent(s.id, { sensory: { voice: e.target.value } })}>
+                <option value="ai">자연스러운 목소리(AI)</option>
+                <option value="device">기기 목소리</option>
+              </select>
+            </label>
+            <p className="settings__help">자연스러운 목소리는 AI로 만든 목소리예요 (Supertonic 3, OpenRAIL-M).</p>
             <label className="settings__range">음성 크기 {Math.round(s.sensory.voiceVolume * 100)}%
               <input type="range" min="0" max="1" step="0.1" value={s.sensory.voiceVolume} onChange={(e) => updateStudent(s.id, { sensory: { voiceVolume: Number(e.target.value) } })} />
             </label>

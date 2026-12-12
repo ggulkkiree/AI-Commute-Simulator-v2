@@ -7,6 +7,22 @@ import { planCommute, tryPlanCommute } from '../../src/engine/commutePlan.js';
 import { clamp } from '../../src/engine/records.js';
 import { world } from '../../src/data/index.js';
 
+test('목소리: 기본·옛 저장·잘못된 값은 ai, 학생별 선택과 백업을 유지', () => {
+  assert.ok(createDefaultState().students.every((s) => s.sensory.voice === 'ai'));
+  assert.equal(addStudent(createDefaultState(), '새 학생').students.at(-1).sensory.voice, 'ai');
+  for (const value of [undefined, null, '', 'robot', 1, {}, 'ai', 'device']) {
+    const { state } = migrate({ schemaVersion: 2, students: [{ id: 'a', sensory: { voice: value } }, { id: 'b' }] });
+    assert.equal(state.students[0].sensory.voice, value === 'device' ? 'device' : 'ai');
+    assert.equal(state.students[1].sensory.voice, 'ai');
+  }
+  let state = updateStudent(createDefaultState(), 's01', { sensory: { voice: 'device' } });
+  state = updateStudent(state, 's01', { sensory: { speechRate: 0.8 } });
+  assert.equal(state.students[0].sensory.voice, 'device');
+  assert.equal(state.students[1].sensory.voice, 'ai');
+  assert.equal(state.students[0].sensory.speechRate, 0.8);
+  assert.deepEqual(readBackup(JSON.parse(JSON.stringify(makeBackup(state)))).state.students.map((s) => s.sensory), state.students.map((s) => s.sensory));
+});
+
 test('글자 크기: 기본·옛 저장·알 수 없는 값은 보통, 세 가지 크기는 유지', () => {
   assert.ok(createDefaultState().students.every((s) => s.sensory.textSize === 'normal'));
   assert.equal(addStudent(createDefaultState(), '새 학생').students.at(-1).sensory.textSize, 'normal');

@@ -109,6 +109,7 @@ function WithStudentSettings() {
       // 선생님이 속도를 바꾸지 않았으면(기본 1) 지원 수준의 속도를 씀. 바꿨으면 선생님 값 그대로
       rate={(sensory?.speechRate ?? 1) === 1 ? (level?.speechRate ?? 1) : sensory.speechRate}
       volume={sensory?.voiceVolume ?? 1}
+      voiceSetting={sensory?.voice ?? 'ai'}
       maxVolume={state?.device.maxVolume ?? 1}
       auto={level ? level.tts !== 'onDemand' : true}
       textSize={sensory?.textSize ?? 'normal'} // 무대(Stage)와 같은 값: 글자가 크면 자막 조각을 짧게

@@ -2,7 +2,16 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import MapView from './MapView.jsx';
 // 3D 걷기 지도 시험 (선생님 요청 2026-12-11): 주소에 ?walk3d 가 있을 때만. three.js는 그때만 불러옴
 const MapView3D = lazy(() => import('./MapView3D.jsx'));
-const WALK_3D = typeof location !== 'undefined' && new URLSearchParams(location.search).has('walk3d');
+const WALK_PARAM = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('walk3d') : null;
+const WALK_3D = WALK_PARAM !== null;
+// '땅에서 보기' 시험 (?walk3d=ground): 캐릭터 뒤 눈높이 카메라 + 화살표 버튼으로 걷기 + 작은 지도
+const GROUND = WALK_PARAM === 'ground';
+import GroundControls from './GroundControls.jsx';
+import { groundArrows, headingBetween, initialHeading, minimapView } from './groundCamera.js';
+import { coach as coachScript } from '../../data/orientationCoach.js';
+import { applyGroundCoach } from './groundCoach.js';
+// 땅에서 보기: 코치의 '끌어 봐요' 단계를 '화살표를 눌러 걸어가요.'(화살표 버튼을 밝힘)로 — App이 장면 시작 때 대본을 읽기 전에 바꿔 둠
+if (GROUND) applyGroundCoach(coachScript);
 import { buildGraph, shortestPath, minutesPerUnit } from '../../engine/mapGraph.js';
 import { pointOf, tapTargets, dragStep, stepToward, distanceToPath } from '../../engine/walk.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
@@ -85,7 +94,10 @@ export default function WalkScene({
   }, [map, stops]);
   const guide = support?.walk?.guide ?? 'destinationOnly';
 
-  const [mode, setMode] = useState(support?.walk?.tapMode ? 'tap' : 'drag');
+  const [mode, setMode] = useState(GROUND || support?.walk?.tapMode ? 'tap' : 'drag');
+  // 땅에서 보기: 바라보는 방향은 학생이 화살표를 고를 때만 바뀜 / 하늘에서 보기 선택은 이 장면 안에서만 기억 (채점과 무관)
+  const [heading, setHeading] = useState(() => (GROUND ? initialHeading(g, startNode, targetNode) : 0));
+  const [skyView, setSkyView] = useState(false);
   const [pos, setPos] = useState({ node: startNode });
   const [walked, setWalked] = useState(0);
   const [done, setDone] = useState(false);
@@ -180,7 +192,9 @@ export default function WalkScene({
   useEffect(() => {
     const where = companyGoal ? `회사 ${companyGoal.name}` : targetStop ? `${targetStop.name} 정류장, ${targetStop.toward}` : '정류장';
     const note = startNote ? `${startNote} ` : '';
-    if (!quietStart) speech.say(note + (mode === 'tap'
+    if (!quietStart) speech.say(note + (GROUND
+      ? `${josa(where, '으로/로')} 걸어가요. 화살표를 눌러 걸어가요.`
+      : mode === 'tap'
       ? `${josa(where, '으로/로')} 걸어가요. 동그라미를 누르면 거기까지 걸어가요.`
       : `${josa(where, '으로/로')} 걸어가요. 가고 싶은 쪽으로 손가락을 대고 있어요.`), { id: 'walk.start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -438,8 +452,9 @@ export default function WalkScene({
   const onPointerMove = (e) => { if (fingerRef.current) fingerRef.current = toMap(e) ?? fingerRef.current; };
   const onPointerUp = () => { fingerRef.current = null; cameRef.current = null; waitingRef.current = null; };
 
+  const inputBlocked = () => paused || done || isInputGuarded() || sceneTRef.current < lockUntilRef.current;
   const onTapNode = (id) => {
-    if (paused || done || isInputGuarded() || sceneTRef.current < lockUntilRef.current) return;
+    if (inputBlocked()) return;
     if (tapRef.current !== id) waitingRef.current = null;
     emit('walk:tapNode');
     userTapRef.current = true;
@@ -453,6 +468,13 @@ export default function WalkScene({
       return;
     }
     tapRef.current = id;
+  };
+  // 땅에서 보기: 화살표(또는 하늘에서 본 동그라미)를 누르면 그쪽을 바라보고, 걷기 규칙은 onTapNode 그대로
+  const pressArrow = (id) => {
+    if (inputBlocked()) return;
+    const n = g.node.get(id);
+    if (n) setHeading(headingBetween(pointOf(g, posRef.current), n));
+    onTapNode(id);
   };
 
   const footsteps = useMemo(() => {
@@ -494,6 +516,13 @@ export default function WalkScene({
   }, [g, map, pos, sigStates, signalMode]);
   useEffect(() => { if (nearSignals.length) emit('walk:nearCrossing'); }, [nearSignals.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const tapNodes = mode === 'tap' && !done ? tapTargets(g, pos) : [];
+  // 신호 있는 횡단보도 화살표: 초록불이 아니면 '기다려요' 표시 (누를 수는 있음 — 규칙은 onTapNode가 그대로 판단)
+  const arrows = useMemo(() => (GROUND && !done ? groundArrows(g, pos, heading).map((a) => {
+    const sid = a.crosswalk ? g.edge.get(a.edgeId)?.signalId : null;
+    return { ...a, wait: Boolean(sid && signalMode !== 'off' && sigStates[sid]?.phase !== 'green') };
+  }) : []), [g, pos, heading, done, sigStates, signalMode]);
+  const groundCam = GROUND && !skyView;
+  const miniTarget = chooseSide ? null : g.node.get(targetNode);
 
   // 화면 영역 분리 (M6 검토): [상단 바] / [지도 | 옆 패널] / [하단 자막] — 상단 바·자막·위젯이 지도를 가리지 않게
   return (
@@ -523,9 +552,12 @@ export default function WalkScene({
               stopStyle={stopStyle}
               footsteps={footsteps}
               tapNodes={tapNodes}
-              onTapNode={onTapNode}
+              onTapNode={GROUND ? pressArrow : onTapNode}
               blocked={blockedEdgeId ? [blockedEdgeId] : []}
               nearCrosswalks={nearSignals.map((x) => x.id)}
+              camera={groundCam ? 'ground' : 'overhead'}
+              heading={heading}
+              tapsInside={!GROUND}
             />
           </Suspense>
         ) : <MapView
@@ -545,6 +577,26 @@ export default function WalkScene({
         >
           {trafficPlan && <CarLayer map={map} plan={trafficPlan} tRef={sceneTRef} paused={paused || done} showDanger={support?.id !== 'ga'} />}
         </MapView>}
+        {groundCam && (
+          // 작은 지도 (누를 수 없음): 나·목적지·발자국. 코치의 '나' 자리(walk-me)·목적지(walk-target)는 여기서
+          <div className="ground-minimap" aria-hidden="true">
+            <MapView
+              map={map}
+              stops={stops}
+              signalState={sigStates}
+              character={character}
+              characterImg={characterImg}
+              targetNodeId={chooseSide ? null : targetNode}
+              stopStyle={stopStyle}
+              footsteps={footsteps}
+              blocked={blockedEdgeId ? [blockedEdgeId] : []}
+              view={minimapView(map.size, character, miniTarget)}
+            />
+          </div>
+        )}
+        {GROUND && (
+          <GroundControls arrows={arrows} onPress={pressArrow} sky={skyView} onToggleSky={() => setSkyView((v) => !v)} />
+        )}
         {wrongStop && (
           <div className="walk-scene__compare" role="status">
             <div className="walk-scene__compare-card is-here"><small>여기</small><b>{wrongStop.here.name}</b><span>{wrongStop.here.toward}</span></div>
@@ -565,7 +617,7 @@ export default function WalkScene({
         {noticeSeen && noticeNode && <p className="walk-scene__notice" role="status">📢 {g.node.get(noticeNode)?.notice}</p>}
         {startNote && !(noticeSeen && noticeNode) && <p className="walk-scene__notice">⏰ {startNote}</p>}
         <div data-spot="walk-signal"><SignalWidget items={nearSignals} showRed={showRedRemain(signalMode)} /></div>
-        <button
+        {!GROUND && <button
           type="button"
           className="walk-scene__mode"
           data-spot="walk-mode"
@@ -578,7 +630,7 @@ export default function WalkScene({
           aria-label={mode === 'tap' ? '지금은 누르며 걷기. 끌며 걷기로 바꾸기' : '지금은 끌며 걷기. 누르며 걷기로 바꾸기'}
         >
           <span><small>지금</small> {mode === 'tap' ? '⭕ 누르며 걷기' : '👆 끌며 걷기'} <small>· 바꾸기</small></span>
-        </button>
+        </button>}
       </aside>
     </div>
   );

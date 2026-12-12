@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import {
+  groundPose, turnToward, easeInOutCubic, nearFade, segmentHitsRect, clampBillboardWidth, approach,
+} from './groundCamera.js';
 
 const EMPTY = [];
 const NONE = {};
@@ -258,6 +261,8 @@ function buildingDetails(group, b, height, map, details, anisotropy) {
   label.scale.set(width, width * texture.image.height / texture.image.width, 1);
   label.position.set(b.x + b.w / 2, park ? 66 : height * 0.55 + 30, b.y + b.h + 9);
   label.renderOrder = 8; group.add(label);
+  // 땅에서 보기: 간판 높이(1층 간판 바로 위)로 내리고 작게, 건물 뒤에 가려지게 (applyView)
+  details.labels.push({ sprite: label, overY: label.position.y, groundY: park ? 60 : Math.min(height, 60) + 34 });
 }
 
 // 그룹별 자원을 한 번씩 정리한다.
@@ -472,7 +477,7 @@ function buildWorld(group, map, nodes, stops, blocked, stopStyle, anisotropy) {
           side: THREE.DoubleSide, transparent: true, opacity: 0.65, depthWrite: false, toneMapped: false,
         });
         glow.castShadow = false;
-        signals.push({ edgeId: edge.id, signalId: edge.signalId, pole, red, green, glow });
+        signals.push({ edgeId: edge.id, signalId: edge.signalId, pole, head, red, green, glow });
       }
     }
     if (blocked.includes(edge.id)) {
@@ -491,21 +496,36 @@ function buildWorld(group, map, nodes, stops, blocked, stopStyle, anisotropy) {
   const details = {
     cube: new THREE.BoxGeometry(1, 1, 1), plane: new THREE.PlaneGeometry(1, 1),
     glass: new THREE.MeshStandardMaterial({ color: '#385969', roughness: 0.24, metalness: 0.2, transparent: true, opacity: 0.86 }),
-    materials: new Map(), blades: new Map(),
+    materials: new Map(), blades: new Map(), labels: [],
   };
+  const buildings = [];
+  const shared = () => new Set([details.glass, ...details.materials.values()]);
   for (const b of map.buildings ?? EMPTY) {
     const [roof, wall] = ROOF[b.kind] ?? ROOF.shop;
     const height = b.kind === 'park' ? 3 : b.kind === 'apartment' ? 140 : b.kind === 'public' ? 90 : 60;
-    box(group, b.x + b.w / 2, b.y + b.h / 2, b.w, b.h, height, wall);
-    box(group, b.x + b.w / 2, b.y + b.h / 2, b.w + 3, b.h + 3, 4, roof, height);
-    if (b.kind === 'park') [0.2, 0.5, 0.8].forEach((t) => tree(group, b.x + b.w * t, b.y + b.h * 0.38));
-    buildingDetails(group, b, height, map, details, anisotropy);
+    // 건물마다 묶음: 땅에서 보기에서 카메라와 캐릭터 사이를 가리면 이 건물만 흐리게
+    const bg = new THREE.Group(); group.add(bg);
+    box(bg, b.x + b.w / 2, b.y + b.h / 2, b.w, b.h, height, wall);
+    box(bg, b.x + b.w / 2, b.y + b.h / 2, b.w + 3, b.h + 3, 4, roof, height);
+    if (b.kind === 'park') [0.2, 0.5, 0.8].forEach((t) => tree(bg, b.x + b.w * t, b.y + b.h * 0.38));
+    buildingDetails(bg, b, height, map, details, anisotropy);
+    // 함께 쓰는 재질은 이 건물용 사본으로 (한 건물만 흐리게 할 수 있게)
+    const common = shared(); const copies = new Map(); const materials = [];
+    bg.traverse((object) => {
+      if (!object.isMesh) return;
+      if (common.has(object.material)) {
+        if (!copies.has(object.material)) copies.set(object.material, object.material.clone());
+        object.material = copies.get(object.material);
+      }
+      materials.push(object.material);
+    });
+    buildings.push({ rect: b, fade: makeFade([...new Set(materials)]) });
   }
   // Shared resources are disposed by clearGroup when attached; release any unused ones now.
   const usedGeometries = new Set(); const usedMaterials = new Set();
   group.traverse((object) => { usedGeometries.add(object.geometry); usedMaterials.add(object.material); });
   for (const geometry of [details.cube, details.plane]) if (!usedGeometries.has(geometry)) geometry.dispose();
-  if (!usedMaterials.has(details.glass)) details.glass.dispose();
+  for (const material of shared()) if (!usedMaterials.has(material)) material.dispose();
   for (const [x, z] of map.trees ?? EMPTY) tree(group, x, z);
   const home = nodes.get(map.places?.home);
   if (home) {
@@ -531,7 +551,24 @@ function buildWorld(group, map, nodes, stops, blocked, stopStyle, anisotropy) {
       n.y + (north ? -30 : 35), style.big ? 260 : 230,
       { border: style.color ?? '#2356c4', big: style.big });
   }
-  return signals;
+  return { signals, labels: details.labels, buildings };
+}
+
+// 투명도 바꾸기 묶음: 처음 투명도·투명 여부를 기억했다가 1이 되면 원래대로 (불투명 그리기 순서 유지)
+function makeFade(materials) {
+  for (const m of materials) m.userData.fadeBase ??= { opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite };
+  return { materials, value: 1 };
+}
+function setFade(fade, value) {
+  if (fade.value === value) return;
+  fade.value = value;
+  for (const m of fade.materials) {
+    const base = m.userData.fadeBase;
+    const transparent = value < 1 || base.transparent;
+    if (m.transparent !== transparent) { m.transparent = transparent; m.needsUpdate = true; }
+    m.opacity = base.opacity * value;
+    m.depthWrite = value >= 1 ? base.depthWrite : false;
+  }
 }
 
 function makeCharacter(parent) {
@@ -544,8 +581,24 @@ function makeCharacter(parent) {
   body.renderOrder = 12;
   const head = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, toneMapped: false }));
   head.position.y = 49; head.scale.set(35, 35, 1); head.renderOrder = 13; group.add(head);
-  sign(group, ['나'], 0, 83, 0, 36, { border: ORANGE }).renderOrder = 14;
-  return { group, head };
+  const label = sign(group, ['나'], 0, 83, 0, 36, { border: ORANGE }); label.renderOrder = 14;
+  // 땅에서 보기에서는 뒤에서 보므로 뒷머리 (얼굴 대신)
+  const back = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: backHeadTexture(), depthTest: false, depthWrite: false, toneMapped: false,
+  }));
+  back.position.y = 49; back.scale.set(35, 35, 1); back.renderOrder = 13; back.visible = false; group.add(back);
+  return { group, head, label, back };
+}
+
+function backHeadTexture() {
+  const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(128, 128, 126, 0, Math.PI * 2); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(128, 128, 112, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = '#ffe0b5'; ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#493829'; ctx.beginPath(); ctx.ellipse(128, 104, 118, 112, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  return canvasTexture(canvas);
 }
 
 // 얼굴은 원형 캔버스에 잘라 넣고 흰 테두리를 남긴다.
@@ -591,7 +644,51 @@ function createRuntime(canvas, anchors, latest) {
   const runtime = {
     renderer, scene, camera, world, taps, trail, target, me, signals: [], nodes: new Map(),
     map: null, width: 0, height: 0, characterPlaced: false,
+    // 카메라: overhead = 기울여 내려다본 지도 전체 / ground = 캐릭터 뒤 눈높이 (?walk3d=ground)
+    billboards: [], buildings: [], viewApplied: null, mode: null, transition: null,
+    overhead: null, yaw: null, follow: new THREE.Vector3(), look: new THREE.Vector3(), targetSoft: null,
   };
+  const wantPos = new THREE.Vector3(); const wantLook = new THREE.Vector3();
+  const blendPos = new THREE.Vector3(); const blendLook = new THREE.Vector3();
+  // 보이는 모습 바꾸기: 땅에서 보기면 이름표를 간판 높이로 작게·건물에 가려지게, 뒷머리, 누르기 동그라미 숨김
+  function applyView(ground) {
+    for (const bb of runtime.billboards) {
+      bb.sprite.position.y = ground ? bb.groundY : bb.overY;
+      bb.sprite.material.depthTest = ground;
+      if (!ground) { bb.sprite.scale.copy(bb.scale); setFade(bb.fade, 1); bb.sprite.visible = true; }
+    }
+    me.label.visible = !ground; me.head.visible = !ground; me.back.visible = ground;
+    taps.visible = !ground;
+    for (const s of runtime.signals) {
+      s.head.rotation.x = ground ? -THREE.MathUtils.degToRad(8) : -Math.PI * 50 / 180;
+      if (!ground) { s.pole.rotation.y = 0; setFade(s.fade, 1); s.pole.visible = true; }
+    }
+    if (!ground) for (const b of runtime.buildings) setFade(b.fade, 1);
+    runtime.viewApplied = ground;
+  }
+  // 땅에서 보기: 카메라 바로 앞·카메라와 캐릭터 사이의 이름표·신호등은 흐려져 사라지고, 가리는 건물은 흐리게.
+  // 이름표는 화면 폭의 25%를 넘지 않게. 움직임 줄이기면 서서히가 아니라 바로 숨김/보임.
+  const forward = new THREE.Vector3();
+  function updateGroundProps(dt, reduced) {
+    const cam = camera.position; const p = me.group.position;
+    const camXZ = { x: cam.x, z: cam.z }; const meXZ = { x: p.x, z: p.z };
+    const step = (fade, target) => setFade(fade, reduced ? target : approach(fade.value, target, dt));
+    camera.getWorldDirection(forward);
+    for (const bb of runtime.billboards) {
+      const s = bb.sprite;
+      step(bb.fade, nearFade(camXZ, meXZ, { x: s.position.x, z: s.position.z }));
+      s.visible = bb.fade.value > 0.01;
+      if (!s.visible) continue;
+      const depth = (s.position.x - cam.x) * forward.x + (s.position.y - cam.y) * forward.y + (s.position.z - cam.z) * forward.z;
+      const width = clampBillboardWidth(bb.scale.x * bb.factor, depth, camera.fov, camera.aspect);
+      s.scale.set(width, width * bb.scale.y / bb.scale.x, 1);
+    }
+    for (const signal of runtime.signals) {
+      step(signal.fade, nearFade(camXZ, meXZ, { x: signal.pole.position.x, z: signal.pole.position.z }));
+      signal.pole.visible = signal.fade.value > 0.01;
+    }
+    for (const b of runtime.buildings) step(b.fade, segmentHitsRect(camXZ, meXZ, b.rect, 6) ? 0.18 : 1);
+  }
   // 수직에서 35° 기울임: 먼 쪽이 너무 눌리지 않게 (위에서 본 지도 감각 유지)
   const direction = new THREE.Vector3(0, Math.cos(THREE.MathUtils.degToRad(35)), Math.sin(THREE.MathUtils.degToRad(35)));
   const up = new THREE.Vector3(0, direction.z, -direction.y);
@@ -616,15 +713,33 @@ function createRuntime(canvas, anchors, latest) {
           + Math.max(Math.abs(offset.x) / tanH, Math.abs(offset.dot(up)) / tanV));
       }
     }
-    camera.position.copy(center).addScaledVector(direction, distance);
+    // 위에서 본 자리만 기억하고, 실제 카메라는 매 프레임 animate에서 (땅에서 보기·전환과 함께) 놓는다
+    runtime.overhead = { pos: center.clone().addScaledVector(direction, distance), look: center, fov: 38 };
     camera.far = Math.max(20000, distance + w + h + 1000);
-    camera.lookAt(center); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-    // Camera changes already jump directly; repaint even without the idle loop.
+    camera.updateProjectionMatrix();
     runtime.invalidate();
   };
   runtime.build = (map, nodes, stops, blocked, stopStyle) => {
     clearGroup(world); runtime.map = map; runtime.nodes = nodes;
-    runtime.signals = buildWorld(world, map, nodes, stops, blocked, stopStyle, renderer.capabilities.getMaxAnisotropy());
+    const built = buildWorld(world, map, nodes, stops, blocked, stopStyle, renderer.capabilities.getMaxAnisotropy());
+    runtime.signals = built.signals; runtime.buildings = built.buildings;
+    for (const signal of runtime.signals) {
+      const materials = [];
+      signal.pole.traverse((object) => { if (object.isMesh && object !== signal.glow) materials.push(object.material); });
+      signal.fade = makeFade(materials);
+    }
+    // 이름표(건물 이름)는 땅에서 보기에서 간판 높이로 작게(0.55), 다른 표지(도로 이름·정류장)는 크기 그대로
+    const labelOf = new Map(built.labels.map((l) => [l.sprite, l]));
+    runtime.billboards = [];
+    world.traverse((object) => {
+      if (!object.isSprite) return;
+      const l = labelOf.get(object);
+      runtime.billboards.push({
+        sprite: object, scale: object.scale.clone(), overY: object.position.y,
+        groundY: l ? l.groundY : object.position.y, factor: l ? 0.55 : 1, fade: makeFade([object.material]),
+      });
+    });
+    runtime.viewApplied = null;
     const span = Math.max(map.size.w, map.size.h);
     sun.position.set(map.size.w / 2 - span * 0.3, span * 0.85, map.size.h / 2 + span * 0.4);
     sun.target.position.set(map.size.w / 2, 0, map.size.h / 2);
@@ -645,6 +760,7 @@ function createRuntime(canvas, anchors, latest) {
   };
   const onPointerDown = (event) => {
     if (!event.isPrimary || event.button !== 0) return;
+    if (latest.current.camera === 'ground') return; // 땅에서 보기: 화면 아래 화살표 버튼으로만 걷기
     const point = runtime.toMap(event.clientX, event.clientY); if (!point) return;
     let nearest = null; let distance = 46;
     for (const id of latest.current.tapNodes) {
@@ -663,6 +779,7 @@ function createRuntime(canvas, anchors, latest) {
     let left = Infinity; let right = -Infinity; let top = Infinity; let bottom = -Infinity;
     for (const [x, y, z] of points) {
       projected.set(x, y, z).project(camera);
+      if (projected.z > 1) { element.style.display = 'none'; return; } // 카메라 뒤
       const px = (projected.x + 1) * runtime.width / 2; const py = (1 - projected.y) * runtime.height / 2;
       left = Math.min(left, px); right = Math.max(right, px); top = Math.min(top, py); bottom = Math.max(bottom, py);
     }
@@ -676,6 +793,40 @@ function createRuntime(canvas, anchors, latest) {
   function groundBounds(x, z, radius, height = 4) {
     return [[x - radius, height, z - radius], [x + radius, height, z - radius],
       [x - radius, height, z + radius], [x + radius, height, z + radius]];
+  }
+  // 카메라 놓기. 땅에서 보기: 캐릭터 뒤에서 천천히 따라가고(lerp), 방향은 학생이 고른 heading으로만 천천히 돌아섬.
+  // 하늘↔땅 바꿀 때 2.5초(처음 들어올 때는 1초 지도를 보여 준 뒤) 부드럽게 내려옴/올라감. 움직임 줄이기: 바로 바뀜.
+  function placeCamera(now, dt, ground, reduced, heading = 0) {
+    if (!runtime.overhead) return;
+    const p = me.group.position;
+    const first = runtime.mode === null;
+    runtime.yaw = runtime.yaw === null || reduced ? heading : turnToward(runtime.yaw, heading, dt);
+    if (first || reduced) runtime.follow.copy(p); else runtime.follow.lerp(p, 1 - Math.exp(-6 * dt));
+    let want = runtime.overhead;
+    if (ground) {
+      const pose = groundPose({ x: runtime.follow.x, y: runtime.follow.z }, runtime.yaw);
+      want = { pos: wantPos.set(pose.pos.x, pose.pos.y, pose.pos.z), look: wantLook.set(pose.look.x, pose.look.y, pose.look.z), fov: pose.fov };
+    }
+    const mode = ground ? 'ground' : 'overhead';
+    if (mode !== runtime.mode) {
+      if (reduced) runtime.transition = null;
+      else if (first) runtime.transition = ground ? { from: { ...runtime.overhead }, start: now, delay: 1000, dur: 2500 } : null;
+      else runtime.transition = { from: { pos: camera.position.clone(), look: runtime.look.clone(), fov: camera.fov }, start: now, delay: 0, dur: ground ? 2500 : 1500 };
+      runtime.mode = mode;
+    }
+    if (reduced) runtime.transition = null;
+    let { pos, look, fov } = want;
+    const tr = runtime.transition;
+    if (tr) {
+      const e = easeInOutCubic((now - tr.start - tr.delay) / tr.dur);
+      pos = blendPos.lerpVectors(tr.from.pos, want.pos, e);
+      look = blendLook.lerpVectors(tr.from.look, want.look, e);
+      fov = tr.from.fov + (want.fov - tr.from.fov) * e;
+      if (e >= 1) runtime.transition = null;
+    }
+    camera.position.copy(pos); runtime.look.copy(look);
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    camera.lookAt(look); camera.updateMatrixWorld();
   }
   let frame = null; let previous = performance.now(); const started = previous;
   runtime.invalidate = () => {
@@ -692,7 +843,13 @@ function createRuntime(canvas, anchors, latest) {
       if (reduced || !runtime.characterPlaced) { me.group.position.copy(goal); runtime.characterPlaced = true; }
       else me.group.position.lerp(goal, 1 - Math.exp(-14 * dt));
     } else runtime.characterPlaced = false;
+    const ground = props.camera === 'ground' && !!props.character;
+    if (runtime.viewApplied !== ground) applyView(ground);
+    placeCamera(now, dt, ground, reduced, props.heading);
+    if (ground) updateGroundProps(dt, reduced);
     for (const signal of runtime.signals) {
+      // 땅에서 보기: 신호등 얼굴이 늘 카메라 쪽을 봄 (뒷면만 보이는 일 방지)
+      if (ground) signal.pole.rotation.y = Math.atan2(camera.position.x - signal.pole.position.x, camera.position.z - signal.pole.position.z);
       const phase = props.signalState[signal.signalId]?.phase ?? 'red';
       const red = phase === 'red'; const green = phase === 'green' || (phase === 'flash' && (reduced || Math.floor(time * 3) % 2 === 0));
       for (const [lamp, lit, color, dim] of [[signal.red, red, '#ff4d4d', '#542e30'], [signal.green, green, '#3ddc84', '#254536']]) {
@@ -700,12 +857,15 @@ function createRuntime(canvas, anchors, latest) {
         lamp.material.emissive.set(lit ? color : '#000000'); lamp.material.emissiveIntensity = lit ? 1.8 : 0;
       }
       const near = props.nearCrosswalks.includes(signal.edgeId);
-      signal.pole.scale.setScalar(near ? 1.8 : 1); signal.glow.visible = near;
+      signal.pole.scale.setScalar(near ? 1.8 : 1); signal.glow.visible = near && (!ground || signal.fade.value >= 1);
       signal.glow.material.color.set(red ? '#ff4d4d' : '#3ddc84');
       signal.glow.material.opacity = reduced ? 0.45 : 0.45 + Math.sin(time * 4) * 0.15;
     }
-    target.rotation.y = reduced ? 0 : time * 0.3;
-    target.scale.setScalar(reduced ? 1 : 1 + Math.sin(time * 2.5) * 0.06);
+    // 땅에서 보기: 목적지 표시는 돌지도 커졌다 작아지지도 않고, 바닥에 은은한 고리만 더함
+    const calm = reduced || ground;
+    target.rotation.y = calm ? 0 : time * 0.3;
+    target.scale.setScalar(calm ? 1 : 1 + Math.sin(time * 2.5) * 0.06);
+    if (runtime.targetSoft) runtime.targetSoft.visible = ground;
     for (const object of taps.children) object.position.y = reduced ? 0 : Math.sin(time * 2.7 + object.position.x) * 1.5;
     scene.updateMatrixWorld();
     const pos = me.group.position;
@@ -733,6 +893,9 @@ export default function MapView3D({
   targetNodeId = null, footsteps = EMPTY, tapNodes = EMPTY, onTapNode,
   blocked = EMPTY, stopStyle = NONE, nearCrosswalks = EMPTY, apiRef,
   reducedMotion = false,
+  camera = 'overhead', // 'ground' = 땅에서 보기 (?walk3d=ground)
+  heading = 0,         // 땅에서 보기에서 바라보는 방향 (지도 좌표 atan2(dy, dx))
+  tapsInside = true,   // false: 누르기 지점의 코치 자리·숨은 버튼은 바깥(GroundControls 화살표)이 맡음
 }) {
   const canvasRef = useRef(null); const runtimeRef = useRef(null); const latest = useRef(null);
   const meAnchor = useRef(null); const targetAnchor = useRef(null); const tapsAnchor = useRef(null);
@@ -741,7 +904,7 @@ export default function MapView3D({
   const staticKey = JSON.stringify([stops, blocked, stopStyle]);
   const tapsKey = JSON.stringify(tapNodes); const trailKey = JSON.stringify(footsteps);
   useLayoutEffect(() => {
-    latest.current = { stops, blocked, stopStyle, signalState, character, targetNodeId, tapNodes, onTapNode, nearCrosswalks, footsteps, reducedMotion };
+    latest.current = { stops, blocked, stopStyle, signalState, character, targetNodeId, tapNodes, onTapNode, nearCrosswalks, footsteps, reducedMotion, camera, heading };
   });
   useEffect(() => {
     const runtime = createRuntime(canvasRef.current, { me: meAnchor, target: targetAnchor, taps: tapsAnchor }, latest);
@@ -773,7 +936,7 @@ export default function MapView3D({
     return () => { cancelled = true; if (image) image.onload = null; };
   }, [characterImg]);
   useEffect(() => {
-    const group = runtimeRef.current.target; clearGroup(group);
+    const group = runtimeRef.current.target; clearGroup(group); runtimeRef.current.targetSoft = null;
     const node = nodes.get(targetNodeId); group.visible = !!node;
     if (!node) return;
     group.position.set(node.x, 4.5, node.y);
@@ -783,6 +946,13 @@ export default function MapView3D({
       segment.rotation.x = -Math.PI / 2; segment.castShadow = false; segment.renderOrder = 3;
     }
     sign(group, ['↓'], 0, 176, 0, 48, { color: ORANGE, border: '#ffffff' }).renderOrder = 10;
+    // 땅에서 보기용 은은한 바닥 고리 (깜빡이지 않음, 건물에 가려짐)
+    const soft = mesh(group, new THREE.RingGeometry(44, 62, 64), ORANGE, 0, -0.5, 0, {
+      side: THREE.DoubleSide, transparent: true, opacity: 0.4, depthWrite: false,
+    });
+    soft.rotation.x = -Math.PI / 2; soft.castShadow = false; soft.receiveShadow = false;
+    soft.visible = runtimeRef.current.viewApplied === true;
+    runtimeRef.current.targetSoft = soft;
   }, [nodes, targetNodeId]);
   useEffect(() => {
     const group = runtimeRef.current.taps; clearGroup(group);
@@ -815,10 +985,11 @@ export default function MapView3D({
     <div className="map-view3d" style={{ position: 'relative', width: '100%', height: '100%' }}
       role="img" aria-label={`${map.name} 3D 지도`}>
       <canvas ref={canvasRef} aria-hidden="true" style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none' }} />
-      <div ref={meAnchor} data-spot="walk-me" style={anchorStyle} />
-      {targetNodeId && <div ref={targetAnchor} data-spot="walk-target" style={anchorStyle} />}
-      {tapNodes.length > 0 && <div ref={tapsAnchor} data-spot="walk-taps" style={anchorStyle} />}
-      {tapNodes.map((id) => (
+      {/* 땅에서 보기: '나'·목적지 자리는 작은 지도가 맡음 (같은 data-spot이 두 개 생기지 않게) */}
+      {camera !== 'ground' && <div ref={meAnchor} data-spot="walk-me" style={anchorStyle} />}
+      {camera !== 'ground' && targetNodeId && <div ref={targetAnchor} data-spot="walk-target" style={anchorStyle} />}
+      {tapsInside && tapNodes.length > 0 && <div ref={tapsAnchor} data-spot="walk-taps" style={anchorStyle} />}
+      {tapsInside && tapNodes.map((id) => (
         <button key={id} type="button" style={hiddenButton}
           aria-label={`${nodes.get(id)?.label ?? '이 지점'}까지 걷기`} onClick={() => onTapNode?.(id)} />
       ))}

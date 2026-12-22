@@ -8,6 +8,7 @@ import { interviewMode } from '../../engine/interview.js';
 import { canDepart } from '../../engine/workLife.js';
 import { TOWN_PLACES, standPoint } from '../../engine/town.js';
 import CityWorld from './CityWorld.jsx';
+import { CITY_PLACES } from '../../engine/cityWorld.js';
 import './openWorld.css';
 
 // 도시 (2026-12-22): 떨어진 동네 5곳을 버스로 오감(CityWorld). 주소에 ?town3d = 블렌더 모형 마을(three.js는 그때만 불러옴), ?town2d 또는 그림을 못 읽으면 간단한 지도
@@ -316,7 +317,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
           const [jobType, jt] = Object.entries(JOB_TYPES).find(([, x]) => x.companyId === nearId) ?? [];
           const here = centerOnly ? null : ow.offers.find((o) => o.companyId === nearId);
           return (
-            <aside className="ow-place-card" aria-label={co?.name} data-testid="ow-place-card">
+            <aside className={`ow-place-card ${!TOWN_3D && CITY_PLACES.find((p) => p.id === nearId)?.x < 330 ? 'is-aside' : ''}`} aria-label={co?.name} data-testid="ow-place-card">
               <b>{jt?.icon ?? '🏫'} {co?.name}</b>
               <span>{nearId === myCompanyId ? '내가 일하는 곳이에요' : jt ? `하는 일: ${jt.name}` : '일을 배우는 곳이에요'}</span>
               {here && <button type="button" className="is-main" data-testid="ow-place-offer" onClick={() => { setOfferId(here.id); setView('offer'); }}>📮 취업 제안 보기</button>}

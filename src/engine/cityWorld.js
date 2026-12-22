@@ -18,12 +18,12 @@ export const DISTRICTS = [
     place('home', '🏠', '우리 집', 428, 262, 'home-front'),
   ] },
   { id: 'central-market', icon: '🏪', name: '중앙시장', stop: 'central-market', map: [44, 50], places: [
-    place('job-center', '🏫', '햇살 취업센터', 350, 250, 'central-market', 412, ['fair', 'bob', 'black', 'beige', 'thin']),
-    place('haessal-mart', '🛒', '햇살 마트', 868, 262, 'central-market', 934, ['medium', 'short', 'black', 'green', 'none'], 420),
+    place('job-center', '🏫', '햇살 취업센터', 145, 250, 'central-market', 207, ['fair', 'bob', 'black', 'beige', 'thin']),
+    place('haessal-mart', '🛒', '햇살 마트', 663, 262, 'central-market', 729, ['medium', 'short', 'black', 'green', 'none'], 420),
   ] },
   { id: 'bakery-street', icon: '🥐', name: '베이커리 거리', stop: 'bakery-front', map: [80, 26], places: [
-    place('pogeun-laundry', '🧺', '포근 세탁소', 428, 250, 'villa-front', 350, ['light', 'long', 'red', 'sky', 'none']),
-    place('sunshine-bakery', '🥐', '햇살 베이커리', 930, 262, 'bakery-front', 864, ['fair', 'pony', 'brown', 'pink', 'none'], 420),
+    place('pogeun-laundry', '🧺', '포근 세탁소', 193, 250, 'villa-front', 115, ['light', 'long', 'red', 'sky', 'none']),
+    place('sunshine-bakery', '🥐', '햇살 베이커리', 695, 262, 'bakery-front', 629, ['fair', 'pony', 'brown', 'pink', 'none'], 420),
   ] },
   { id: 'byeolbit-dong', icon: '📚', name: '별빛동', stop: 'blue-library', map: [80, 56], places: [
     place('blue-library', '📚', '푸른 도서관', 240, 250, 'blue-library', 304, ['light', 'part', 'black', 'navy', 'round']),

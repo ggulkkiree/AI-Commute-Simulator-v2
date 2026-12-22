@@ -175,6 +175,7 @@
 .ow-town__wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #1b2430; font-size: 1.3em; font-weight: 800; }
 .ow-place-card { position: absolute; left: 1em; bottom: 11.4em; z-index: 6; display: flex; flex-direction: column; gap: .45em; min-width: 15em; padding: .9em 1.1em; border-radius: 1.2em;
   background: #fff; color: #1b2430; box-shadow: 0 .4em 1.2em rgba(30, 50, 70, .35); }
+.ow-place-card.is-aside { left: 21em; } /* 왼쪽 끝 일터에서는 캐릭터를 가리지 않게 옆으로 */
 .ow-place-card b { font-size: 1.35em; }
 .ow-place-card span { font-weight: 700; color: #4a5a6a; }
 .ow-place-card button { min-height: 2.9em; padding: .4em 1em; border: .16em solid #2f7d5b; border-radius: 1em; background: #fff; color: #1d4d38; font: inherit; font-size: 1.1em; font-weight: 800; cursor: pointer; }
@@ -197,17 +198,12 @@
 .ow-paint__arrow { position: absolute; z-index: 900; width: 24px; height: 24px; margin: -30px 0 0 -12px; background: #ff8a1f; border: 3px solid #fff; border-radius: 50% 50% 50% 6px; rotate: -45deg;
   box-shadow: -3px 3px 6px rgba(40, 50, 60, .35); animation: ow-drop .75s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes ow-drop { to { translate: 0 -8px; } }
-.ow-paint__smoke i { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(rgba(255, 255, 255, .85), transparent 70%); opacity: 0; animation: ow-smoke 5s linear infinite; }
-.ow-paint__smoke i:nth-child(2) { animation-delay: 1.7s; }
-.ow-paint__smoke i:nth-child(3) { animation-delay: 3.4s; }
-.ow-paint__smoke { position: absolute; pointer-events: none; }
-@keyframes ow-smoke { 15% { opacity: .8; } to { transform: translate(26px, -52px) scale(2.4); opacity: 0; } }
 .ow-paint__cloud { position: absolute; z-index: 1000; left: 0; top: 120px; width: 420px; height: 190px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(closest-side, rgba(20, 60, 90, .13), transparent); animation: ow-cloud 60s linear infinite; }
 @keyframes ow-cloud { from { transform: translateX(-460px); } to { transform: translateX(1400px); } }
-.ow-paint.is-calm .ow-paint__smoke, .ow-paint.is-calm .ow-paint__cloud { display: none; }
+.ow-paint.is-calm .ow-paint__cloud { display: none; }
 .ow-paint.is-calm .ow-paint__arrow, .ow-paint.is-calm .ow-paint__hi { animation: none; }
-@media (prefers-reduced-motion: reduce) { .ow-paint__smoke, .ow-paint__cloud { display: none; } .ow-paint__arrow, .ow-paint__who.is-hello .ow-paint__hi { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ow-paint__cloud { display: none; } .ow-paint__arrow, .ow-paint__who.is-hello .ow-paint__hi { animation: none; } }
 
 /* ---------- 도시: 동네 사이를 버스로 (2026-12-22) ---------- */
 .ow-town__label.is-stop { border-color: #2f6fdb; background: #e9f1ff; }

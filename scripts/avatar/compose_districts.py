@@ -2,6 +2,7 @@
 #   python scripts/avatar/compose_districts.py scripts/avatar/art public/town/map public/town
 # 나노바나나 그림(t_concept.jpg)에서 건물을 오려 동네마다 다시 놓음. 자리는 src/engine/cityWorld.js와 같음 (1344×756)
 # 결과: <동네>.webp, bus.webp(버스만)
+import os
 import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -137,7 +138,43 @@ TREES = {
 }
 STOP_X = 1110
 
+# 풍남문·전동성당이 화면 오른쪽 위 버튼에 가리지 않게, 길 위쪽 그림만 왼쪽으로 옮김. 순서대로 이어 붙일 조각(원래 x 시작, 끝)과 이음매를 가릴 나무
+SLIDE = {
+    'central-market': ([(205, 1228), (0, 205), (1228, 1344)], [('tree', 1023, 384, .84)]),
+    'bakery-street': ([(235, 1344), (0, 235)], [('tree', 1109, 386, .84)]),
+}
+EDGE = 407  # 여기까지가 옮기는 부분 (가게 앞 가로등 끝)
+
+
+def slide(name, im):
+    if name not in SLIDE:
+        return im
+    parts, trees = SLIDE[name]
+    src = np.asarray(im, float)
+    out = np.zeros((EDGE, W, 3))
+    x = 0
+    for a, b in parts:
+        n = b - a
+        if x:  # 이음매를 부드럽게 섞음: 하늘·먼 산은 넓게, 건물 높이는 좁게 (이어지는 그림이 없으면 거울처럼 뒤집어 씀)
+            f = 150
+            near = src[:EDGE, a - f:a] if a >= f else src[:EDGE, a:a + f][:, ::-1]
+            wide = np.interp(np.arange(EDGE), [110, 200], [f, 20])[:, None]
+            k = np.clip((np.arange(f)[None, :] - (f - wide)) / wide, 0, 1)
+            k = (k * k * (3 - 2 * k))[..., None]
+            out[:, x - f:x] = out[:, x - f:x] * (1 - k) + near * k
+        out[:, x:x + n] = src[:EDGE, a:b]
+        x += n
+    res = src.copy()
+    res[:EDGE] = out
+    big = Image.fromarray(res.clip(0, 255).astype('uint8')).resize((W * S, H * S), Image.LANCZOS)
+    for t, cx, base, k in trees:
+        put(big, t, cx, base, k, shadow=False)
+    return big.resize((W, H), Image.LANCZOS)
+
 for name, (tone, blds) in SCENES.items():
+    if os.path.exists(f'{ART}/g_{name}.jpg'):  # 나노바나나로 다시 그린 전주 그림이 있으면 그것을 씀
+        slide(name, Image.open(f'{ART}/g_{name}.jpg').convert('RGB')).save(f'{OUT}/{name}.webp', quality=90, method=6)
+        continue
     im = ground(tone)
     # 먼 뒤쪽: 나무 숲 (동네의 끝)
     for i, x in enumerate(range(-20, W + 60, 62)):

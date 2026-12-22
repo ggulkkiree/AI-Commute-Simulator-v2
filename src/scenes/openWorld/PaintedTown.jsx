@@ -9,7 +9,8 @@ import { BUS_STOP, CITY_FRONT, CITY_SIZE, cityHeight, cityNear, cityPath, citySl
 // - 움직임 줄이기: 동네 전체를 보는 멈춘 화면, 걸음 흔들림·구름 없음
 const { w: MW, h: MH } = CITY_SIZE;
 const SPEED = 150; // 1초에 가는 거리 (그림 위)
-const NEAR = 1.24; // 가까이 볼 때 크기
+const NEAR = 1.1; // 가까이 볼 때 크기 (뒤쪽 풍남문·전동성당·청연루가 보이게)
+const LOW = 372; // 카메라가 내려가는 끝: 정류장에 서도 뒤쪽 풍경이 잘리지 않게
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 const poly = (shape) => `polygon(${shape.map(([x, z]) => `${((x / MW) * 100).toFixed(3)}% ${((z / MH) * 100).toFixed(3)}%`).join(', ')})`;
 const clamp = (v, a, b) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)));
@@ -76,7 +77,7 @@ export default function PaintedTown({ district, avatar, labels, targetId, startI
       const hh = size.h / 2 / s;
       // 가까이: 캐릭터를 따라감 (위 상태 줄·아래 버튼 자리를 빼고 그림 안에서만)
       const tx = w ? MW / 2 : clamp(pos.x, hw, MW - hw);
-      const tz = w ? MH / 2 : clamp(pos.z - 62, hh, MH - hh);
+      const tz = w ? MH / 2 : clamp(pos.z - 62, hh, Math.max(hh, Math.min(LOW, MH - hh)));
       const k = calm || !cam.s ? 1 : 1 - Math.exp(-dt * 5);
       cam.x += (tx - cam.x) * k;
       cam.z += (tz - cam.z) * k;
@@ -174,7 +175,6 @@ export default function PaintedTown({ district, avatar, labels, targetId, startI
     <div ref={boxRef} className={`ow-town ow-paint ${reduceMotion ? 'is-calm' : ''}`} data-testid="ow-town">
       <div ref={worldRef} className="ow-paint__world" style={{ width: MW, height: MH, visibility: ready ? 'visible' : 'hidden' }} onClick={(e) => { if (!paused) api.current?.tap(e); }}>
         <img src={SRC} alt="" className="ow-paint__map" draggable="false" onLoad={() => setReady(true)} onError={() => onFail?.()} />
-        {district.id === 'haessal-dong' && <span className="ow-paint__smoke" style={{ left: 482, top: 168 }} aria-hidden="true"><i /><i /><i /></span>}
         {ready && CITY_FRONT.map((f) => <img key={f.shape[0].join()} src={SRC} alt="" className="ow-paint__front" draggable="false" style={{ zIndex: f.base, clipPath: poly(f.shape) }} />)}
         {spots.filter((p) => p.npc).map((p) => (
           <div key={p.id} className={`ow-paint__who ${nearId === p.id ? 'is-hello' : ''}`} style={{ height: cityHeight(p.npc[1]) * .97, transform: `translate(${p.npc[0]}px, ${p.npc[1]}px) translate(-50%, -97%)`, zIndex: p.npc[1] }} aria-hidden="true">

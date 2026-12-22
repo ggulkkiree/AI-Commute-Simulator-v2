@@ -50,6 +50,34 @@ export const TASKS = Object.freeze({
       da: Object.freeze({ rounds: 2, variety: 2, damagedCount: 1, timeLimitSec: null, inputMode: 'tapOnly', maxHints: Infinity }),
     }),
   }),
+  // 3D 마을에서 더한 일터 (2026-12-22)
+  'haessal-mart': Object.freeze({
+    kind: 'sortByType',
+    title: '마트 물건 진열',
+    levels: Object.freeze({
+      ga: Object.freeze({ rounds: 2, variety: 4, itemCount: 8, timeLimitSec: 50, inputMode: 'dragOrTap', maxHints: 0 }),
+      na: Object.freeze({ rounds: 2, variety: 3, itemCount: 6, timeLimitSec: 60, inputMode: 'dragOrTap', maxHints: 1 }),
+      da: Object.freeze({ rounds: 2, variety: 2, itemCount: 4, timeLimitSec: null, inputMode: 'tapOnly', maxHints: Infinity }),
+    }),
+  }),
+  'pogeun-laundry': Object.freeze({
+    kind: 'sortByType',
+    title: '세탁물 정리',
+    levels: Object.freeze({
+      ga: Object.freeze({ rounds: 2, variety: 4, itemCount: 8, timeLimitSec: 50, inputMode: 'dragOrTap', maxHints: 0 }),
+      na: Object.freeze({ rounds: 2, variety: 3, itemCount: 6, timeLimitSec: 60, inputMode: 'dragOrTap', maxHints: 1 }),
+      da: Object.freeze({ rounds: 2, variety: 2, itemCount: 4, timeLimitSec: null, inputMode: 'tapOnly', maxHints: Infinity }),
+    }),
+  }),
+  'banjjak-clean': Object.freeze({
+    kind: 'sequence',
+    title: '건물 청소',
+    levels: Object.freeze({
+      ga: Object.freeze({ rounds: 3, variety: 6, timeLimitSec: 45, inputMode: 'dragOrTap', maxHints: 0 }),
+      na: Object.freeze({ rounds: 3, variety: 5, timeLimitSec: 60, inputMode: 'dragOrTap', maxHints: 1 }),
+      da: Object.freeze({ rounds: 3, variety: 4, timeLimitSec: null, inputMode: 'tapOnly', maxHints: Infinity }),
+    }),
+  }),
 });
 
 const BREAD_TYPES = Object.freeze([
@@ -81,6 +109,42 @@ const RECIPES = Object.freeze([
   { id: 'iced-latte', name: '아이스 카페라떼', steps: ['cup', 'ice', 'coffee', 'milk'] },
   { id: 'iced-soy-latte', name: '아이스 두유라떼', steps: ['cup', 'ice', 'coffee', 'soyMilk'] },
 ]);
+
+// 청소 순서 (반짝 청소) — 음료 순서와 같은 방식, 재료 대신 할 일
+const CLEAN_ACTIONS = Object.freeze({
+  sign: { id: 'sign', label: '안내판 세우기', icon: '⚠️' },
+  pick: { id: 'pick', label: '쓰레기 줍기', icon: '🗑️' },
+  sweep: { id: 'sweep', label: '빗자루로 쓸기', icon: '🧹' },
+  mop: { id: 'mop', label: '걸레로 닦기', icon: '🧽' },
+  spray: { id: 'spray', label: '세제 뿌리기', icon: '🧴' },
+  wipe: { id: 'wipe', label: '마른 수건으로 닦기', icon: '🧻' },
+  rest: { id: 'rest', label: '의자에서 쉬기', icon: '🪑' },
+});
+const CLEAN_RECIPES = Object.freeze([
+  { id: 'hallway', name: '복도 청소', steps: ['sign', 'pick', 'sweep', 'mop'] },
+  { id: 'window', name: '유리창 청소', steps: ['sign', 'spray', 'mop', 'wipe'] },
+  { id: 'lobby', name: '현관 청소', steps: ['pick', 'sweep', 'mop', 'wipe'] },
+]);
+const SEQUENCE_SETS = Object.freeze({
+  'byeolbit-cafe': { parts: INGREDIENTS, recipes: RECIPES },
+  'banjjak-clean': { parts: CLEAN_ACTIONS, recipes: CLEAN_RECIPES },
+});
+
+// 종류대로 정리 (마트 진열·세탁물): 칸마다 물건 이름 + 그림
+const TYPE_SETS = Object.freeze({
+  'haessal-mart': [
+    { id: 'fruit', label: '과일', icon: '🍎', goods: [['사과', '🍎'], ['바나나', '🍌'], ['포도', '🍇'], ['귤', '🍊']] },
+    { id: 'drink', label: '음료', icon: '🥤', goods: [['우유', '🥛'], ['주스', '🧃'], ['콜라', '🥤'], ['생수', '💧']] },
+    { id: 'snack', label: '과자', icon: '🍪', goods: [['쿠키', '🍪'], ['사탕', '🍬'], ['초콜릿', '🍫'], ['팝콘', '🍿']] },
+    { id: 'veggie', label: '채소', icon: '🥕', goods: [['당근', '🥕'], ['오이', '🥒'], ['감자', '🥔'], ['양파', '🧅']] },
+  ],
+  'pogeun-laundry': [
+    { id: 'shirt', label: '윗옷', icon: '👕', goods: [['티셔츠', '👕'], ['셔츠', '👔'], ['블라우스', '👚']] },
+    { id: 'pants', label: '바지', icon: '👖', goods: [['청바지', '👖'], ['반바지', '🩳']] },
+    { id: 'socks', label: '양말', icon: '🧦', goods: [['긴 양말', '🧦'], ['짧은 양말', '🧦']] },
+    { id: 'outer', label: '겉옷', icon: '🧥', goods: [['코트', '🧥'], ['가운', '🥼']] },
+  ],
+});
 
 const REGIONS = Object.freeze([
   { id: 'sunshine', label: '햇살' },
@@ -193,8 +257,9 @@ function buildSortByLabelRound(level, rng, round) {
 }
 
 // 3) sequence 라운드 생성
-function buildSequenceRound(level, rng, round) {
-  const { variety } = TASKS['byeolbit-cafe'].levels[level];
+function buildSequenceRound(level, rng, round, companyId) {
+  const { variety } = TASKS[companyId].levels[level];
+  const { parts: INGREDIENTS, recipes: RECIPES } = SEQUENCE_SETS[companyId];
   const pool = level === 'da' ? RECIPES.slice(0, 2) : RECIPES;
   const recipe = pick(rng, pool);
   const requiredSet = new Set(recipe.steps);
@@ -279,13 +344,32 @@ function buildSortWithRejectRound(level, rng, round) {
   };
 }
 
+// 5) sortByType 라운드 생성 (마트 진열·세탁물 정리): 종류가 같은 칸에
+function buildSortByTypeRound(level, rng, round, companyId) {
+  const { variety, itemCount } = TASKS[companyId].levels[level];
+  const types = sample(rng, TYPE_SETS[companyId], variety);
+  const raw = [];
+  for (let i = 0; i < itemCount; i += 1) {
+    const type = types[i % types.length]; // 칸마다 고르게
+    const [name, icon] = pick(rng, type.goods);
+    raw.push({ name, icon, expectedSlotId: type.id });
+  }
+  return {
+    items: shuffle(rng, raw).map((x, idx) => ({ id: `goods-r${round}-${idx}`, ...x })),
+    slots: types.map((t) => ({ id: t.id, label: t.label, icon: t.icon })),
+    target: { total: itemCount },
+    activeHint: null,
+  };
+}
+
 function buildRound(companyId, level, seed, round) {
   const rng = createRng(deriveRoundSeed(seed, round));
   const { kind } = TASKS[companyId];
 
   if (kind === 'countPack') return buildCountPackRound(level, rng, round);
   if (kind === 'sortByLabel') return buildSortByLabelRound(level, rng, round);
-  if (kind === 'sequence') return buildSequenceRound(level, rng, round);
+  if (kind === 'sequence') return buildSequenceRound(level, rng, round, companyId);
+  if (kind === 'sortByType') return buildSortByTypeRound(level, rng, round, companyId);
   return buildSortWithRejectRound(level, rng, round);
 }
 
@@ -441,6 +525,8 @@ function handlePlace(state, { itemId, slotId }) {
     const code =
       state.kind === 'sortByLabel'
         ? 'WRONG_SHELF'
+        : state.kind === 'sortByType'
+          ? 'WRONG_TYPE'
         : item.damaged
           ? 'MISSED_DAMAGED'
           : 'WRONG_BASKET';

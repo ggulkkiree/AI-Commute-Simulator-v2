@@ -21,6 +21,21 @@ export const TIDY_STEPS = {
     { id: 'store-scanner', label: '장비 제자리에 두기' },
     { id: 'remove-gloves', label: '작업 장갑 벗기' },
   ],
+  'haessal-mart': [
+    { id: 'return-cart', label: '빈 상자 치우기' },
+    { id: 'front-shelf', label: '진열대 앞 닦기' },
+    { id: 'return-tag', label: '이름표 제자리에 두기' },
+  ],
+  'pogeun-laundry': [
+    { id: 'empty-basket', label: '빨래 바구니 비우기' },
+    { id: 'wipe-table', label: '접는 책상 닦기' },
+    { id: 'remove-apron', label: '앞치마 벗어 걸기' },
+  ],
+  'banjjak-clean': [
+    { id: 'wash-mop', label: '걸레 빨기' },
+    { id: 'store-tools', label: '청소 도구 제자리에 두기' },
+    { id: 'remove-gloves', label: '장갑 벗고 손 씻기' },
+  ],
   default: [
     { id: 'put-away-tools', label: '사용한 도구 정리하기' },
     { id: 'clean-seat', label: '내 자리 깨끗이 닦기' },

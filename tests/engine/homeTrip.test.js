@@ -7,7 +7,7 @@ import { owDayScenes, applyDayResult, normalizeOpenWorld, defaultOpenWorld, crea
 import { OW_STAGE, OW_JOBS, CARD_RULES, MIN_WAGE, WAGE_YEAR } from '../../src/data/openWorld.js';
 import { settleQuests } from '../../src/engine/workLife.js';
 
-test('퇴근길: 회사 4곳 모두 집 앞(건너편)까지 가는 길이 있음, 반대 방향·길 건너편에서 탐', () => {
+test('퇴근길: 회사 모두 집 앞(건너편)까지 가는 길이 있음, 반대 방향·길 건너편에서 탐', () => {
   for (const j of OW_JOBS) {
     const t = homeTripOf(world, j.companyId);
     assert.ok(t, j.companyId);

@@ -44,6 +44,7 @@ import { homeTripOf, buildHomeRun, tripCompany, evaluateHomeTrip } from './engin
 import OwHomeSide from './scenes/openWorld/OwHomeSide.jsx';
 import { interviewMode } from './engine/interview.js';
 import OwInterview from './scenes/openWorld/OwInterview.jsx';
+import OwTry from './scenes/openWorld/OwTry.jsx';
 import { OW_STAGE, JOB_TYPES } from './data/openWorld.js';
 
 // '지금 할 일' 목록을 보여 줄 장면
@@ -155,6 +156,8 @@ function Shell() {
   const [lastResult, setLastResult] = useState(null);
   const [owResult, setOwResult] = useState(null); // 오픈월드 하루 정산 (OW3)
   const [owInterview, setOwInterview] = useState(null); // 면접 중인 제안 { offerId, seed } (OW5)
+  const [owTry, setOwTry] = useState(null); // 마을에서 '일 해 보기' 중인 회사 { companyId, seed }
+  const [owAt, setOwAt] = useState(null); // 일 해 보고 돌아오면 그 일터 앞에서
   const [hubNotice, setHubNotice] = useState(null); // 허브로 돌아갈 때 읽을 말 (면접 결과)
   const [coach, setCoach] = useState(null); // 오리엔테이션 코치 (장면마다 새로)
   const [roundCut, setRoundCut] = useState(null); // 라운드 전환 카드
@@ -443,7 +446,7 @@ function Shell() {
     if (epochSeen.current === dataEpoch) return;
     epochSeen.current = dataEpoch;
     setPractice(null); setRun(null); setCoach(null); setMission(null); setBrief(null); setRoundCut(null);
-    setRestore(null); setResumeCp(null); setLastResult(null); setOwResult(null); setOwInterview(null); setHubNotice(null);
+    setRestore(null); setResumeCp(null); setLastResult(null); setOwResult(null); setOwInterview(null); setOwTry(null); setOwAt(null); setHubNotice(null);
     setCardOpen(false); setPaused(false); setLastSummary(null); setBoardClock(null); setGameClock(null);
     if (inGameRef.current) setScreen('select');
   }, [dataEpoch]);
@@ -457,13 +460,13 @@ function Shell() {
     <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast} textSize={active?.sensory.textSize}>
       {inGame && (
         <Hud
-          clock={briefClock ?? (inBus ? gameClock : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.wakeUp : null)}
-          startTime={inBus ? run.plan.wakeUp : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.wakeUp : null}
-          targetTime={inBus ? (run.trip ? null : run.startTime) : plan && !['result', 'openWorld', 'owResult', 'owInterview'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.startTime : null}
+          clock={briefClock ?? (inBus ? gameClock : plan && !['result', 'openWorld', 'owResult', 'owInterview', 'owTry'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.wakeUp : null)}
+          startTime={inBus ? run.plan.wakeUp : plan && !['result', 'openWorld', 'owResult', 'owInterview', 'owTry'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.wakeUp : null}
+          targetTime={inBus ? (run.trip ? null : run.startTime) : plan && !['result', 'openWorld', 'owResult', 'owInterview', 'owTry'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.startTime : null}
           timing={active?.timing}
           speaking={speech.speaking}
           onRepeat={speech.repeat}
-          onHint={() => (inBus ? setHintSignal((n) => n + 1) : speech.say('지금은 힌트가 없어요.', { force: true }))}
+          onHint={() => (inBus || screen === 'owInterview' || screen === 'owTry' ? setHintSignal((n) => n + 1) : speech.say('지금은 힌트가 없어요.', { force: true }))}
           onCard={() => setCardOpen(true)}
           onPause={() => { speech.stop(); setPaused(true); }}
         />
@@ -566,14 +569,25 @@ function Shell() {
           quest={createDailyQuest({ studentId: active.id, ow: active.openWorld, companies: world.companies })}
           companies={world.companies}
           say={speech.say}
-          onBack={() => { setHubNotice(null); go('home'); speech.say('출근 연습 화면이에요.'); }}
-          onDepart={(quest) => { setHubNotice(null); startOwDay(quest); }}
+          startPlaceId={owAt}
+          reduceMotion={Boolean(active.sensory.reduceMotion) || matchMedia('(prefers-reduced-motion: reduce)').matches}
+          paused={paused || cardOpen || gateOpen || settingsOpen}
+          onTry={(companyId) => { setHubNotice(null); setOwAt(companyId); setOwTry({ companyId, seed: `${newSeed()}:try` }); go('owTry'); }}
+          onBack={() => { setHubNotice(null); setOwAt(null); go('home'); speech.say('출근 연습 화면이에요.'); }}
+          onDepart={(quest) => { setHubNotice(null); setOwAt(null); startOwDay(quest); }}
           onAcceptOffer={(id) => updateOpenWorld(active.id, (ow) => acceptOffer(ow, id))}
           onDeclineOffer={(id) => updateOpenWorld(active.id, (ow) => declineOffer(ow, id))}
           onChargeCard={(amount) => { const r = chargeCard(normalizeOpenWorld(active.openWorld), amount); if (r.ok) updateOpenWorld(active.id, () => r.ow); return r; }}
-          onInterview={(offerId) => { setOwInterview({ offerId, seed: `ow-${active.id}-d${active.openWorld.day}-iv-${offerId}` }); setHubNotice(null); go('owInterview'); }}
+          onInterview={(offerId) => { setOwAt(active.openWorld.offers.find((x) => x.id === offerId)?.companyId ?? null); setOwInterview({ offerId, seed: `ow-${active.id}-d${active.openWorld.day}-iv-${offerId}` }); setHubNotice(null); go('owInterview'); }}
           initialNotice={hubNotice}
         />
+      )}
+
+      {screen === 'owTry' && owTry && active && (
+        <OwTry student={active} company={world.companies.find((c) => c.id === owTry.companyId)} seed={owTry.seed} hintSignal={hintSignal}
+          paused={paused || cardOpen || gateOpen || settingsOpen}
+          onDone={() => { setOwTry(null); setHubNotice('잘했어요! 다른 일도 해 볼 수 있어요.'); go('openWorld'); }}
+          onQuit={() => { setOwTry(null); setHubNotice('마을로 돌아왔어요.'); go('openWorld'); }} />
       )}
 
       {screen === 'owInterview' && owInterview && active && (() => {

@@ -1,12 +1,18 @@
 import { josa } from '../../engine/korean.js';
 import { avatarUrl } from '../../ui/avatarArt.js';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import BigButton from '../../ui/BigButton.jsx';
 import { JOB_TYPES, WAGE_YEAR, MIN_WAGE, TRAINING_JOBS, AFTERNOON_FROM, SETTLE_QUESTS, WORK_RULES, RANKS, CARD_RULES, BADGES } from '../../data/openWorld.js';
 import { timeWords, withTraining, nextSkillGoal } from '../../engine/openWorld.js';
 import { interviewMode } from '../../engine/interview.js';
 import { canDepart } from '../../engine/workLife.js';
+import { TOWN_PLACES, standPoint } from '../../engine/town.js';
 import './openWorld.css';
+
+// 3D 마을 (2026-12-22). three.js는 허브를 열 때만 불러옴. 3D가 안 되는 컴퓨터나 주소에 ?town2d 가 있으면 아래 그림 지도
+const Town3D = lazy(() => import('./Town3D.jsx'));
+const FLAT_TOWN = typeof location !== 'undefined' && new URLSearchParams(location.search).has('town2d');
+let town3dFailed = false; // 한 번 안 되면 이번에는 그림 지도로
 
 // 오픈월드 허브(동네 지도) + 오늘의 출근 퀘스트 카드 (OW2) + 우편함 취업 제안(OW3)
 // - 지도에 오늘 갈 곳이 반짝임. 큰 버튼 = 오늘의 퀘스트 보기 → 확인하면 [출발 준비]
@@ -18,17 +24,23 @@ const PLACES = [
   { id: 'sunshine-bakery', icon: '🥐', name: '햇살 베이커리', x: 74, y: 22 },
   { id: 'blue-library', icon: '📚', name: '푸른 도서관', x: 62, y: 64 },
   { id: 'byeolbit-cafe', icon: '☕', name: '별빛 카페', x: 86, y: 56 },
-  { id: 'green-logistics', icon: '🚚', name: '초록 물류', x: 30, y: 72 },
+  { id: 'green-logistics', icon: '🚚', name: '초록 물류', x: 30, y: 80 },
+  { id: 'haessal-mart', icon: '🛒', name: '햇살 마트', x: 58, y: 16 },
+  { id: 'pogeun-laundry', icon: '🧺', name: '포근 세탁소', x: 46, y: 80 },
+  { id: 'banjjak-clean', icon: '🧹', name: '반짝 청소', x: 78, y: 84 },
 ];
 const won = (n) => `${Number(n).toLocaleString('ko-KR')}원`;
 
-export default function OpenWorldHub({ student, ow, quest: baseQuest, companies, say, onBack, onDepart, onAcceptOffer, onDeclineOffer, onChargeCard, onInterview, initialNotice = null }) {
+export default function OpenWorldHub({ student, ow, quest: baseQuest, companies, say, onBack, onDepart, onAcceptOffer, onDeclineOffer, onChargeCard, onInterview, onTry, startPlaceId = null, reduceMotion = false, paused = false, initialNotice = null }) {
   const [view, setView] = useState('hub'); // 'hub' | 'quest' | 'mail' | 'offer' | 'card' | 'badges'
   const [checked, setChecked] = useState(false);
   const [notice, setNotice] = useState(initialNotice); // 허브로 돌아올 때 대신 읽을 말 (취업 축하·면접 결과)
   const ivMode = interviewMode(student.level); // 가=구두 면접, 나=직무 수행 평가, 다=면접 없이 (OW5)
   const [training, setTraining] = useState(baseQuest.trainingJobType ?? null); // 취업센터에서 오늘 배울 일 (학생이 고름, OW4)
   const [offerId, setOfferId] = useState(null);
+  const [flat, setFlat] = useState(FLAT_TOWN || town3dFailed);
+  const [nearId, setNearId] = useState(null); // 3D 마을에서 지금 앞에 서 있는 곳
+  const [townAt, setTownAt] = useState(startPlaceId); // 다른 화면(퀘스트·우편함)을 보고 돌아오면 있던 곳에서
   const quest = training ? withTraining(baseQuest, training) : baseQuest;
   const placeName = (id, fallback) => companies.find((c) => c.id === id)?.name ?? fallback; // 선생님이 고친 회사 이름
   const myCompanyId = ow.job?.companyId ?? null;
@@ -74,6 +86,19 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
     if (quest.kind === 'center' && quest.trainingJobType) parts.push(`오늘 배울 일은 ${JOB_TYPES[quest.trainingJobType].name}. 다른 일을 배우고 싶으면 골라요.`);
     say?.(parts.join(' '), { force: true });
   }
+
+  // 3D 마을에서 건물 앞에 섰을 때: 어떤 곳인지 말하고 카드 보여 주기 (집은 아래 큰 버튼으로 충분해서 카드 없음)
+  function arriveAt(id) {
+    setNearId(id);
+    if (!id) return;
+    const seen = townAt === id; // 돌아와서 같은 자리면 다시 읽지 않음
+    setTownAt(id);
+    if (seen || id === 'home') return;
+    const co = companies.find((c) => c.id === id);
+    const jt = Object.values(JOB_TYPES).find((x) => x.companyId === id);
+    say?.(`${josa(co?.name, '이에요/예요')}. ${jt ? `${jt.name} 일을 해요.` : '여기서 일을 배워요.'}`, { force: true });
+  }
+  function learnHere(jobType) { setTraining(jobType); setView('quest'); }
 
   function pickTraining(k) {
     setTraining(k);
@@ -270,11 +295,33 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
         <BigButton size="sub" variant="ghost" ariaLabel="연습 화면으로" onPress={onBack}>← 연습</BigButton>
       </header>
 
-      <section className="ow-hub__map" aria-label="햇살시 지도">
-        <svg className="ow-hub__roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M14 62 L42 30 L74 22 M42 30 L62 64 L86 56 M14 62 L30 72 L62 64" />
-        </svg>
-        {PLACES.map((p) => {
+      <section className={`ow-hub__map ${flat ? '' : 'is-3d'}`} aria-label="햇살시 지도">
+        {!flat && (
+          <Suspense fallback={<p className="ow-town__wait">마을을 불러와요…</p>}>
+            <Town3D avatar={student.avatar} targetId={quest.placeId} reduceMotion={reduceMotion} paused={paused}
+              startAt={standPoint(TOWN_PLACES.find((p) => p.id === townAt) ?? TOWN_PLACES[0])}
+              places={TOWN_PLACES.map((p) => ({ id: p.id, icon: p.icon, name: placeName(p.id, p.name), mine: p.id === myCompanyId }))}
+              onNear={arriveAt} onFail={() => { town3dFailed = true; setFlat(true); setNearId(null); }} />
+          </Suspense>
+        )}
+        {!flat && nearId && nearId !== 'home' && (() => {
+          const co = companies.find((c) => c.id === nearId);
+          const [jobType, jt] = Object.entries(JOB_TYPES).find(([, x]) => x.companyId === nearId) ?? [];
+          const here = centerOnly ? null : ow.offers.find((o) => o.companyId === nearId);
+          return (
+            <aside className="ow-place-card" aria-label={co?.name} data-testid="ow-place-card">
+              <b>{jt?.icon ?? '🏫'} {co?.name}</b>
+              <span>{nearId === myCompanyId ? '내가 일하는 곳이에요' : jt ? `하는 일: ${jt.name}` : '일을 배우는 곳이에요'}</span>
+              {here && <button type="button" className="is-main" data-testid="ow-place-offer" onClick={() => { setOfferId(here.id); setView('offer'); }}>📮 취업 제안 보기</button>}
+              {jt && <button type="button" className={here ? '' : 'is-main'} data-testid="ow-place-try" onClick={() => onTry?.(nearId)}>🖐 일 해 보기</button>}
+              {quest.kind === 'center' && !here && <button type="button" className={jt ? '' : 'is-main'} data-testid="ow-place-learn" onClick={() => learnHere(jobType ?? training)}>🏫 {jt ? '이 일 배우기' : '배울 일 고르기'}</button>}
+            </aside>
+          );
+        })()}
+        {flat && <svg className="ow-hub__roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M14 62 L42 30 L74 22 M42 30 L62 64 L86 56 M14 62 L30 80 L46 80 L62 64 L78 84" />
+        </svg>}
+        {flat && PLACES.map((p) => {
           const target = p.id === quest.placeId;
           const mine = p.id === myCompanyId;
           return (

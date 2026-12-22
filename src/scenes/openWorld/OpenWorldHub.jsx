@@ -7,10 +7,10 @@ import { timeWords, withTraining, nextSkillGoal } from '../../engine/openWorld.j
 import { interviewMode } from '../../engine/interview.js';
 import { canDepart } from '../../engine/workLife.js';
 import { TOWN_PLACES, standPoint } from '../../engine/town.js';
-import PaintedTown from './PaintedTown.jsx';
+import CityWorld from './CityWorld.jsx';
 import './openWorld.css';
 
-// 마을 (2026-12-22): 그림 마을(PaintedTown). 주소에 ?town3d = 블렌더 모형 마을(three.js는 그때만 불러옴), ?town2d 또는 그림을 못 읽으면 간단한 지도
+// 도시 (2026-12-22): 떨어진 동네 5곳을 버스로 오감(CityWorld). 주소에 ?town3d = 블렌더 모형 마을(three.js는 그때만 불러옴), ?town2d 또는 그림을 못 읽으면 간단한 지도
 const Town3D = lazy(() => import('./Town3D.jsx'));
 const TOWN_3D = typeof location !== 'undefined' && new URLSearchParams(location.search).has('town3d');
 const FLAT_TOWN = typeof location !== 'undefined' && new URLSearchParams(location.search).has('town2d');
@@ -299,7 +299,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
 
       <section className={`ow-hub__map ${flat ? '' : 'is-3d'}`} aria-label="햇살시 지도">
         {!flat && !TOWN_3D && (
-          <PaintedTown avatar={student.avatar} targetId={quest.placeId} startId={townAt} reduceMotion={reduceMotion} paused={paused}
+          <CityWorld avatar={student.avatar} level={student.level} targetId={quest.placeId} startId={townAt} reduceMotion={reduceMotion} paused={paused} say={say}
             places={TOWN_PLACES.map((p) => ({ id: p.id, icon: p.icon, name: placeName(p.id, p.name), mine: p.id === myCompanyId }))}
             onNear={arriveAt} onFail={() => { town3dFailed = true; setFlat(true); setNearId(null); }} />
         )}

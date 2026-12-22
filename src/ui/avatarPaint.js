@@ -75,6 +75,19 @@ function glasses(kind, eyes) {
     + all(`stroke="#fff" stroke-opacity=".28" stroke-width="${w * 0.3 * s}" transform="translate(0 ${-0.5 * s})"`);
 }
 
+// 표정 (2026-12-22, 선생님 '얼굴이 너무 단호해 보여'): 가늘고 둥근 눈썹 + 웃는 입. 얼굴 그림(240×240) 자리에 그리고 전신은 줄여서 얹음
+const FACE_AT = { portrait: '', work: 'translate(148.7 96) scale(.744) translate(-119.6 -130.2)', seated: 'translate(150.3 106.7) scale(.744) translate(-119.6 -130.2)' };
+FACE_AT.sleep = FACE_AT.work;
+function smile(at, hairColor) {
+  const brow = `rgb(${hex(hairColor).map((v, i) => Math.round(v * 0.62 + [74, 48, 38][i] * 0.38)).join(',')})`;
+  return `<g transform="${at}"><radialGradient id="bl"><stop offset="0" stop-color="#ff7466" stop-opacity=".34"/><stop offset="1" stop-color="#ff7466" stop-opacity="0"/></radialGradient><g fill="url(#bl)"><ellipse cx="75" cy="153" rx="19" ry="13"/><ellipse cx="164" cy="153" rx="19" ry="13"/></g>`
+    + `<g fill="none" stroke="${brow}" stroke-width="4" stroke-linecap="round"><path d="M75,105.5 Q85,97.5 99.5,101.5"/><path d="M164.2,105.5 Q154.2,97.5 139.7,101.5"/></g>`
+    + '<path d="M105,164.4 Q119.6,168.6 134.2,164.4 Q131.6,178.4 119.6,178.4 Q107.6,178.4 105,164.4 Z" fill="#8d3a36"/>'
+    + '<path d="M107.6,165.4 Q119.6,168.6 131.6,165.4 Q130,170.6 119.6,170.6 Q109.2,170.6 107.6,165.4 Z" fill="#fff"/>'
+    + '<path d="M111.8,176.2 Q119.6,171.6 127.4,176.2 Q124.2,178.4 119.6,178.4 Q115,178.4 111.8,176.2 Z" fill="#f08c85"/>'
+    + '<g fill="none" stroke="#a5533f" stroke-width="1.7" stroke-linecap="round" opacity=".75"><path d="M102.8,162.6 Q103.4,164.6 105.4,165"/><path d="M136.4,162.6 Q135.8,164.6 133.8,165"/></g></g>';
+}
+
 // 버스 의자 (앉은 모습 뒤)
 const SEAT = '<defs><linearGradient id="se" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ea6dc"/><stop offset="1" stop-color="#4f7bb8"/></linearGradient></defs>'
   + '<rect x="62" y="168" width="176" height="140" rx="26" fill="url(#se)"/><rect x="74" y="180" width="152" height="112" rx="18" fill="#fff" opacity=".12"/>'
@@ -103,7 +116,8 @@ export function paintSvg(a, pose) {
   if (!p) return null;
   const [w, h] = PAINT_BOX[pose];
   const top = avatarOption('top', a.top).color;
-  const img = (k, f) => `<image href="data:image/webp;base64,${p[k]}" width="${w}" height="${h}"${f ? ` filter="url(#${f})"` : ''}/>`;
+  const lift = a.hair === 'pony' && pose !== 'portrait' && pose !== 'seated' ? 6 : 0; // 묶은 머리는 꼭대기까지 보이게 6만큼 내려 그림
+  const img = (k, f) => `<image${lift ? ` y="-${lift}"` : ''} href="data:image/webp;base64,${p[k]}" width="${w}" height="${h}"${f ? ` filter="url(#${f})"` : ''}/>`;
   const back = pose.startsWith('back');
   const skinColor = avatarOption('skin', a.skin).color;
   let base = img('base');
@@ -118,7 +132,7 @@ export function paintSvg(a, pose) {
     ? `${BACK_DEFS}${base}<g clip-path="url(#be)">${img('skin', 's')}</g>${img('top', 't')}`
       + '<g filter="url(#t)"><path d="M112,152 C118,143 134,140 149,140 C164,140 180,143 186,152 L190,272 C170,277 128,277 108,272 Z" fill="url(#tb)"/></g>'
       + backHead(a.hair, skinColor) + img('hair', 'h')
-    : base + img('skin', 's') + img('top', 't') + glasses(a.glasses, EYES[SOURCE[pose] ?? pose]) + img('hair', 'h');
+    : base + img('skin', 's') + smile(FACE_AT[SOURCE[pose] ?? pose], avatarOption('hairColor', a.hairColor).color) + img('top', 't') + glasses(a.glasses, EYES[SOURCE[pose] ?? pose]) + img('hair', 'h');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w * 2}" height="${h * 2}" viewBox="0 0 ${w} ${h}"><defs>`
     + tint('s', avatarOption('skin', a.skin).color)
     + tone('t', top, pose === 'sleep' ? [0, 0.42, 0.86] : [-0.42, 0, 0.26])
@@ -126,6 +140,6 @@ export function paintSvg(a, pose) {
     + '</defs>'
     + (pose === 'portrait' ? '' : `<ellipse cx="150" cy="388" rx="56" ry="7.5" fill="#1b2430" opacity=".16"/>`)
     + (pose === 'seated' ? SEAT : '')
-    + body
+    + (lift ? `<g transform="translate(0 ${lift})">${body}</g>` : body)
     + '</svg>';
 }

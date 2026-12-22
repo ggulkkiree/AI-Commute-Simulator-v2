@@ -41,6 +41,43 @@ def webp(rgb, a, q=86):
     return base64.b64encode(b.getvalue()).decode()
 
 
+# 얼굴 자리: 두 눈 가운데 (x, y)와 크기 (얼굴 그림을 1로 봄)
+FACES = {'portrait': [(510.5, 494, 1)], 'poses': [(223, 236, 70 / 209), (671, 236, 70 / 209), (1119.5, 252, 70 / 209)]}
+
+
+def calm_face(im, faces):
+    """굵은 눈썹과 작은 입을 피부로 지움 (표정은 src/ui/avatarPaint.js가 새로 그림. 선생님: '얼굴이 너무 단호해 보여')"""
+    c = np.asarray(im.convert('RGB'), float).copy()
+    yy, xx = np.mgrid[0:c.shape[0], 0:c.shape[1]]
+    for ex, ey, k in faces:
+        X, Y = (xx - ex) / k, (yy - ey) / k
+        r, g, b = c[..., 0], c[..., 1], c[..., 2]
+        hair = (np.minimum(r, b) - g > 10) & (b > r * .72)
+        brow = (np.abs(np.abs(X) - 108) < 74) & (Y > -116) & (Y < -46)
+        mouth = (np.abs(X) < 78) & (Y > 92) & (Y < 152)
+        area = (np.abs(X) < 200) & (Y > -190) & (Y < 215)
+        L = c @ np.array([.3, .59, .11])
+        skin = area & ~hair & (r - b > 28) & (r > g) & (g > b) & (r > 175)
+        mid = np.median(L[skin])
+        ink = (brow & ~hair & (L < mid - 34)) | (mouth & (L < mid - 14))
+        n = max(2, round(9 * k))
+        hole = (grow(ink, n) > .5) & ~hair & (brow | mouth)
+        good = skin & ~hole & (grow(hair, max(1, round(4 * k))) < .5)
+        # 둘레 피부 색을 부드럽게 채움
+        fill, w = np.zeros_like(c), np.zeros(L.shape)
+        for s in (5 * k, 12 * k, 26 * k, 60 * k):
+            ww = blur(good.astype(float), s)
+            use = (w == 0) & (ww > .12)
+            for i in range(3):
+                fill[..., i][use] = (blur(c[..., i] / 255 * good, s) * 255 / np.maximum(ww, 1e-6))[use]
+            w[use] = 1
+        a = blur(hole & (w > 0), max(.6, 2.5 * k))[..., None]
+        a = np.where(hair[..., None], 0, np.maximum(a, (hole & (w > 0))[..., None]))
+        fill[w == 0] = c[w == 0]
+        c = c * (1 - a) + fill * a
+    return Image.fromarray(c.round().clip(0, 255).astype('uint8'))
+
+
 def split(im, size):
     c = np.asarray(im.convert('RGB').resize(size, Image.LANCZOS), float)
     r, g, b = c[..., 0], c[..., 1], c[..., 2]
@@ -92,9 +129,12 @@ for h in HAIR:
     if not all(os.path.exists(f'{SRC}/e_{t}_{h}.jpg') for t in ('portrait', 'poses')):
         print('아직 없음:', h)
         continue
-    art = {}
+    art, sheets = {}, {}
     for pose, (sheet, (x, y, w, hh), size) in CUTS.items():
-        im = Image.open(f'{SRC}/e_{sheet}_{h}.jpg')
+        im = sheets.setdefault(sheet, None) or calm_face(Image.open(f'{SRC}/e_{sheet}_{h}.jpg'), FACES[sheet])
+        sheets[sheet] = im
+        if h == 'pony' and pose in ('work', 'sleep'):
+            y -= 9  # 묶은 머리 꼭대기가 잘리지 않게 (그릴 때 6만큼 내림: avatarPaint.js의 lift)
         art[pose] = split(im.crop((x, y, x + w, y + hh)), size)
     print(h, {p: art[p].pop('_skin') for p in art})
     with open(f'{OUT}/{h}.json', 'w') as f:

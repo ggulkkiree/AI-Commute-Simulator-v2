@@ -184,11 +184,10 @@
 .stage:has(.is-3d) .hud__pause { background: rgba(27, 36, 48, .6); color: #fff; } /* 밝은 마을 위에서도 보이게 */
 
 /* ---------- 그림 마을 (2026-12-22) ---------- */
-.ow-paint { overflow: hidden; background: #55bcd3; }
+.ow-paint { overflow: hidden; background: #a9d08a; }
 .ow-paint__world { position: absolute; left: 0; top: 0; transform-origin: 0 0; cursor: pointer; touch-action: manipulation; will-change: transform; }
 .ow-paint__world img { user-select: none; }
 .ow-paint__map, .ow-paint__front { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
-.ow-paint__map { mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 7%, #000 95%, transparent); mask-composite: intersect; } /* 바다 가장자리를 배경에 녹임 */
 .ow-paint__who { position: absolute; left: 0; top: 0; aspect-ratio: 3 / 4; pointer-events: none; }
 .ow-paint__who img { display: block; width: 100%; height: 100%; }
 .ow-paint__tag { position: absolute; left: 50%; top: -13px; translate: -50% 0; padding: 0 7px; border: 2px solid #fff; border-radius: 9px; background: #e56f00; color: #fff; font-size: 11px; line-height: 15px; font-weight: 900; }
@@ -209,3 +208,69 @@
 .ow-paint.is-calm .ow-paint__smoke, .ow-paint.is-calm .ow-paint__cloud { display: none; }
 .ow-paint.is-calm .ow-paint__arrow, .ow-paint.is-calm .ow-paint__hi { animation: none; }
 @media (prefers-reduced-motion: reduce) { .ow-paint__smoke, .ow-paint__cloud { display: none; } .ow-paint__arrow, .ow-paint__who.is-hello .ow-paint__hi { animation: none; } }
+
+/* ---------- 도시: 동네 사이를 버스로 (2026-12-22) ---------- */
+.ow-town__label.is-stop { border-color: #2f6fdb; background: #e9f1ff; }
+.ow-town__label.is-stop.is-target { border-color: #ff8a1f; background: #ffe2bd; }
+.ow-city__here { position: absolute; left: 1em; top: 9.6em; z-index: 3; margin: 0; padding: .35em 1em; border-radius: 1.4em; background: rgba(27, 36, 48, .82); color: #fff; font-weight: 800; }
+.ow-city__stop { min-width: 19em; }
+.ow-city__stop button { display: flex; align-items: center; gap: .6em; border-color: #2f6fdb; color: #1b2430; }
+.ow-city__stop button i { min-width: 2.7em; padding: .1em .4em; border-radius: .5em; background: #2f6fdb; color: #fff; font-style: normal; text-align: center; }
+.ow-city__stop button small { margin-left: auto; color: #4a5a6a; font-size: .85em; }
+.ow-city__stop button.is-main { border-color: #ff8a1f; background: #ffe2bd; color: #1b2430; }
+.ow-city__stop button.is-main small { color: #8a3f00; }
+.ow-map { position: absolute; left: 8%; right: 8%; top: 9.2em; bottom: 6em; z-index: 8; overflow: hidden; border: .3em solid #fff; border-radius: 1.6em; background: #cfe6b4; color: #1b2430; box-shadow: 0 .6em 2em rgba(20, 40, 50, .4); }
+.ow-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ow-map__num { position: absolute; translate: -50% -50%; padding: .1em .6em; border: .15em solid #fff; border-radius: .6em; color: #fff; font-size: 1.05em; }
+.ow-map__spot { position: absolute; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; max-width: 21em; padding: .45em .9em; word-break: keep-all; border: .18em solid #fff; border-radius: 1em; background: rgba(255, 255, 255, .95); text-align: center; box-shadow: 0 .2em .6em rgba(40, 60, 50, .25); }
+.ow-map__spot b { font-size: 1.15em; white-space: nowrap; }
+.ow-map__spot span { color: #45535f; font-size: .82em; font-weight: 700; line-height: 1.3; }
+.ow-map__spot em { margin-top: .2em; padding: .05em .7em; border-radius: .8em; background: #1b1f29; color: #ffd166; font-size: .82em; font-style: normal; font-weight: 800; }
+.ow-map__spot.is-here { border-color: #2f7de1; }
+.ow-map__spot.is-goal { border-color: #ff8a1f; background: #ffe2bd; }
+.ow-map__close { position: absolute; right: .8em; top: .8em; min-height: 2.8em; padding: .3em 1.2em; border: 0; border-radius: 1.4em; background: #1b2430; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.ow-hub:has(.ow-map) .ow-hub__actions, .ow-hub:has(.ow-ride) .ow-hub__actions { visibility: hidden; }
+.ow-ride { position: absolute; inset: 0; overflow: hidden; background: #a6d583; }
+.ow-ride__sky { position: absolute; inset: 0 0 auto; height: 13em; background: linear-gradient(#8fd3ee, #d9f1ea 70%, #b9dc95); }
+.ow-ride__world { position: absolute; left: 0; top: 0; bottom: 0; will-change: transform; background:
+  linear-gradient(#efe4d0, #efe4d0) 0 23.4em / 100% 2.6em no-repeat,
+  linear-gradient(#d4cec2, #d4cec2) 0 26em / 100% .4em no-repeat,
+  repeating-linear-gradient(90deg, #f7ecc8 0 3em, transparent 3em 6em) 0 31.1em / 6em .35em repeat-x,
+  linear-gradient(#767c88, #767c88) 0 26.4em / 100% 9.6em no-repeat,
+  linear-gradient(#efe8da, #efe8da) 0 36em / 100% .5em no-repeat; }
+.ow-ride__pic, .ow-ride__front { position: absolute; user-select: none; pointer-events: none; }
+.ow-ride__pic { bottom: calc(100% - 23.9em); translate: -50% 0; }
+.ow-ride__front { top: 33.6em; width: 7em; }
+.ow-ride__river { position: absolute; top: 9em; bottom: 0; width: 16em; translate: -50% 0; background:
+  linear-gradient(#c9b79b, #c9b79b) 0 13.9em / 100% .7em no-repeat, linear-gradient(#efe4d0, #efe4d0) 0 14.6em / 100% 2.8em no-repeat,
+  linear-gradient(#767c88, #767c88) 0 17.4em / 100% 9.6em no-repeat, linear-gradient(#c9b79b, #c9b79b) 0 27em / 100% .7em no-repeat,
+  linear-gradient(90deg, #dcedb4, #6fc4e4 12% 88%, #dcedb4); }
+.ow-ride__stop { position: absolute; top: 18.4em; width: .5em; height: 6.6em; border-radius: .3em; background: #5b6470; }
+.ow-ride__stop b { position: absolute; left: 50%; bottom: 5.4em; translate: -50% 0; padding: .3em .9em; border: .18em solid #fff; border-radius: .9em; background: #2f6fdb; color: #fff; font-size: 1.2em; white-space: nowrap; }
+.ow-ride__stop.is-goal b { background: #e56f00; }
+.ow-ride__bus { position: absolute; left: 40em; top: 18.4em; width: 21em; translate: -50% 0; }
+.ow-ride__bus > img { display: block; width: 100%; filter: drop-shadow(0 .5em .3em rgba(30, 40, 50, .35)); }
+.ow-ride.is-moving .ow-ride__bus { animation: ow-bus .5s ease-in-out infinite alternate; }
+@keyframes ow-bus { to { transform: translateY(-.18em); } }
+.ow-ride__number { position: absolute; left: 31%; top: 6%; padding: 0 .6em; border-radius: .4em; background: #fff; color: #174a9c; font-size: 1.7em; font-weight: 900; line-height: 1.35; }
+.ow-ride__me { position: absolute; left: 47%; top: -4.9em; width: 5.4em; height: 5.4em; overflow: hidden; border: .25em solid #ff8a1f; border-radius: 50% 50% 50% 12%; background: #fff; }
+.ow-ride__me img { width: 100%; }
+.ow-ride__line { position: absolute; left: 50%; bottom: 6.3em; translate: -50% 0; display: flex; margin: 0; padding: .7em 1.2em .6em; list-style: none; border-radius: 1.3em; background: rgba(27, 36, 48, .92); color: #fff; }
+.ow-ride__line li { position: relative; display: flex; flex-direction: column; align-items: center; gap: .3em; min-width: 9.5em; font-weight: 800; text-align: center; opacity: .75; }
+.ow-ride__line li i { z-index: 1; width: 1.2em; height: 1.2em; border: .22em solid #9fb0c4; border-radius: 50%; background: #1b2430; }
+.ow-ride__line li:not(:first-child)::before { content: ''; position: absolute; right: 50%; top: .5em; width: 100%; height: .25em; background: #6b7a8d; }
+.ow-ride__line li.is-done i { border-color: #5ad19a; background: #5ad19a; }
+.ow-ride__line li.is-done:not(:first-child)::before { background: #5ad19a; }
+.ow-ride__line li.is-next { opacity: 1; }
+.ow-ride__line li.is-next i { border-color: #ffd166; }
+.ow-ride__line li.is-goal { opacity: 1; color: #ffd9a8; }
+.ow-ride__line li small { display: block; font-size: .8em; color: #ffd166; }
+.ow-ride__side { position: absolute; right: 1.4em; top: 12em; z-index: 4; }
+.ow-ride__bell { min-height: 4em; padding: .5em 1.5em; border: .25em solid #fff; border-radius: 1.4em; background: #d9372b; color: #fff; font: inherit; font-size: 1.5em; font-weight: 900; cursor: pointer; box-shadow: 0 .3em .9em rgba(60, 10, 10, .4); }
+.ow-ride__bell.is-on { background: #7a1f18; }
+.ow-ride__bell.is-call { outline: .3em solid #ffd166; }
+.ow-ride:not(.is-calm) .ow-ride__bell.is-call { animation: ow-bell .7s ease-in-out infinite alternate; }
+@keyframes ow-bell { to { transform: scale(1.06); } }
+.ow-ride__done { margin: 0; padding: .6em 1.2em; border-radius: 1.2em; background: #1f8a5b; color: #fff; font-size: 1.4em; font-weight: 900; }
+.ow-city__stop button:focus-visible, .ow-map__close:focus-visible, .ow-ride__bell:focus-visible { outline: .25em solid #2f7de1; outline-offset: .1em; }
+@media (prefers-reduced-motion: reduce) { .ow-ride__bus, .ow-ride__bell { animation: none !important; } }

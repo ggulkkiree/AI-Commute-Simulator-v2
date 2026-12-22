@@ -49,10 +49,9 @@ function TapNode({ n, onPress }) {
 //   tapNodes     [nodeId...] 누를 수 있는 다음 교차점 (가까운 지점 누르기)
 //   onTapNode(nodeId)
 //   blocked      막힌 길 id (공사)
-const ROOF = {
-  apartment: ['#e9dcc6', '#cdb894'], shop: ['#f6c3a0', '#e39c6e'], store: ['#a9e0c4', '#6fbf98'],
-  pharmacy: ['#c4dcf3', '#8fb7e0'], public: ['#dcd8ef', '#b2abd6'], bank: ['#f3e2a2', '#d9bf5f'], park: ['#bfe3a6', '#93c977'],
-};
+// 건물·나무 그림 (2026-12-22, 나노바나나 → scripts/avatar/cut_map_art.py): [가로, 세로]
+const ART = { apartment: [246, 302], shop: [257, 236], store: [281, 217], pharmacy: [238, 209], public: [285, 230], bank: [280, 257], park: [282, 236] };
+const artUrl = (k) => `${import.meta.env?.BASE_URL ?? '/'}town/map/${k}.webp`;
 const isH = (r) => r.w > r.h;
 
 // 가로·세로 도로가 겹치는 교차로 사각형
@@ -120,38 +119,38 @@ export default function MapView({ map, stops = [], signalState = {}, character =
     <svg ref={svgRef} className="map-view" viewBox={view ?? `0 0 ${map.size.w} ${map.size.h}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`${map.name} 지도`}>
       <defs>
         <pattern id="mv-paving" width="22" height="22" patternUnits="userSpaceOnUse">
-          <rect width="22" height="22" fill="#eee8dc" />
-          <path d="M0 0H22M0 0V22" stroke="#ddd5c5" strokeWidth="1.5" />
+          <rect width="22" height="22" fill="#efe2cd" />
+          <path d="M0 0H22M0 11H22M0 0V11M11 11V22" stroke="#dccbb0" strokeWidth="1.4" />
         </pattern>
-        <radialGradient id="mv-tree" cx="35%" cy="35%" r="70%">
-          <stop offset="0%" stopColor="#9fd27f" /><stop offset="100%" stopColor="#5c9a45" />
-        </radialGradient>
-        {Object.entries(ROOF).map(([k, [top, bottom]]) => (
-          <linearGradient key={k} id={`mv-roof-${k}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={top} /><stop offset="100%" stopColor={bottom} />
-          </linearGradient>
-        ))}
+        <pattern id="mv-grass" width="120" height="120" patternUnits="userSpaceOnUse">
+          <rect width="120" height="120" fill="#a9cf83" />
+          <g fill="#9ac475"><ellipse cx="28" cy="30" rx="26" ry="13" /><ellipse cx="92" cy="82" rx="30" ry="15" /></g>
+          <g stroke="#7fb05d" strokeWidth="2.4" strokeLinecap="round" fill="none"><path d="M60 22l-3-8M63 22l1-9M66 22l5-7" /><path d="M20 94l-3-8M23 94l1-9M26 94l5-7" /></g>
+          <circle cx="98" cy="28" r="2.8" fill="#fff" /><circle cx="50" cy="66" r="2.8" fill="#ffe08a" />
+        </pattern>
+        <linearGradient id="mv-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".2" /><stop offset="1" stopColor="#38502a" stopOpacity=".12" /></linearGradient>
         <filter id="mv-soft" x="-10%" y="-10%" width="130%" height="130%"><feGaussianBlur stdDeviation="4" /></filter>
       </defs>
 
       {/* 땅 */}
-      <rect x="0" y="0" width={map.size.w} height={map.size.h} fill="#dfe8cf" />
+      <rect x="0" y="0" width={map.size.w} height={map.size.h} fill="url(#mv-grass)" />
+      <rect x="0" y="0" width={map.size.w} height={map.size.h} fill="url(#mv-shade)" />
 
       {/* 인도 띠 (보도블록 + 바깥 경계) */}
       {map.roads.map((r) => {
         const sw = r.sidewalk ?? 44;
         return isH(r)
-          ? <rect key={`sw-${r.id}`} x={r.x} y={r.y - sw} width={r.w} height={r.h + sw * 2} fill="url(#mv-paving)" stroke="#cfc6b3" strokeWidth="2" />
-          : <rect key={`sw-${r.id}`} x={r.x - sw} y={r.y} width={r.w + sw * 2} height={r.h} fill="url(#mv-paving)" stroke="#cfc6b3" strokeWidth="2" />;
+          ? <rect key={`sw-${r.id}`} x={r.x} y={r.y - sw} width={r.w} height={r.h + sw * 2} fill="url(#mv-paving)" stroke="#fbf5e9" strokeWidth="5" />
+          : <rect key={`sw-${r.id}`} x={r.x - sw} y={r.y} width={r.w + sw * 2} height={r.h} fill="url(#mv-paving)" stroke="#fbf5e9" strokeWidth="5" />;
       })}
 
       {/* 차도 + 연석 */}
-      {map.roads.map((r) => <rect key={`rd-${r.id}`} x={r.x} y={r.y} width={r.w} height={r.h} fill="#5d6571" />)}
+      {map.roads.map((r) => <rect key={`rd-${r.id}`} x={r.x} y={r.y} width={r.w} height={r.h} fill="#6b7280" />)}
       {map.roads.map((r) => (isH(r)
         ? <g key={`cb-${r.id}`}><line x1={r.x} y1={r.y} x2={r.x + r.w} y2={r.y} className="map-view__curb" /><line x1={r.x} y1={r.y + r.h} x2={r.x + r.w} y2={r.y + r.h} className="map-view__curb" /></g>
         : <g key={`cb-${r.id}`}><line x1={r.x} y1={r.y} x2={r.x} y2={r.y + r.h} className="map-view__curb" /><line x1={r.x + r.w} y1={r.y} x2={r.x + r.w} y2={r.y + r.h} className="map-view__curb" /></g>))}
       {/* 교차로 안은 차도색으로 다시 덮어 연석 선 지우기 */}
-      {crossings.map((c, i) => <rect key={`ix${i}`} x={c.x0} y={c.y0} width={c.x1 - c.x0} height={c.y1 - c.y0} fill="#5d6571" />)}
+      {crossings.map((c, i) => <rect key={`ix${i}`} x={c.x0} y={c.y0} width={c.x1 - c.x0} height={c.y1 - c.y0} fill="#6b7280" />)}
       {map.roads.map((r) => <RoadMarkings key={`mk-${r.id}`} road={r} crossings={crossings} />)}
 
       {/* 방향 안내 (우측 통행) + 도로 이름 */}
@@ -205,20 +204,34 @@ export default function MapView({ map, stops = [], signalState = {}, character =
         return <line key={e.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#e7dfcf" strokeWidth="30" strokeLinecap="round" />;
       })}
 
-      {/* 건물: 그림자 → 지붕(위가 밝은 그라데이션) → 앞면 띠 → 간판 */}
-      {map.buildings.map((b) => {
+      {/* 건물: 터 → 그림자 → 건물 그림 → 간판 (뒤쪽 건물부터 그려 앞 건물이 위에 옴) */}
+      {[...map.buildings].sort((p, q) => p.y + p.h - (q.y + q.h)).map((b) => {
         // Reserve sign lines at the largest text size, keeping each label inside its building.
         const chars = Array.from(b.name);
         const perLine = Math.max(1, Math.floor((b.w - 28) / (20 * 1.4)));
         const lines = Array.from({ length: Math.ceil(chars.length / perLine) }, (_, i) => chars.slice(i * perLine, (i + 1) * perLine).join(''));
         const signY = b.y + b.h - 8 - (lines.length * 30 + 8);
+        const kind = ART[b.kind] ? b.kind : 'shop';
+        const [aw, ah] = ART[kind];
+        // 그림은 간판 바로 위에. 뒷길 인도를 가리지 않게 터 위로는 조금만 나감
+        const room = signY + 10 - (b.y - 26);
+        const w = Math.min(b.w - 12, (room * aw) / ah);
+        const h = (w * ah) / aw;
+        const many = kind === 'public' || kind === 'park' ? Math.max(1, Math.floor((b.w - 12) / (w * 1.12))) : 1;
         return (
         <g key={b.id}>
-          <rect x={b.x + 9} y={b.y + 12} width={b.w} height={b.h} rx="10" fill="rgba(40,45,30,.28)" filter="url(#mv-soft)" />
-          <rect x={b.x} y={b.y} width={b.w} height={b.h} rx="10" fill={`url(#mv-roof-${ROOF[b.kind] ? b.kind : 'shop'})`} stroke="rgba(70,60,45,.45)" strokeWidth="2.5" />
-          {b.kind !== 'park' && <rect x={b.x + 8} y={b.y + 8} width={b.w - 16} height={b.h - 52} rx="6" fill="none" stroke="rgba(255,255,255,.45)" strokeWidth="2" />}
-          {b.kind === 'park' && [0.2, 0.5, 0.8].map((t) => <circle key={t} cx={b.x + b.w * t} cy={b.y + b.h * 0.38} r="16" fill="url(#mv-tree)" />)}
-          <rect x={b.x + 10} y={signY} width={b.w - 20} height={lines.length * 30 + 8} rx="7" fill="#ffffff" stroke="#3b4458" strokeWidth="2" />
+          <rect x={b.x} y={b.y} width={b.w} height={b.h} rx="16" fill={kind === 'park' ? '#8fc46e' : '#e9dfcd'} stroke="#fbf5e9" strokeWidth="4" />
+          {Array.from({ length: Math.min(many, kind === 'park' ? 3 : 1) }, (_, i, all = Math.min(many, kind === 'park' ? 3 : 1)) => {
+            const cx = b.x + (b.w * (i + 1)) / (all + 1);
+            return (
+              <g key={i}>
+                <ellipse cx={cx + 8} cy={signY + 2} rx={w * .48} ry={h * .16} fill="rgba(45,50,35,.3)" filter="url(#mv-soft)" />
+                <image href={artUrl(kind)} x={cx - w / 2} y={signY + 10 - h} width={w} height={h} />
+              </g>
+            );
+          })}
+          {kind !== 'park' && b.w > w + 110 && [b.x + 30, b.x + b.w - 30].map((tx) => <image key={tx} href={artUrl('tree')} x={tx - 24} y={signY - 58} width="48" height="65" />)}
+          <rect x={b.x + 10} y={signY} width={b.w - 20} height={lines.length * 30 + 8} rx="12" fill="#ffffff" stroke="#3b4458" strokeWidth="2" />
           <text y={signY + 27} className="map-view__sign" textAnchor="middle">
             {lines.map((line, i) => <tspan key={i} x={b.x + b.w / 2} dy={i ? 30 : 0}>{line}</tspan>)}
           </text>
@@ -227,17 +240,17 @@ export default function MapView({ map, stops = [], signalState = {}, character =
       })}
 
       {/* 가로수 */}
-      {map.trees.map(([x, y], i) => (
+      {[...map.trees].sort((p, q) => p[1] - q[1]).map(([x, y], i) => (
         <g key={i}>
-          <circle cx={x + 5} cy={y + 7} r="17" fill="rgba(40,60,30,.25)" />
-          <circle cx={x} cy={y} r="17" fill="url(#mv-tree)" stroke="#4f8a3b" strokeWidth="2" />
+          <ellipse cx={x + 6} cy={y + 13} rx="18" ry="8" fill="rgba(40,60,30,.28)" />
+          <image href={artUrl('tree')} x={x - 21} y={y - 41} width="42" height="57" />
         </g>
       ))}
 
       {/* 집 */}
       {map.places?.home && (() => {
         const n = node.get(map.places.home);
-        return <g transform={`translate(${n.x}, ${n.y})`}><circle r="22" fill="#fff" stroke="#e56f00" strokeWidth="4" /><text y="9" textAnchor="middle" className="map-view__icon">🏠</text></g>;
+        return <g transform={`translate(${n.x}, ${n.y - 16})`}><circle r="22" fill="#fff" stroke="#e56f00" strokeWidth="4" /><text y="9" textAnchor="middle" className="map-view__icon">🏠</text></g>;
       })()}
 
       {/* 정류장: 쉘터(차도 쪽) + 파란 표지 + 이름·방면 카드 */}

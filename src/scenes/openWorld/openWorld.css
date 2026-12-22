@@ -182,3 +182,30 @@
 .ow-try__quit { position: absolute; left: 1em; bottom: 6.2em; z-index: 5; min-height: 2.8em; padding: .4em 1.1em; border: .15em solid rgba(255, 255, 255, .6); border-radius: 1.4em; background: rgba(27, 36, 48, .8); color: #fff;
   font: inherit; font-weight: 800; cursor: pointer; }
 .stage:has(.is-3d) .hud__pause { background: rgba(27, 36, 48, .6); color: #fff; } /* 밝은 마을 위에서도 보이게 */
+
+/* ---------- 그림 마을 (2026-12-22) ---------- */
+.ow-paint { overflow: hidden; background: #55bcd3; }
+.ow-paint__world { position: absolute; left: 0; top: 0; transform-origin: 0 0; cursor: pointer; touch-action: manipulation; will-change: transform; }
+.ow-paint__world img { user-select: none; }
+.ow-paint__map, .ow-paint__front { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
+.ow-paint__map { mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 7%, #000 95%, transparent); mask-composite: intersect; } /* 바다 가장자리를 배경에 녹임 */
+.ow-paint__who { position: absolute; left: 0; top: 0; aspect-ratio: 3 / 4; pointer-events: none; }
+.ow-paint__who img { display: block; width: 100%; height: 100%; }
+.ow-paint__tag { position: absolute; left: 50%; top: -13px; translate: -50% 0; padding: 0 7px; border: 2px solid #fff; border-radius: 9px; background: #e56f00; color: #fff; font-size: 11px; line-height: 15px; font-weight: 900; }
+.ow-paint__hi { position: absolute; right: -4px; top: -10px; font-size: 17px; opacity: 0; transform-origin: 30% 90%; transition: opacity .2s; }
+.ow-paint__who.is-hello .ow-paint__hi { opacity: 1; animation: ow-hi .7s ease-in-out 4 alternate; }
+@keyframes ow-hi { from { transform: rotate(-14deg); } to { transform: rotate(18deg); } }
+.ow-paint__arrow { position: absolute; z-index: 900; width: 24px; height: 24px; margin: -30px 0 0 -12px; background: #ff8a1f; border: 3px solid #fff; border-radius: 50% 50% 50% 6px; rotate: -45deg;
+  box-shadow: -3px 3px 6px rgba(40, 50, 60, .35); animation: ow-drop .75s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes ow-drop { to { translate: 0 -8px; } }
+.ow-paint__smoke i { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(rgba(255, 255, 255, .85), transparent 70%); opacity: 0; animation: ow-smoke 5s linear infinite; }
+.ow-paint__smoke i:nth-child(2) { animation-delay: 1.7s; }
+.ow-paint__smoke i:nth-child(3) { animation-delay: 3.4s; }
+.ow-paint__smoke { position: absolute; pointer-events: none; }
+@keyframes ow-smoke { 15% { opacity: .8; } to { transform: translate(26px, -52px) scale(2.4); opacity: 0; } }
+.ow-paint__cloud { position: absolute; z-index: 1000; left: 0; top: 120px; width: 420px; height: 190px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(20, 60, 90, .13), transparent); animation: ow-cloud 60s linear infinite; }
+@keyframes ow-cloud { from { transform: translateX(-460px); } to { transform: translateX(1400px); } }
+.ow-paint.is-calm .ow-paint__smoke, .ow-paint.is-calm .ow-paint__cloud { display: none; }
+.ow-paint.is-calm .ow-paint__arrow, .ow-paint.is-calm .ow-paint__hi { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ow-paint__smoke, .ow-paint__cloud { display: none; } .ow-paint__arrow, .ow-paint__who.is-hello .ow-paint__hi { animation: none; } }

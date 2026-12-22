@@ -1,9 +1,10 @@
-// 커스텀 캐릭터 그림 (종이인형 SVG) — 밝은 성인 일러스트, 20대 초반 직장인
+// 커스텀 캐릭터 그림. 보통은 새 그림(avatarPaint.js, 2026-12-22)을 쓰고, 아래 종이인형 SVG는 그림 파일을 못 읽었을 때만
 // 같은 머리(head) 부품을 4가지 모습에 그대로 겹쳐서 늘 같은 얼굴이 되게 한다.
 //   portrait = 얼굴(정사각형), work = 출근복 서 있기, sleep = 잠옷 서 있기, seated = 버스에 앉기 (모두 3:4)
 // 결과는 SVG 글(avatarSvg) 또는 data URL(avatarUrl). <img>·SVG <image>·캔버스 어디서나 그대로 쓴다.
 // 바깥 서버로 아무것도 보내지 않음 (그림은 기기 안에서 만듦)
 import { avatarOption, normalizeAvatar } from '../engine/avatar.js';
+import { PAINT_BOX, paintSvg, paintVersion } from './avatarPaint.js';
 
 // ── 색 도우미 ──
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -218,6 +219,8 @@ const H = { portrait: 240, work: 400, sleep: 400, seated: 400 };
 /** SVG 글 한 장 */
 export function avatarSvg(avatar, pose = 'work') {
   const a = normalizeAvatar(avatar);
+  const painted = paintSvg(a, PAINT_BOX[pose] ? pose : 'work') ?? paintSvg(a, 'work');
+  if (painted) return painted;
   const p = W[pose] ? pose : 'work';
   let body; let h;
   if (p === 'portrait') { h = head(a, 120, 116, 1.4); body = portraitBody(a); }
@@ -234,11 +237,11 @@ const cache = new Map();
 /** data URL (같은 모습은 한 번만 만듦) */
 export function avatarUrl(avatar, pose = 'work') {
   const a = normalizeAvatar(avatar);
-  const key = `${pose}|${Object.values(a).join('.')}`;
+  const key = `${paintVersion()}|${pose}|${Object.values(a).join('.')}`;
   let url = cache.get(key);
   if (!url) {
     url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(avatarSvg(a, pose))}`;
-    if (cache.size > 200) cache.clear();
+    if (cache.size > 120) cache.clear();
     cache.set(key, url);
   }
   return url;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Stage from './ui/Stage.jsx';
 import Hud from './ui/Hud.jsx';
 import PauseOverlay from './ui/PauseOverlay.jsx';
@@ -87,11 +87,13 @@ import { routineTotal, choiceAllowed } from './engine/records.js';
 import { tryPlanCommute } from './engine/commutePlan.js';
 import { formatClock } from './engine/clock.js';
 import { supportLevels } from './data/supportLevels.js';
+import { onPaint, paintVersion } from './ui/avatarPaint.js';
 import { avatarUrl } from './ui/avatarArt.js'; // 학생이 꾸민 캐릭터 (2026-12-11)
 
 // v3 뼈대: 화면 전환은 라우터 없이 상태로 한다 (ARCHITECTURE.md).
 // M2 진행 중: 시작 → 학생 선택 → (부품 확인 화면). 장면들은 이후 마일스톤에서 붙는다.
 export default function App() {
+  useSyncExternalStore(onPaint, paintVersion); // 캐릭터 그림을 다 읽으면 다시 그림
   return (
     <AppStateProvider>
       <WithStudentSettings />

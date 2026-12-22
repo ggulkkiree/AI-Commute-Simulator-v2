@@ -7,10 +7,12 @@ import { timeWords, withTraining, nextSkillGoal } from '../../engine/openWorld.j
 import { interviewMode } from '../../engine/interview.js';
 import { canDepart } from '../../engine/workLife.js';
 import { TOWN_PLACES, standPoint } from '../../engine/town.js';
+import PaintedTown from './PaintedTown.jsx';
 import './openWorld.css';
 
-// 3D 마을 (2026-12-22). three.js는 허브를 열 때만 불러옴. 3D가 안 되는 컴퓨터나 주소에 ?town2d 가 있으면 아래 그림 지도
+// 마을 (2026-12-22): 그림 마을(PaintedTown). 주소에 ?town3d = 블렌더 모형 마을(three.js는 그때만 불러옴), ?town2d 또는 그림을 못 읽으면 간단한 지도
 const Town3D = lazy(() => import('./Town3D.jsx'));
+const TOWN_3D = typeof location !== 'undefined' && new URLSearchParams(location.search).has('town3d');
 const FLAT_TOWN = typeof location !== 'undefined' && new URLSearchParams(location.search).has('town2d');
 let town3dFailed = false; // 한 번 안 되면 이번에는 그림 지도로
 
@@ -296,7 +298,12 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
       </header>
 
       <section className={`ow-hub__map ${flat ? '' : 'is-3d'}`} aria-label="햇살시 지도">
-        {!flat && (
+        {!flat && !TOWN_3D && (
+          <PaintedTown avatar={student.avatar} targetId={quest.placeId} startId={townAt} reduceMotion={reduceMotion} paused={paused}
+            places={TOWN_PLACES.map((p) => ({ id: p.id, icon: p.icon, name: placeName(p.id, p.name), mine: p.id === myCompanyId }))}
+            onNear={arriveAt} onFail={() => { town3dFailed = true; setFlat(true); setNearId(null); }} />
+        )}
+        {!flat && TOWN_3D && (
           <Suspense fallback={<p className="ow-town__wait">마을을 불러와요…</p>}>
             <Town3D avatar={student.avatar} targetId={quest.placeId} reduceMotion={reduceMotion} paused={paused}
               startAt={standPoint(TOWN_PLACES.find((p) => p.id === townAt) ?? TOWN_PLACES[0])}

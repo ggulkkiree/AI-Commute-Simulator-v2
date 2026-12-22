@@ -61,92 +61,107 @@ export function isFree(x, z) {
   return !ROUND.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + BODY);
 }
 
-/** 두 점 사이가 뚫려 있나 */
-export function clearLine(a, b) {
-  const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / .2));
-  for (let i = 0; i <= n; i += 1) {
-    if (!isFree(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)) return false;
-  }
-  return true;
-}
-
-const CELL = .5;
-const COLS = Math.round((TOWN_BOUNDS.maxX - TOWN_BOUNDS.minX) / CELL) + 1;
-const ROWS = Math.round((TOWN_BOUNDS.maxZ - TOWN_BOUNDS.minZ) / CELL) + 1;
-const at = (i) => ({ x: TOWN_BOUNDS.minX + (i % COLS) * CELL, z: TOWN_BOUNDS.minZ + Math.floor(i / COLS) * CELL });
-let freeCells = null;
-const cells = () => {
-  if (!freeCells) freeCells = Array.from({ length: COLS * ROWS }, (_, i) => { const p = at(i); return isFree(p.x, p.z); });
-  return freeCells;
-};
-
-/** 가장 가까운 빈 칸 */
-function nearestCell(p) {
-  const free = cells();
-  let best = -1;
-  let bd = Infinity;
-  for (let i = 0; i < free.length; i += 1) {
-    if (!free[i]) continue;
-    const c = at(i);
-    const d = (c.x - p.x) ** 2 + (c.z - p.z) ** 2;
-    if (d < bd) { bd = d; best = i; }
-  }
-  return best;
-}
-
-const STEPS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.42], [1, -1, 1.42], [-1, 1, 1.42], [-1, -1, 1.42]];
-
-/** 길 찾기: from → to 로 걸을 점 목록 (from 은 빼고). 막힌 곳을 누르면 가장 가까운 빈 자리까지 */
-export function findPath(from, to) {
-  const goal = isFree(to.x, to.z) ? { x: to.x, z: to.z } : at(nearestCell(to));
-  if (clearLine(from, goal)) return [goal];
-  const free = cells();
-  const s = nearestCell(from);
-  const g = nearestCell(goal);
-  const goalAt = at(g);
-  const cost = new Map([[s, 0]]);
-  const prev = new Map();
-  const closed = new Set();
-  const open = [[0, s]];
-  while (open.length) {
-    let k = 0;
-    for (let i = 1; i < open.length; i += 1) if (open[i][0] < open[k][0]) k = i;
-    const [, cur] = open.splice(k, 1)[0];
-    if (cur === g) break;
-    if (closed.has(cur)) continue;
-    closed.add(cur);
-    const cx = cur % COLS;
-    const cz = Math.floor(cur / COLS);
-    for (const [dx, dz, w] of STEPS) {
-      const nx = cx + dx;
-      const nz = cz + dz;
-      if (nx < 0 || nz < 0 || nx >= COLS || nz >= ROWS) continue;
-      const n = nz * COLS + nx;
-      if (!free[n] || (dx && dz && (!free[cz * COLS + nx] || !free[nz * COLS + cx]))) continue;
-      const c = cost.get(cur) + w;
-      if (c >= (cost.get(n) ?? Infinity)) continue;
-      cost.set(n, c);
-      prev.set(n, cur);
-      const p = at(n);
-      open.push([c + Math.hypot(p.x - goalAt.x, p.z - goalAt.z) / CELL, n]);
+/** 걷기 도구: 걸을 수 있는 땅(isFree)만 알려 주면 길 찾기·미끄러지기를 만들어 줌 (3D 마을과 그림 마을이 같이 씀) */
+export function createWalker({ bounds, cell: CELL, isFree }) {
+  /** 두 점 사이가 뚫려 있나 */
+  function clearLine(a, b) {
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (CELL * .4)));
+    for (let i = 0; i <= n; i += 1) {
+      if (!isFree(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)) return false;
     }
+    return true;
   }
-  if (g !== s && !prev.has(g)) return [];
-  const pts = [goal];
-  for (let c = g; c !== undefined; c = prev.get(c)) pts.unshift(at(c));
-  // 꺾이는 곳만 남기기 (곧게 갈 수 있으면 건너뜀)
-  const out = [];
-  let cur = from;
-  let i = 0;
-  while (i < pts.length) {
-    let j = pts.length - 1;
-    while (j > i && !clearLine(cur, pts[j])) j -= 1;
-    out.push(pts[j]);
-    cur = pts[j];
-    i = j + 1;
+
+  const COLS = Math.round((bounds.maxX - bounds.minX) / CELL) + 1;
+  const ROWS = Math.round((bounds.maxZ - bounds.minZ) / CELL) + 1;
+  const at = (i) => ({ x: bounds.minX + (i % COLS) * CELL, z: bounds.minZ + Math.floor(i / COLS) * CELL });
+  let freeCells = null;
+  const cells = () => {
+    if (!freeCells) freeCells = Array.from({ length: COLS * ROWS }, (_, i) => { const p = at(i); return isFree(p.x, p.z); });
+    return freeCells;
+  };
+
+  /** 가장 가까운 빈 칸. reach = 곧게 걸어서 닿을 수 있는 칸만 (첫걸음·마지막 걸음이 울타리를 뚫지 않게) */
+  function nearestCell(p, reach = false) {
+    const free = cells();
+    let best = -1;
+    let bd = Infinity;
+    for (let i = 0; i < free.length; i += 1) {
+      if (!free[i]) continue;
+      const c = at(i);
+      const d = (c.x - p.x) ** 2 + (c.z - p.z) ** 2;
+      if (d < bd && (!reach || clearLine(p, c))) { bd = d; best = i; }
+    }
+    return best < 0 && reach ? nearestCell(p) : best;
   }
-  return out;
+
+  const STEPS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.42], [1, -1, 1.42], [-1, 1, 1.42], [-1, -1, 1.42]];
+
+  /** 길 찾기: from → to 로 걸을 점 목록 (from 은 빼고). 막힌 곳을 누르면 가장 가까운 빈 자리까지 */
+  function findPath(from, to) {
+    const goal = isFree(to.x, to.z) ? { x: to.x, z: to.z } : at(nearestCell(to));
+    if (clearLine(from, goal)) return [goal];
+    const free = cells();
+    const s = nearestCell(from, true);
+    const g = nearestCell(goal, true);
+    const goalAt = at(g);
+    const cost = new Map([[s, 0]]);
+    const prev = new Map();
+    const closed = new Set();
+    const open = [[0, s]];
+    while (open.length) {
+      let k = 0;
+      for (let i = 1; i < open.length; i += 1) if (open[i][0] < open[k][0]) k = i;
+      const [, cur] = open.splice(k, 1)[0];
+      if (cur === g) break;
+      if (closed.has(cur)) continue;
+      closed.add(cur);
+      const cx = cur % COLS;
+      const cz = Math.floor(cur / COLS);
+      for (const [dx, dz, w] of STEPS) {
+        const nx = cx + dx;
+        const nz = cz + dz;
+        if (nx < 0 || nz < 0 || nx >= COLS || nz >= ROWS) continue;
+        const n = nz * COLS + nx;
+        if (!free[n] || (dx && dz && (!free[cz * COLS + nx] || !free[nz * COLS + cx]))) continue;
+        if (!clearLine(at(cur), at(n))) continue; // 칸과 칸 사이 모서리도 막히면 안 됨
+      const c = cost.get(cur) + w;
+        if (c >= (cost.get(n) ?? Infinity)) continue;
+        cost.set(n, c);
+        prev.set(n, cur);
+        const p = at(n);
+        open.push([c + Math.hypot(p.x - goalAt.x, p.z - goalAt.z) / CELL, n]);
+      }
+    }
+    if (g !== s && !prev.has(g)) return [];
+    const pts = [goal];
+    for (let c = g; c !== undefined; c = prev.get(c)) pts.unshift(at(c));
+    // 꺾이는 곳만 남기기 (곧게 갈 수 있으면 건너뜀)
+    const out = [];
+    let cur = from;
+    let i = 0;
+    while (i < pts.length) {
+      let j = pts.length - 1;
+      while (j > i && !clearLine(cur, pts[j])) j -= 1;
+      out.push(pts[j]);
+      cur = pts[j];
+      i = j + 1;
+    }
+    return out;
+  }
+
+  /** 화살표 키로 걷기: 막히면 옆으로 미끄러짐 */
+  function slide(pos, dx, dz) {
+    if (isFree(pos.x + dx, pos.z + dz)) return { x: pos.x + dx, z: pos.z + dz };
+    if (dx && isFree(pos.x + dx, pos.z)) return { x: pos.x + dx, z: pos.z };
+    if (dz && isFree(pos.x, pos.z + dz)) return { x: pos.x, z: pos.z + dz };
+    return pos;
+  }
+
+  return { clearLine, findPath, slide };
 }
+
+export const { clearLine, findPath, slide } = createWalker({ bounds: TOWN_BOUNDS, cell: .5, isFree });
 
 /** 지금 서 있는 곳이 어느 건물 앞인지 (없으면 null) */
 export function placeNear(pos, radius = 1.7) {
@@ -158,12 +173,4 @@ export function placeNear(pos, radius = 1.7) {
     if (d <= bd) { bd = d; best = p.id; }
   }
   return best;
-}
-
-/** 화살표 키로 걷기: 막히면 옆으로 미끄러짐 */
-export function slide(pos, dx, dz) {
-  if (isFree(pos.x + dx, pos.z + dz)) return { x: pos.x + dx, z: pos.z + dz };
-  if (dx && isFree(pos.x + dx, pos.z)) return { x: pos.x + dx, z: pos.z };
-  if (dz && isFree(pos.x, pos.z + dz)) return { x: pos.x, z: pos.z + dz };
-  return pos;
 }

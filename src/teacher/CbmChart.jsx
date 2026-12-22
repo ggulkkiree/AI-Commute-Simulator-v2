@@ -10,7 +10,7 @@ const W = 640; const H = 260; const PAD = { l: 40, r: 16, t: 16, b: 34 };
 const STATE_LABEL = { none: '기록 없음', practicing: '연습 중', mastered: '숙달' };
 const PHASE_PRESETS = ['지원 수준 바꿈', '교수 전략 바꿈', '목표 바꿈'];
 
-function downloadCsv(text, name) {
+export function downloadCsv(text, name) {
   const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

@@ -1,4 +1,5 @@
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+import { WORK_WHERE } from './workLog.js';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EPS = 1e-9;
 
@@ -277,6 +278,16 @@ function csvCell(value) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
+}
+
+/** 오픈월드 일 기록(engine/workLog.js) → 엑셀 */
+export function workLogToCsv(log = [], { studentName = '', companyName = (id) => id } = {}) {
+  const rows = [['날짜', '시각', '학생', '지원 수준', '오픈월드 날', '일터', '무엇', '정확도', '틀림', '힌트 누름', '정답 보여 줌', '걸린 시간(초)', '끝까지']];
+  for (const e of log) {
+    const kst = kstFromAt(e.at);
+    rows.push([formatDate(kst), formatTime(kst), studentName ?? '', SUPPORT_LABELS[e.support] ?? e.support ?? '', e.day, companyName(e.companyId), WORK_WHERE[e.where], e.acc, e.wrong, e.hints, e.shown, e.sec, e.done ? 'O' : 'X']);
+  }
+  return `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`;
 }
 
 export function recordsToCsv(records = [], { studentName = '' } = {}) {

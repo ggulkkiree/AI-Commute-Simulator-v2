@@ -38,11 +38,11 @@ import { briefOf, briefStrip } from './data/briefing.js';
 import { missionsOf, missionAdvance, missionAdvanceState } from './data/missions.js';
 import MissionTracker from './ui/MissionTracker.jsx';
 import OpenWorldHub, { OwDayResult } from './scenes/openWorld/OpenWorldHub.jsx';
-import { createDailyQuest, owDayScenes, evaluateDay, applyDayResult, acceptOffer, declineOffer, recordInterview, timeWords, normalizeOpenWorld } from './engine/openWorld.js';
+import { createDailyQuest, owDayScenes, evaluateDay, applyDayResult, acceptOffer, declineOffer, recordInterview, recordWork, timeWords, normalizeOpenWorld } from './engine/openWorld.js';
 import { chargeCard } from './engine/workLife.js';
 import { homeTripOf, buildHomeRun, tripCompany, evaluateHomeTrip } from './engine/homeTrip.js';
 import OwHomeSide from './scenes/openWorld/OwHomeSide.jsx';
-import { interviewMode } from './engine/interview.js';
+import { interviewMode, workAccuracy, ORAL_MAX } from './engine/interview.js';
 import OwInterview from './scenes/openWorld/OwInterview.jsx';
 import OwTry from './scenes/openWorld/OwTry.jsx';
 import { OW_STAGE, JOB_TYPES } from './data/openWorld.js';
@@ -338,13 +338,19 @@ function Shell() {
     const result = homeRan ? { ...day, home: evaluateHomeTrip({ side: lastHome('homeSide'), stop: lastHome('busStop'), ride: lastHome('busRide') }) } : day;
     const before = active.openWorld;
     const applied = applyDayResult(before, quest, result, { centerOnly: active.level === 'da' });
-    updateOpenWorld(active.id, () => applied.ow);
+    updateOpenWorld(active.id, (cur) => ({ ...applied.ow, workLog: cur.workLog })); // 방금 남긴 일 기록이 덮이지 않게
     setOwResult({ quest, result, offers: applied.offers, payday: applied.payday, warning: applied.warning, fired: applied.fired, questsDone: applied.questsDone, newBadges: applied.newBadges, cardBalance: quest.kind === 'work' ? applied.ow.cardBalance : null, levelUp: applied.levelUp, trustBefore: before.trust, trustAfter: applied.ow.trust });
     setPractice(null);
     go('owResult');
   }
 
+  // 일 기록 (선생님 화면): 일을 한 번 할 때마다 바로 저장
+  const logWork = (entry) => { const at = Date.now(); updateOpenWorld(active.id, (ow) => recordWork(ow, { at, support: active.level, ...entry })); };
   function sceneDone(summary) {
+    if (practice.ow && sceneStep.scene === 'work' && summary) {
+      const { quest } = practice.ow;
+      logWork({ where: quest.kind === 'work' ? 'work' : 'center', companyId: summary.companyId ?? quest.companyId, summary, acc: workAccuracy(summary) });
+    }
     const p = { ...practice, summaries: [...practice.summaries, { scene: sceneStep.scene, rubricArea: sceneStep.rubricArea ?? null, round: sceneStep.round ?? 1, summary, ...(sceneStep.params?.home ? { home: true } : {}) }], index: practice.index + 1 };
     // 오픈월드: 알람을 퀘스트와 다르게 맞췄으면 그만큼 일찍/늦게 집을 나섬 → 정류장 버스·도착 시각도 그만큼 (선생님 확정: 출발해서 겪기)
     let r = run;
@@ -586,8 +592,8 @@ function Shell() {
       {screen === 'owTry' && owTry && active && (
         <OwTry student={active} company={world.companies.find((c) => c.id === owTry.companyId)} seed={owTry.seed} hintSignal={hintSignal}
           paused={paused || cardOpen || gateOpen || settingsOpen}
-          onDone={() => { setOwTry(null); setHubNotice('잘했어요! 다른 일도 해 볼 수 있어요.'); go('openWorld'); }}
-          onQuit={() => { setOwTry(null); setHubNotice('마을로 돌아왔어요.'); go('openWorld'); }} />
+          onDone={(sm) => { logWork({ where: 'try', companyId: owTry.companyId, summary: sm, acc: workAccuracy(sm) }); setOwTry(null); setHubNotice('잘했어요! 다른 일도 해 볼 수 있어요.'); go('openWorld'); }}
+          onQuit={(sm) => { if (sm) logWork({ where: 'try', companyId: owTry.companyId, summary: sm, done: false }); setOwTry(null); setHubNotice('마을로 돌아왔어요.'); go('openWorld'); }} />
       )}
 
       {screen === 'owInterview' && owInterview && active && (() => {
@@ -598,7 +604,10 @@ function Shell() {
         return (
           <OwInterview student={active} offer={offer} company={company} person={world.people.find((x) => x.id === company?.contactPersonId)}
             mode={interviewMode(active.level)} seed={owInterview.seed} say={speech.say} hintSignal={hintSignal} paused={paused}
-            onRecord={(r) => updateOpenWorld(active.id, (ow) => recordInterview(ow, { companyId: offer.companyId, mode: r.mode, passed: r.passed, total: r.total }))}
+            onRecord={(r) => {
+              updateOpenWorld(active.id, (ow) => recordInterview(ow, { companyId: offer.companyId, mode: r.mode, passed: r.passed, total: r.total }));
+              logWork({ where: 'interview', companyId: offer.companyId, summary: r.work, acc: r.mode === 'oral' ? Math.round((r.total / ORAL_MAX) * 100) : r.total });
+            }}
             onExit={(passed, opt) => {
               if (passed) {
                 updateOpenWorld(active.id, (ow) => acceptOffer(ow, offer.id));

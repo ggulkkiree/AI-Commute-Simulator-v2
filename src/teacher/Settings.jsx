@@ -386,7 +386,7 @@ export default function Settings({ onClose, onBusy }) {
           <RecentRecords records={state.records.filter((r) => r.studentId === s.id)} onExclude={(at, v) => setRecordExcluded(s.id, at, v)} />
         </section>
         <section className="settings__records">
-          <h3>오픈월드 한눈에 보기 <small>(학생을 누르면 출근 달력)</small></h3>
+          <h3>오픈월드 한눈에 보기 <small>(학생을 누르면 출근 달력·일 기록)</small></h3>
           <OpenWorldOverview students={state.students} companies={world.companies} selectedId={s.id} onSelect={setSid} />
         </section>
 

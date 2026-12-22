@@ -1,4 +1,5 @@
 import { normalizeOpenWorld } from '../engine/openWorld.js';
+import WorkLog from './WorkLog.jsx';
 import { RANKS, WORK_RULES, CARD_RULES, BADGES } from '../data/openWorld.js';
 
 // 선생님 오픈월드 한눈에 보기 (OW7): 학생마다 한 줄 + 고른 학생의 출근 달력(최근 30일)
@@ -68,6 +69,7 @@ export default function OpenWorldOverview({ students, companies, selectedId, onS
         const early = ow.attendance.filter((a) => a.status === 'early').length;
         return <p className="settings__help">{n}일 중 정시 {n - late - early}일 · 너무 일찍 {early}일 · 지각 {late}일{ow.interviews.length ? ` · 면접 ${ow.interviews.length}번(합격 ${ow.interviews.filter((x) => x.passed).length})` : ''}</p>;
       })()}
+      <WorkLog key={sel?.id} student={sel} log={ow.workLog} companyName={name} />
     </div>
   );
 }

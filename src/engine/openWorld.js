@@ -4,6 +4,7 @@ import { clamp } from './clamp.js';
 import { unlockProgress } from './scoring.js';
 import { JOB_CENTER_ID, JOB_TYPES, TRAINING_JOBS, OW_JOBS, MIN_WAGE, WAGE_YEAR, AFTERNOON_FROM, EARLY_OK_MIN, TRANSFER_FROM_RANK, CARD_RULES } from '../data/openWorld.js';
 import { applyWorkDay, settleQuests } from './workLife.js';
+import { normalizeWorkLog, workEntry } from './workLog.js';
 
 export const OW_OVERRIDES = ['auto', 'open', 'lock']; // 선생님: 자동(통합 무오류 3회) / 강제 열기 / 잠금
 export const OW_PHASES = ['unemployed', 'employed']; // 취업 전(취업센터로 출근) / 취업 후(회사로 출근)
@@ -35,6 +36,7 @@ export function defaultOpenWorld() {
     strikes: 0,   // 근태 경고 (해고 규칙은 OW6)
     interviews: [], // 면접 기록 최근 10개 { day, companyId, mode, passed, total } (OW5)
     attendance: [], // 출근 기록 최근 30일 { day, kind: 'center'|'work', companyId, status, lateMin } (OW7)
+    workLog: [], // 일을 한 번 할 때마다 한 줄 (선생님 화면, engine/workLog.js)
   };
 }
 
@@ -121,6 +123,7 @@ export function normalizeOpenWorld(raw) {
     strikes: int(raw.strikes, 0, MAX_STRIKES, 0),
     interviews: (Array.isArray(raw.interviews) ? raw.interviews : []).map(normalizeInterview).filter(Boolean).slice(-MAX_INTERVIEWS),
     attendance: (Array.isArray(raw.attendance) ? raw.attendance : []).map(normalizeAttend).filter(Boolean).slice(-MAX_ATTENDANCE),
+    workLog: normalizeWorkLog(raw.workLog),
   };
 }
 
@@ -134,6 +137,12 @@ const INTERVIEW_MODES = ['oral', 'sample', 'skip'];
 function normalizeInterview(x) {
   if (!x || typeof x !== 'object' || !str(x.companyId) || !INTERVIEW_MODES.includes(x.mode)) return null;
   return { day: int(x.day, 0, 100000, 0), companyId: str(x.companyId), mode: x.mode, passed: !!x.passed, total: x.total == null ? null : int(x.total, 0, 100, 0) };
+}
+
+/** 일 기록 남기기 — 선생님 화면용. 기술 레벨·신뢰도는 그대로 */
+export function recordWork(raw, entry) {
+  const o = normalizeOpenWorld(raw);
+  return normalizeOpenWorld({ ...o, workLog: [...o.workLog, workEntry({ day: o.day, ...entry })] });
 }
 
 /** 면접 결과 남기기 (OW5) — 떨어져도 제안은 그대로 */

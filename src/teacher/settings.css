@@ -189,6 +189,8 @@
 .owt__table tbody tr.is-sel { background: #e8f3ff; }
 .owt__table td.is-warn { color: #b02a2a; font-weight: 700; }
 .owt__pick { background: none; border: 0; font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
+.owt__table--plain tbody tr { cursor: default; }
+.owt__logbtns { display: flex; gap: .6em; margin: .7em 0 0; }
 .owt__sub { margin: 1em 0 .4em; }
 .owt__sub small { font-weight: 400; color: #666; }
 .owt__cal { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(10, minmax(44px, 1fr)); gap: 4px; }

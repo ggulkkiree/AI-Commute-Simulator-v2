@@ -58,7 +58,7 @@ export default function OwInterview({ student, offer, company, person, mode, see
   if (stage === 'run' && mode === 'sample') {
     return (
       <WorkScene key={try_} company={company} level={student.level} seed={`${seed}:sample:t${try_}`} rounds={2} hintSignal={hintSignal} paused={paused}
-        onFinish={(sm) => { const acc = workAccuracy(sm); const passed = acc >= SAMPLE_PASS; setSample({ acc, passed }); onRecord?.({ mode: 'sample', passed, total: acc }); setStage('end'); }} />
+        onFinish={(sm) => { const acc = workAccuracy(sm); const passed = acc >= SAMPLE_PASS; setSample({ acc, passed }); onRecord?.({ mode: 'sample', passed, total: acc, work: sm }); setStage('end'); }} />
     );
   }
 

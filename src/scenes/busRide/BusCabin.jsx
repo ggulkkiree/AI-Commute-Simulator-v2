@@ -1,0 +1,159 @@
+import { useEffect, useImperativeHandle, useRef } from 'react';
+import { CAM, project, visible } from '../../engine/busView.js';
+import './busCabin.css';
+
+// 버스 안에서 보는 화면 (선생님 2026-12-23: '버스 타고 갈 때 전처럼 버스 내부에서 보는 걸로')
+// - 버스 안 그림의 창문을 뚫고, 그 뒤에서 거리가 실제 원근으로 지나감 (출근 연습·오픈월드가 함께 씀)
+// - 부르는 쪽이 view.current.draw(pos, items, sec)로 버스가 온 거리를 알려 줌
+const URL0 = import.meta.env.BASE_URL;
+const K = .7; // 창밖은 조금 작게 그려 가볍게
+const PICS = ['apartment', 'bank', 'church', 'factory', 'fringe', 'gate', 'hanok', 'hanok2', 'market', 'park', 'pavilion', 'pharmacy', 'public', 'shop', 'store', 'tree'];
+const cache = new Map();
+function picture(url) {
+  if (!cache.has(url)) { const im = new Image(); im.src = url; cache.set(url, im); }
+  return cache.get(url);
+}
+const pic = (name) => picture(`${URL0}town/map/${name}.webp`);
+const ready = (im) => im.complete && im.naturalWidth > 0;
+
+export default function BusCabin({ viewRef, moving = false, children }) {
+  const canvasRef = useRef(null);
+  const last = useRef(null);
+  const draw = (pos, items, sec = 0) => {
+    last.current = [pos, items, sec];
+    const ctx = canvasRef.current?.getContext('2d');
+    if (ctx) paint(ctx, pos, items, sec);
+  };
+  useImperativeHandle(viewRef, () => ({ draw }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { // 그림이 늦게 오면 다시 그림
+    const list = [...PICS.map(pic), picture(`${URL0}images/scenes/v4/car.svg`)].filter((im) => !ready(im));
+    const again = () => { if (last.current) draw(...last.current); };
+    list.forEach((im) => im.addEventListener('load', again));
+    return () => list.forEach((im) => im.removeEventListener('load', again));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className={`cabin ${moving ? 'is-moving' : ''}`}>
+      <canvas ref={canvasRef} className="cabin__out" width={Math.round(CAM.w * K)} height={Math.round(CAM.h * K)} aria-hidden="true" />
+      <img className="cabin__in" src={`${URL0}images/scenes/v4/bus-cabin.webp`} alt="버스 안. 창밖으로 거리가 지나가요" draggable="false" />
+      {children}
+    </div>
+  );
+}
+
+const quad = (ctx, color, pts) => {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.fill();
+};
+/** 땅에 누운 띠: x1~x2, z1~z2 */
+const flat = (ctx, color, x1, x2, z1, z2) => quad(ctx, color, [project(x1, 0, z1), project(x2, 0, z1), project(x2, 0, z2), project(x1, 0, z2)]);
+const NEAR = 1.6;
+const FAR = 400;
+
+function paint(ctx, pos, items, sec) {
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  // 하늘·구름·먼 산
+  const sky = ctx.createLinearGradient(0, 0, 0, CAM.vy);
+  sky.addColorStop(0, '#5eb4f0'); sky.addColorStop(1, '#dff1fb');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, CAM.w, CAM.vy + 4);
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  for (const [x, y, r] of [[90, 170, 34], [130, 158, 46], [185, 172, 34], [905, 318, 9], [922, 314, 13], [942, 319, 10], [1460, 200, 36], [1510, 184, 50], [1570, 202, 36]]) { ctx.beginPath(); ctx.ellipse(x, y, r * 1.5, r * .7, 0, 0, 7); ctx.fill(); }
+  const hill = (color, h, wave, shift) => {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, CAM.vy + 2);
+    for (let x = 0; x <= CAM.w; x += 22) ctx.lineTo(x, CAM.vy - h - Math.sin(x / wave + shift) * h * .45 - Math.sin(x / (wave * .37) + shift) * h * .16);
+    ctx.lineTo(CAM.w, CAM.vy + 2); ctx.fill();
+  };
+  hill('#a9cfc4', 46, 150, 1.2); hill('#8dbf97', 24, 95, 3.4);
+  // 땅·길
+  ctx.fillStyle = '#a5cc7e'; ctx.fillRect(0, CAM.vy, CAM.w, CAM.h - CAM.vy);
+  flat(ctx, '#d9d0c2', 2.6, 9.5, NEAR, FAR);
+  flat(ctx, '#d9d0c2', -13.5, -8.4, NEAR, FAR);
+  flat(ctx, '#7d828b', -8.4, 2.6, NEAR, FAR);
+  flat(ctx, '#f0ebe0', 2.6, 2.85, NEAR, FAR);
+  flat(ctx, '#f0ebe0', -8.65, -8.4, NEAR, FAR);
+  flat(ctx, '#e9b93c', -1.98, -1.82, NEAR, FAR);
+  for (let z = 8 - (pos % 8); z < 90; z += 8) flat(ctx, '#f4f4f0', -5.2, -5.05, Math.max(NEAR, z), Math.max(NEAR, z + 3.2));
+  for (let z = 3 - (pos % 3); z < 60; z += 3) if (z > NEAR) flat(ctx, 'rgba(120,105,85,.22)', 2.85, 9.5, z, z + .1); // 보도 줄눈
+
+  const list = visible(items, pos);
+  for (const it of list.filter((x) => x.kind === 'river')) river(ctx, it, pos);
+  let hazed = false;
+  const haze = () => { hazed = true; ctx.globalAlpha = 1; const [, y] = project(0, 9, 48); ctx.fillStyle = 'rgba(223,240,248,.3)'; ctx.fillRect(0, y - 90, CAM.w, CAM.vy - y + 90 + 26); };
+  let cars = sec > 0 ? [0, 1, 2].map((i) => ({ kind: 'car', x: i % 2 ? -3.7 : -6.7, z: pos + 118 - ((sec * 9 + pos + i * 47) % 141) })) : [];
+  const drawCars = (from) => { cars = cars.filter((c) => { if (c.z < from) return true; wall(ctx, picture(`${URL0}images/scenes/v4/car.svg`), c.x, c.z, 4.6, 0, pos, 1.55); return false; }); };
+  for (const it of list) {
+    const z = it.z - pos;
+    if (!hazed && z < 48) haze();
+    drawCars(it.z + 6);
+    ctx.globalAlpha = Math.min(1, Math.max(0, (126 - z) / 26));
+    if (it.kind === 'wall') wall(ctx, pic(it.pic), it.x, it.z, it.w, 0, pos);
+    else if (it.kind === 'tree') tree(ctx, it, z);
+    else if (it.kind === 'stop') { if (it.born != null) ctx.globalAlpha = Math.min(1, (sec - it.born) / .4 + (sec ? .15 : 1)); stop(ctx, it, z); }
+  }
+  ctx.globalAlpha = 1;
+  drawCars(-Infinity);
+}
+
+/** 길을 따라 선 벽에 그림을 붙임 (세로로 잘게 나눠 원근을 맞춤) */
+function wall(ctx, im, x, z0, w, base, pos, high) {
+  if (!ready(im)) return;
+  const edge = (Math.abs(x) * CAM.f) / (x > 0 ? CAM.w - CAM.vx + 20 : CAM.vx + 20); // 화면 밖으로 나가는 자리
+  const a = Math.max(z0 - pos, edge);
+  const b = z0 - pos + w;
+  if (b <= a) return;
+  const h = high ?? (w * im.naturalHeight) / im.naturalWidth;
+  const s1 = CAM.vx + (CAM.f * x) / a; const s2 = CAM.vx + (CAM.f * x) / b;
+  const [l, r] = s1 < s2 ? [s1, s2] : [s2, s1];
+  const step = Math.max(2.8, (r - l) / 90);
+  for (let sx = l; sx < r; sx += step) {
+    const z = (CAM.f * x) / (sx + step / 2 - CAM.vx);
+    const u = Math.min(.996, Math.max(0, (z - (z0 - pos)) / w));
+    const k = CAM.f / z;
+    ctx.drawImage(im, (x > 0 ? 1 - u : u) * (im.naturalWidth - 2), 0, 2, im.naturalHeight, sx, CAM.vy + (CAM.eye - base - h) * k, step + .8, h * k);
+  }
+}
+function tree(ctx, it, z) {
+  const im = pic('tree');
+  if (z < 4 || !ready(im)) return;
+  const [x, y] = project(it.x, 0, z);
+  const h = (it.h * CAM.f) / z; const w = (h * im.naturalWidth) / im.naturalHeight;
+  if (x + w / 2 > 0 && x - w / 2 < CAM.w) ctx.drawImage(im, x - w / 2, y - h, w, h);
+}
+function stop(ctx, it, z) {
+  // 지붕과 기둥 (한옥 지붕 느낌의 정류장)
+  const a = z + 3; const b = z + 9;
+  if (a > NEAR) {
+    const post = (x, d) => quad(ctx, '#4d5a5e', [project(x, 0, d), project(x + .12, 0, d), project(x + .12, 2.5, d), project(x, 2.5, d)]);
+    quad(ctx, 'rgba(190,220,225,.55)', [project(5.6, .3, a), project(5.6, .3, b), project(5.6, 2.4, b), project(5.6, 2.4, a)]);
+    quad(ctx, '#a8713f', [project(5.2, .5, a + .8), project(5.2, .5, b - .8), project(4.7, .5, b - .8), project(4.7, .5, a + .8)]);
+    post(5.6, b); post(3.9, b); post(5.6, a); post(3.9, a);
+    quad(ctx, '#59616a', [project(3.4, 2.5, a - .4), project(3.4, 2.5, b + .4), project(4.7, 3.3, b), project(4.7, 3.3, a)]);
+    quad(ctx, '#7c6248', [project(3.4, 2.5, a - .4), project(6.1, 2.5, a - .4), project(4.7, 3.3, a)]);
+  }
+  if (z < 2.4) return;
+  const k = CAM.f / z;
+  const [x, y] = project(it.x, 0, z);
+  ctx.fillStyle = '#56606c'; ctx.fillRect(x - .05 * k, y - 2.95 * k, .1 * k, 2.95 * k);
+  // 이름판
+  ctx.font = `900 ${.28 * k}px "Pretendard", "Noto Sans KR", sans-serif`;
+  const w = Math.max(1.5 * k, ctx.measureText(it.name).width + .4 * k);
+  ctx.fillStyle = '#fff'; round(ctx, x - w / 2 - .05 * k, y - 3.35 * k, w + .1 * k, .7 * k, .16 * k);
+  ctx.fillStyle = it.goal ? '#d95f00' : '#1f5fc4'; round(ctx, x - w / 2, y - 3.3 * k, w, .6 * k, .13 * k);
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(it.name, x, y - 2.99 * k);
+}
+function round(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
+function river(ctx, it, pos) {
+  const a = Math.max(NEAR, it.z - pos); const b = it.z + it.len - pos;
+  if (b <= a) return;
+  for (const [x1, x2] of [[2.85, 160], [-160, -8.65]]) {
+    flat(ctx, '#6cbfe0', x1, x2, a, b);
+    for (let i = 0; i < 6; i += 1) { const z = it.z + 2 + i * 3.4 - pos; if (z > a) flat(ctx, 'rgba(255,255,255,.4)', x1 > 0 ? 6 + i * 3 : -20 - i * 4, x1 > 0 ? 9 + i * 4 : -14 - i * 3, z, z + .25); }
+  }
+  for (const x of [2.95, -8.75]) { // 다리 난간
+    quad(ctx, '#e8e2d6', [project(x, .85, a), project(x, 1.05, a), project(x, 1.05, b), project(x, .85, b)]);
+    for (let z = it.z; z <= it.z + it.len; z += 2) { const d = z - pos; if (d > a) quad(ctx, '#e8e2d6', [project(x, 0, d), project(x, .9, d), project(x, .9, d + .3), project(x, 0, d + .3)]); }
+  }
+}

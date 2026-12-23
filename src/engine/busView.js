@@ -1,0 +1,112 @@
+// 버스 안에서 보는 창밖 거리 (순수 데이터·계산). 그리는 곳: scenes/busRide/BusCabin.jsx
+// - 길이는 m. pos = 버스가 온 거리, z = 앞쪽 거리(pos에서 잰 것이 아니라 길 위의 자리), x = 옆(오른쪽 +)
+// - 건물은 길을 따라 선 벽(그림 한 장), 나무는 늘 나를 보는 그림
+export const CAM = { w: 1672, h: 941, vx: 875, vy: 370, f: 900, eye: 2.3 }; // 버스 안 그림의 소실점에 맞춤
+export const project = (x, y, z) => [CAM.vx + (CAM.f * x) / z, CAM.vy + (CAM.f * (CAM.eye - y)) / z];
+
+export const ROW = { right: 14, left: -17 }; // 건물이 선 자리
+export const STOP_AHEAD = 7; // 버스가 서면 정류장 표지판은 이만큼 앞(오른쪽 큰 창에 보임)
+export const MARK_AHEAD = 15.5; // 그때 큰 창에 꽉 차게 보이는 건물 자리
+export const SEE = 130; // 보이는 거리
+
+// 정류장 둘레 풍경: 첫 번째가 그 동네에서 눈에 띄는 것 (전주 풍경, 2026-12-23)
+const HOME = ['pavilion', 'hanok', 'apartment', 'store', 'apartment'];
+const MARKET = ['gate', 'market', 'hanok2', 'shop', 'bank', 'market'];
+const HANOK = ['church', 'hanok', 'hanok2', 'hanok', 'hanok2'];
+const LAKE = ['pavilion', 'park', 'hanok2', 'public', 'hanok'];
+const WORKS = ['factory', 'fringe', 'fringe', 'factory', 'fringe'];
+export const TOWN = ['pharmacy', 'public', 'store', 'hanok', 'shop'];
+export const FIELD = ['fringe', 'park', null, 'fringe', null]; // null = 빈 들판
+export function sceneryOf(stopId = '') {
+  if (/^home-front/.test(stopId)) return HOME;
+  if (/^central-market/.test(stopId)) return MARKET;
+  if (/^(villa|bakery|village)/.test(stopId)) return HANOK;
+  if (/^(byeolbit|blue)/.test(stopId)) return LAKE;
+  if (/^industrial/.test(stopId)) return WORKS;
+  return TOWN;
+}
+
+const WIDE = 10; // 건물 한 채 폭
+const GAP = 1.4;
+
+export const createRoad = (from = 0) => ({ items: [], right: from + 3, left: from + 1, tree: from + 9, n: { right: 0, left: 2 } });
+
+/** 길을 z까지 이어 붙임. list = 그 구간의 건물 그림들. first = 그 동네의 눈에 띄는 것부터 다시 */
+export function extendRoad(road, z, list, { first = false } = {}) {
+  if (first) road.n.right = 0;
+  for (const side of ['right', 'left']) {
+    while (road[side] < z) {
+      const pic = list[road.n[side] % list.length];
+      if (pic) road.items.push({ kind: 'wall', x: ROW[side], z: road[side], w: WIDE, pic });
+      road.n[side] += 1;
+      road[side] += WIDE + GAP;
+    }
+  }
+  while (road.tree < z) {
+    road.items.push({ kind: 'tree', x: 7.2, z: road.tree, h: 5.4 }, { kind: 'tree', x: -11.5, z: road.tree + 6, h: 6 });
+    road.tree += 19;
+  }
+  return road;
+}
+const clearTrees = (road, a, b, side = 0) => { road.items = road.items.filter((it) => it.kind !== 'tree' || it.z < a || it.z > b || (side && Math.sign(it.x) !== side)); };
+
+/** 정류장: 표지판 + 지붕. 둘레 나무는 비워 이름과 건물이 보이게 */
+export function addStop(road, at, name, goal = false, born = null) {
+  clearTrees(road, at + 1, at + 34, 1);
+  road.items.push({ kind: 'stop', x: 5.1, z: at + STOP_AHEAD, name, goal, born });
+  return road;
+}
+/** 지나간 것 버리기 (끝없이 달리는 연습 버스용) */
+export function trimRoad(road, pos) { road.items = road.items.filter((it) => it.z + (it.w ?? it.len ?? 8) > pos); return road; }
+
+/** 정해진 정류장들을 지나는 길 전체 (오픈월드). at[i] = i번째 정류장에 섰을 때의 pos */
+export function buildTrack(stops, lengths, isCountry = () => false) {
+  const road = createRoad();
+  const at = [0];
+  lengths.forEach((len, i) => at.push(at[i] + len));
+  const alignTo = (z) => { road.right = Math.max(road.right, z); };
+  extendRoad(road, MARK_AHEAD - WIDE, sceneryOf(stops[0].id).slice(1));
+  stops.forEach((s, i) => {
+    const here = sceneryOf(s.id);
+    alignTo(at[i] + MARK_AHEAD);
+    const next = at[i + 1];
+    if (next === undefined) { extendRoad(road, at[i] + SEE, here, { first: true }); return; }
+    const len = next - at[i];
+    const half = Math.min(len * .4, 34);
+    extendRoad(road, at[i] + MARK_AHEAD + half, here, { first: true });
+    extendRoad(road, next + MARK_AHEAD - half, isCountry(i) ? FIELD : TOWN);
+    extendRoad(road, next + MARK_AHEAD - WIDE, sceneryOf(stops[i + 1].id).slice(1)); // 눈에 띄는 것은 정류장에 섰을 때
+  });
+  stops.forEach((s, i) => {
+    addStop(road, at[i], s.name, i === stops.length - 1);
+    if (i < stops.length - 1 && isCountry(i)) { // 멀리 가는 길은 다리로 강을 건넘
+      const z = at[i] + (at[i + 1] - at[i]) * .5 + 6;
+      road.items = road.items.filter((it) => it.z > z + 22 || it.z + (it.w ?? 0) < z);
+      road.items.push({ kind: 'river', x: 0, z, len: 22 });
+    }
+  });
+  return { at, items: road.items };
+}
+
+/** 지금 보이는 것만, 먼 것부터 */
+export const visible = (items, pos) => items.filter((it) => it.z - pos < SEE && it.z + (it.w ?? it.len ?? 8) - pos > 2).sort((a, b) => b.z - a.z);
+
+/** 달리는 빠르기 (연습 버스): 원하는 빠르기로 부드럽게. 서는 중이면 정해진 시간에 0 */
+export const CRUISE = 11;
+export function nextSpeed(v, { stopping, moving, dt, stopSec = 1.8 }) {
+  if (stopping) return Math.max(0, v - (CRUISE / stopSec) * dt);
+  if (!moving) return Math.max(0, v - CRUISE * dt);
+  return Math.min(CRUISE, v + 5 * dt);
+}
+/** 지금 빠르기에서 stopSec 규칙으로 설 때까지 더 가는 거리 */
+export const stopDistance = (v, stopSec = 1.8) => (v * v * stopSec) / (2 * CRUISE);
+
+/** 그 정류장에서 문이 열리면 보이는 밖: 동네 그림과 그 앞에 설 가게 자리(그림 속 x). 모르는 곳은 빈 정류장 거리 */
+const OUTSIDE = {
+  'home-front': ['haessal-dong', 428], 'central-market': ['central-market', 663], 'villa-front': ['bakery-street', 193], 'bakery-front': ['bakery-street', 695],
+  'blue-library': ['byeolbit-dong', 240], 'byeolbit-park': ['byeolbit-dong', 660], 'byeolbit-station': ['byeolbit-dong', 1070], industrial: ['industrial', 690],
+};
+export function outsideOf(stopId = '') {
+  const spot = OUTSIDE[(stopId ?? '').replace(/-(a|b|terminal)$/, '')];
+  return spot ? { src: `town/${spot[0]}.webp`, x: spot[1] / 1344 } : { src: 'images/scenes/v4/stop-empty.webp', x: null };
+}

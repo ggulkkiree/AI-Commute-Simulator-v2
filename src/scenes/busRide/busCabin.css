@@ -1,0 +1,8 @@
+/* 버스 안에서 보는 화면: 뒤 = 움직이는 거리, 앞 = 창문을 뚫은 버스 안 그림 */
+.cabin { position: absolute; inset: 0; overflow: hidden; background: #dff1fb; }
+.cabin__out, .cabin__in { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; pointer-events: none; }
+.cabin__in { transform-origin: 50% 40%; transform: scale(1.012); }
+.cabin.is-moving .cabin__in { animation: cabin-sway 1.7s ease-in-out infinite; }
+@keyframes cabin-sway { 25% { transform: scale(1.012) translateY(.1em); } 60% { transform: scale(1.012) translateY(-.08em); } 80% { transform: scale(1.012) translateY(.05em); } }
+.stage--reduce-motion .cabin.is-moving .cabin__in { animation: none; }
+@media (prefers-reduced-motion: reduce) { .cabin.is-moving .cabin__in { animation: none; } }

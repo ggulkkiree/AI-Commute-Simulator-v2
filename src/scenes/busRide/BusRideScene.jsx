@@ -1,13 +1,17 @@
 import { avatarUrl } from '../../ui/avatarArt.js';
 import { tripCompany } from '../../engine/homeTrip.js';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
-import { initBusRide, busRideReducer, rideDisplay, upcomingStopId, busRideSummary, isBusRideSavePoint, restoreBusRide } from '../../engine/sceneMachines/busRide.js';
+import { initBusRide, busRideReducer, OVERSHOOT_LIMIT, rideDisplay, upcomingStopId, busRideSummary, isBusRideSavePoint, restoreBusRide } from '../../engine/sceneMachines/busRide.js';
 import { useSceneTimer } from '../../ui/useSceneTimer.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import TimerGauge from '../../ui/TimerGauge.jsx';
 import BigButton from '../../ui/BigButton.jsx';
 import CutScene from '../../ui/CutScene.jsx';
 import CardTap from '../../ui/CardTap.jsx';
+import BusCabin from './BusCabin.jsx';
+import BusDoor from './BusDoor.jsx';
+import { useStreet } from './useStreet.js';
+import { outsideOf } from '../../engine/busView.js';
 import { guardInput } from '../../ui/inputGuard.js';
 import { josa, countWord } from '../../engine/korean.js';
 import './busRide.css';
@@ -77,6 +81,16 @@ export default function BusRideScene({ world, run, level, timing, paused, avatar
     runKey: segKey, onDone: () => dispatch({ type: 'segmentDone' }),
   });
 
+  // 창밖 거리: 달리면 지나가고, 서야 하면 정류장 앞에서 부드럽게 섬 (2026-12-23)
+  const rootRef = useRef(null);
+  const atIndex = s.stopIds.indexOf(s.atStopId);
+  const cabinRef = useStreet({
+    rootRef, startName: stopName(s.departedStopId), running: s.phase === 'riding', arriving: s.phase === 'arriving',
+    stops: s.bell || atIndex === s.stopIds.length - 1 || atIndex - s.stopIds.indexOf(company.alightStopId) >= OVERSHOOT_LIMIT,
+    atName: stopName(s.atStopId), atGoal: s.atStopId === company.alightStopId, sceneryId: thisStopId ?? '', legKey: segKey, paused, stopSec: DECEL_MS / 1000,
+  });
+  const inCabin = s.phase === 'riding' || s.phase === 'arriving';
+
   // 감속 → 완전 정차
   useEffect(() => {
     if (s.phase !== 'arriving' || paused) return undefined;
@@ -136,7 +150,7 @@ export default function BusRideScene({ world, run, level, timing, paused, avatar
     if (st === 'arrived') {
       return (
         <CutScene
-          bg={run.trip ? '/images/scenes/bus-stop-clean-v1.png' : '/images/scenes/v3/bon-highlee-arrival-clean-v3.png'} bgPosition={run.trip ? '8% 60%' : 'center'}
+          bg={`/${outsideOf(s.atStopId).src}`} bgPosition={`${Math.round((outsideOf(s.atStopId).x ?? .5) * 100)}% 60%`}
           character={avatarUrl(avatar, 'work')}
           tag={here} title={run.trip ? '집 앞 정류장에서 내렸어요' : '내릴 곳에서 내렸어요'}
           body={s.bellStop
@@ -148,7 +162,7 @@ export default function BusRideScene({ world, run, level, timing, paused, avatar
     }
     return (
       <CutScene
-        bg="/images/scenes/bus-stop-clean-v1.png" bgPosition="8% 60%"
+        bg={`/${outsideOf(s.atStopId).src}`} bgPosition={`${Math.round((outsideOf(s.atStopId).x ?? .5) * 100)}% 60%`}
         character={avatarUrl(avatar, 'work')}
         tag={here}
         title={st === 'early' ? `여기는 ${josa(here, '이에요/예요')}` : '내릴 곳을 지나쳤어요'}
@@ -162,10 +176,8 @@ export default function BusRideScene({ world, run, level, timing, paused, avatar
 
   const canBell = s.phase === 'riding' && !s.bell && !paused;
   return (
-    <section className={`bus-ride bus-ride--${s.phase}`} aria-label="버스 안">
-      <div className={`bus-ride__view ${s.phase === 'riding' ? 'is-moving' : ''}`}>
-        <img src="/images/scenes/bus-ride-clean-v1.png" alt="버스 안. 앞쪽 창으로 도로가 보여요" draggable="false" />
-      </div>
+    <section ref={rootRef} className={`bus-ride bus-ride--${s.phase}`} aria-label="버스 안">
+      {inCabin ? <BusCabin viewRef={cabinRef} moving={s.phase === 'riding' && !paused} /> : <BusDoor mode="alight" outside={outsideOf(s.atStopId)} />}
 
       {/* 버스 안 전광판 */}
       <div className="bus-ride__board" aria-live="polite" data-spot="ride-led">
@@ -203,8 +215,8 @@ export default function BusRideScene({ world, run, level, timing, paused, avatar
         </div>
       </div>
 
-      {/* 하차벨 (오른쪽 기둥) */}
-      <button
+      {/* 하차벨 (오른쪽 기둥) — 문이 열리면 문 앞 장면이라 없음 */}
+      {inCabin && <button
         type="button"
         className={`bus-ride__bell ${s.bell ? 'is-pressed' : ''}`}
         data-spot="bell"
@@ -214,7 +226,7 @@ export default function BusRideScene({ world, run, level, timing, paused, avatar
       >
         <span className="bus-ride__bell-dot" aria-hidden="true" />
         <span>하차벨</span>
-      </button>
+      </button>}
 
       {s.phase === 'alightingCard' && (
         <div className="bus-ride__card-spot"><CardTap

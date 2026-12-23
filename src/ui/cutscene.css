@@ -50,3 +50,9 @@
 .stage--text-large .cut__panel, .stage--text-xlarge .cut__panel { width: 38%; }
 .stage--text-large .cut__text, .stage--text-xlarge .cut__text { left: 49%; width: 45%; top: 15%; }
 .stage--text-large .cut__title, .stage--text-xlarge .cut__title { font-size: 2.8em; }
+
+/* 장면 안내: 보통 글자에서는 스크롤 없이 한눈에 (버튼이 글을 가리지 않게) */
+.cut__text:has(.brief__how) { padding-bottom: .2em; }
+.cut__text:has(.brief__how) .cut__title { margin-top: .15em; }
+.cut__text .brief__how { margin-bottom: .3em; }
+.cut__text:has(.brief__how) .cut__action { padding-top: .3em; }

@@ -2,7 +2,7 @@
  * 오리엔테이션 코치 대본 데이터 (`src/data/orientationCoach.js`)
  *
  * 구조:
- *   coach = { walk: Step[], busStop: Step[], busRide: Step[] }
+ *   coach = { leaveHome: Step[], walk: Step[], busStop: Step[], busRide: Step[] }
  *
  * 각 단계(Step) 필드:
  * - id: 단계 고유 식별자
@@ -21,6 +21,42 @@
  */
 
 export const coach = {
+  // 우리 집 현관 (2026-12-23): 첫 화면에서 '밝은 곳 누르기'를 두 번 해 보고 나감
+  leaveHome: [
+    {
+      id: 'home-1',
+      target: '[data-spot="home-card"]',
+      message: '버스를 타려면 교통카드가 있어야 해요. 눌러서 챙겨요.',
+      advance: { event: 'home:card' },
+      block: true,
+      levels: {
+        na: '교통카드를 눌러서 챙겨요.',
+        da: '교통카드를 눌러요.',
+      },
+    },
+    {
+      id: 'home-2',
+      target: '[data-spot="home-door"]',
+      message: '이제 문손잡이를 눌러서 문을 열어요.',
+      advance: { event: 'home:door' },
+      block: true,
+      levels: {
+        na: '문손잡이를 눌러요.',
+        da: '문손잡이를 눌러요.',
+      },
+    },
+    {
+      id: 'home-3',
+      target: null,
+      message: '밖으로 나가요. 정류장으로 가요.',
+      advance: { event: 'home:left' },
+      block: false,
+      levels: {
+        da: '밖으로 나가요.',
+      },
+    },
+  ],
+
   // 3자 검토(2026-12-10): 첫 안내는 나 → 갈 곳 → 직접 한 번 움직이기. '다음'만 누르다 끝나지 않게, 설명 단계는 둘만
   walk: [
     {
@@ -137,6 +173,7 @@ export const coach = {
       id: 'stop-4',
       when: 'busStop:wrongBusDwelling',
       target: '[data-spot="bus-choice"]',
+      keep: ['[data-spot="bus-led"]'], // 버스 번호는 고를 때도 밝게
       message: '버스가 섰어요. 내 버스일까요? 골라서 눌러 봐요.',
       advance: { event: 'busStop:passed' }, // 보내기를 누르면 바로 다음으로 (M6 결과 검토)
       block: true,
@@ -155,6 +192,7 @@ export const coach = {
       id: 'stop-5',
       when: 'busStop:targetBusDwelling',
       target: '[data-spot="bus-choice"]',
+      keep: ['[data-spot="bus-led"]'], // 버스 번호는 고를 때도 밝게
       message: '버스가 섰어요. 내 버스일까요? 골라서 눌러 봐요.',
       advance: { event: 'busStop:boarding' }, // 타요를 눌러 카드 찍기로 넘어가면
       block: true,

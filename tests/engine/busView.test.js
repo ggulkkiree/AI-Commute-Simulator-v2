@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { buildTrack, project, visible, nextSpeed, stopDistance, outsideOf, sceneryOf, CAM, CRUISE, STOP_AHEAD, SEE } from '../../src/engine/busView.js';
+
+const stops = [{ id: 'home-front-a', name: '집' }, { id: 'market-x', name: '가운데' }, { id: 'industrial', name: '끝' }];
+
+test('버스 창밖: 정류장마다 표지판이 버스 바로 앞에 서고, 내릴 곳은 하나뿐', () => {
+  const { at, items } = buildTrack(stops, [120, 300], (i) => i === 1);
+  assert.deepEqual(at, [0, 120, 420]);
+  const signs = items.filter((x) => x.kind === 'stop').sort((a, b) => a.z - b.z);
+  assert.deepEqual(signs.map((s) => [s.name, s.z]), stops.map((s, i) => [s.name, at[i] + STOP_AHEAD]));
+  assert.deepEqual(signs.map((s) => s.goal), [false, false, true]);
+});
+
+test('버스 창밖: 멀리 가는 길에만 강이 있고, 강 위에는 건물이 없음', () => {
+  const { items } = buildTrack(stops, [120, 300], (i) => i === 1);
+  const rivers = items.filter((x) => x.kind === 'river');
+  assert.equal(rivers.length, 1);
+  const [r] = rivers;
+  assert.ok(r.z > 120 && r.z + r.len < 420);
+  for (const it of items) if (it.kind !== 'river') assert.ok(it.z + (it.w ?? 0) < r.z || it.z > r.z + r.len, `${it.kind} ${it.z}`);
+});
+
+test('버스 창밖: 어디를 달려도 볼 것이 있고 먼 것부터 그림', () => {
+  const { at, items } = buildTrack(stops, [120, 300], (i) => i === 1);
+  for (let pos = 0; pos <= at.at(-1); pos += 10) {
+    const see = visible(items, pos);
+    assert.ok(see.length > 3, `${pos}m`);
+    for (let i = 1; i < see.length; i++) assert.ok(see[i - 1].z >= see[i].z);
+    assert.ok(see.every((x) => x.z - pos < SEE));
+  }
+});
+
+test('원근: 멀수록 소실점으로 모임', () => {
+  const near = project(5, 0, 10); const far = project(5, 0, 1000);
+  assert.ok(Math.abs(far[0] - CAM.vx) < Math.abs(near[0] - CAM.vx));
+  assert.ok(Math.abs(far[1] - CAM.vy) < Math.abs(near[1] - CAM.vy));
+});
+
+test('연습 버스: 부드럽게 달리고, 미리 잰 거리만큼 가서 멈춤', () => {
+  let v = 0;
+  for (let i = 0; i < 300; i++) v = nextSpeed(v, { moving: true, dt: .02 });
+  assert.equal(v, CRUISE);
+  const want = stopDistance(v);
+  let gone = 0;
+  for (let i = 0; i < 2000 && v > 0; i++) { v = nextSpeed(v, { stopping: true, moving: true, dt: .005 }); gone += v * .005; }
+  assert.equal(v, 0);
+  assert.ok(Math.abs(gone - want) < .1, `${gone} ${want}`);
+});
+
+test('문밖 그림: 모든 그림 파일이 있고, 모르는 정류장은 빈 거리', () => {
+  for (const id of ['home-front-a', 'central-market-b', 'villa-front-a', 'bakery-front-a', 'blue-library', 'byeolbit-park', 'byeolbit-station', 'industrial', 'nowhere', null, undefined]) {
+    const o = outsideOf(id);
+    assert.ok(existsSync(`public/${o.src}`), `${id} → ${o.src}`);
+    assert.ok(o.x === null || (o.x > 0 && o.x < 1));
+  }
+  assert.equal(outsideOf('nowhere').x, null);
+  assert.ok(sceneryOf(undefined).length > 0);
+});

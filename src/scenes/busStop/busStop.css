@@ -1,40 +1,34 @@
 .bus-stop { position: absolute; inset: 0; background: #87b8e8; }
 
-/* 1인칭: 버스가 다가오면 전광판 높이를 기준으로 확대 (시제품에서 검증한 값) */
-.bus-stop__pov {
-  position: absolute; inset: 0;
-  transform-origin: 63% 30%;
-  transform: scale(1.45);
-  transition: transform 2.6s cubic-bezier(.2, .7, .25, 1), opacity .9s ease;
+/* 1인칭: 빈 길 저 멀리서 버스가 길을 따라 다가와 내 앞에 섬 (2026-12-23) */
+.bus-stop__pov { position: absolute; inset: 0; overflow: hidden; }
+.bus-stop__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.15); transform-origin: 100% 60%; }
+.bus-stop__bus { position: absolute; left: 0; top: 0; width: 34.6em; height: 29.7em; transform-origin: 0 100%; transform: translate(31em, 5.8em); }
+.bus-stop__bus::before { content: ''; position: absolute; left: 3%; right: -3%; bottom: -1.5%; height: 13%; border-radius: 50%; background: radial-gradient(closest-side, rgba(20, 24, 34, .6), rgba(20, 24, 34, 0)); }
+.bus-stop__bus > img { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; pointer-events: none; }
+.is-approaching .bus-stop__bus { animation: bus-approach 2.6s linear both; }
+@keyframes bus-approach {
+  0% { transform: translate(43.2em, -8em) scale(.055); }
+  30% { transform: translate(37.6em, -6.7em) scale(.13); }
+  55% { transform: translate(33.2em, -4.4em) scale(.29); }
+  75% { transform: translate(31.6em, -.2em) scale(.58); animation-timing-function: ease-out; }
+  100% { transform: translate(31em, 5.8em) scale(1); }
 }
-.bus-stop__pov.is-approaching { animation: bus-approach 2.6s cubic-bezier(.2, .7, .25, 1) both; }
-@keyframes bus-approach { from { transform: scale(1); } to { transform: scale(1.45); } }
-.bus-stop__pov.is-departing { opacity: 0; }
-.bus-stop__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.is-departing .bus-stop__bus { animation: bus-depart .9s ease-in both; }
+@keyframes bus-depart { 70% { opacity: 1; } to { transform: translate(27em, 34em) scale(1.9); opacity: 0; } }
 
-/* 노선 종류 색: 버스 앞 아래 몸통(그림의 노란 부분)에 색을 입힘 (그림 필요 목록: 노선별 버스 그림) */
-.bus-stop__tint {
-  position: absolute; left: 53%; top: 45.5%; width: 20%; height: 6%;
-  border-radius: 1em; mix-blend-mode: color; opacity: .9;
-}
-.bus-stop__tint--trunk { background: var(--bus-trunk); }
-.bus-stop__tint--branch { background: var(--bus-branch); }
-.bus-stop__tint--express { background: var(--bus-express); }
-.bus-stop__tint--village { background: var(--bus-village); }
-.bus-stop__tint--circular { background: var(--bus-circular); }
-
-/* 전광판 (그림의 빈 전광판 자리) */
+/* 버스 앞 전광판 (그림의 빈 전광판 자리) */
 .bus-stop__led {
-  position: absolute; left: 55.75%; top: 19.1%; width: 14.8%; height: 6%;
+  position: absolute; left: 32.4%; top: 5.7%; width: 46.9%; height: 12.1%;
   border-radius: .3em; background: #15171b;
   display: flex; align-items: center; justify-content: center; gap: .35em;
   color: var(--led); text-shadow: 0 0 .35em rgba(255, 176, 32, .85);
   font-family: "Consolas", "D2Coding", monospace; font-weight: 800; white-space: nowrap;
 }
-.bus-stop__led-num { font-size: calc(1.75em * var(--text-scale, 1)); }
-.bus-stop__led-dest { font-size: calc(.62em * var(--text-scale, 1)); font-family: var(--font); }
-.is-approaching .bus-stop__led { animation: led-sharpen 2.2s ease-in both; }
-@keyframes led-sharpen { from { filter: blur(6px); opacity: .55; } to { filter: blur(0); opacity: 1; } }
+.bus-stop__led-num { font-size: calc(2.5em * var(--text-scale, 1)); line-height: 1; }
+.bus-stop__led-dest { font-size: calc(.95em * var(--text-scale, 1)); font-family: var(--font); }
+.stage--reduce-motion .bus-stop__bus { animation-duration: .01s; }
+@media (prefers-reduced-motion: reduce) { .bus-stop__bus { animation-duration: .01s !important; } }
 .bus-stop__led.is-emphasized { outline: .22em solid #fff; outline-offset: .15em; box-shadow: 0 0 0 .5em rgba(255, 138, 31, .75); }
 
 /* 정류장 표지판 */
@@ -96,7 +90,7 @@
 .bus-stop__bit-delay { color: #e5484d; font-weight: 900; }
 
 .bus-stop__sign, .bus-stop__bit, .bus-stop__confirm { word-break: keep-all; overflow-wrap: anywhere; }
-.bus-stop__led { white-space: normal; flex-wrap: wrap; height: auto; min-height: 6%; padding: .15em; }
+.bus-stop__led { white-space: normal; flex-wrap: wrap; height: auto; min-height: 12.1%; padding: .1em; }
 .bus-stop__bit-row, .bus-stop__buttons { flex-wrap: wrap; }
 .bus-stop__bit-eta { white-space: normal; }
 .bus-stop__confirm { top: 49%; max-height: 70%; overflow-y: auto; width: 52%; }

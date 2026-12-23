@@ -15,7 +15,7 @@ const sunny = { startTime: true, weather: ['sunny'], incidents: 0, busPool: 'pla
 
 export const orientation = {
   id: 'ORI', name: '처음 배우기', icon: '🧭', guided: true, // 학생에게 보이는 이름 — '오리엔테이션'은 어려운 말 (선생님 QA 2026-12-09)
-  taskAnalysis: ['밝게 보이는 곳 누르기', '손가락으로 끌어 걷기', '버스 번호 보기', '하차벨 누르기'],
+  taskAnalysis: ['밝게 보이는 곳 누르기', '교통카드 챙겨 집 나서기', '손가락으로 끌어 걷기', '버스 번호 보기', '하차벨 누르기'],
   levels: {
     1: {
       title: '처음 해 보기', easy: '따라 하며 익혀요', order: 0,
@@ -23,6 +23,7 @@ export const orientation = {
       companyId: 'sunshine-bakery', random: { startTime: false, weather: ['sunny'], incidents: 0, busPool: 'plain', fixedOrder: true }, street: { level: 1 },
       sequence: [
         // 출근 카드는 오리엔테이션 대본에 없어서 넣지 않음 (E1에서 연습)
+        { scene: 'leaveHome', rubricArea: null }, // 우리 집 현관에서 시작 (선생님 2026-12-23: 더 리얼하게)
         { scene: 'walk', rubricArea: null, params: { from: 'home', to: 'board', map: 'haessal-dong-tutorial' } },
         { scene: 'busStop', rubricArea: null, params: { busCount: 2 } },
         { scene: 'busRide', rubricArea: null },
@@ -180,7 +181,7 @@ export const unlockRule = {
 };
 
 // 지금 만들어져 있는 장면 (M6~M8에서 늘어남) — 레벨 실행 가능 여부를 자동 판정
-export const IMPLEMENTED_SCENES = ['walk', 'busStop', 'busRide', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut', 'result'];
+export const IMPLEMENTED_SCENES = ['leaveHome', 'walk', 'busStop', 'busRide', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut', 'result'];
 export const IMPLEMENTED_FEATURES = ['companyMaps', 'timePlanB', 'timePlanC', 'vehicles']; // + 'timePlanB'(시간 블록 화면), 'timePlanC'(지도 앱 화면)는 화면이 생기면 // 'vehicles'(차량 통행, M8), 'companyMaps'(회사 동네 지도 — M7: 햇살베이커리 앞·별빛동)
 
 // 정류장에 함께 오는 버스 묶음 (회사 버스 외에 섞을 버스)

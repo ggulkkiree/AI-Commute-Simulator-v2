@@ -1,11 +1,4 @@
 .bus-ride { position: absolute; inset: 0; background: #1d2433; }
-.bus-ride__view { position: absolute; inset: 0; overflow: hidden; }
-.bus-ride__view img { width: 100%; height: 100%; object-fit: cover; }
-/* 달리는 중: 아주 작게 흔들림 (움직임 줄이기 — 학생 설정·기기 설정 — 이면 꺼짐) */
-.bus-ride__view.is-moving img { animation: bus-sway 3s ease-in-out infinite; }
-@keyframes bus-sway { 50% { transform: translateY(.15em) scale(1.005); } }
-.stage--reduce-motion .bus-ride__view.is-moving img { animation: none; }
-@media (prefers-reduced-motion: reduce) { .bus-ride__view.is-moving img { animation: none; } }
 
 /* 버스 안 전광판: 검정 바탕 빨강·주황 글씨 */
 .bus-ride__board {
@@ -57,6 +50,12 @@
 .bus-ride__board { min-width: 0; width: 54%; }
 .bus-ride__row, .bus-ride__buttons { flex-wrap: wrap; }
 .bus-ride__row, .bus-ride__card-hint, .bus-ride__wait { word-break: keep-all; overflow-wrap: anywhere; }
-.bus-ride__card-hint { max-width: 23%; }
+.bus-ride__card-hint { left: 1.6%; max-width: 20.4%; box-sizing: border-box; }
 .bus-ride__wait { max-width: 90%; }
 .bus-ride__bell { height: auto; min-height: 9.5em; padding-block: .6em; }
+/* 문이 열리면(뒷문 앞): 전광판은 문 오른쪽으로, 버튼은 단말기 아래로 */
+.bus-ride--doorsOpen .bus-ride__board { left: 56%; width: 33%; top: 20%; transform: none; box-sizing: border-box; }
+.bus-ride--alightingCard .bus-ride__board { display: none; }
+.bus-ride--doorsOpen .bus-ride__controls { left: 56%; right: 2%; bottom: 22%; }
+.bus-ride--doorsOpen .bus-ride__buttons { flex-direction: column; align-items: center; gap: 1em; }
+.bus-ride--alightingCard .bus-ride__card-hint, .bus-ride--alightingCard .bus-ride__stoplamp { display: none; }

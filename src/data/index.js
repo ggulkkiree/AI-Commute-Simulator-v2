@@ -34,7 +34,7 @@ export function applyWorldCustom(custom) {
 
 const BUS_TYPES = ['trunk', 'branch', 'express', 'circular', 'village'];
 // 장면 종류 (만들어진 것은 practice.IMPLEMENTED_SCENES)
-const SCENES = ['card', 'alarm', 'bag', 'mapApp', 'morning', 'weatherApp', 'entryItems', 'walk', 'busStop', 'busRide', 'contact', 'clockIn', 'work', 'clockOut', 'result'];
+const SCENES = ['leaveHome', 'card', 'alarm', 'bag', 'mapApp', 'morning', 'weatherApp', 'entryItems', 'walk', 'busStop', 'busRide', 'contact', 'clockIn', 'work', 'clockOut', 'result'];
 
 export function validateWorld(w = world) {
   const errors = [];

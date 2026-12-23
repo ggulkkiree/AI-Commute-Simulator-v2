@@ -8,14 +8,16 @@ const BG = {
   evening: '/images/scenes/evening-bedroom-v3.png',
   morning: '/images/scenes/morning-prep-clean-v1.png',
   map: '/images/scenes/destination-map-clean-v1.png',
-  stop: '/images/scenes/bus-stop-clean-v1.png',
+  stop: '/images/scenes/v4/stop-empty.webp',
   ride: '/images/scenes/bus-ride-clean-v1.png',
   info: '/images/scenes/commute-info-clean-v2.svg',
   work: '/images/scenes/commute-start-clean-v2.svg',
+  town: '/town/haessal-dong.webp',
 };
 
 /** 장면 이름 (진행 순서 띠에 씀) */
 export const SCENE_BRIEF_NAME = {
+  leaveHome: '집 나서기',
   card: '출근 계획', alarm: '알람 맞추기', bag: '가방 챙기기', morning: '아침 준비', weatherApp: '날씨 보기',
   entryItems: '준비물 챙기기', walk: '걷기', busStop: '버스 타기', busRide: '버스 안', contact: '회사에 연락',
   clockIn: '출근하기', work: '일하기', clockOut: '퇴근하기', homeSide: '퇴근길 정류장',
@@ -36,6 +38,7 @@ export function briefOf(step, ctx = {}) {
 
 // 손으로 어떻게 하는지 (화면 조작) — 한 줄
 const HOW = {
+  leaveHome: () => '밝게 보이는 곳을 눌러요.',
   card: (p) => (p.timePlan === 'B' ? '블록을 눌러 시간표 칸에 놓아요.' : '아래에 있는 시각 중 하나를 눌러 골라요.'),
   alarm: () => "▲▼ 버튼으로 시·분을 맞추고 '저장'을 눌러요.",
   bag: () => '물건을 누르면 가방에 들어가요. 다시 누르면 빠져요.',
@@ -58,6 +61,8 @@ function briefBase(step, ctx) {
   const p = step?.params ?? {};
   const t = (m) => (Number.isFinite(m) ? formatClock(m) : null);
   switch (step?.scene) {
+    case 'leaveHome':
+      return { icon: '🚪', name: '집 나서기', lead: '집에서 나가는 연습을 해요.', bg: BG.town, todo: ['교통카드를 챙겨요.', '문을 열고 나가요.'] };
     case 'card':
       return { icon: '🗂️', name: '출근 계획 세우기', lead: '출근 계획을 세우는 연습을 해요.', bg: BG.info, todo: [
         t(plan?.startTime) ? `오늘은 ${t(plan.startTime)}까지 출근해요.` : '오늘 출근 시간을 확인해요.',

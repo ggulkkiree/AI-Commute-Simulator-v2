@@ -11,6 +11,7 @@ import BigButton from '../../ui/BigButton.jsx';
 import CutScene from '../../ui/CutScene.jsx';
 import { guardInput } from '../../ui/inputGuard.js';
 import CardTap from '../../ui/CardTap.jsx';
+import BusDoor from '../busRide/BusDoor.jsx';
 import { LOW_BALANCE_CHOICES, getRainChoices } from '../../engine/incidents.js';
 import './busStop.css';
 
@@ -175,7 +176,7 @@ export default function BusStopScene({ world, run, level, timing, paused, avatar
     const missedBus = bus;
     return (
       <CutScene
-        bg={wrong ? '/images/scenes/bus-ride-clean-v1.png' : '/images/scenes/bus-stop-clean-v1.png'}
+        bg={wrong ? '/images/scenes/bus-ride-clean-v1.png' : '/images/scenes/v4/stop-empty.webp'}
         bgPosition={wrong ? 'center' : '8% 60%'}
         character={avatarUrl(avatar, wrong ? 'seated' : 'work')}
         characterStyle={wrong ? { left: '12%', height: '80%' } : undefined}
@@ -198,12 +199,15 @@ export default function BusStopScene({ world, run, level, timing, paused, avatar
   return (
     <section className={`bus-stop bus-stop--${s.phase}`} aria-label="정류장">
       <div className={`bus-stop__pov ${s.phase === 'approaching' ? 'is-approaching' : ''} ${s.phase === 'departing' ? 'is-departing' : ''}`} key={`${s.restarts}-${s.index}`}>
-        <img className="bus-stop__bg" src="/images/scenes/bus-stop-clean-v1.png" alt="정류장 앞으로 버스가 다가오는 모습" draggable="false" />
-        <span className={`bus-stop__tint bus-stop__tint--${bus?.busType}`} aria-hidden="true" />
+        {/* 빈 정류장 길 + 멀리서 다가오는 버스 (노선 종류마다 색이 다름, 2026-12-23) */}
+        <img className="bus-stop__bg" src="/images/scenes/v4/stop-empty.webp" alt="" draggable="false" />
+        {bus && <div className="bus-stop__bus">
+        <img src={`/images/scenes/v4/bus-${bus.busType}.webp`} alt="정류장으로 들어오는 버스" draggable="false" />
         <div data-spot="bus-led" className={`bus-stop__led ${emphasize ? 'is-emphasized' : ''}`} aria-live="polite" aria-label={bus ? `버스 전광판: ${bus.number}번, ${bus.headsign}` : ''}>
           <span className="bus-stop__led-num">{bus?.number}</span>
           <span className="bus-stop__led-dest">{bus?.headsign}</span>
         </div>
+        </div>}
       </div>
 
       {/* 정류장 표지판 */}
@@ -299,6 +303,7 @@ export default function BusStopScene({ world, run, level, timing, paused, avatar
         </div>
       )}
 
+      {['boardingCard', 'lowBalance', 'boarded'].includes(s.phase) && <BusDoor mode="board" busType={bus?.busType} />}
       {(s.phase === 'boardingCard') && (
         <div className="bus-stop__card-spot"><CardTap
           mode="board"

@@ -15,6 +15,7 @@ import Settings from './teacher/Settings.jsx';
 import TeacherGate from './teacher/TeacherGate.jsx';
 import { useSceneTimer } from './ui/useSceneTimer.js';
 import TimerGauge from './ui/TimerGauge.jsx';
+import LeaveHomeScene from './scenes/leaveHome/LeaveHomeScene.jsx';
 import BusStopScene from './scenes/busStop/BusStopScene.jsx';
 import BusRideScene from './scenes/busRide/BusRideScene.jsx';
 import MapView from './scenes/walk/MapView.jsx';
@@ -165,7 +166,7 @@ function Shell() {
   const [roundCut, setRoundCut] = useState(null); // 라운드 전환 카드
   const [brief, setBrief] = useState(null); // 장면 시작 전 안내 카드 { p, r }
   const [mission, setMission] = useState(null); // '지금 할 일' 목록 { list, index } — 걷기·정류장·버스 안
-  const inBus = ['busStop', 'busRide', 'walk', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut', 'homeSide'].includes(screen) && run;
+  const inBus = ['leaveHome', 'busStop', 'busRide', 'walk', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut', 'homeSide'].includes(screen) && run;
 
   const go = (next) => { guardInput(400); setScreen(next); };
 
@@ -281,7 +282,7 @@ function Shell() {
     setCoach(st?.guided ? initCoach(coachScript[step.scene] ?? []) : null);
     { const list = st?.guided ? null : missionsOf(step, runCtx(r, step, p)); setMission(list ? { list, index: 0 } : null); }
     setRestore(null);
-    if (step.scene === 'walk') setGameClock(r.plan.leaveHome + (r.lateStartMin ?? 0));
+    if (step.scene === 'walk' || step.scene === 'leaveHome') setGameClock(r.plan.leaveHome + (r.lateStartMin ?? 0));
     if (step.scene === 'busStop') setGameClock(r.plan.atStop + (r.lateStartMin ?? 0));
     if (step.scene === 'busRide') {
       const prevStop = [...p.summaries].reverse().find((x) => x.scene === 'busStop' && x.round === step.round);
@@ -632,6 +633,11 @@ function Shell() {
         />
       )}
 
+      {screen === 'leaveHome' && run && active && (
+        <LeaveHomeScene key={"scene-leave-" + (practice?.index ?? 0)} avatar={active.avatar} clock={gameClock ?? run.plan.leaveHome}
+          paused={paused || cardOpen || gateOpen || settingsOpen || coachHold} hintSignal={hintSignal} onCoachEvent={onCoachEvent} onFinish={(sm) => sceneDone(sm)} />
+      )}
+
       {screen === 'busStop' && run && active && (
         <BusStopScene
           guided={guided}
@@ -791,7 +797,7 @@ function Shell() {
 
       {screen === 'roundCut' && roundCut && (
         <CutScene
-          bg="/images/scenes/bus-stop-clean-v1.png"
+          bg="/images/scenes/v4/stop-empty.webp"
           bgPosition="8% 60%"
           character={avatarUrl(active?.avatar, 'work')}
           tag={`${roundCut.next}/${roundCut.total}`}
@@ -870,7 +876,7 @@ function Shell() {
       })()}
 
       {screen === 'cut' && (        <CutScene
-          bg="/images/scenes/bus-stop-clean-v1.png"
+          bg="/images/scenes/v4/stop-empty.webp"
           bgPosition="8% 60%"
           character={avatarUrl(active?.avatar, 'work')}
           tag="M2 부품 확인 · 캐릭터 컷"
@@ -930,7 +936,7 @@ function Shell() {
       </Modal>
 
       {!guided && mission && MISSION_SCREENS.includes(screen) && <MissionTracker missions={mission.list} index={mission.index} placement={['walk', 'busStop', 'busRide'].includes(screen) ? 'left' : 'corner'} />}
-      {guided && coachStep && ['walk', 'busStop', 'busRide'].includes(screen) && !paused && (
+      {guided && coachStep && ['leaveHome', 'walk', 'busStop', 'busRide'].includes(screen) && !paused && (
         stepTarget(coachStep, active?.level) ? (
           <Spotlight
             key={`coach-${coachStep.id}-${coachStep.rung}`}

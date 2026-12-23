@@ -73,6 +73,7 @@ export function buildHomeRun(world, run, { leaveMin, seed = `${run.seed}:home` }
     morning: { plan: run.plan, lateStartMin: run.lateStartMin ?? 0, startTime: run.startTime }, // 출근길 계획 (하루 정산에 씀)
     incidents: [],
     lateStartMin: 0,
+    walkLateMin: 0,
     alarmShift: 0,
     startTime: null,
     plan: { ...run.plan, leaveHome: Math.round(leaveMin), atStop, busArrival, ride, alightArrival: busArrival + ride, busNumber: route.number, headsign: route.directions[trip.direction].headsign, walkToStop: trip.walkToStop },

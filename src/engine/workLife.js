@@ -55,9 +55,14 @@ export function applyWorkDay(o, log, minWage, rules = WORK_RULES) {
   if (job.days === 1) questsDone.push('first_work');
   const late = log.lateMin > 0;
   if (late) strikes += 1;
+  const out = strikes >= rules.fireAt; // 오늘로 그만두게 됨
 
   let payday = null;
-  if (job.week.length >= rules.payEveryDays) {
+  if (out) { // 그만두는 날: 한 주를 못 채웠어도 일한 만큼은 꼭 받음. 다음 주 시급·승급은 없음 (2026-12-24)
+    const { hours, pay } = weekPay(job.week, job.wage);
+    savings += pay;
+    if (pay > 0) payday = { week: (job.paidWeeks ?? 0) + 1, hours, pay, wageBefore: job.wage, wageAfter: job.wage, grade: weekGrade(job.week, rules), clean: false, savings, promoted: null, last: true };
+  } else if (job.week.length >= rules.payEveryDays) {
     const grade = weekGrade(job.week, rules);
     const { hours, pay } = weekPay(job.week, job.wage);
     const wage = nextWage(job.wage, grade, minWage, rules);
@@ -81,7 +86,7 @@ export function applyWorkDay(o, log, minWage, rules = WORK_RULES) {
 
   let fired = null;
   let warning = null;
-  if (strikes >= rules.fireAt) {
+  if (out) {
     fired = { companyId: job.companyId, days: job.days, strikes };
     trust = Math.max(0, trust - rules.firedTrustDrop);
     job = null;

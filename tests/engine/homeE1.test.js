@@ -65,12 +65,13 @@ test('3. makeWakeOptions: 지원 수준별 보기 개수와 시드 재현성', (
   assert.ok(da.includes(430) && da.includes(480)); // 다 수준 1순위 오답=나갈 시각
 });
 
-test('4. card 방식 A: 가 수준 스스로 수정(allowed) vs 나 수준 되묻기·노출(critical)', () => {
+test('4. card 방식 A: 고른 뒤에 고친 것은 가 수준이 혼자 고쳐도 실수로 셈, 나 수준은 되묻기·노출', () => {
   let ga = initCard({ plan: PLAN, method: 'A', level: 'ga', seed: 1 });
   ga = cardReducer(ga, { type: 'SUBMIT', wake: 480 }); // 오답
-  ga = cardReducer(ga, { type: 'SUBMIT', wake: 430 }); // 스스로 수정
+  ga = cardReducer(ga, { type: 'SUBMIT', wake: 430 }); // 혼자 고침
   const gaScore = fromCard(cardSummary(ga));
-  assert.equal(gaScore.errors[0].grade, 'allowed');
+  assert.equal(gaScore.errors[0].grade, 'critical');
+  assert.equal(gaScore.errors[0].code, 'CARD_WAKE_LATE');
   assert.equal(gaScore.help.hints, 0);
 
   let na = initCard({ plan: PLAN, method: 'A', level: 'na', seed: 1 });

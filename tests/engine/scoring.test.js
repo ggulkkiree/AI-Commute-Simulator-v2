@@ -134,6 +134,13 @@ test('여러 라운드: 라운드 안은 최저점, 라운드끼리는 평균 �
   assert.equal(r.errorFree, false);               // 판 전체 무오류는 모든 라운드가 무오류일 때만
 });
 
+test('여러 라운드: 별 3개는 라운드마다 3점일 때만 (한 번 틀리고 만점으로 보이지 않게, 2026-12-24)', () => {
+  const rounds = (...list) => scoreRun(list.map((s, i) => ({ scene: 'busStop', rubricArea: 'board', round: i + 1, summary: { ...stopOk, ...s } }))).areaScores.board;
+  assert.equal(rounds({}, {}, {}), 3);
+  assert.equal(rounds({ hints: 1 }, {}, {}), 2);  // (2+3+3)/3 = 2.7 → 3이 아니라 2
+  assert.equal(rounds({ hints: 1 }, {}), 2);
+});
+
 test('버스 안: 저절로 나온 도움도 도움으로 셈 (정류장과 같게), 정답을 반짝여 줬으면 1점', () => {
   assert.equal(sceneScore(fromBusRide(rideOk)), 3);
   assert.equal(sceneScore(fromBusRide({ ...rideOk, autoPrompts: 1 })), 2);

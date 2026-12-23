@@ -46,9 +46,11 @@ export function buildRun(world, { stageId, student, seed, level = student?.level
   const [h, m] = startTimeText.split(':').map(Number);
   const startTime = h * 60 + m;
   const weatherId = pick(rng, stage.random.weather);
-  const pool = stage.random.incidentPool
+  const wet = ['rain', 'snow'].includes(weatherId); // 벌써 비·눈이 오는 날에 '갑자기 비'가 또 오지 않게
+  const pool = (stage.random.incidentPool
     ? world.incidents.filter((x) => stage.random.incidentPool.includes(x.id))
-    : world.incidents.filter((x) => x.stageMin <= stage.order);
+    : world.incidents.filter((x) => x.stageMin <= stage.order))
+    .filter((x) => !(wet && x.effects?.some((e) => e.type === 'weatherChange')));
   const incidents = sample(rng, pool, stage.random.incidents ?? 0).map((x) => x.id);
 
   // 2) 노선별 출발 어긋남 (매판 도착 순서가 바뀜 → 외우기 방지)

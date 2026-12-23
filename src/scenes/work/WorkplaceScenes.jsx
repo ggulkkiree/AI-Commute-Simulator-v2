@@ -12,7 +12,7 @@ import { josa } from '../../engine/korean.js';
 import { useAppState } from '../../storage/useAppState.jsx';
 import { Room, useSceneShell, ItemTile, itemLabel } from '../home/RoomKit.jsx';
 import { TIDY_PIC, WORK_PIC, breadPic } from '../../data/workPics.js';
-import { ownPic } from '../../data/briefing.js';
+import { ownPic, workRoomOf } from '../../data/briefing.js';
 import { BookArt, BoxArt } from './WorkArt.jsx';
 import PicIcon from '../../ui/PicIcon.jsx';
 import './work.css';
@@ -77,7 +77,7 @@ export function ClockOutScene({ company, person, level, seed, errorless = false,
   const stamp = [{ id: 'stamp-card', img: 'idcard', label: '사원증', aria: '퇴근 도장 찍기', spot: 'stamp-card' }, ...(errorless ? [] : [{ id: 'leave', img: 'door', label: '그냥 나가요', aria: '바로 나가기' }])];
   const tidying = s.phase === 'tidy';
   return (
-    <Room key={tidying ? 'table' : 'office'} bg={tidying ? 'worktable' : 'office'} label={`${company.name} 퇴근하기`} className={tidying ? 'room--table' : 'room--office'}>
+    <Room key={tidying ? 'table' : 'office'} bg={tidying ? workRoomOf(company.id) : 'office'} label={`${company.name} 퇴근하기`} className={tidying ? 'room--table' : 'room--office'}>
       {!tidying && <Meet person={person} avatar={active?.avatar} talk={s.phase !== 'stamp'} />}
       {tidying && (
         <>
@@ -96,7 +96,6 @@ export function ClockOutScene({ company, person, level, seed, errorless = false,
 const WORK_MSG = {
   WRONG_SLOT: '다른 칸이에요. 다시 골라요.',
   UNORDERED_ITEM: '주문에 없는 빵이에요.',
-  WRONG_SHELF: '다른 칸이에요. 번호를 다시 봐요.',
   WRONG_BASKET: '스티커를 다시 봐요.',
   MISSED_DAMAGED: '찌그러진 상자예요.',
   WRONG_TYPE: '종류가 달라요.',
@@ -104,6 +103,13 @@ const WORK_MSG = {
   COUNT_UNDER: '개수가 모자라요.',
   COUNT_OVER: '너무 많이 담았어요.',
 };
+// 같은 일도 수준마다 볼 것이 다름: 책장 = 다 색 / 나 색과 번호 / 가 번호, 상자 = 다 찌그러졌는지만 / 나·가 동네 스티커
+const LOOK = { color: ['색을', '같은 색 책장에 꽂아요.'], number: ['번호를', '번호가 맞는 책장에 꽂아요.'], colorAndNumber: ['색과 번호를', '색과 번호를 보고 꽂아요.'] };
+const lookOf = (s) => LOOK[s.target?.matchBy] ?? LOOK.colorAndNumber;
+const onlyDamage = (s) => s.slots.some((x) => x.id === 'normal');
+const workMsg = (s, code) => (code === 'WRONG_SHELF' ? `다른 칸이에요. ${lookOf(s)[0]} 다시 봐요.`
+  : code === 'WRONG_BASKET' && onlyDamage(s) ? '멀쩡한 상자예요. 다시 골라요.'
+    : WORK_MSG[code] ?? '다시 해 봐요.');
 const SHELF_COLOR = { red: '#e5484d', blue: '#3e63dd', green: '#30a46c' };
 const REGION_COLOR = { sunshine: '#f2a516', byeolbit: '#7b61d1', jungang: '#1f8f77' };
 const REGION_MARK = { sunshine: 'sun', byeolbit: 'star', jungang: 'city' }; // PicIcon 이름
@@ -116,8 +122,8 @@ function hintLine(s, ev) {
       countPack: '주문서를 봐요.',
       sequence: clean ? '무엇부터 할까요?' : '무엇부터 넣을까요?',
       sortByType: '무슨 종류인지 봐요.',
-      sortByLabel: '책의 색과 번호를 봐요.',
-      sortWithReject: '상자의 스티커를 봐요.',
+      sortByLabel: `책의 ${lookOf(s)[0]} 봐요.`,
+      sortWithReject: onlyDamage(s) ? '상자가 찌그러졌나요?' : '상자의 스티커를 봐요.',
     }[s.kind] ?? '다시 잘 봐요.';
   }
   if (ev.rung === 2) {
@@ -148,12 +154,12 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
   const done = s.phase === 'done';
   const text = done ? (s.timedOut ? '일하는 시간이 끝났어요.' : '오늘 일을 다 했어요!')
     : last?.type === 'roundDone' ? '잘했어요! 하나 더 해요.'
-      : last?.type === 'error' || (last?.type === 'submitRound' && !last.ok) ? WORK_MSG[errCode] ?? '다시 해 봐요.'
+      : last?.type === 'error' || (last?.type === 'submitRound' && !last.ok) ? workMsg(s, errCode)
         : last?.type === 'hint' ? hintLine(s, last)
           : last?.type === 'hintLimit' ? (s.maxHints === 0 ? '이번 일은 스스로 해 봐요.' : '힌트를 다 썼어요.') : null;
   useSceneShell(s, dispatch, { hintSignal, hintAction: { type: 'hint' }, summary: workSummary, onFinish, onSceneState, done, text, sayKey: s.events.length, endMs: 2300 });
   const speech = useSpeech();
-  const HOW = { countPack: '주문서대로 빵을 담아요.', sequence: clean ? '차례대로 청소해요.' : '차례대로 넣어요.', sortByType: '같은 종류끼리 놓아요.', sortByLabel: '같은 표시의 책장에 꽂아요.', sortWithReject: '스티커가 같은 칸에 놓아요.' };
+  const HOW = { countPack: '주문서대로 빵을 담아요.', sequence: clean ? '차례대로 청소해요.' : '차례대로 넣어요.', sortByType: '같은 종류끼리 놓아요.', sortByLabel: lookOf(s)[1], sortWithReject: onlyDamage(s) ? '찌그러진 상자는 따로 놓아요.' : '스티커가 같은 칸에 놓아요.' };
   useEffect(() => { speech.say(HOW[s.kind] ?? '차근차근 해요.', { id: 'work.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 제한 시간 (다 수준은 없음)
   useEffect(() => {
@@ -180,7 +186,7 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
   const binName = (sl) => (s.kind === 'sortByLabel' ? (sl.color ? sl.label.split(' ')[0] : '책장') : sl.isReject ? '확인' : sl.label);
 
   return (
-    <Room bg="worktable" label={`${company.name} 일하기`} className={`room--table room--work is-${s.kind}`}>
+    <Room bg={workRoomOf(company.id)} label={`${company.name} 일하기`} className={`room--table room--work is-${s.kind}`}>
       <div className="room-signs wp-top">
         <span className="room-sign"><CardPic img={placeOf(company.id)} /><b>{company.name}</b></span>
         <span className="wp-rounds" role="img" aria-label={`${s.rounds}번 중 ${Math.min(s.round, s.rounds)}번째`}>{Array.from({ length: s.rounds }, (_, i) => <i key={i} className={i + 1 < s.round || done ? 'is-done' : i + 1 === s.round ? 'is-now' : ''} />)}</span>

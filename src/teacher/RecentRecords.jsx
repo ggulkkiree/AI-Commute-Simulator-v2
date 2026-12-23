@@ -1,7 +1,7 @@
 import { world } from '../data/index.js';
 import { targetsOf } from '../engine/practice.js';
 import { supportLevels } from '../data/supportLevels.js';
-import { nextSteps } from '../data/feedback.js';
+import { codeText } from '../data/feedback.js';
 
 // 선생님 요약 카드 (M5 계획·검토): 최근 판 — 날짜·연습·레벨·지원 수준·판 점수·영역 막대·오류(등급 색)·무오류·건너뛴 장면
 const GRADE = { critical: '치명', task: '과업', allowed: '허용' };
@@ -45,11 +45,11 @@ export default function RecentRecords({ records, limit = 5, onExclude }) {
             </div>
             {r.errors.length > 0 && (
               <div className="recent__errors">
-                {r.errors.map((e, k) => <span key={k} className={`recent__err is-${e.grade}`}>{GRADE[e.grade]} · {nextSteps[e.code] ?? e.code}{e.n > 1 ? ` ×${e.n}` : ''}</span>)}
+                {r.errors.map((e, k) => <span key={k} className={`recent__err is-${e.grade}`}>{GRADE[e.grade]} · {codeText(e.code)}{e.n > 1 ? ` ×${e.n}` : ''}</span>)}
               </div>
             )}
             {(r.sceneScores ?? []).some((s) => s.hints > 0 || s.revealed > 0) && (
-              <p className="recent__skip">받은 도움: {(r.helpReasons ?? []).map((c) => nextSteps[c] ?? c).join(' · ') || '힌트'} (도움 {r.sceneScores.reduce((a, s) => a + s.hints + s.revealed, 0)}번)</p>
+              <p className="recent__skip">받은 도움: {[...new Set((r.helpReasons ?? []).map(codeText))].join(', ') || '힌트'} (도움 {r.sceneScores.reduce((a, s) => a + s.hints + s.revealed, 0)}번)</p>
             )}
             {r.skippedScenes?.length > 0 && (
               <p className="recent__skip">아직 없는 장면은 건너뜀: {r.skippedScenes.join(', ')}{r.isFullSequence ? ' (선택 장면이라 기록은 그대로 인정)' : ' (오픈월드 입장 횟수에 안 셈)'}</p>

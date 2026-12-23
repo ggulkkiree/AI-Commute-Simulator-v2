@@ -35,6 +35,7 @@ export const weather = [
 export const incidents = [
   { id: 'oversleep', name: '늦잠', stageMin: 4, effects: [{ type: 'addMinutes', minutes: 15, reason: '알람을 끄고 다시 잠들었어요' }] },
   { id: 'bus-delay', name: '버스 지연', stageMin: 4, effects: [{ type: 'delayBus', minutes: 15 }] },
+  { id: 'bus-delay-short', name: '버스 조금 지연', stageMin: 99, effects: [{ type: 'delayBus', minutes: 10 }] }, // 정류장이 옮겨진 날(E8 3단계)에만: 새 정류장까지 더 걸은 시간과 합쳐져, 늦는 날과 안 늦는 날이 섞여 나오게
   { id: 'bus-delay-long', name: '버스 많이 지연', stageMin: 99, effects: [{ type: 'delayBus', minutes: 25 }] }, // 거의 늘 늦는 날 — 연락하기를 배우는 연습에서만 (stageMin 99 = 저절로는 안 뽑힘)
   { id: 'crowded-bus', name: '만원 버스', stageMin: 4, effects: [{ type: 'skipBus', count: 1 }] },
   { id: 'construction', name: '공사 중 길 막힘', stageMin: 4, effects: [{ type: 'blockPath', mapId: 'haessal-dong', segmentId: 'main-crossing', notice: '공사 중입니다. 돌아가 주세요.' }] },
@@ -44,5 +45,6 @@ export const incidents = [
   { id: 'card-low-balance', name: '교통카드 잔액 부족', stageMin: 4, effects: [{ type: 'cardProblem', kind: 'lowBalance' }] },
   // 정류장에서 기다리는 중 비가 오기 시작: 우산 있으면 펼치기, 없으면 정류장 지붕 아래에서 기다리기 (Antigravity 설계, M8)
   { id: 'sudden-rain', name: '갑자기 비', stageMin: 4, effects: [{ type: 'weatherChange', to: 'rain', at: 'busStop' }] },
-  { id: 'shift-earlier', name: '오늘은 30분 일찍', stageMin: 5, effects: [{ type: 'shiftStartTime', minutes: -30, from: 'manager' }] },
+  // 아직 화면에 없는 일 (stageMin 99 = 안 뽑힘): 뽑히면 아무 일도 없는데 '문제가 생겼어요'가 됨 (2026-12-24)
+  { id: 'shift-earlier', name: '오늘은 30분 일찍', stageMin: 99, effects: [{ type: 'shiftStartTime', minutes: -30, from: 'manager' }] },
 ];

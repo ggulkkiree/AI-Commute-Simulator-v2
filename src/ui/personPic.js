@@ -1,15 +1,10 @@
 import { avatarUrl } from './avatarArt.js';
 
-// 게임 속 어른·친구의 모습: 학생 캐릭터와 같은 그림을 다른 머리·옷으로 (id = data/world/people.js, engine/contact.js)
+const URL0 = import.meta.env?.BASE_URL ?? '/';
+// 담당자: 일터 옷을 입은 어른을 따로 그림 — 학생 캐릭터와 헷갈리지 않게 (2026-12-24, scripts/avatar/cut_people.py)
+const DRAWN = new Set(['bakery-manager', 'library-manager', 'cafe-manager', 'logistics-manager', 'mart-manager', 'laundry-manager', 'clean-manager', 'center-teacher']);
+// 그 밖의 사람: 학생 캐릭터와 같은 그림을 다른 머리·옷으로 (id = data/world/people.js, engine/contact.js)
 const LOOK = {
-  'bakery-manager': ['fair', 'part', 'darkBrown', 'beige', 'thin'],
-  'library-manager': ['light', 'bob', 'black', 'green', 'round'],
-  'cafe-manager': ['fair', 'pony', 'brown', 'gray', 'none'],
-  'logistics-manager': ['tan', 'short', 'black', 'green', 'none'],
-  'mart-manager': ['light', 'part', 'black', 'green', 'square'],
-  'laundry-manager': ['fair', 'bob', 'darkBrown', 'sky', 'none'],
-  'clean-manager': ['medium', 'curly', 'darkBrown', 'navy', 'none'],
-  'center-teacher': ['light', 'long', 'brown', 'pink', 'thin'],
   c_mom: ['light', 'bob', 'brown', 'pink', 'none'],
   c_friend: ['fair', 'curly', 'black', 'sky', 'none'],
   c_teacher: ['fair', 'long', 'black', 'green', 'none'],
@@ -18,6 +13,8 @@ const LOOK = {
 };
 
 export function personUrl(id, pose = 'portrait') {
-  const [skin, hair, hairColor, top, glasses] = LOOK[id] ?? LOOK['center-teacher'];
+  const known = LOOK[id];
+  if (!known) return `${URL0}images/people/${DRAWN.has(id) ? id : 'center-teacher'}${pose === 'portrait' ? '-face' : ''}.webp`;
+  const [skin, hair, hairColor, top, glasses] = known;
   return avatarUrl({ skin, hair, hairColor, top, glasses }, pose);
 }

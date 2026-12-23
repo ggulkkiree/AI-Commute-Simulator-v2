@@ -279,7 +279,7 @@ describe('contact engine', () => {
     assert.deepEqual(lateWhy([], { wrongBoards: 0, missedTarget: 2 }), { reason: '버스 놓침', alsoTrue: [] });
     assert.deepEqual(lateWhy(['oversleep'], { wrongBoards: 1, missedTarget: 1 }), { reason: '다른 버스', alsoTrue: ['버스 놓침', '늦잠'] });
     assert.deepEqual(lateWhy(['oversleep', 'bus-delay'], { wrongBoards: 0, missedTarget: 0 }), { reason: '늦잠', alsoTrue: ['버스 지연'] });
-    assert.deepEqual(lateWhy(['bit-broken']), { reason: '버스 지연', alsoTrue: [] });
+    assert.deepEqual(lateWhy(['bit-broken']), { reason: '버스 지연', alsoTrue: ['전광판 고장'] }, '늦게 만들지 않았어도 있었던 일');
     assert.equal(lateFromIncidents(['bit-broken']).minutes, 0);
     const s = initContact({ ...BASE, reason: '다른 버스', level: '나', seed: 3 });
     assert.equal(s.choices.reason.find((c) => c.id === s.answer.reason).label, '버스를 잘못 타서');
@@ -295,6 +295,30 @@ describe('contact engine', () => {
       }
       const da = initContact({ ...BASE, reason, alsoTrue, level: '다', seed });
       assert.ok(da.sentenceChoices.every((x) => !x.text.includes('늦잠')), `다 ${seed}`);
+    }
+  });
+
+  it('18. 걷다가 늦었으면 그것이 까닭 (버스를 놓쳤거나 늦게 만든 사건이 있으면 그것이 먼저)', () => {
+    const fine = { wrongBoards: 0, missedTarget: 0 };
+    assert.deepEqual(lateWhy([], fine, 12), { reason: '길 헤맴', alsoTrue: [] });
+    assert.deepEqual(lateWhy(['bus-delay'], fine, 3), { reason: '버스 지연', alsoTrue: ['길 헤맴'] });
+    assert.deepEqual(lateWhy([], { wrongBoards: 0, missedTarget: 1 }, 3), { reason: '버스 놓침', alsoTrue: ['길 헤맴'] });
+    assert.deepEqual(lateWhy([], fine, 0), { reason: '버스 지연', alsoTrue: [] });
+    const s = initContact({ ...BASE, reason: '길 헤맴', level: '나', seed: 3 });
+    assert.equal(s.choices.reason.find((c) => c.id === s.answer.reason).label, '길을 잘못 가서');
+  });
+
+  it('19. 안 늦는 날: 연락하려 하면 까닭·시간을 묻지 않고 다시 생각하게 함', () => {
+    for (const level of ['가', '나', '다']) {
+      const s0 = initContact({ ...BASE, lateMinutes: 0, level, seed: 5 });
+      const s1 = run(s0, [{ type: 'SELECT_CONTACT', contactId: s0.answer.contactId }]);
+      assert.equal(s1.phase, 'pickContact', `${level}: 문장 고르기로 넘어가지 않음`);
+      assert.equal(s1.needless, 1);
+      assert.equal(s1.feedback.message, level === '가' ? '시계를 봐요. 늦을까요?' : '오늘은 안 늦어요. 안 알려도 돼요.');
+      const done = run(s1, [{ type: 'SKIP' }]);
+      assert.equal(done.done, true);
+      assert.deepEqual(fromContact(contactSummary(done)).errors, [{ grade: 'task', code: 'contact_not_needed', n: 1 }]);
+      assert.deepEqual(fromContact(contactSummary(run(s0, [{ type: 'SKIP' }]))).errors, [], '바로 안 알리면 실수 없음');
     }
   });
 });

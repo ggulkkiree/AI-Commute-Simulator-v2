@@ -396,6 +396,10 @@ export default function WalkScene({
       return;
     }
     const other = stopAtNode.get(id);
+    if (other && beforeNotice && other.id === targetStopId) { // 안내문을 보기 전에 임시 정류장부터 닿음: 틀린 것이 아니라 아직 모르는 것
+      if (hintSaidRef.current !== id) { hintSaidRef.current = id; speech.say(`여기는 ${other.name} 정류장이에요.\n먼저 ${goalName}으로 가요.`, { force: true }); }
+      return;
+    }
     if (other && !companyGoal) {
       statsRef.current.wrongStopVisits += 1;
       setCueOn(true);
@@ -410,7 +414,7 @@ export default function WalkScene({
       hintSaidRef.current = id; // 같은 교차점에서 서성여도 한 번만
       speech.say(hint);
     }
-  }, [g, guide, speech, stopAtNode, targetNode, targetStop, beforeNotice, noticeNode]);
+  }, [g, guide, speech, stopAtNode, targetNode, targetStop, targetStopId, beforeNotice, noticeNode]);
 
   // 걷기 고리 (손가락을 대고 있거나 누른 곳으로 가는 동안만)
   // Keep gameplay movement/timing in reduced motion; only the view's decorative motion stops.

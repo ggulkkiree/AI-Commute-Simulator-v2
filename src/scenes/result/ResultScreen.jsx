@@ -51,7 +51,7 @@ export default function ResultScreen({ record, history = [], avatar, onAgain, on
           <ul className={`result__turns ${turns.length > 8 ? 'is-many' : ''}`} aria-label="오늘 해낸 일">
             {turns.map((t, i) => {
               const alone = (t.help === 'alone' || t.help === 'cued') && !t.wrong;
-              const text = `${t.skill}. ${alone ? '혼자 했어요!' : '같이 했어요.'}`;
+              const text = `${t.skill}. ${!alone ? '같이 했어요.' : t.help === 'alone' ? '혼자 했어요!' : '해냈어요!'}`; // 볼 곳을 짚어 준 것은 '혼자'라고 하지 않음
               return (
                 <li key={`${t.id}-${i}`} style={{ '--i': i }}>
                   <button type="button" className={alone ? 'is-alone' : ''} aria-label={text} onClick={() => say(text)}>

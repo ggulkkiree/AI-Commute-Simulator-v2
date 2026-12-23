@@ -13,12 +13,15 @@ const BG = {
   ride: '/images/scenes/v4/bus-aisle.webp',
   hall: '/images/scenes/v4/home-hall.webp',
   office: '/images/scenes/v4/office.webp',
-  table: '/images/scenes/v4/worktable.webp',
   town: '/town/haessal-dong.webp',
 };
 
 /** 회사 그림: 그 회사 건물 (마을 그림에서 오림 — scripts/avatar/cut_places.py) */
 export const placeOf = (id) => (id ? `place-${id}` : 'company');
+
+/** 일하는 방 그림: 회사마다 다름 (images/scenes/v4, 2026-12-24) */
+const WORK_ROOM = { 'blue-library': 'work-library', 'byeolbit-cafe': 'work-cafe', 'green-logistics': 'work-logistics', 'haessal-mart': 'work-mart', 'pogeun-laundry': 'work-laundry', 'banjjak-clean': 'work-clean' };
+export const workRoomOf = (id) => WORK_ROOM[id] ?? 'worktable';
 
 /** '일하기' 그림: 그 회사에서 하는 일 (빵 포장이 아닌 회사) */
 const WORK_PIC = { 'blue-library': 'sort-books', 'byeolbit-cafe': 'coffee', 'green-logistics': 'boxes', 'haessal-mart': 'cart', 'pogeun-laundry': 'basket', 'banjjak-clean': 'mop' };
@@ -146,7 +149,7 @@ function briefBase(step, ctx) {
     case 'clockIn':
       return { icon: '🏢', name: '출근하기', lead: '회사에 도착해서 출근하는 연습을 해요.', bg: BG.office, todo: ['회사에 들어가서 인사해요.', '출근 도장을 찍어요.'] };
     case 'work':
-      return { icon: '🧑‍🔧', name: '일하기', lead: '회사에서 일하는 연습을 해요.', bg: BG.table, todo: [`오늘 할 일은 '${company?.job ?? '회사 일'}'이에요.`, '알려 준 순서대로 차근차근 해요.'] };
+      return { icon: '🧑‍🔧', name: '일하기', lead: '회사에서 일하는 연습을 해요.', bg: `/images/scenes/v4/${workRoomOf(company?.id)}.webp`, todo: [`오늘 할 일은 '${company?.job ?? '회사 일'}'이에요.`, '알려 준 순서대로 차근차근 해요.'] };
     case 'clockOut':
       return { icon: '👋', name: '퇴근하기', lead: '일을 마치고 퇴근하는 연습을 해요.', bg: BG.office, todo: ['일이 끝나면 자리를 정리해요.', '인사하고 퇴근 도장을 찍어요.'] };
     default:

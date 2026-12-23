@@ -620,14 +620,9 @@ function makeHelp(summary) {
   };
 }
 
+// 확정한 뒤에 고친 것은 혼자 고쳤어도 실수로 셈 (homeE1.js와 같은 규칙, 2026-12-24)
 export function fromMorning(summary) {
   const help = makeHelp(summary);
-  if (summary.done && help.hints === 0 && !help.revealed) {
-    const errors = summary.wrongAttempts > 0
-      ? [{ grade: 'allowed', code: 'MORNING_SELF_FIXED', n: summary.wrongAttempts }]
-      : [];
-    return { errors, help };
-  }
   const errors = [];
   if (summary.snoozeAttempts > 0) errors.push({ grade: 'task', code: 'MORNING_SNOOZE', n: summary.snoozeAttempts });
   if (summary.skippedMedAttempt) errors.push({ grade: 'critical', code: 'MORNING_SKIP_MEDS', n: 1 });
@@ -645,12 +640,6 @@ export function fromMorning(summary) {
 
 export function fromWeatherApp(summary) {
   const help = makeHelp(summary);
-  if (summary.done && help.hints === 0 && !help.revealed) {
-    const errors = summary.wrongAttempts > 0
-      ? [{ grade: 'allowed', code: 'WEATHER_SELF_FIXED', n: summary.wrongAttempts }]
-      : [];
-    return { errors, help };
-  }
   const errors = summary.wrongAttempts > 0 || !summary.done
     ? [{ grade: 'task', code: 'WEATHER_ITEM_MISMATCH', n: Math.max(1, summary.wrongAttempts) }]
     : [];
@@ -660,13 +649,6 @@ export function fromWeatherApp(summary) {
 export function fromEntryItems(summary) {
   const help = makeHelp(summary);
   const errors = [];
-  if (summary.done && help.hints === 0 && !help.revealed) {
-    if (summary.wrongAttempts > 0) errors.push({ grade: 'allowed', code: 'ENTRY_SELF_FIXED', n: summary.wrongAttempts });
-    if (summary.grabbedNeutral?.length > 0) {
-      errors.push({ grade: 'allowed', code: 'ENTRY_NEUTRAL_BOOTS', n: summary.grabbedNeutral.length });
-    }
-    return { errors, help };
-  }
   if (summary.leftEssential.length > 0) errors.push({ grade: 'critical', code: 'ENTRY_LEFT_ESSENTIAL', n: summary.leftEssential.length });
   if (summary.leftCompanyItem.length > 0) errors.push({ grade: 'task', code: 'ENTRY_LEFT_COMPANY', n: summary.leftCompanyItem.length });
   if (summary.leftWeatherItem.length > 0) errors.push({ grade: 'task', code: 'ENTRY_LEFT_WEATHER', n: summary.leftWeatherItem.length });

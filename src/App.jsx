@@ -38,6 +38,7 @@ import { CardScene, CardBScene, CardCScene, AlarmScene, BagScene } from './scene
 import { MorningScene, WeatherAppScene, EntryItemsScene } from './scenes/home/E2Scenes.jsx';
 import { ContactScene } from './scenes/home/ContactScene.jsx';
 import { lateFromIncidents } from './engine/contact.js';
+import { sceneClock, afterWalk, lateAtWork } from './engine/dayClock.js';
 import { ClockInScene, WorkScene, ClockOutScene } from './scenes/work/WorkplaceScenes.jsx';
 import { resolvePractice, runnableSequence, targetsOf } from './engine/practice.js';
 import BriefScene from './ui/BriefScene.jsx';
@@ -202,7 +203,7 @@ function Shell() {
   useEffect(() => {
     const did = coach?.last;
     if (!did?.skill) return;
-    setCheer((c) => ({ n: c.n + 1, strong: ['alone', 'cued'].includes(did.help) && !did.wrong }));
+    setCheer((c) => ({ n: c.n + 1, strong: did.help === 'alone' && !did.wrong }));
     if (turnsRef.current.some((x) => x.id === did.id)) return; // 이어하기로 다시 한 단계는 처음 것을 남김
     turnsRef.current.push({ id: did.id, skill: did.skill, help: did.help, wrong: did.wrong, sec: turnTime.current.id === did.id ? Math.round(turnTime.current.ms / 1000) : 0 });
   }, [coach?.last]);
@@ -278,7 +279,6 @@ function Shell() {
   const walkMap = useMemo(() => (companySign && baseWalkMap.buildings?.some((b) => b.company && b.name !== companySign)
     ? { ...baseWalkMap, buildings: baseWalkMap.buildings.map((b) => (b.company ? { ...b, name: companySign } : b)) }
     : baseWalkMap), [baseWalkMap, companySign]);
-  const lastRideClock = practice ? [...practice.summaries].reverse().find((x) => x.scene === 'busRide')?.summary?.clock ?? null : null;
 
   // 회사 준비물 = 늘 챙길 것(requiredItems) + 이 회사만 필요한 것(extraItems: 이름표·앞치마·작업 장갑) — 집 준비 엔진은 requiredItems만 보므로 합쳐서 넘김
   const withCompanyItems = (c) => (c ? { ...c, requiredItems: [...new Set([...(c.requiredItems ?? []), ...(c.extraItems ?? [])])] } : c);
@@ -287,6 +287,7 @@ function Shell() {
   const stageOfRun = run ? (run.stageId === OW_STAGE.id ? OW_STAGE : world.stages.find((s) => s.id === run.stageId)) : null;
   const sceneStep = practice ? practice.scenes[practice.index] : null;
   const stopSeen = practice?.summaries?.find((x) => x.scene === 'busStop' && (x.round ?? 1) === (sceneStep?.round ?? 1))?.summary ?? null; // 이번 판 정류장에서 겪은 일
+  const morningSeen = practice?.summaries?.find((x) => x.scene === 'morning' && (x.round ?? 1) === (sceneStep?.round ?? 1))?.summary ?? null; // 이번 판 아침 준비 (서둘러서 안 늦었는지)
   function enterScene(p, r0) {
     const step = p.scenes[p.index];
     if (!step) { setCoach(null); finishPractice(p); return; }
@@ -305,7 +306,8 @@ function Shell() {
       setRun(r);
       // 라운드 전환 카드: '틀려서 처음부터'로 오해하지 않게 앞 라운드를 마쳤다고 먼저 알려 줌 (M6 결과 검토)
       const np = { ...p, roundCutShown: [...(p.roundCutShown ?? []), step.round] };
-      setPractice(np);
+      setPractice(np); setGameClock(null);
+      saveCheckpoint(active.id, { runSpec: r, scene: step.scene, sceneIndex: p.index, sceneState: null, clock: sceneClock(np, r), practice: np }); // 여기서 멈춰도 새 라운드의 판으로 이어지게
       setRoundCut({ p: np, r, done: step.round - 1, next: step.round, total: p.rounds });
       go('roundCut');
       return;
@@ -322,12 +324,9 @@ function Shell() {
     setCoach(st?.guided ? initCoach(coachScript[step.scene] ?? []) : null);
     { const list = st?.guided ? null : missionsOf(step, runCtx(r, step, p)); setMission(list ? { list, index: 0 } : null); }
     setRestore(null);
-    if (step.scene === 'walk' || step.scene === 'leaveHome') setGameClock(r.plan.leaveHome + (r.lateStartMin ?? 0));
-    if (step.scene === 'busStop') setGameClock(r.plan.atStop + (r.lateStartMin ?? 0));
-    if (step.scene === 'busRide') {
-      const prevStop = [...p.summaries].reverse().find((x) => x.scene === 'busStop' && x.round === step.round);
-      setBoardClock(prevStop?.summary?.clock ?? r.plan.busArrival);
-    }
+    const at = sceneClock(p, r); // 앞 장면에서 흐른 시각 그대로 (engine/dayClock.js)
+    if (at != null) setGameClock(at);
+    if (step.scene === 'busRide') setBoardClock(at);
     go(step.scene);
   }
   /** 아침 준비가 너무 길거나 출근이 첫차보다 일러서 계획을 못 만들 때 (까닭은 선생님 설정의 출근 계획에 나옴) */
@@ -412,19 +411,26 @@ function Shell() {
       r = { ...run, lateStartMin: (run.lateStartMin ?? 0) + shift, alarmShift: shift, busQueue: run.busQueue.map((b) => ({ ...b, arrivalMinute: b.arrivalMinute + shift })) };
       setRun(r);
     }
+    // 걸어서 정류장에 늦게 닿았으면 그 시각부터 (버스도 그만큼 뒤로)
+    if (sceneStep.scene === 'walk' && sceneStep.params?.from !== 'alight' && summary?.clock != null && p.scenes[p.index]?.scene === 'busStop') {
+      r = afterWalk(r, summary.clock);
+      if (r !== run) setRun(r);
+    }
     // 회사 연락 규칙 'whenLate'(통합 단계 — '문제 해결'을 채점. 환경 E8은 연락 장면이 순서에 이미 있음): 정류장 장면 뒤에 사건이 있었거나 늦을 것 같으면
     // 회사에 연락하기 장면을 끼워 넣음. 연락이 필요한지는 학생이 판단 (늦지 않으면 '연락 안 해도 돼요'가 정답) — M8
     const st = world.stages.find((x) => x.id === practice.stageId);
     const round = sceneStep.round ?? 1;
     if (sceneStep.scene === 'busStop' && st?.contactRule === 'whenLate' && st.targetId === 'INT'
       && !p.scenes.some((x) => x.scene === 'contact' && (x.round ?? 1) === round)) {
-      const clockLate = (summary?.clock ?? gameClock ?? run.plan.busArrival) + run.plan.ride + run.plan.walkToCompany - run.plan.startTime;
+      const clockLate = lateAtWork(world, run, summary?.clock ?? gameClock ?? run.plan.busArrival, relocation?.toStopId);
       if (clockLate > 0 || lateFromIncidents(run.incidents).minutes > 0 || run.incidents?.length) {
         p.scenes = [...p.scenes.slice(0, p.index), { scene: 'contact', rubricArea: 'problem', round, inserted: true }, ...p.scenes.slice(p.index)];
       }
     }
+    // 아침 준비에서 이미 회사에 알렸으면 같은 판의 '회사에 연락하기'는 뺌 (같은 일을 두 번 묻지 않게)
+    if (sceneStep.scene === 'morning' && summary?.contactedCompany) p.scenes = p.scenes.filter((x, i) => i < p.index || x.scene !== 'contact' || (x.round ?? 1) !== round);
     setPractice(p);
-    if (p.index < p.scenes.length) saveCheckpoint(active.id, { runSpec: r, scene: p.scenes[p.index].scene, sceneIndex: p.index, sceneState: null, clock: gameClock, practice: p });
+    if (p.index < p.scenes.length) saveCheckpoint(active.id, { runSpec: r, scene: p.scenes[p.index].scene, sceneIndex: p.index, sceneState: null, clock: sceneClock(p, r), practice: p });
     enterScene(p, r);
   }
   function finishPractice(p) {
@@ -464,21 +470,12 @@ function Shell() {
   const stopName = (id) => world.stops.find((s) => s.id === id)?.name ?? '';
 
   const inGame = !['start', 'select'].includes(screen);
-  // 안내 카드의 시계 = 곧 시작할 장면의 시각 (카드 7:30 → 걷기 8:20으로 갑자기 바뀌지 않게, 3자 검토 2026-12-10)
-  const briefClock = (() => {
-    if (screen !== 'brief' || !brief?.r || practice?.ow) return null;
-    const st = brief.p.scenes[brief.p.index];
-    const rp = brief.r.plan; const late = brief.r.lateStartMin ?? 0;
-    if (st?.scene === 'walk') return st.params?.from === 'alight' ? (lastRideClock ?? rp.startTime - rp.arrivalBuffer - (runCompany?.walkMinutes?.stopToCompany ?? 3)) : rp.leaveHome + late;
-    if (st?.scene === 'busStop' && !st.params?.home) return rp.atStop + late;
-    if (st?.scene === 'leaveHome') return rp.leaveHome + late;
-    if (['weatherApp', 'entryItems', 'contact'].includes(st?.scene) && brief.p.scenes.slice(0, brief.p.index).some((x) => x.scene === 'morning')) return rp.leaveHome + late; // 아침 준비를 마친 뒤
-    if (st?.scene === 'busRide') return boardClock ?? rp.busArrival;
-    // 밖에 나온 뒤의 장면(연락·출근·일하기·퇴근): 앞 장면에서 흐른 시각 그대로 (도착했는데 일어난 시각으로 되돌아가지 않게)
-    if (gameClock != null && brief.p.scenes.slice(0, brief.p.index).some((x) => ['leaveHome', 'walk', 'busStop', 'busRide'].includes(x.scene) && (x.round ?? 1) === (st?.round ?? 1))) return gameClock;
-    return null;
-  })();
-  const awayBrief = screen === 'brief' && ['contact', 'clockIn', 'work', 'clockOut', 'homeSide'].includes(brief?.p.scenes[brief.p.index]?.scene); // 집 밖 장면만 연습할 때는 집에서 일어난 시각을 보여 주지 않음
+  // 안내 카드·라운드 카드의 시계 = 곧 시작할 장면의 시각 (카드 7:30 → 걷기 8:20으로 갑자기 바뀌지 않게, 3자 검토 2026-12-10)
+  const soon = screen === 'brief' ? brief : screen === 'roundCut' ? roundCut : null;
+  const soonScene = soon?.p.scenes[soon.p.index]?.scene;
+  const briefClock = soon?.r && !practice?.ow ? sceneClock(soon.p, soon.r) : null;
+  const awayBrief = ['contact', 'clockIn', 'work', 'clockOut', 'homeSide'].includes(soonScene); // 집 밖 장면만 연습할 때는 집에서 일어난 시각을 보여 주지 않음
+  const afterWork = Boolean(run?.trip) || ['clockOut', 'homeSide'].includes(soonScene ?? screen); // 일이 끝난 뒤에는 '출근 9:00'을 보여 주지 않음
 
   const inGameRef = useRef(inGame);
   inGameRef.current = inGame;
@@ -535,7 +532,7 @@ function Shell() {
         <Hud
           clock={briefClock ?? (inBus ? gameClock : plan && !awayBrief && !['result', 'openWorld', 'owResult', 'owInterview', 'owTry'].includes(screen) && !(practice?.ow && screen === 'brief') ? cardTimes(plan).wake : null)}
           startTime={inBus ? run.plan.wakeUp : plan && !['result', 'openWorld', 'owResult', 'owInterview', 'owTry'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.wakeUp : null}
-          targetTime={inBus ? (run.trip ? null : run.startTime) : plan && !['result', 'openWorld', 'owResult', 'owInterview', 'owTry'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.startTime : null}
+          targetTime={afterWork ? null : inBus ? run.startTime : plan && !['result', 'openWorld', 'owResult', 'owInterview', 'owTry'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.startTime : null}
           timing={active?.timing}
           speaking={speech.speaking}
           onRepeat={speech.repeat}
@@ -597,7 +594,9 @@ function Shell() {
                 // 버스 안 장면에 들어가기 전에 나갔으면 저장된 시각이 없음 → 정류장에서 탄 시각
                 const boarded = [...(resumeCp.practice?.summaries ?? [])].reverse().find((x) => x.scene === 'busStop')?.summary?.clock;
                 setBoardClock(resumeCp.boardClock ?? boarded ?? cpRun?.plan?.busArrival ?? null);
-                setGameClock(resumeCp.clock ?? (cpRun !== resumeCp.runSpec ? cpRun.plan.atStop : null));
+                // 장면 중간이면 저장된 시각, 장면 처음이면 그 장면이 시작하는 시각
+                const cpAt = resumeCp.practice ? sceneClock({ ...resumeCp.practice, index: resumeCp.sceneIndex }, cpRun) : null;
+                setGameClock(resumeCp.sceneState ? resumeCp.clock ?? cpAt : cpAt ?? resumeCp.clock ?? null);
                 setRestore(resumeCp.sceneState);
                 setResumeCp(null);
                 go(resumeCp.scene);
@@ -746,6 +745,7 @@ function Shell() {
           onProgress={(st) => saveCheckpoint(active.id, { runSpec: run, scene: 'busRide', sceneIndex: practice?.index ?? 1, sceneState: st, clock: st.clock, boardClock, practice: practice && { ...practice, sceneTurns: turnsRef.current } })}
           onFinish={(summary) => {
             setRestore(null);
+            setGameClock(summary.clock);
             setLastSummary((x) => ({ ...x, busRide: summary }));
             if (practice) { sceneDone(summary); return; }
             clearCheckpoint(active.id); // 판이 끝나면 이어하기 삭제
@@ -764,7 +764,7 @@ function Shell() {
           quietStart={guided}
           stops={world.stops}
           support={supportLevels[active.level]}
-          startClock={walkToCompany ? (lastRideClock ?? run.plan.startTime - run.plan.arrivalBuffer - (runCompany.walkMinutes?.stopToCompany ?? 3)) : run.plan.leaveHome + (run.lateStartMin ?? 0)}
+          startClock={sceneClock(practice, run) ?? run.plan.leaveHome}
           startNote={walkToCompany ? null
             : run.alarmShift > 0 ? `알람이 늦어서 ${run.alarmShift}분 늦게 나왔어요.`
               : run.alarmShift < 0 ? `알람이 일러서 ${-run.alarmShift}분 일찍 나왔어요.`
@@ -841,8 +841,8 @@ function Shell() {
       {/* E8 회사에 연락하기 (M8) */}
       {screen === 'contact' && run && active && (
         <ContactScene stop={stopSeen} onSceneState={onSceneState} key={`scene-contact-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)}
-          incidents={run.incidents} level={active.level} seed={`${run.seed}:contact`}
-          clockLate={gameClock != null && stopSeen ? gameClock + run.plan.ride + run.plan.walkToCompany - run.plan.startTime : null} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+          incidents={run.incidents} walkLateMin={run.walkLateMin ?? 0} level={active.level} seed={`${run.seed}:contact`}
+          clockLate={stopSeen ? lateAtWork(world, run, stopSeen.clock, relocation?.toStopId) : morningSeen ? morningSeen.leavingLateMin ?? 0 : null} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
 
       {/* E7 출근해서 일하기 (M8) */}

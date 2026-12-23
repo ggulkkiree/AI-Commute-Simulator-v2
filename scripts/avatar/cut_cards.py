@@ -23,6 +23,7 @@ SHEETS = {
     'n_cards11': ('blouse', 'jeans', 'shorts', 'long-socks', 'short-socks', 'coat', 'gown', 'pick-trash', 'sweep'),
     'n_cards12': ('sign', 'mop', 'spray', 'wipe', 'rest', 'cart', 'boxes', 'basket', 'store-tools'),
     'n_cards13': ('full', 'nextbus', 'shelter', 'wet', 'openumbrella', 'charge', 'cash', 'sneak', 'backhome'),
+    'n_items3': ('apron', 'boots', 'coat', 'medicine', 'phone', 'pillow', 'shower', 'wash', 'work-gloves'),
     'n_items2': ('doll', 'snack', 'game', 'mask', 'fan', 'umbrella', 'transit-card', 'name-tag', 'water'),
 }
 TRIM = {'bell': (.07, .03, .83, .79), 'medal': (.11, .07, .89, .85), 'idcard': (0, 0, .885, .885)}  # 구석에 남은 것 잘라 내기

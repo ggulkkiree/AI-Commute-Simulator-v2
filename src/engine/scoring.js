@@ -6,7 +6,7 @@
 // 장면 점수 (루브릭 0~3):
 //   critical → 0 / revealed 또는 task 또는 도움 2번 이상 → 1 / 도움 1번 → 2 / 그 밖(allowed만) → 3
 // 무오류(errorFree) = 채점된 장면이 1개 이상 + critical·task 0 + 채점 장면의 도움 0 (allowed는 괜찮음)
-export const SCORING_VERSION = 4; // 3: 여러 라운드는 라운드 평균 / 4: 버스 안에서 저절로 나온 도움도 도움으로 셈
+export const SCORING_VERSION = 5; // 3: 여러 라운드는 라운드 평균 / 4: 버스 안에서 저절로 나온 도움도 도움으로 셈 / 5: 3점은 모든 라운드가 3점일 때만, 집 준비에서 확정한 뒤 고친 것은 실수로 셈
 
 const E = (grade, code, n = 1) => ({ grade, code, n });
 
@@ -114,7 +114,8 @@ export function scoreRun(scenes) {
   const areaIds = [...new Set([...byRound.values()].flatMap((r) => Object.keys(r)))];
   for (const a of areaIds) {
     const vals = [...byRound.values()].filter((r) => r[a] !== undefined).map((r) => r[a]);
-    areaScores[a] = Math.round(vals.reduce((x, y) => x + y, 0) / vals.length);
+    // 3점(별 3개)은 라운드마다 3점일 때만 — 한 번 틀렸는데 만점으로 보이지 않게 (2026-12-24)
+    areaScores[a] = vals.every((v) => v === 3) ? 3 : Math.min(2, Math.round(vals.reduce((x, y) => x + y, 0) / vals.length));
   }
   const roundScores = [...byRound.entries()].sort((x, y) => x[0] - y[0]).map(([round, r]) => ({
     round, areaScores: r,

@@ -130,7 +130,7 @@ test('morning 오답(더 자기) — 가 수준 자가수정 vs 나 수준 되�
   assert.equal(ga.done, true);
   assert.equal(ga.selfCorrected, true);
   assert.deepEqual(fromMorning(morningSummary(ga)), {
-    errors: [{ grade: 'allowed', code: 'MORNING_SELF_FIXED', n: 1 }],
+    errors: [{ grade: 'task', code: 'MORNING_SNOOZE', n: 1 }], // 혼자 고쳤어도 누른 것은 누른 것
     help: { hints: 0, revealed: false, reasons: [] },
   });
 
@@ -311,7 +311,7 @@ test('weatherApp 맑음 정상·오답 자가수정 및 예보 변경 경고', (
   assert.equal(s.done, true);
   assert.equal(s.selfCorrected, true);
   assert.deepEqual(fromWeatherApp(weatherAppSummary(s)), {
-    errors: [{ grade: 'allowed', code: 'WEATHER_SELF_FIXED', n: 1 }],
+    errors: [{ grade: 'task', code: 'WEATHER_ITEM_MISMATCH', n: 1 }],
     help: { hints: 0, revealed: false, reasons: [] },
   });
 
@@ -449,7 +449,7 @@ test('entryItems 가 수준 기본 누락 함정 배치 및 자가수정 채점'
   assert.equal(s.done, true);
   assert.equal(s.selfCorrected, true);
   assert.deepEqual(fromEntryItems(entryItemsSummary(s)), {
-    errors: [{ grade: 'allowed', code: 'ENTRY_SELF_FIXED', n: 1 }],
+    errors: [{ grade: 'task', code: 'ENTRY_LEFT_COMPANY', n: 1 }, { grade: 'task', code: 'ENTRY_LEFT_WEATHER', n: 1 }],
     help: { hints: 0, revealed: false, reasons: [] },
   });
 });

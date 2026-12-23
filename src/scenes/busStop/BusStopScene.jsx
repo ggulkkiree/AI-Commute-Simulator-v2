@@ -286,7 +286,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
         <img className="bus-stop__bg" src="/images/scenes/v4/stop-empty.webp" alt="" draggable="false" />
         {bus && <div className="bus-stop__bus">
         <img src={`/images/scenes/v4/bus-${bus.busType}.webp`} alt="정류장으로 들어오는 버스" draggable="false" />
-        {s.phase === 'crowdedFull' && <Crowd />}
+        {bus.crowded && <Crowd />}
         <div data-spot="bus-led" className={`bus-stop__led ${emphasize ? 'is-emphasized' : ''}`} aria-live="polite" aria-label={bus ? `버스 전광판: ${bus.number}번, ${bus.headsign}` : ''}>
           <span className="bus-stop__led-num">{bus?.number}</span>
           <span className="bus-stop__led-dest">{bus?.headsign}</span>

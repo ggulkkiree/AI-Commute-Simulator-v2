@@ -233,7 +233,7 @@ export function applyIncidents(world, run) {
     }
   }
 
-  if (rainAtBusStop) busQueue = ensureBusBeforeTarget(busQueue, (run.plan?.atStop ?? NaN) + (run.lateStartMin ?? 0), rng);
+  if (rainAtBusStop) busQueue = ensureBusBeforeTarget(busQueue, (run.plan?.atStop ?? NaN) + (run.lateStartMin ?? 0) + (run.walkLateMin ?? 0), rng);
 
   const boardableTarget = [...busQueue].reverse().find((b) => b.target && !b.crowded)
     ?? busQueue.find((b) => b.target);

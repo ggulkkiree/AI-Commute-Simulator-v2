@@ -252,12 +252,11 @@ export function cardSummary(s) {
   };
 }
 
+// 확정(고르기·저장)한 뒤에 고친 것은 혼자 고쳤어도 실수로 셈: 누르기 전에 바꾼 것만 '스스로 고침' (연습과정 재구성안 3-3, 2026-12-24)
 export function fromCard(s) {
   const help = makeHelp(s);
   const errors = [];
-  if (s.selfCorrected) {
-    errors.push({ grade: 'allowed', code: 'CARD_SELF_FIXED', n: s.wrongAttempts });
-  } else if (s.wrongAttempts > 0 || !s.done) {
+  if (s.wrongAttempts > 0 || !s.done) {
     if (s.wakeErrorType === 'late') errors.push({ grade: 'critical', code: 'CARD_WAKE_LATE', n: 1 });
     if (s.wakeErrorType === 'too_early') errors.push({ grade: 'task', code: 'CARD_WAKE_EARLY', n: 1 });
     if (s.method === 'B' && s.blockMisplacements > 0) {
@@ -377,9 +376,7 @@ export function alarmSummary(s) {
 export function fromAlarm(s) {
   const help = makeHelp(s);
   const errors = [];
-  if (s.selfCorrected) {
-    errors.push({ grade: 'allowed', code: 'ALARM_SELF_FIXED', n: s.wrongAttempts });
-  } else if (s.wrongAttempts > 0 || !s.done) {
+  if (s.wrongAttempts > 0 || !s.done) {
     if (s.savedWhileOffCount > 0) errors.push({ grade: 'critical', code: 'ALARM_SAVED_OFF', n: s.savedWhileOffCount });
     if (s.wrongAmPmCount > 0) errors.push({ grade: 'critical', code: 'ALARM_WRONG_AMPM', n: s.wrongAmPmCount });
     if (s.wrongLateCount > 0) errors.push({ grade: 'critical', code: 'ALARM_TIME_LATE', n: s.wrongLateCount });
@@ -538,9 +535,7 @@ export function bagSummary(s) {
 export function fromBag(s) {
   const help = makeHelp(s);
   const errors = [];
-  if (s.selfCorrected) {
-    errors.push({ grade: 'allowed', code: 'BAG_SELF_FIXED', n: s.wrongAttempts });
-  } else if (s.wrongAttempts > 0 || !s.done) {
+  if (s.wrongAttempts > 0 || !s.done) {
     if (s.missingEssential.length > 0) errors.push({ grade: 'critical', code: 'BAG_MISS_ESSENTIAL', n: s.missingEssential.length });
     if (s.missingCompany.length > 0) errors.push({ grade: 'task', code: 'BAG_MISS_COMPANY', n: s.missingCompany.length });
     if (s.missingWeather.length > 0) errors.push({ grade: 'task', code: 'BAG_MISS_WEATHER', n: s.missingWeather.length });

@@ -13,7 +13,7 @@ import { Room, minutesPic } from './RoomKit.jsx';
 const LEVEL_KO = { ga: '가', na: '나', da: '다' };
 const ASK = { who: '누구에게 보내요?', reason: '왜 늦어요?', eta: '언제 도착해요?' };
 // 엔진의 말 조각 → 그림 (글자를 못 읽어도 고를 수 있게)
-const WHY = [[/다른 버스|잘못/, '다른 버스', { node: <CardPic img="board" className="is-not" /> }], [/놓/, '버스 놓침', { img: 'leave' }], [/늦잠/, '늦잠', { img: 'wakeup' }], [/충전|잔액/, '카드 충전', { img: 'charge' }], [/만원/, '만원 버스', { img: 'full' }], [/공사/, '길 공사', { icon: 'work' }], [/정류장/, '정류장 이동', { img: 'stop' }], [/버스 시간|전광판/, '버스 시간', { icon: 'clock' }], [/비/, '비', { img: 'weather' }], [/버스/, '버스 늦음', { img: 'late' }]];
+const WHY = [[/길을/, '길 잘못 감', { img: 'walk' }], [/다른 버스|잘못/, '다른 버스', { node: <CardPic img="board" className="is-not" /> }], [/놓/, '버스 놓침', { img: 'leave' }], [/늦잠/, '늦잠', { img: 'wakeup' }], [/충전|잔액/, '카드 충전', { img: 'charge' }], [/만원/, '만원 버스', { img: 'full' }], [/공사/, '길 공사', { icon: 'work' }], [/정류장/, '정류장 이동', { img: 'stop' }], [/버스 시간|전광판/, '버스 시간', { icon: 'clock' }], [/비/, '비', { img: 'weather' }], [/버스/, '버스 늦음', { img: 'late' }]];
 const whyOf = (label) => WHY.find(([re]) => re.test(label)) ?? WHY.at(-1);
 const whyPic = (label) => whyOf(label)[2];
 const shortOf = (slot, label, co = '') => (slot === 'who' ? label.replace(co, '').replace('미래상사', '').trim() : slot === 'reason' ? whyOf(label)[1] : slot === 'eta' ? label.replace('쯤 늦게', ' 늦게') : label);
@@ -26,12 +26,12 @@ const facePic = (id, at) => <span className="card-pic is-face"><img src={personU
 const pictureOf = ({ node, ...rest }) => node ?? <CardPic {...rest} />;
 
 // clockLate: 게임 시계로 계산한 예상 지각(분, 앞 장면에서 버스를 놓치거나 잘못 탄 시간 포함). 사건 표 값과 큰 쪽을 5분 단위로 올림
-export function ContactScene({ company, person, incidents, stop = null, clockLate = null, level, seed, hintSignal, onFinish, onSceneState }) {
+export function ContactScene({ company, person, incidents, stop = null, walkLateMin = 0, clockLate = null, level, seed, hintSignal, onFinish, onSceneState }) {
   const base = lateFromIncidents(incidents);
   // 게임 시계가 있으면(정류장·버스를 실제로 겪은 판) 시계 기준 — 늦잠·지연·만원·잔액 부족은 이미 시계에 들어 있음.
   // 여유 시간 덕분에 제시간이면 '연락 안 해도 돼요'가 정답 (M8 통합 확인: 시계는 제시간인데 '15분 늦어요'로 나오던 문제)
   const worst = clockLate != null ? clockLate : base.minutes;
-  const why = lateWhy(incidents, stop); // 앞 정류장에서 버스를 잘못 탔거나 놓쳤으면 그것이 까닭
+  const why = lateWhy(incidents, stop, walkLateMin); // 앞 정류장에서 버스를 잘못 탔거나 놓쳤으면, 걷다가 늦었으면 그것이 까닭
   const late = { reason: why.reason, minutes: worst > 0 ? Math.ceil(worst / 5) * 5 : 0 };
   const [s, dispatch] = useReducer(contactReducer, null, () => initContact({
     company: company?.name ?? '회사',
@@ -53,7 +53,7 @@ export function ContactScene({ company, person, incidents, stop = null, clockLat
   const revealSkip = !s.needsContact && s.phase === 'pickContact' && s.revealedTarget != null;
   const noNeed = !s.needsContact && s.phase === 'pickContact' && s.activeHint; // 안 늦는 날에는 연락할 사람을 찾으라고 하지 않음
   const msg = revealSkip ? '반짝이는 그림을 눌러요.' : noNeed ? (level === 'ga' && s.hints <= 1 ? '시계를 봐요. 늦을까요?' : '안 늦어요. 연락해야 할까요?') : (s.activeHint?.message ?? s.feedback?.message);
-  useEffect(() => { if (msg) sayNow(msg); }, [msg, s.wrongTarget, s.wrongReason, s.wrongEta, s.hints]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (msg) sayNow(msg); }, [msg, s.needless, s.wrongTarget, s.wrongReason, s.wrongEta, s.hints]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // 답장도 읽어 줌
     if (!s.replyMessage) return undefined;
     const t = setTimeout(() => sayNow(s.replyMessage), 1300);
@@ -145,9 +145,9 @@ export function ContactScene({ company, person, incidents, stop = null, clockLat
 
       {s.phase === 'pickContact' && (
         <>
-          <TurnCards className="is-side" label="연락할 사람 고르기" data-spot="contact-list" glow={revealSkip ? 'skip' : s.needsContact ? s.revealedTarget : null}
+          <TurnCards className="is-side" label="연락할 사람 고르기" data-spot="contact-list" glow={revealSkip || (!s.needsContact && s.needless >= 2 && level !== 'ga') ? 'skip' : s.needsContact ? s.revealedTarget : null}
             cards={[...s.contacts.map((c) => ({ id: c.id, node: c.id === 'target' ? facePic(person?.id, mine) : facePic(c.id), label: c.id === 'target' ? `${c.name}님` : c.name, aria: `${c.name}, ${c.role}`, say: `${c.name}, ${c.role}` })), { id: 'skip', node: <CardPic img="phone" className="is-not" />, label: '안 알려요', aria: '연락하지 않기', say: '회사에 연락하지 않아요.' }]}
-            onPick={(id) => { dispatch(id === 'skip' ? { type: 'SKIP' } : { type: 'SELECT_CONTACT', contactId: id }); return id === 'skip' || id === 'target'; }} />
+            onPick={(id) => { dispatch(id === 'skip' ? { type: 'SKIP' } : { type: 'SELECT_CONTACT', contactId: id }); return id === 'skip' || (id === 'target' && s.needsContact); }} />
         </>
       )}
       {composing && ask && (

@@ -365,8 +365,8 @@ const News = ({ pic, children, text, say, ...rest }) => <li><button type="button
 
 /** 하루 끝 정산 카드 (OW3): 도착 시각·조건 지켰는지·배운 것·신뢰도·새 제안 */
 export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trustBefore, trustAfter, payday = null, warning = null, fired = null, questsDone = [], newBadges = [], cardBalance = null, companies = [], say, onHub }) {
-  // 하루 카드 → (주급날) 주급 카드 → (해고) 그만두게 된 카드 — 한 화면에 하나씩 (OW6)
-  const steps = ['day', payday && 'pay', fired && 'fired'].filter(Boolean);
+  // 하루 카드 → (그만두게 됨) 까닭 카드 → (주급날·마지막 날) 주급 카드 — 한 화면에 하나씩 (OW6)
+  const steps = ['day', fired && 'fired', payday && 'pay'].filter(Boolean);
   const [step, setStep] = useState(0);
   const next = () => (step + 1 < steps.length ? setStep(step + 1) : onHub?.());
   const lastLabel = step + 1 < steps.length ? (steps[step + 1] === 'pay' ? '주급 받으러 가기 ▶' : '다음 ▶') : '동네로 ▶';
@@ -400,9 +400,9 @@ export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trust
     say?.([`${head}.`, detail, homeText && `${homeText}.`, warnText, levelUp && `${lt?.name} 기술이 별 ${levelUp.level}개가 되었어요.`, offer && offerText].filter(Boolean).join('\n'), { force: true });
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   if (steps[step] === 'pay') return <PaydayCard avatar={avatar} payday={payday} questsDone={questsDone} newBadges={newBadges} say={say} onNext={next} nextLabel={lastLabel} />;
-  if (steps[step] === 'fired') return <FiredCard fired={fired} companies={companies} say={say} onNext={next} />;
+  if (steps[step] === 'fired') return <FiredCard fired={fired} companies={companies} say={say} onNext={next} nextLabel={lastLabel} />;
   const low = cardBalance != null && cardBalance < CARD_RULES.fare * 2;
-  const stars = result.workAcc != null ? accStars(result.workAcc) : null;
+  const stars = result.workAcc != null && !(quest.kind === 'work' && !result.workedHours) ? accStars(result.workAcc) : null; // 너무 늦어서 일을 못 한 날에는 별 없음
   const news = [
     levelUp && <News key="lv" pic={<Stars n={levelUp.level} />} say={say} text={`${lt?.name} 기술이 별 ${levelUp.level}개가 되었어요.`}>{lt?.name}</News>,
     offer && <News key="offer" pic={<IconPic name="mail" />} say={say} text={offerText} data-testid="ow-result-offers">편지 {offers.length}개</News>,
@@ -410,7 +410,7 @@ export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trust
     ...dayQuests.map((id) => { const s = SETTLE_QUESTS.find((x) => x.id === id); return s && <News key={`q-${id}`} pic={QUEST_PIC[id]} say={say} text={`퀘스트를 끝냈어요. ${s.title}.`}>{s.title} ✓</News>; }),
   ].filter(Boolean);
   return (
-    <OwPage at={quest.placeId} side tone={result.status} title={result.status === 'onTime' ? '딱 맞게 왔어요!' : result.status === 'early' ? '너무 일찍 왔어요' : '조금 늦었어요'} aria-label="오늘 하루 정산" data-testid="ow-result"
+    <OwPage at={quest.placeId} side tone={result.status} title={result.status === 'onTime' ? '딱 맞게 왔어요!' : result.status === 'early' ? '너무 일찍 왔어요' : result.lateMin >= 60 ? '많이 늦었어요' : '조금 늦었어요'} aria-label="오늘 하루 정산" data-testid="ow-result"
       before={avatar && <img className="owp__me" src={avatarUrl(avatar, 'work')} alt="" draggable="false" />}
       foot={<BigButton ariaLabel={lastLabel.replace(/[▶💰]/g, '').trim()} data-testid="ow-result-ok" onPress={next}>{lastLabel}</BigButton>}>
       <div className="owp__row">
@@ -432,16 +432,18 @@ export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trust
 function PaydayCard({ avatar, payday, questsDone, newBadges = [], say, onNext, nextLabel }) {
   const g = payday.grade;
   const dw = payday.wageAfter - payday.wageBefore;
-  const wageLine = dw > 0 ? `다음 주부터 시급이 ${dw}원 올라요.` : dw < 0 ? `다음 주부터 시급이 ${-dw}원 내려가요.` : '다음 주 시급은 그대로예요.';
+  const last = Boolean(payday.last); // 그만두는 날: 일한 만큼만 받고 다음 주 시급은 없음
+  const title = last ? '마지막 주급이에요' : '주급날이에요!';
+  const wageLine = last ? '' : dw > 0 ? `다음 주부터 시급이 ${dw}원 올라요.` : dw < 0 ? `다음 주부터 시급이 ${-dw}원 내려가요.` : '다음 주 시급은 그대로예요.';
   const done = questsDone.map((id) => SETTLE_QUESTS.find((x) => x.id === id)).filter(Boolean);
   const got = newBadges.map((id) => BADGES.find((x) => x.id === id)).filter(Boolean);
   const promo = payday.promoted ? `축하해요! ${josa(payday.promoted.name, '이/가')} 되었어요. ` : '';
   useEffect(() => {
-    say?.(['주급날이에요!', `${payday.hours}시간 일해서 ${payday.pay}원을 받았어요.`, promo.trim(), wageLine].filter(Boolean).join('\n'), { force: true });
+    say?.([/[!?]$/.test(title) ? title : `${title}.`, `${payday.hours}시간 일해서 ${payday.pay}원을 받았어요.`, promo.trim(), wageLine].filter(Boolean).join('\n'), { force: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const gStars = { great: 3, good: 2, effort: 1 }[g.id] ?? 1;
   return (
-    <OwPage side tone="onTime" title="주급날이에요!" pic={<Money bills={3} coins={2} />} aria-label="주급날" data-testid="ow-payday"
+    <OwPage side tone="onTime" title={title} pic={<Money bills={3} coins={2} />} aria-label="주급날" data-testid="ow-payday"
       before={avatar && <img className="owp__me" src={avatarUrl(avatar, 'work')} alt="" draggable="false" />}
       foot={<BigButton ariaLabel={nextLabel.replace(/[▶💰]/g, '').trim()} data-testid="ow-pay-ok" onPress={onNext}>{nextLabel}</BigButton>}>
       <div className="owp__row owp__sum" aria-label={`${payday.hours}시간 곱하기 시급 ${payday.wageBefore}원`}>
@@ -453,9 +455,9 @@ function PaydayCard({ avatar, payday, questsDone, newBadges = [], say, onNext, n
       </div>
       <ul className="owp__news" aria-label="이번 주">
         <News pic={<Stars n={gStars} />} say={say} text={`주간 평가는 ${g.name}. ${g.days}일 가운데 ${g.onTime}일 제시간에 왔어요.`} data-testid="ow-pay-grade">{g.name}</News>
-        <News pic={<Icon name={dw > 0 ? 'up' : dw < 0 ? 'down' : 'same'} />} say={say} text={wageLine}>{won(payday.wageAfter)}</News>
+        {!last && <News pic={<Icon name={dw > 0 ? 'up' : dw < 0 ? 'down' : 'same'} />} say={say} text={wageLine}>{won(payday.wageAfter)}</News>}
         <News pic={<Icon name="piggy" />} say={say} text={`저축은 모두 ${payday.savings}원이에요.`}>{won(payday.savings)}</News>
-        {payday.promoted && <News pic={<CardPic img="idcard" />} say={say} text={`${josa(payday.promoted.name, '이/가')} 되었어요! 시급이 ${RANKS.find((r) => r.rank === payday.promoted.rank)?.wageUp ?? 0}원 올라요.`} data-testid="ow-pay-promo">{payday.promoted.name}!</News>}
+        {payday.promoted && <News pic={<CardPic img="idcard" />} say={say} text={`${josa(payday.promoted.name, '이/가')} 되었어요!`} data-testid="ow-pay-promo">{payday.promoted.name}!</News>}
         {done.map((s) => <News key={s.id} pic={QUEST_PIC[s.id]} say={say} text={`퀘스트를 끝냈어요. ${s.title}.`}>{s.title} ✓</News>)}
         {got.map((b) => <News key={b.id} pic={<Medal>{BADGE_PIC[b.id]}</Medal>} say={say} text={`새 배지 ${josa(b.name, '을/를')} 받았어요. ${b.desc}.`}>{b.name}</News>)}
       </ul>
@@ -464,14 +466,14 @@ function PaydayCard({ avatar, payday, questsDone, newBadges = [], say, onNext, n
 }
 
 /** 해고 카드 (OW6): 탓하지 않고, 왜 그랬는지와 다음에 할 일 (취업센터에서 다시 도전, 기술·저축은 그대로) */
-function FiredCard({ fired, companies, say, onNext }) {
+function FiredCard({ fired, companies, say, onNext, nextLabel = '동네로 ▶' }) {
   const name = companies.find((c) => c.id === fired.companyId)?.name ?? '회사';
   useEffect(() => {
     say?.(`${name} 일을 그만두게 됐어요.\n괜찮아요. 배운 기술과 저축은 그대로예요.\n내일부터 취업센터에서 다시 도전해요.`, { force: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <OwPage at={fired.companyId} tone="late" title="일을 그만두게 됐어요" aria-label="일을 그만두게 됐어요" data-testid="ow-fired"
-      foot={<BigButton ariaLabel="동네로 돌아가기" data-testid="ow-fired-ok" onPress={onNext}>동네로 ▶</BigButton>}>
+      foot={<BigButton ariaLabel={nextLabel.replace('▶', '').trim()} data-testid="ow-fired-ok" onPress={onNext}>{nextLabel}</BigButton>}>
       <div className="owp__row">
         <Fact pic={<CardPic img="alarm" />} label={`지각 ${fired.strikes}번`} mark="bad" say={say} text={`지각이 ${fired.strikes}번 있었어요. 회사는 약속한 시간에 오는 사람과 일하고 싶어 해요.`} />
         <Fact pic={<CardPic img="medal" />} label="기술 그대로" mark="ok" say={say} text="배운 기술은 그대로예요." />

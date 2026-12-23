@@ -18,11 +18,13 @@ const REASON_PHRASES = Object.freeze({
   '전광판 고장': '버스 시간을 확인하느라',
   '다른 버스': '버스를 잘못 타서',
   '버스 놓침': '버스를 놓쳐서',
+  '길 헤맴': '길을 잘못 가서',
 });
 
 // 사건 → 늦는 이유(REASON_PHRASES 키)·늦는 시간(분). 0분이면 연락할 필요 없음
 export const INCIDENT_LATE = Object.freeze({
   'bus-delay': { reason: '버스 지연', minutes: 15 },
+  'bus-delay-short': { reason: '버스 지연', minutes: 10 },
   'bus-delay-long': { reason: '버스 지연', minutes: 25 },
   oversleep: { reason: '늦잠', minutes: 15 },
   'crowded-bus': { reason: '만원 버스', minutes: 10 },
@@ -43,12 +45,16 @@ export function lateFromIncidents(incidents = []) {
 /**
  * 늦은 까닭 — 학생이 겪은 그대로 (사실과 다른 말을 정답으로 내지 않음, 2026-12-24)
  * 버스를 잘못 탔거나 놓쳤으면 그것이 까닭. 함께 일어난 다른 일도 맞는 말이므로 alsoTrue → 틀린 보기로 내지 않음
- * stop: 앞 정류장 장면의 결과 요약 (busStopSummary)
+ * (늦게 만들지는 않은 일 — 전광판 고장처럼 — 도 있었던 일이므로 alsoTrue)
+ * stop: 앞 정류장 장면의 결과 요약 (busStopSummary), walkLateMin: 정류장까지 걷다가 늦은 분
  */
-export function lateWhy(incidents = [], stop = null) {
+export function lateWhy(incidents = [], stop = null, walkLateMin = 0) {
   const own = [stop?.wrongBoards > 0 && '다른 버스', stop?.missedTarget > 0 && '버스 놓침'].filter(Boolean);
-  const reason = own[0] ?? lateFromIncidents(incidents).reason;
-  return { reason, alsoTrue: [...new Set([...own, ...lateHits(incidents).map((x) => x.reason)])].filter((x) => x !== reason) };
+  const worst = lateFromIncidents(incidents);
+  const lost = walkLateMin > 0 ? ['길 헤맴'] : [];
+  const reason = own[0] ?? (worst.minutes > 0 ? worst.reason : lost[0] ?? worst.reason);
+  const happened = incidents.map((id) => INCIDENT_LATE[id]?.reason).filter(Boolean);
+  return { reason, alsoTrue: [...new Set([...own, ...happened, ...lost])].filter((x) => x !== reason) };
 }
 
 const DISTRACTOR_CONTACTS = Object.freeze([
@@ -244,6 +250,7 @@ export function initContact({
     answer,
     failedSlots: {},
     failedSentence: false,
+    needless: 0, // 안 늦는데 연락하려 한 횟수
     wrongTarget: 0,
     wrongReason: 0,
     wrongEta: 0,
@@ -263,6 +270,21 @@ function handleSelectContact(state, action) {
   const picked = state.contacts.find((c) => c.id === id);
   if (!picked) return state;
 
+  // 안 늦는 날에는 알릴 일이 없음: 까닭·시간을 고르게 하지 않고 다시 생각하게 함 (안 늦는데 '몇 분 늦어요'를 고르게 하던 것, 2026-12-24)
+  if (!state.needsContact) {
+    const needless = state.needless + 1;
+    return {
+      ...state,
+      selectedContactId: id,
+      needless,
+      activeHint: null,
+      feedback: {
+        kind: 'error',
+        code: 'contact_not_needed',
+        message: state.level === '가' && needless === 1 ? '시계를 봐요. 늦을까요?' : '오늘은 안 늦어요. 안 알려도 돼요.',
+      },
+    };
+  }
   if (id === state.answer.contactId) {
     return {
       ...state,
@@ -546,6 +568,7 @@ export function contactSummary(state) {
     missedContact: Boolean(state.needsContact && !state.contacted),
     sentMessage: state.sentMessage,
     counts: {
+      needless: state.needless,
       wrongTarget: state.wrongTarget,
       wrongReason: state.wrongReason,
       wrongEta: state.wrongEta,
@@ -565,6 +588,9 @@ export function fromContact(summary) {
     errors.push({ grade: 'critical', code: 'contact_skipped', n: 1 });
   }
   const c = summary.counts || {};
+  if (c.needless > 0) {
+    errors.push({ grade: 'task', code: 'contact_not_needed', n: c.needless });
+  }
   if (c.wrongTarget > 0) {
     errors.push({ grade: 'task', code: 'wrong_contact_target', n: c.wrongTarget });
   }

@@ -76,8 +76,17 @@ test('근태: 지각 = 경고 1, 2번이면 알림, 3번이면 해고 → 취업
   assert.equal(o.job, null);
   assert.equal(o.strikes, 0);
   assert.equal(o.trust, 60, '신뢰도 −10');
-  assert.equal(o.savings, 5000, '저축 그대로');
+  assert.deepEqual([r.payday.last, r.payday.hours, r.payday.pay], [true, 15.25, Math.round(15.25 * MIN)], '그만두는 날에도 일한 만큼은 받음');
+  assert.deepEqual([r.payday.wageAfter, r.payday.promoted], [r.payday.wageBefore, null], '다음 주 시급·승급은 없음');
+  assert.equal(o.savings, 5000 + r.payday.pay, '저축 그대로 + 일한 만큼');
   assert.equal(o.skills.packing.level, 2, '기술 그대로');
+
+  // 주급날에 세 번째 지각: 올려 준 시급·승급을 보여 주고 바로 그만두게 하지 않음
+  let w = hired({ strikes: 2, trust: 90, job: { companyId: 'sunshine-bakery', jobType: 'packing', startTime: '09:00', wage: MIN, hiredDay: 4, paidWeeks: 1 } });
+  for (let d = 5; d <= 8; d++) w = applyWorkDay(w, day({ day: d }), MIN).ow;
+  r = applyWorkDay(w, late(9), MIN);
+  assert.ok(r.fired && r.payday.last);
+  assert.deepEqual([r.payday.promoted, r.payday.wageAfter, r.payday.hours], [null, MIN, 19.75]);
 
   let c = hired({ strikes: 1 });
   for (let d = 5; d <= 9; d++) { r = applyWorkDay(c, day({ day: d }), MIN); c = r.ow; }

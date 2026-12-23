@@ -216,7 +216,7 @@ export default function PaintedTown({ district, avatar, labels, targetId, startI
             className={`ow-town__label ${p.id === targetId ? 'is-target' : ''} ${p.mine ? 'is-mine' : ''} ${p.id === BUS_STOP ? 'is-stop' : ''}`}
             data-testid={`ow-go-${p.id}`} aria-label={`${p.name}${p.note ? `, ${p.note}` : ''}. 걸어가기`}
             onClick={() => api.current?.goTo(p.id)}>
-            <span aria-hidden="true">{p.icon}</span> {p.name}
+            {p.name}
             {p.note && <small>{p.note}</small>}
           </button>
         ))}

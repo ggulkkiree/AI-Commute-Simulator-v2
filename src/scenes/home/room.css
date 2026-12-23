@@ -47,6 +47,7 @@
 .plan__stop .card-pic { grid-row: 1 / span 2; width: 3.2em; border-radius: 50%; box-shadow: 0 .15em .4em rgba(20, 24, 34, .3); }
 .plan__stop b { font-size: calc(1.8em * var(--text-scale, 1)); font-weight: 900; line-height: 1.1; }
 .plan__stop span:not(.card-pic) { font-size: calc(1em * var(--text-scale, 1)); font-weight: 800; line-height: 1.2; color: #5b6476; }
+.plan__stop.is-ask { box-shadow: inset 0 0 0 .28em #ff9d3a; background: #fff9e8; }
 .plan__stop.is-glow, .plan__leg.is-glow { background: #fff3c4; }
 .plan__leg { position: relative; min-width: 5em; padding: .5em .5em; border-radius: 1.2em; text-align: center; }
 .plan__leg::before { content: ''; position: absolute; left: -.6em; right: -.6em; top: 2em; border-top: .34em dotted #e6a13a; }
@@ -168,9 +169,10 @@
 .alarm__digits > div { display: flex; flex-direction: column; align-items: center; gap: .3em; }
 .alarm__digits b { min-width: 1.6em; padding: 0 .1em; border-radius: .25em; background: #fff; box-shadow: inset 0 0 0 .05em #cfd8e6; text-align: center; font-size: 4.4em; font-weight: 900; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .alarm__digits > i { font: 900 4em/1 sans-serif; }
-.alarm__step { display: grid; place-items: center; width: 7em; height: 4.7em; border: 0; border-radius: 1.3em; color: #fff !important; background: #2f7de1; box-shadow: 0 .3em 0 #1f5fb4; }
-.alarm__digits > div + i + div .alarm__step { background: #e07a10; box-shadow: 0 .3em 0 #aa5700; }
+.alarm__step { display: grid; place-items: center; width: 7em; height: 4.7em; border: 0; border-radius: 1.3em; color: #fff !important; background: #e5484d; box-shadow: 0 .3em 0 #ad2b30; }
+.alarm__digits > div + i + div .alarm__step { background: #3b4659; box-shadow: 0 .3em 0 #1d2433; }
 .alarm__step svg { width: 2.5em; }
+.alarm__digits > div .alarm__step.is-glow, .alarm__digits > div + i + div .alarm__step.is-glow { box-shadow: 0 0 0 .3em #fff, 0 0 0 .75em #ff9d3a, 0 0 1.8em .6em #ffb52e; }
 .alarm__step.is-down svg { rotate: 180deg; }
 .alarm__step:active { transform: translateY(.22em); box-shadow: none; }
 
@@ -237,11 +239,17 @@
 .bubble--them { align-self: flex-start; max-width: 90%; background: #fff; box-shadow: 0 .15em .5em rgba(20, 24, 34, .16); animation: room-pop .4s cubic-bezier(.2, 1.5, .4, 1); }
 
 /* 카드 그림의 다른 모양 */
+/* 아무것도 안 챙겨요: 빈 자리 */
+.card-pic.is-empty { background: #fff; }
+.card-pic.is-empty::before { content: ''; position: absolute; inset: 14%; border: .35em dashed #a9b4c6; border-radius: 1em; }
+.card-pic.is-empty::after { content: ''; position: absolute; inset: 33%; background: linear-gradient(45deg, transparent calc(50% - .3em), #8390a6 calc(50% - .3em) calc(50% + .3em), transparent calc(50% + .3em)), linear-gradient(-45deg, transparent calc(50% - .3em), #8390a6 calc(50% - .3em) calc(50% + .3em), transparent calc(50% + .3em)); }
 .card-pic.is-not { position: relative; }
 .card-pic.is-not::after { content: ''; position: absolute; inset: 11%; border: .85em solid #e0383e; border-radius: 50%; background: linear-gradient(45deg, transparent calc(50% - .42em), #e0383e calc(50% - .42em) calc(50% + .42em), transparent calc(50% + .42em)); opacity: .92; }
 .card-pic.is-emoji { display: grid; place-items: center; container-type: inline-size; background: linear-gradient(#fffaf0, #ffe8bf); }
 .card-pic.is-emoji b { font-size: 60cqw !important; line-height: 1 !important; margin: 0 !important; font-weight: 400 !important; }
 .card-pic.is-face { background: linear-gradient(#d8efff, #a9d6f6); }
+.card-pic.is-face > i { position: absolute; right: 3%; bottom: 3%; width: 42%; aspect-ratio: 1; border: .22em solid #fffdf8; border-radius: 50%; overflow: hidden; background: #e8f5dc; box-shadow: 0 .15em .4em rgba(20, 24, 34, .35); }
+.chat__to .card-pic.is-face > i { display: none; }
 .card-pic.is-pair { display: flex; }
 .card-pic.is-pair .card-pic { width: 50%; height: 100%; aspect-ratio: auto; border-radius: 0; }
 .stage--reduce-motion .room :is(.wx-spin, .wx-fall, .wx-sway, .win-fall, .is-glow, .alarm-clock, .room-do, .open-bag__in, .tile) { animation: none; }

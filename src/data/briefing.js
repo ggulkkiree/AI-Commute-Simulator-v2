@@ -17,6 +17,9 @@ const BG = {
   town: '/town/haessal-dong.webp',
 };
 
+/** 회사 그림: 그 회사 건물 (마을 그림에서 오림 — scripts/avatar/cut_places.py) */
+export const placeOf = (id) => (id ? `place-${id}` : 'company');
+
 /** 장면 그림 (왼쪽 타임라인의 전체 줄) */
 export const SCENE_PIC = {
   leaveHome: 'door', card: 'plan', alarm: 'alarm', bag: 'bag', morning: 'wakeup', weatherApp: 'weather', entryItems: 'pick', walk: 'walk', busStop: 'bus', busRide: 'sit',

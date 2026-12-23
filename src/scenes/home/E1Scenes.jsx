@@ -4,6 +4,8 @@ import {
   initAlarm, alarmReducer, alarmSummary,
   initBag, bagReducer, bagSummary,
 } from '../../engine/homeE1.js';
+import { josa } from '../../engine/korean.js';
+import { placeOf } from '../../data/briefing.js';
 import BigButton from '../../ui/BigButton.jsx';
 import TurnCards from '../../ui/TurnCards.jsx';
 import { CardPic } from '../../ui/Haebot.jsx';
@@ -38,11 +40,11 @@ export function CardScene({ plan, routine, company, level, seed, hintSignal, onF
   return (
     <Room bg="room-evening" label="출근 계획 세우기" className="room--card">
       <PlanBoard company={company}>
-        <PlanStop pic="wakeup" name="일어나기" min={s.matchMode || s.done ? s.correctWake : null} glow={s.matchMode && clue} data-testid="card-wake" />
+        <PlanStop pic="wakeup" name="일어나기" min={s.matchMode || s.done ? s.correctWake : null} glow={s.matchMode && clue} ask={!s.done} data-testid="card-wake" />
         <Leg items={routine.slice(0, 3).map((r) => r.activityId)} text={`준비 ${s.prepMinutes}분`} glow={!s.matchMode && clue} />
         <PlanStop pic="door" name="나가기" min={s.leaveHome} glow={!s.matchMode && clue} />
         <Leg pics={['bus']} />
-        <PlanStop pic="company" name="회사" min={plan.startTime} />
+        <PlanStop pic={placeOf(company?.id)} name="회사" min={plan.startTime} />
       </PlanBoard>
       <TurnCards label="일어날 시각 고르기" glow={s.revealed ? s.correctWake : null} disabled={s.done}
         cards={s.options.map((t) => ({ id: t, node: clockPic(t), label: fmt(t), aria: `${fmt(t)}에 일어나기` }))}
@@ -71,7 +73,7 @@ export function CardBScene({ plan, routine, company, level, seed, hintSignal, on
   return (
     <Room bg="room-evening" label="출근 계획 세우기" className="room--card">
       <PlanBoard company={company}>
-        <PlanStop pic="wakeup" name="일어나기" min={s.timelineReady ? s.correctWake : null} />
+        <PlanStop pic="wakeup" name="일어나기" min={s.timelineReady ? s.correctWake : null} ask={s.timelineReady} />
         {s.slotOrder.map((slot, i) => {
           const id = s.placed[i];
           return (
@@ -80,7 +82,7 @@ export function CardBScene({ plan, routine, company, level, seed, hintSignal, on
             </li>
           );
         })}
-        <PlanStop pic="company" name="회사" min={plan.startTime} />
+        <PlanStop pic={placeOf(company?.id)} name="회사" min={plan.startTime} />
       </PlanBoard>
       {s.timelineReady
         ? <div className="room__go"><BigButton ariaLabel="시간표 확인" onPress={() => dispatch({ type: 'CONFIRM_TIMELINE' })}>좋아요!</BigButton></div>
@@ -120,7 +122,7 @@ export function CardCScene({ plan, routine, company, level, seed, hintSignal, on
           <li><CardPic img="home" /><b>우리 집</b></li>
           <li className="route__leg"><CardPic img="walk" /><b>{m.walkMinutes}분</b></li>
           <li className={`route__leg ${q === 'bus' && s.hintTarget ? 'is-glow' : ''}`}><CardPic num={m.busNumber} /><b>{m.busMinutes}분</b></li>
-          <li><CardPic img="company" /><b>{company.name}</b></li>
+          <li><CardPic img={placeOf(company.id)} /><b>{company.name}</b></li>
         </ol>
         <p className={`route__sum ${q === 'travel' && s.hintTarget ? 'is-glow' : ''}`}><span>모두</span> <b>{s.correctTravel}분</b></p>
         {s.matchMode && s.step !== 'read' && <p className="route__sum is-leave" data-testid="map-leave"><CardPic img="door" /><ClockFace min={s.correctLeave} /><b>{fmt(s.correctLeave)}</b></p>}
@@ -149,21 +151,28 @@ export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinis
   const speech = useSceneShell(s, dispatch, { hintSignal, summary: alarmSummary, onFinish, onSceneState, text: s.feedback, sayKey: s.wrongAttempts,
     hintText: (st) => (st.asks <= 1 && !st.revealed // 도움 사다리: 볼 곳 → 구체적으로 → 정답(세 번째)
       ? (owQuest ? "위의 '내 카드'를 눌러 일어날 시각을 봐요." : '왼쪽 시계를 봐요.')
-      : `화살표를 눌러 ${fmt(st.correctWake)}에 맞춰요.`) });
+      : `반짝이는 단추를 눌러요. ${josa(fmt(st.correctWake), '이에요/예요')}.`) });
   useEffect(() => { speech.say(owQuest ? '내일 일어날 시각에 알람을 맞춰요.' : `알람을 ${fmt(s.correctWake)}에 맞춰요.`, { id: 'alarm.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const now = ((s.isPM ? 12 : 0) + (s.hour12 % 12)) * 60 + s.minute;
   const showTarget = s.showTargetBadge || s.revealed || (s.hintTarget === 'badge' && !owQuest);
+  // 도움의 마지막 칸: 지금 누를 단추 하나만 반짝 (오전·오후 → 시 → 분 → 켜기 → 저장)
+  const goal = { pm: s.correctWake >= 720, h: Math.floor(s.correctWake / 60) % 12 || 12, m: s.correctWake % 60 };
+  const press = s.done || !(s.revealed || s.asks >= 2) ? null
+    : s.isPM !== goal.pm ? 'HALF'
+      : s.hour12 !== goal.h ? ((goal.h - s.hour12 + 12) % 12 <= 6 ? 'INC_HOUR' : 'DEC_HOUR')
+        : s.minute !== goal.m ? ((goal.m - s.minute + 60) % 60 <= 30 ? 'INC_MIN' : 'DEC_MIN')
+          : s.enabled ? 'SAVE' : 'BELL';
   const step = (label, type) => (
-    <button type="button" className={`alarm__step ${type.startsWith('INC') ? 'is-up' : 'is-down'}`} aria-label={label} onClick={() => dispatch({ type })}><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 8 35 30H5z" fill="currentColor" stroke="currentColor" strokeWidth="5" strokeLinejoin="round" /></svg></button>
+    <button type="button" className={`alarm__step ${type.startsWith('INC') ? 'is-up' : 'is-down'} ${press === type ? 'is-glow' : ''}`} aria-label={label} onClick={() => dispatch({ type })}><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 8 35 30H5z" fill="currentColor" stroke="currentColor" strokeWidth="5" strokeLinejoin="round" /></svg></button>
   );
   const half = (pm, name) => (
-    <button type="button" className={`alarm__half ${s.isPM === pm ? 'is-on' : ''} ${s.revealed && (s.correctWake >= 720) === pm && s.isPM !== pm ? 'is-glow' : ''}`} onClick={() => dispatch({ type: 'SET_AMPM', isPM: pm })} aria-pressed={s.isPM === pm}><SunMoon pm={pm} /><b>{name}</b></button>
+    <button type="button" className={`alarm__half ${s.isPM === pm ? 'is-on' : ''} ${press === 'HALF' && goal.pm === pm ? 'is-glow' : ''}`} onClick={() => dispatch({ type: 'SET_AMPM', isPM: pm })} aria-pressed={s.isPM === pm}><SunMoon pm={pm} /><b>{name}</b></button>
   );
   return (
     <Room bg="room-evening" label="알람 맞추기" className="room--alarm">
       {(showTarget || owQuest) && (
         <aside className="alarm__goal">
-          {owQuest && <div className={`plan__stop ${s.wrongAttempts > 0 && !s.done ? 'is-glow' : ''}`} data-testid="alarm-quest" aria-label={`오늘의 퀘스트: ${owQuest.placeName}에 ${owQuest.timeText}까지`}><ClockFace min={plan.startTime} /><div><CardPic img="company" /><b>{owQuest.timeText}</b><span>{owQuest.placeName}</span></div></div>}
+          {owQuest && <div className={`plan__stop ${s.wrongAttempts > 0 && !s.done ? 'is-glow' : ''}`} data-testid="alarm-quest" aria-label={`오늘의 퀘스트: ${owQuest.placeName}에 ${owQuest.timeText}까지`}><ClockFace min={plan.startTime} /><div><CardPic img={placeOf(owQuest.placeId)} /><b>{owQuest.timeText}</b><span>{owQuest.placeName}</span></div></div>}
           {showTarget && <div className={`plan__stop ${s.revealed || s.hintTarget === 'badge' ? 'is-glow' : ''}`} aria-label={`맞출 시각 ${fmt(s.correctWake)}`}><ClockFace min={s.correctWake} /><div><CardPic img="wakeup" /><b>{fmt(s.correctWake)}</b><span>일어나기</span></div></div>}
         </aside>
       )}
@@ -179,8 +188,8 @@ export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinis
             <div>{step('분 올리기', 'INC_MIN')}<b aria-live="polite">{String(s.minute).padStart(2, '0')}</b>{step('분 내리기', 'DEC_MIN')}</div>
           </div>
           <div className="alarm__end">
-            <button type="button" className={`alarm__bell ${s.enabled ? 'is-on' : ''} ${!s.enabled && s.hintTarget === 'switch' ? 'is-glow' : ''}`} role="switch" aria-checked={s.enabled} aria-label="알람 켜기" onClick={() => dispatch({ type: 'TOGGLE_ENABLED' })}><Bell on={s.enabled} /><b>{s.enabled ? '켜짐' : '꺼짐'}</b></button>
-            <BigButton ariaLabel="알람 저장" onPress={() => dispatch({ type: 'SAVE' })}>저장</BigButton>
+            <button type="button" className={`alarm__bell ${s.enabled ? 'is-on' : ''} ${press === 'BELL' || (!s.enabled && s.hintTarget === 'switch') ? 'is-glow' : ''}`} role="switch" aria-checked={s.enabled} aria-label="알람 켜기" onClick={() => dispatch({ type: 'TOGGLE_ENABLED' })}><Bell on={s.enabled} /><b>{s.enabled ? '켜짐' : '꺼짐'}</b></button>
+            <BigButton ariaLabel="알람 저장" variant={s.enabled ? 'primary' : 'ghost'} reveal={press === 'SAVE'} onPress={() => dispatch({ type: 'SAVE' })}>저장</BigButton>
           </div>
         </div>
       </section>
@@ -202,7 +211,7 @@ export function BagScene({ items, company, weather, level, seed, hintSignal, onF
       <OpenBag items={s.packed.map(byId).filter(Boolean)} onTake={toggle} />
       <div className="room-signs">
         <Sign weather={weather?.id ?? 'sunny'} name={weather?.name ?? '맑음'} glow={s.hintTarget === 'banner'} aria-label={`내일 날씨 ${weather?.name ?? '맑음'}`} />
-        <Sign pic="company" name={company.name} glow={s.hintTarget === 'banner'} />
+        <Sign pic={placeOf(company.id)} name={company.name} glow={s.hintTarget === 'banner'} />
         {s.hintTarget && s.companyIds.map((id) => <span key={id} className="room-sign is-need"><CardPic item={id} /></span>)}
       </div>
       <section className="shelf" aria-label="방에 있는 물건">

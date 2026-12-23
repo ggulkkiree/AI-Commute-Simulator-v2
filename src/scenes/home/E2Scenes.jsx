@@ -10,6 +10,7 @@ import { CardPic } from '../../ui/Haebot.jsx';
 import { avatarUrl } from '../../ui/avatarArt.js';
 import { preload } from '../../ui/preload.js';
 import { josa } from '../../engine/korean.js';
+import { placeOf } from '../../data/briefing.js';
 import { useAppState } from '../../storage/useAppState.jsx';
 import { Room, useSceneShell, ClockFace, AlarmClock, Sign, WeatherArt, WindowWeather, ItemTile, OpenBag, itemLabel } from './RoomKit.jsx';
 
@@ -102,7 +103,7 @@ export function WeatherAppScene({ weather, items, level, seed, hintSignal, onFin
   const [s, dispatch] = useReducer(weatherAppReducer, null, () => initWeatherApp({ weather, items, level, seed }));
   useSceneShell(s, dispatch, { hintSignal, summary: weatherAppSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: fbKey(s) });
   const glow = (id) => s.feedback?.highlight?.includes?.(id) || (s.revealed && s.correctOptionIds.includes(id));
-  const pic = (o) => (o.itemIds.length > 1 ? { node: <span className="card-pic is-pair">{o.itemIds.map((id) => <CardPic key={id} item={id} />)}</span> } : o.itemIds.length ? { item: o.itemIds[0] } : { img: 'bag' });
+  const pic = (o) => (o.itemIds.length > 1 ? { node: <span className="card-pic is-pair">{o.itemIds.map((id) => <CardPic key={id} item={id} />)}</span> } : o.itemIds.length ? { item: o.itemIds[0] } : { node: <span className="card-pic is-empty" /> });
   const name = (o) => (o.itemIds.length ? o.itemIds.map((id) => itemLabel(items.find((x) => x.id === id) ?? { id, name: id })).join(' + ') : '없어도 돼요');
   const pickOne = (id) => {
     const act = { type: 'SELECT_OPTION', optionId: id };
@@ -115,7 +116,7 @@ export function WeatherAppScene({ weather, items, level, seed, hintSignal, onFin
       <section className={`handy handy--sky is-${weather?.id ?? 'sunny'}`} aria-label={`날씨 앱: ${weather?.name ?? '맑음'}`}><WeatherArt id={weather?.id} /><b>{weather?.name ?? '맑음'}</b></section>
       {s.multiSelect ? (
         <>
-          <section className="shelf shelf--low" aria-label="챙길 물건 고르기">{s.options.map((o) => <ItemTile key={o.id} name={name(o)} on={s.selected.includes(o.id)} glow={glow(o.id)} aria-pressed={s.selected.includes(o.id)} onClick={() => dispatch({ type: 'TOGGLE_OPTION', optionId: o.id })}>{o.itemIds.length ? <CardPic item={o.itemIds[0]} /> : <CardPic img="bag" />}</ItemTile>)}</section>
+          <section className="shelf shelf--low" aria-label="챙길 물건 고르기">{s.options.map((o) => <ItemTile key={o.id} name={name(o)} on={s.selected.includes(o.id)} glow={glow(o.id)} aria-pressed={s.selected.includes(o.id)} onClick={() => dispatch({ type: 'TOGGLE_OPTION', optionId: o.id })}>{o.itemIds.length ? <CardPic item={o.itemIds[0]} /> : <span className="card-pic is-empty" />}</ItemTile>)}</section>
           <div className="room__go is-corner"><BigButton ariaLabel="다 골랐어요" onPress={() => dispatch({ type: 'SUBMIT' })}>다 골랐어요</BigButton></div>
         </>
       ) : <TurnCards label="무엇을 챙길까요?" disabled={s.done} glow={s.options.find((o) => glow(o.id))?.id ?? null} cards={s.options.map((o) => ({ id: o.id, ...pic(o), label: name(o) }))} onPick={pickOne} />}
@@ -136,7 +137,7 @@ export function EntryItemsScene({ company, weather, items, bagItems = null, leve
       <OpenBag items={[...s.bagItems, ...s.grabbed].map(byId)} locked={s.bagItems} onTake={toggle} label="가방 안" data-testid="entry-bag" />
       <div className="room-signs">
         <Sign weather={weather?.id ?? 'sunny'} name={weather?.name ?? '맑음'} aria-label={`오늘 날씨 ${weather?.name ?? '맑음'}`} />
-        <Sign pic="company" name={company?.name ?? '회사'} />
+        <Sign pic={placeOf(company?.id)} name={company?.name ?? '회사'} />
       </div>
       <section className="shelf" aria-label="현관에 있는 물건">
         {s.shelfItems.filter((it) => !s.grabbed.includes(it.id)).map((it) => <ItemTile key={it.id} id={it.id} name={itemLabel(it)} glow={glow(it.id)} aria-label={`${it.name} 챙기기`} onClick={() => toggle(it.id)} />)}

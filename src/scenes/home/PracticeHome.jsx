@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { world } from '../../data/index.js';
-import { PRACTICE_PIC, PRACTICE_SHORT, SCENE_BRIEF_NAME, SCENE_PIC } from '../../data/briefing.js';
+import { PRACTICE_PIC, PRACTICE_SHORT, SCENE_BRIEF_NAME, SCENE_PIC, placeOf } from '../../data/briefing.js';
 import { IMPLEMENTED_SCENES, IMPLEMENTED_FEATURES, unlockRule } from '../../data/practice.js';
 import { canEnterOpenWorld } from '../../engine/openWorld.js';
 import { josa } from '../../engine/korean.js';
@@ -83,7 +83,7 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
           <div className="practice-home__go">
             {company && target.id !== 'ORI' && (
               <button type="button" className="practice-home__company" onClick={() => say(`오늘은 ${josa(company.name, '으로/로')} 출근해요.`)} aria-label={`오늘은 ${josa(company.name, '으로/로')} 출근해요. ${company.job}`}>
-                <CardPic img="company" /><b>{company.name}</b>
+                <CardPic img={placeOf(company.id)} /><b>{company.name}</b>
               </button>
             )}
             <BigButton

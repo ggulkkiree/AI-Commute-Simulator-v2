@@ -40,7 +40,7 @@ import { ContactScene, lateFromIncidents } from './scenes/home/ContactScene.jsx'
 import { ClockInScene, WorkScene, ClockOutScene } from './scenes/work/WorkplaceScenes.jsx';
 import { resolvePractice, runnableSequence, targetsOf } from './engine/practice.js';
 import BriefScene from './ui/BriefScene.jsx';
-import { briefOf, briefStrip, goalOf } from './data/briefing.js';
+import { briefOf, briefStrip, goalOf, placeOf } from './data/briefing.js';
 import { missionsOf, missionAdvance, missionAdvanceState } from './data/missions.js';
 import QuestTimeline from './ui/QuestTimeline.jsx';
 import OpenWorldHub, { OwDayResult } from './scenes/openWorld/OpenWorldHub.jsx';
@@ -654,7 +654,7 @@ function Shell() {
       })()}
 
       {screen === 'owResult' && owResult && active && (
-        <OwDayResult {...owResult} companies={world.companies} say={speech.say} onHub={() => { setOwResult(null); setRun(null); setHubNotice(null); go('openWorld'); }} />
+        <OwDayResult {...owResult} avatar={active?.avatar} companies={world.companies} say={speech.say} onHub={() => { setOwResult(null); setRun(null); setHubNotice(null); go('openWorld'); }} />
       )}
 
       {screen === 'result' && lastResult && active && (
@@ -874,7 +874,7 @@ function Shell() {
             key={`brief-${p.index}`}
             map={map}
             brief={b}
-            steps={missionsOf(step, ctx) ?? []}
+            steps={(missionsOf(step, ctx) ?? []).map((m) => (m.pic === 'company' ? { ...m, pic: placeOf(r.companyId) } : m))}
             avatar={active.avatar}
             say={(text) => speech.say(text, { force: true })}
             onStart={() => enterScene(p, r)}
@@ -943,7 +943,8 @@ function Shell() {
 
       {!guided && practice && QUEST_SCREENS.includes(screen) && (() => {
         const strip = briefStrip(practice.scenes, practice.index);
-        return <QuestTimeline strip={strip} goal={goalOf(strip, Boolean(run?.trip))} missions={screen === 'brief' ? [] : mission?.list ?? []} index={mission?.index ?? 0} onSay={(t) => speech.say(t, { force: true })} />;
+        const own = (x) => (x?.pic === 'company' ? { ...x, pic: placeOf(runCompany?.id) } : x); // 도착할 회사는 그 회사 건물 그림으로
+        return <QuestTimeline strip={strip.map(own)} goal={own(goalOf(strip, Boolean(run?.trip)))} missions={screen === 'brief' ? [] : (mission?.list ?? []).map(own)} index={mission?.index ?? 0} onSay={(t) => speech.say(t, { force: true })} />;
       })()}
       {guided && coachStep && GUIDE_SCREENS.includes(screen) && !paused && (
         <CoachGuide step={coachStep} phase={guide.phase} message={coachMsg} target={stepTarget(coachStep, active?.level)} cards={stepCards(coachStep, active?.level)}

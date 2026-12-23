@@ -36,7 +36,10 @@ const whyPic = (label) => whyOf(label)[2];
 const shortOf = (slot, label, co = '') => (slot === 'who' ? label.replace(co, '').replace('미래상사', '').trim() : slot === 'reason' ? whyOf(label)[1] : slot === 'eta' ? label.replace('쯤 늦게', ' 늦게') : label);
 const etaPic = (label) => { const n = Number(/(\d+)분/.exec(label)?.[1] ?? 0); return n ? { node: minutesPic(n) } : { img: 'company' }; };
 const WHO = [[/엄마/, 'c_mom'], [/민수/, 'c_friend'], [/박선생/, 'c_teacher'], [/이과장/, 'c_other'], [/최대리/, 'c_center']];
-const facePic = (id) => <span className="card-pic is-face"><img src={personUrl(id)} alt="" draggable="false" /></span>;
+// 얼굴 옆의 작은 그림 = 그 사람이 있는 곳 (우리 회사 사람을 얼굴이 아니라 회사 그림으로 알아보게)
+const AT = { c_mom: 'images/cards/place-home', c_center: 'images/cards/place-job-center', c_friend: 'town/map/park', c_teacher: 'town/map/public', c_other: 'town/map/bank' };
+const URL0 = import.meta.env?.BASE_URL ?? '/';
+const facePic = (id, at) => <span className="card-pic is-face"><img src={personUrl(id)} alt="" draggable="false" />{(at ?? AT[id]) && <i><img src={`${URL0}${at ?? AT[id]}.webp`} alt="" draggable="false" /></i>}</span>;
 const pictureOf = ({ node, ...rest }) => node ?? <CardPic {...rest} />;
 
 // clockLate: 게임 시계로 계산한 예상 지각(분, 앞 장면에서 버스를 놓치거나 잘못 탄 시간 포함). 사건 표 값과 큰 쪽을 5분 단위로 올림
@@ -85,7 +88,8 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
   }, [s.done]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const whoId = (label) => WHO.find(([re]) => re.test(label))?.[1] ?? person?.id;
-  const partPic = { who: (label) => ({ node: facePic(whoId(label)) }), reason: whyPic, eta: etaPic };
+  const mine = company?.id ? `images/cards/place-${company.id}` : undefined; // 우리 회사 그림
+  const partPic = { who: (label) => ({ node: facePic(whoId(label), whoId(label) === person?.id ? mine : undefined) }), reason: whyPic, eta: etaPic };
   const chosen = (slot) => s.choices?.[slot].find((c) => c.id === s.slots[slot])?.label;
 
   // 누구 → 왜 → 언제를 하나씩. 틀리게 보냈으면 나 수준은 틀린 것만 다시 물음, 가 수준은 스스로 눌러 바꿈
@@ -151,7 +155,7 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
       {s.phase === 'pickContact' && (
         <>
           <TurnCards className="is-side" label="연락할 사람 고르기" data-spot="contact-list" glow={revealSkip ? 'skip' : s.needsContact ? s.revealedTarget : null}
-            cards={[...s.contacts.map((c) => ({ id: c.id, node: facePic(c.id === 'target' ? person?.id : c.id), label: c.id === 'target' ? `${c.name}님` : c.name, aria: `${c.name}, ${c.role}`, say: `${c.name}, ${c.role}` })), { id: 'skip', node: <CardPic img="phone" className="is-not" />, label: '안 알려요', aria: '연락하지 않기' }]}
+            cards={[...s.contacts.map((c) => ({ id: c.id, node: c.id === 'target' ? facePic(person?.id, mine) : facePic(c.id), label: c.id === 'target' ? `${c.name}님` : c.name, aria: `${c.name}, ${c.role}`, say: `${c.name}, ${c.role}` })), { id: 'skip', node: <CardPic img="phone" className="is-not" />, label: '안 알려요', aria: '연락하지 않기', say: '회사에 연락하지 않아요.' }]}
             onPick={(id) => { dispatch(id === 'skip' ? { type: 'SKIP' } : { type: 'SELECT_CONTACT', contactId: id }); return id === 'skip' || id === 'target'; }} />
         </>
       )}

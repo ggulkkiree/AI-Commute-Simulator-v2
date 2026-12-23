@@ -3,6 +3,8 @@ import { josa } from '../../engine/korean.js';
 import { BUS_STOP, DISTRICTS, districtById, districtOf, rideOptions, spotsOf } from '../../engine/cityWorld.js';
 import PaintedTown from './PaintedTown.jsx';
 import BusRide from './BusRide.jsx';
+import { CardPic } from '../../ui/Haebot.jsx';
+import { Icon } from './OwKit.jsx';
 
 // 오픈월드 도시 (2026-12-22): 동네 안은 걸어서, 다른 동네는 정류장에서 버스를 타고 감
 // - 지금 동네의 가게만 보임. 오늘 갈 곳이 다른 동네면 '버스 정류장' 이름표가 대신 안내
@@ -46,15 +48,15 @@ export default function CityWorld({ avatar, level, places, targetId, startId, re
     <>
       <PaintedTown key={at} district={here} avatar={avatar} labels={labels} targetId={away ? BUS_STOP : targetId} startId={from}
         reduceMotion={reduceMotion} paused={paused || map} onNear={arrive} onFail={onFail} />
-      <p className="ow-city__here" data-testid="ow-here"><span aria-hidden="true">📍</span> {here.name}</p>
-      <button type="button" className="ow-town__zoom" data-testid="ow-city-map" onClick={() => setMap(true)}>🗺️ 버스 지도</button>
+      <p className="ow-city__here" data-testid="ow-here">{here.name}</p>
+      <button type="button" className="ow-town__zoom" data-testid="ow-city-map" onClick={() => setMap(true)}><Icon name="map" />버스 지도</button>
       {near === BUS_STOP && !map && (
         <aside className="ow-place-card ow-city__stop" aria-label="버스 타고 가기" data-testid="ow-stop-card">
-          <b>🚌 어디로 갈까요?</b>
+          <b>어디로 갈까요?</b>
           {options.map((o) => (
             <button key={o.district.id} type="button" className={o.isTarget && level !== 'ga' ? 'is-main' : ''} data-testid={`ow-ride-${o.district.id}`}
               aria-label={`${o.ride.number}번 버스, ${o.district.name}, ${o.ride.total}분${o.isTarget ? (o.transfer ? ', 여기서 갈아타요' : ', 오늘 갈 곳') : ''}`} onClick={() => board(o)}>
-              <i>{o.ride.number}</i> {o.district.name} <small>{o.isTarget ? (o.transfer ? '갈아타기' : '오늘 갈 곳') : `${o.ride.total}분`}</small>
+              <i>{o.ride.number}</i><span className="ow-city__pics">{o.district.places.slice(0, 3).map((p) => <CardPic key={p.id} img={`place-${p.id}`} />)}</span><b>{o.district.name}</b><small>{o.isTarget ? (o.transfer ? '갈아타기' : '오늘 갈 곳') : `${o.ride.total}분`}</small>
             </button>
           ))}
         </aside>
@@ -82,9 +84,9 @@ function CityMap({ at, goalId, places, onClose }) {
       {LINES.map((l) => <b key={l.n} className="ow-map__num" style={{ left: `${l.at[0]}%`, top: `${l.at[1]}%`, background: l.color }}>{l.n}</b>)}
       {DISTRICTS.map((d) => (
         <div key={d.id} className={`ow-map__spot ${d.id === at ? 'is-here' : ''} ${d.id === goalId ? 'is-goal' : ''}`} style={{ left: `${d.map[0]}%`, top: `${d.map[1]}%` }}>
-          <b>{d.icon} {d.name}</b>
-          {d.id !== 'haessal-dong' && <span>{d.places.map((p) => places.find((x) => x.id === p.id)?.name ?? p.name).join(' · ')}</span>}
-          {(d.id === at || d.id === goalId) && <em>{d.id === at ? '📍 지금 여기' : '오늘 갈 곳'}</em>}
+          <b>{d.name}</b>
+          <div>{d.places.map((p) => <span key={p.id} title={places.find((x) => x.id === p.id)?.name ?? p.name}><CardPic img={`place-${p.id}`} /></span>)}</div>
+          {(d.id === at || d.id === goalId) && <em>{d.id === at ? '지금 여기' : '오늘 갈 곳'}</em>}
         </div>
       ))}
       <button ref={ref} type="button" className="ow-map__close" data-testid="ow-map-close" onClick={onClose}>닫기</button>

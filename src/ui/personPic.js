@@ -12,8 +12,8 @@ const LOOK = {
   'center-teacher': ['light', 'long', 'brown', 'pink', 'thin'],
   c_mom: ['light', 'bob', 'brown', 'pink', 'none'],
   c_friend: ['fair', 'curly', 'black', 'sky', 'none'],
-  c_teacher: ['fair', 'long', 'black', 'beige', 'round'],
-  c_other: ['medium', 'part', 'black', 'navy', 'square'],
+  c_teacher: ['fair', 'long', 'black', 'green', 'none'],
+  c_other: ['tan', 'short', 'brown', 'navy', 'none'],
   c_center: ['light', 'pony', 'darkBrown', 'gray', 'thin'],
 };
 

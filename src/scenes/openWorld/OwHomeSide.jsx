@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import BigButton from '../../ui/BigButton.jsx';
 import { josa } from '../../engine/korean.js';
 import { createRng } from '../../engine/random.js';
+import { markOf } from '../../engine/busView.js';
+import { OwPage } from './OwKit.jsx';
+import { CardPic } from '../../ui/Haebot.jsx';
 import './openWorld.css';
+
+const URL0 = import.meta.env?.BASE_URL ?? '/';
+const Mark = ({ id }) => <img src={`${URL0}town/map/${markOf(id)}.webp`} alt="" draggable="false" />;
 
 // 퇴근길 첫 장면 (OW8): 집에 가는 버스는 어느 쪽 정류장에서 탈까?
 // 아침에 내린 곳(회사 쪽)과 길 건너편 정류장의 표지판(방면 + 노선도)을 보고 고름.
@@ -54,35 +60,27 @@ export default function OwHomeSide({ world, run, level, say, hintSignal = 0, onF
   }
 
   return (
-    <main className="ow-quest ow-side" aria-label="퇴근길 정류장 고르기" data-testid="ow-home-side">
-      <p className="ow-quest__kicker">🏠 퇴근길 · 집에 갈 시간이에요</p>
-      <h1 className="ow-quest__place">어느 쪽에서 탈까요? <small>{route.number}번 버스로 {homeName}까지</small></h1>
-      <div className="ow-side__street" role="group" aria-label="정류장 두 곳">
+    <OwPage title="집에 가요" pic={<CardPic img="place-home" />} aria-label="퇴근길 정류장 고르기" data-testid="ow-home-side"
+      foot={done && <BigButton ariaLabel="정류장으로 가기" data-testid="ow-side-ok" onPress={() => onFinish?.({ wrongPicks: wrong, pickedSide: true })}>정류장으로 ▶</BigButton>}>
+      <p className="owp__find"><Mark id={trip.alightStopId} />{homeName}<span>찾기</span></p>
+      <div className="owp__signs" role="group" aria-label="정류장 두 곳">
         {sides.map((sd) => {
           const isPicked = picked?.stopId === sd.stopId;
-          const cls = ['ow-side__sign', isPicked ? (sd.correct ? 'is-right' : 'is-wrong') : '', reveal && sd.correct && !done ? 'is-reveal' : ''].join(' ');
+          const cls = ['owp__sign', isPicked ? (sd.correct ? 'is-right' : 'is-wrong') : '', reveal && sd.correct && !done ? 'is-reveal' : ''].join(' ');
           return (
             <button key={sd.stopId} type="button" className={cls} disabled={done} data-testid={`ow-side-${sd.correct ? 'across' : 'here'}`}
               aria-label={`${sd.label}: ${sd.name} 정류장, ${sd.toward}. 다음 정류장 ${sd.next.map(stopName).join(', ') || '없음, 종점'}`}
               onClick={() => pick(sd)}>
-              <span className="ow-side__where">{sd.label}</span>
-              <b className="ow-side__name">🚏 {sd.name}</b>
-              <span className="ow-side__toward">{sd.toward}</span>
-              <span className="ow-side__bus">{route.number}번 → {sd.headsign}</span>
-              <ol className="ow-side__line">
-                {sd.next.length ? sd.next.map((id) => (
-                  <li key={id} className={easy && id === trip.alightStopId ? 'is-home' : ''}>{stopName(id)}</li>
-                )) : <li>종점 (내리는 곳)</li>}
+              <header><CardPic num={route.number} /><b>{sd.toward}</b></header>
+              <ol>
+                {sd.next.length ? sd.next.slice(0, 8).map((id) => (
+                  <li key={id} className={(easy || done) && id === trip.alightStopId ? 'is-home' : ''}><Mark id={id} /><b>{stopName(id)}</b></li>
+                )) : <li><CardPic img="stop" /><b>종점</b></li>}
               </ol>
             </button>
           );
         })}
       </div>
-      {picked && !picked.correct && <p className="ow-quest__note" role="alert">여기엔 {josa(homeName, '이/가')} 없어요. 다른 표지판을 눌러요.</p>}
-      <div className="ow-quest__actions">
-        <BigButton size="sub" variant="ghost" ariaLabel="다시 듣기" onPress={() => say?.(ask, { force: true })}>🔊 다시 듣기</BigButton>
-        {done && <BigButton ariaLabel="정류장으로 가기" data-testid="ow-side-ok" onPress={() => onFinish?.({ wrongPicks: wrong, pickedSide: true })}>정류장으로 가기 ▶</BigButton>}
-      </div>
-    </main>
+    </OwPage>
   );
 }

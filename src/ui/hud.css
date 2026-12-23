@@ -74,8 +74,8 @@
   min-width: 4.75em;
   min-height: 4.75em;
   border-radius: 1.2em;
-  background: rgba(255, 255, 255, .14);
-  color: rgba(255, 255, 255, .75);
+  background: rgba(27, 36, 48, .55); /* 밝은 그림 위에서도 보이게 (2026-12-24) */
+  color: #fff;
   font-size: 1em;
   font-weight: 800;
 }

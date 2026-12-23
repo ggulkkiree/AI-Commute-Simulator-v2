@@ -79,7 +79,7 @@ export function ClockFace({ min, smooth = false, wedge = 0 }) {
       <g fill="#33404d" fontSize="25" fontWeight="800" textAnchor="middle" fontFamily="inherit">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((h) => { const r = h * Math.PI / 6; return <text key={h} x={100 + 66 * Math.sin(r)} y={109 - 66 * Math.cos(r)}>{h}</text>; })}</g>
       {min == null
         ? <text x="100" y="131" fontSize="92" fontWeight="900" textAnchor="middle" fill="#e56f00" stroke="#fffef9" strokeWidth="14" paintOrder="stroke" fontFamily="inherit">?</text>
-        : <><path className="clock-face__h" d="M100 104V60" stroke="#e5484d" strokeWidth="13" strokeLinecap="round" style={{ transform: `rotate(${m / 2}deg)` }} /><path className="clock-face__m" d="M100 106V36" stroke="#1d2433" strokeWidth="8" strokeLinecap="round" style={{ transform: `rotate(${m * 6}deg)` }} /><circle cx="100" cy="100" r="9" fill="#1d2433" /></>}
+        : <><path className="clock-face__h" d="M100 104V68" stroke="#e5484d" strokeWidth="14" strokeLinecap="round" style={{ transform: `rotate(${m / 2}deg)` }} /><path className="clock-face__m" d="M100 106V50" stroke="#1d2433" strokeWidth="8" strokeLinecap="round" style={{ transform: `rotate(${m * 6}deg)` }} /><circle cx="100" cy="100" r="9" fill="#1d2433" /></>}
     </svg>
   );
 }
@@ -151,10 +151,10 @@ export function OpenBag({ items, locked = [], onTake, label = '가방', ...rest 
   );
 }
 
-/** 계획 한 칸: 그림 + 바늘 시계 + 숫자 시각 */
-export function PlanStop({ pic, name, min, glow = false, ...rest }) {
+/** 계획 한 칸: 그림 + 바늘 시계 + 숫자 시각 (ask = 지금 묻는 칸: 점선 테두리) */
+export function PlanStop({ pic, name, min, glow = false, ask = false, ...rest }) {
   return (
-    <li className={`plan__stop ${glow ? 'is-glow' : ''}`} aria-label={`${name} ${min == null ? '아직 몰라요' : formatClock(min)}`} {...rest}>
+    <li className={`plan__stop ${glow ? 'is-glow' : ''} ${ask ? 'is-ask' : ''}`} aria-label={`${name} ${min == null ? '아직 몰라요' : formatClock(min)}`} {...rest}>
       <ClockFace min={min ?? null} /><div><CardPic img={pic} /><b>{min == null ? '?' : formatClock(min)}</b><span>{name}</span></div>
     </li>
   );

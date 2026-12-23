@@ -6,7 +6,7 @@
 @keyframes result-bot { from { transform: translate(-9em, -3em) scale(.6); opacity: 0; } }
 
 .result__panel {
-  position: absolute; left: 27.5em; right: 1.8em; top: 23.2em; translate: 0 -50%; max-height: 29.5em; box-sizing: border-box; padding: 2.7em 1.4em 1.4em;
+  position: absolute; z-index: 2; left: 27.5em; right: 1.8em; top: 23.2em; translate: 0 -50%; max-height: 29.5em; box-sizing: border-box; padding: 2.7em 1.4em 1.4em;
   display: flex; flex-direction: column; align-items: center; gap: 1.2em; border-radius: 2em; background: #fffdf8; box-shadow: 0 .6em 2.2em rgba(80, 55, 20, .3); animation: result-panel .5s cubic-bezier(.2, 1.1, .4, 1) both;
 }
 @keyframes result-panel { from { transform: translateY(5em); opacity: 0; } }

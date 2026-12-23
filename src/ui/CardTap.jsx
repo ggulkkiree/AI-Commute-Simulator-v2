@@ -83,7 +83,7 @@ export default function CardTap({ mode = 'board', spot, disabled = false, onBeep
   return (
     <div className={`card-tap card-tap--${mode} ${done ? 'is-done' : ''}`} role="group" aria-label={`교통카드 찍기 (${text.where})`}>
       <div ref={terminalRef} className={`card-tap__terminal ${done ? 'is-ok' : ''} ${drag ? 'is-target' : ''}`} role="status">
-        {done ? <><b className="card-tap__check" aria-hidden="true">✓</b><b>{text.ok}</b></> : <b>카드를 대 주세요</b>}
+        {done ? <><b className="card-tap__check" aria-hidden="true">✓</b><b>{text.ok}</b></> : <b>카드를<br />대 주세요</b>}
       </div>
       <button
         ref={cardRef} type="button" className={`card-tap__card ${drag ? (drag.fly ? 'is-flying' : 'is-dragging') : ''}`} data-spot={spot} data-busy={drag || done ? '' : undefined} aria-label="교통카드 찍기" disabled={disabled || undefined}

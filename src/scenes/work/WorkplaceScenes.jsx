@@ -6,6 +6,7 @@ import TurnCards from '../../ui/TurnCards.jsx';
 import { CardPic } from '../../ui/Haebot.jsx';
 import { avatarUrl } from '../../ui/avatarArt.js';
 import { personUrl } from '../../ui/personPic.js';
+import { placeOf } from '../../data/briefing.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import { josa } from '../../engine/korean.js';
 import { useAppState } from '../../storage/useAppState.jsx';
@@ -179,7 +180,7 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
   return (
     <Room bg="worktable" label={`${company.name} 일하기`} className={`room--table room--work is-${s.kind}`}>
       <div className="room-signs wp-top">
-        <span className="room-sign"><CardPic img="company" /><b>{company.name}</b></span>
+        <span className="room-sign"><CardPic img={placeOf(company.id)} /><b>{company.name}</b></span>
         <span className="wp-rounds" role="img" aria-label={`${s.rounds}번 중 ${Math.min(s.round, s.rounds)}번째`}>{Array.from({ length: s.rounds }, (_, i) => <i key={i} className={i + 1 < s.round || done ? 'is-done' : i + 1 === s.round ? 'is-now' : ''} />)}</span>
         {s.timeLimitSec != null && <span className="wp-timer" role="img" aria-label={`남은 시간 ${Math.max(0, s.timeLimitSec - s.elapsedSec)}초`}><i style={{ width: `${Math.max(0, 100 - (s.elapsedSec / s.timeLimitSec) * 100)}%` }} /></span>}
       </div>

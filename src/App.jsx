@@ -145,6 +145,7 @@ function DwellDemo({ timing, paused, onDone }) {
   );
 }
 
+const timesText = (n) => `${['한', '두', '세', '네'][n - 1] ?? n} 번`; // 라운드 카드: 몇 번 했는지
 const SETTINGS_IDLE_MS = 5 * 60 * 1000; // 선생님 설정 자동 잠금
 // 지우기·복원 확인, 편집 화면처럼 하던 일이 열려 있으면 바로 닫지 않음. 그래도 끝없이 열어 두지는 않게 더 긴 한도
 const SETTINGS_BUSY_IDLE_MS = 30 * 60 * 1000;
@@ -309,7 +310,7 @@ function Shell() {
       setPractice(np); setGameClock(null);
       saveCheckpoint(active.id, { runSpec: r, scene: step.scene, sceneIndex: p.index, sceneState: null, clock: sceneClock(np, r), practice: np }); // 여기서 멈춰도 새 라운드의 판으로 이어지게
       setRoundCut({ p: np, r, done: step.round - 1, next: step.round, total: p.rounds });
-      go('roundCut');
+      go('roundCut'); speech.say(`${timesText(step.round - 1)} 했어요. 한 번 더 해요.`);
       return;
     }
     const st = world.stages.find((x) => x.id === p.stageId);
@@ -865,7 +866,7 @@ function Shell() {
           bg="/images/scenes/v4/stop-empty.webp"
           bgPosition="8% 60%"
           character={avatarUrl(active?.avatar, 'work')}
-          title={`${roundCut.done}번째를 마쳤어요!`}
+          title={`${timesText(roundCut.done)} 했어요!`}
           actionLabel="한 번 더"
           onAction={() => enterScene(roundCut.p, roundCut.r)}
         >

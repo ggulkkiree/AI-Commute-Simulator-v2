@@ -321,4 +321,14 @@ describe('contact engine', () => {
       assert.deepEqual(fromContact(contactSummary(run(s0, [{ type: 'SKIP' }]))).errors, [], '바로 안 알리면 실수 없음');
     }
   });
+
+  it('20. 한 시간 넘게 늦은 날: 분 대신 한 시간 넘게로 말함', () => {
+    for (const lateMinutes of [60, 355]) {
+      const na = initContact({ ...BASE, lateMinutes, level: '나', seed: 2 });
+      assert.equal(na.choices.eta.find((c) => c.id === na.answer.eta).label, '한 시간 넘게 늦게');
+      const da = initContact({ ...BASE, lateMinutes, level: '다', seed: 2 });
+      assert.match(da.sentenceChoices.find((c) => c.id === da.answer.sentenceId).text, /한 시간 넘게 늦게 도착할 것 같습니다/);
+    }
+    assert.equal(initContact({ ...BASE, lateMinutes: 55, level: '다', seed: 2 }).answer.eta, '55분쯤 늦게');
+  });
 });

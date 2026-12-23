@@ -103,6 +103,7 @@ function formatWho(company, person) {
 }
 
 function formatEta(minutes) {
+  if (minutes >= 60) return '한 시간 넘게 늦게'; // 길에서 오래 헤맨 날: '355분쯤'처럼 뜻을 알기 어려운 수는 말하지 않음
   return minutes > 0 ? `${minutes}분쯤 늦게` : '제시간에';
 }
 

@@ -13,11 +13,12 @@ import { Room, minutesPic } from './RoomKit.jsx';
 const LEVEL_KO = { ga: '가', na: '나', da: '다' };
 const ASK = { who: '누구에게 보내요?', reason: '왜 늦어요?', eta: '언제 도착해요?' };
 // 엔진의 말 조각 → 그림 (글자를 못 읽어도 고를 수 있게)
-const WHY = [[/길을/, '길 잘못 감', { img: 'walk' }], [/다른 버스|잘못/, '다른 버스', { node: <CardPic img="board" className="is-not" /> }], [/놓/, '버스 놓침', { img: 'leave' }], [/늦잠/, '늦잠', { img: 'wakeup' }], [/충전|잔액/, '카드 충전', { img: 'charge' }], [/만원/, '만원 버스', { img: 'full' }], [/공사/, '길 공사', { icon: 'work' }], [/정류장/, '정류장 이동', { img: 'stop' }], [/버스 시간|전광판/, '버스 시간', { icon: 'clock' }], [/비/, '비', { img: 'weather' }], [/버스/, '버스 늦음', { img: 'late' }]];
+const WHY = [[/길을|헤맴/, '길 잘못 감', { img: 'walk' }], [/다른 버스|잘못/, '다른 버스', { node: <CardPic img="board" className="is-not" /> }], [/놓/, '버스 놓침', { img: 'leave' }], [/늦잠/, '늦잠', { img: 'wakeup' }], [/충전|잔액/, '카드 충전', { img: 'charge' }], [/만원/, '만원 버스', { img: 'full' }], [/공사/, '길 공사', { icon: 'work' }], [/정류장/, '정류장 이동', { img: 'stop' }], [/버스 시간|전광판/, '버스 시간', { icon: 'clock' }], [/비/, '비', { img: 'weather' }], [/버스/, '버스 늦음', { img: 'late' }]];
 const whyOf = (label) => WHY.find(([re]) => re.test(label)) ?? WHY.at(-1);
 const whyPic = (label) => whyOf(label)[2];
-const shortOf = (slot, label, co = '') => (slot === 'who' ? label.replace(co, '').replace('미래상사', '').trim() : slot === 'reason' ? whyOf(label)[1] : slot === 'eta' ? label.replace('쯤 늦게', ' 늦게') : label);
-const etaPic = (label) => { const n = Number(/(\d+)분/.exec(label)?.[1] ?? 0); return n ? { node: minutesPic(n) } : { img: 'company' }; };
+const shortOf = (slot, label, co = '') => (slot === 'who' ? label.replace(co, '').replace('미래상사', '').trim() : slot === 'reason' ? whyOf(label)[1] : slot === 'eta' ? label.replace('쯤 늦게', ' 늦게').replace('넘게 늦게', '넘게') : label);
+const lateText = (n) => (n >= 60 ? '한 시간 넘게' : `${n}분쯤`);
+const etaPic = (label) => { const n = /한 시간/.test(label) ? 60 : Number(/(\d+)분/.exec(label)?.[1] ?? 0); return n ? { node: minutesPic(n) } : { img: 'company' }; };
 const WHO = [[/엄마/, 'c_mom'], [/민수/, 'c_friend'], [/박선생/, 'c_teacher'], [/이과장/, 'c_other'], [/최대리/, 'c_center']];
 // 얼굴 옆의 작은 그림 = 그 사람이 있는 곳 (우리 회사 사람을 얼굴이 아니라 회사 그림으로 알아보게)
 const AT = { c_mom: 'images/cards/place-home', c_center: 'images/cards/place-job-center', c_friend: 'town/map/park', c_teacher: 'town/map/public', c_other: 'town/map/bank' };
@@ -47,7 +48,7 @@ export function ContactScene({ company, person, incidents, stop = null, walkLate
   useEffect(() => { onSceneState?.(s); }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // 가 수준은 지각 이유·시간을 알려 주지 않음 — 스스로 떠올려 고르기 (선생님 결정 2026-12-06)
-    speech.say(level === 'ga' ? '회사에 연락해야 할까요?' : s.needsContact ? `${late.minutes}분쯤 늦어요. 누구에게 알릴까요?` : '오늘은 안 늦어요. 연락해야 할까요?', { id: 'contact.start' });
+    speech.say(level === 'ga' ? '회사에 연락해야 할까요?' : s.needsContact ? `${lateText(late.minutes)} 늦어요. 누구에게 알릴까요?` : '오늘은 안 늦어요. 연락해야 할까요?', { id: 'contact.start' });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 늦지 않은 날의 정답은 '연락 안 해도 돼요' — 엔진의 정답 보여 주기는 연락처를 가리키므로 화면에서 바로잡음 (M8 결과 검토 1-5)
   const revealSkip = !s.needsContact && s.phase === 'pickContact' && s.revealedTarget != null;
@@ -116,7 +117,7 @@ export function ContactScene({ company, person, incidents, stop = null, walkLate
   const partsOf = (text) => {
     const who = text.split(',')[0];
     const rest = text.split('안녕하세요. ')[1] ?? '';
-    const eta = /(\d+분쯤 늦게|제시간에)/.exec(rest)?.[1] ?? '';
+    const eta = /(\d+분쯤 늦게|한 시간 넘게 늦게|제시간에)/.exec(rest)?.[1] ?? '';
     return { who, reason: rest.split(eta)[0].trim(), eta };
   };
 
@@ -125,7 +126,7 @@ export function ContactScene({ company, person, incidents, stop = null, walkLate
     <Room bg={stop ? 'bus-aisle' : 'home-hall'} label="회사에 연락하기" className="room--split">
       <section className="handy handy--chat" aria-label="휴대폰 메시지">
         {level === 'ga' ? <p className={big}><CardPic img="phone" /><b>{company?.name}</b></p>
-          : s.needsContact ? <p className={big}>{pictureOf(whyPic(s.reason))}{minutesPic(late.minutes)}<b>{late.minutes}분 늦어요</b></p>
+          : s.needsContact ? <p className={big}>{pictureOf(whyPic(s.reason))}{minutesPic(Math.min(late.minutes, 60))}<b>{lateText(late.minutes).replace('쯤', '')} 늦어요</b></p>
             : <p className={big}><CardPic img="ok" /><b>안 늦어요</b></p>}
         {s.phase !== 'pickContact' && s.phase !== 'skipped' && (
           <div className="chat__thread">

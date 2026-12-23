@@ -44,6 +44,17 @@ export function frameOf(size, at, nodes = [], { base = 800, max = 1480, safe = {
   return place(max, 0, 0, EDGES[1]);
 }
 
+/** 걷기 시작 그림: 나와 갈 곳이 아래 판(할 일·시작 버튼) 위쪽에 보이게 지도를 얼마나 잘라 보여 줄지 (SVG viewBox, 16:9) */
+export function briefMapView(me, goal, { l = .1, r = .96, t = .16, b = .475 } = {}) {
+  const w = Math.abs(me.x - goal.x) + 180; // 이름표까지 보이게 둘레를 조금 남김
+  const h = Math.abs(me.y - goal.y) + 170;
+  const W = Math.max(1500, w / (r - l), (h / (b - t)) * (16 / 9)); // 너무 바짝 다가가지 않게 1500부터
+  const H = (W * 9) / 16;
+  const x = (me.x + goal.x) / 2 - W * ((l + r) / 2);
+  const y = (me.y + goal.y) / 2 + 25 - H * ((t + b) / 2); // 이름표가 아래에 붙으므로 25만큼 내려 잡음
+  return `${Math.round(x)} ${Math.round(y)} ${Math.round(W)} ${Math.round(H)}`;
+}
+
 /** 걷는 모습 고르기: 가는 쪽(dx, dy)과 걸음 번호 → { pose, flip } (옆모습은 오른쪽으로 걷는 그림 하나) */
 export function walkPose(dx, dy, stepN, moving) {
   if (!moving) return { pose: 'work', flip: false };

@@ -95,7 +95,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
     if (s.phase !== 'dwelling' || guided) return;
     // 설명 틀(학생 검토 2026-12-09): 첫 버스에서는 누를 카드 이름을 그대로 말함
     // 처음엔 스스로 고르게 묻기만 (선생님 QA 2026-12-09: 번호를 먼저 읽어 주지 않음 — 도움 사다리가 필요할 때 한 칸씩)
-    speech.say(s.index || s.restarts ? '버스가 왔어요. 내 버스일까요?' : "버스가 섰어요. 내 버스면 '타요', 아니면 '보내요'를 눌러요.");
+    speech.say('버스가 섰어요. 내 버스일까요?');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.phase === 'dwelling', s.index, s.restarts]);
   useEffect(() => { if (s.phase === 'confirming') speech.say(s.confirmFor ? '정말 탈까요? 숫자를 다시 봐요.' : '정말 보낼까요? 숫자를 다시 봐요.', { force: true }); }, [s.phase]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -133,22 +133,22 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
 
   // 떠나기 → 다음 버스
   useEffect(() => {
-    if (s.phase !== 'departing') return undefined;
+    if (s.phase !== 'departing' || paused) return undefined;
     const t = setTimeout(() => dispatch({ type: 'departed' }), DEPART_MS);
     return () => clearTimeout(t);
-  }, [s.phase]);
+  }, [s.phase, paused]);
 
   // 게임 시계를 상단 바에 알림
   useEffect(() => { onClock?.(s.clock); }, [s.clock, onClock]);
 
   // 탔으면 장면 끝
+  const live = useRef({}); live.current = { onFinish, s };
   const finished = useRef(false);
-  useEffect(() => {
-    if (s.phase === 'boarded' && !finished.current) {
-      finished.current = true;
-      setTimeout(() => onFinish?.(busStopSummary(s), s), 900);
-    }
-  }, [s, onFinish]);
+  useEffect(() => { // 쉬는 동안·장면을 떠난 뒤에는 넘어가지 않음
+    if (s.phase !== 'boarded' || paused || finished.current) return undefined;
+    const t = setTimeout(() => { finished.current = true; live.current.onFinish?.(busStopSummary(live.current.s), live.current.s); }, 900);
+    return () => clearTimeout(t);
+  }, [s.phase, paused]);
 
   // 힌트 (상단 바)
   const lastHint = useRef(hintSignal);
@@ -157,7 +157,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
     lastHint.current = hintSignal;
     dispatch({ type: 'hint' });
     // 정차 중이면 사다리 칸 말은 아래 효과가 함. 버스가 오는 중이면 기다리는 법만
-    if (s.phase === 'approaching') speech.say('버스가 서면 앞 번호를 내 카드의 번호와 비교해 봐요.', { force: true });
+    if (s.phase === 'approaching') speech.say('버스 앞의 번호를 봐요.', { force: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hintSignal]);
 
@@ -213,11 +213,10 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
     return (
       <CutScene
         bg="/images/scenes/v4/stop-empty.webp" bgPosition="8% 60%"
-        panel={wrong ? <div className="bus-stop__inside"><img src="/town/haessal-dong.webp" alt="" draggable="false" /><img src="/images/scenes/v4/bus-cabin.webp" alt="다른 버스 안" draggable="false" /></div> : null}
+        backdrop={wrong ? <div className="bus-stop__inside"><img src="/town/haessal-dong.webp" alt="" draggable="false" /><img src="/images/scenes/v4/bus-cabin.webp" alt="다른 버스 안" draggable="false" /></div> : null}
         character={avatarUrl(avatar, 'work')}
         title={wrong ? '다른 버스를 탔어요' : '내 버스가 갔어요'}
-        body={wrong ? '내려서 정류장으로 돌아가요.' : `${companyRoute.number}번은 또 와요.`}
-        actionLabel={wrong ? '돌아가기' : '기다리기'}
+        actionLabel={wrong ? '돌아가요' : '기다려요'}
         onAction={() => {
           guardInput(400);
           const add = wrong ? WRONG_BUS_RETURN_MIN : 0;
@@ -225,7 +224,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
           dispatch({ type: 'restartQueue', queue: queueAfterMiss(world, run, base), addMinutes: add });
         }}
       >
-        {wrong && <Plates mine={companyRoute.number} other={missedBus.number} same={false} className="is-cut" />}
+        {wrong ? <Plates mine={companyRoute.number} other={missedBus.number} same={false} className="is-cut" /> : <MyNumber num={companyRoute.number} label="또 와요" />}
       </CutScene>
     );
   }
@@ -336,6 +335,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
           disabled={paused}
           onBeep={(t) => speech.say(s.cardLowBalance && !s.lowBalanceResolved && !s.boardingWrong ? '삐삐. 잔액이 부족합니다.' : t, { force: true })}
           onMiss={(msg) => speech.say(msg, { force: true })}
+          onBusy={() => coachRef.current?.('busStop:cardMove')}
           onDone={() => { coachRef.current?.('busStop:cardTap'); dispatch({ type: 'cardTapped' }); }}
         />
       )}

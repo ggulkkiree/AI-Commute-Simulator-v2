@@ -1,0 +1,48 @@
+/* 할 일 타임라인: 화면 왼쪽 자리 고정 (위 시계 아래 ~ 자막 위). 폭이 바뀌면 data/walkView.js 의 practice.safe.l 도 함께 */
+.quest {
+  position: absolute; left: 1.28em; top: 14.6%; bottom: 14.6%; z-index: 30; box-sizing: border-box; width: 10.7em; padding: .55em .5em; display: flex; gap: .4em; pointer-events: none;
+  border-radius: 1.5em; background: rgba(255, 253, 248, .96); color: #1d2433; box-shadow: 0 .4em 1.3em rgba(20, 24, 34, .32); animation: quest-in .45s cubic-bezier(.2, 1.1, .4, 1);
+}
+@keyframes quest-in { from { opacity: 0; transform: translateX(-3em); } }
+.quest.is-solo { width: 7em; bottom: auto; }
+.quest.is-chain { width: 4.9em; }
+.quest ol { list-style: none; margin: 0; padding: 0; }
+.quest i { position: absolute; display: grid; place-items: center; border-radius: 50%; background: #1f8f52; color: #fff; font: 900 1em/1 sans-serif; box-shadow: 0 0 0 .14em #fffdf8; }
+
+/* 전체: 위에서 아래로 이어진 길 */
+.quest__chain { position: relative; flex: none; width: 3.7em; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+.quest__chain::before { content: ''; position: absolute; left: 50%; top: 1.6em; bottom: 1.6em; width: .42em; margin-left: -.21em; border-radius: 1em; background: linear-gradient(#1f8f52 var(--p), #e2d6bd var(--p)); }
+.quest__chain li { position: relative; width: calc(2.75em * var(--k)); }
+.quest__chain .card-pic { border-radius: 50%; box-shadow: 0 0 0 .16em #fffdf8; }
+.quest__chain li.is-now { width: calc(3.45em * var(--k)); }
+.quest__chain li.is-now .card-pic { box-shadow: 0 0 0 .3em #ff9d3a; animation: quest-now 1.8s ease-in-out infinite; }
+@keyframes quest-now { 50% { box-shadow: 0 0 0 .3em #ff9d3a, 0 0 0 .62em rgba(255, 157, 58, .35); } }
+.quest__chain li.is-done .card-pic, .quest__chain li.is-next .card-pic { filter: saturate(.75) opacity(.72); background: #fffdf8; }
+.quest__chain li.is-goal { width: calc(3.1em * var(--k)); }
+.quest__chain i { right: -.3em; bottom: -.25em; width: 1.35em; height: 1.35em; }
+
+/* 지금 장면: 할 일 그림 + 한 낱말 */
+.quest__steps { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: .55em; }
+.quest__steps button { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; pointer-events: auto; transition: transform .3s, opacity .3s; }
+.quest__steps button:focus-visible { outline: .25em solid #2f7de1; outline-offset: .15em; border-radius: .9em; }
+.quest__steps .card-pic { width: 86%; margin: 0 auto; border-radius: .95em; }
+.quest__steps b { display: block; margin-top: .1em; font-size: calc(1.12em * var(--text-scale, 1)); line-height: 1.25; font-weight: 900; text-align: center; word-break: keep-all; }
+.quest__steps li.is-now .card-pic { box-shadow: 0 0 0 .32em #ff9d3a, 0 .35em .8em rgba(20, 24, 34, .28); animation: quest-pop .45s cubic-bezier(.2, 1.5, .4, 1); }
+@keyframes quest-pop { from { transform: scale(.8); } }
+.quest__steps li.is-now b { color: #a84300; }
+.quest__steps li.is-next button { opacity: .62; }
+.quest__steps li.is-done button { opacity: .8; }
+.quest__steps i { right: .05em; top: -.3em; width: 1.75em; height: 1.75em; animation: quest-pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+.quest__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 왼쪽에 타임라인이 있으면 장면의 왼쪽 물건들이 비켜섬 (타임라인 오른쪽 끝 ≈ 15%) */
+.stage:has(> .quest) .bus-ride__goal { left: 16.2%; }
+.stage:has(> .quest) .bus-ride__board { left: 44.5%; }
+.stage:has(> .quest) .is-strap .bus-ride__board { left: 51.4%; }
+.stage:has(> .quest) .bus-ride--doorsOpen .bus-ride__board { left: 29.2%; }
+.stage:has(> .quest) .bus-stop__sign { left: 16.2%; }
+.stage:has(> .quest) .bus-stop__mine { left: 36.2%; }
+.stage:has(> .quest) .turn.is-left { left: 16%; right: 40%; }
+.stage:has(> .quest) .bus-stop__gauge { left: 16%; right: 40%; }
+/* 집·회사 장면(.room)의 왼쪽 여백은 scenes/home/room.css 의 --l */
+@media (prefers-reduced-motion: reduce) { .stage .quest, .stage .quest * { animation: none; } }

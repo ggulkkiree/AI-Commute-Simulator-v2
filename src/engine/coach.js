@@ -20,7 +20,8 @@ export function currentStep(c) {
   const s = c.steps[c.index];
   if (s.when && !c.seen.includes(s.when)) return null;
   const r = c.rung ?? 0;
-  return r && s.ladder?.[r - 1] ? { ...s, ...BLANK, ...s.ladder[r - 1], rung: r } : { ...s, rung: 0 };
+  const wrong = c.wrong ?? 0;
+  return r && s.ladder?.[r - 1] ? { ...s, ...BLANK, ...s.ladder[r - 1], rung: r, wrong } : { ...s, rung: 0, wrong };
 }
 
 // ── 도움 사다리 (최소→최대 촉구, 선생님 QA 2026-12-09: "정답을 바로 알려 주면 애들이 뭘 배우겠어") ──

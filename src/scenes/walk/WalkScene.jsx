@@ -184,11 +184,12 @@ export default function WalkScene({
             violatedAtRef.current[e.id] = sceneTRef.current;
             statsRef.current.signalViolations.push({ edgeId: e.id, phase: crossPhase, t: Math.round(sceneTRef.current) });
           }
-        } else statsRef.current.signalAutoStops += 1;
+        } else if (!c.noted) { c.noted = true; statsRef.current.signalAutoStops += 1; } // 한 횡단보도에서 여러 번 눌러도 한 번
         speech.say(flash ? '불이 깜빡여요. 다음 초록불을 기다려요.' : '빨간불이에요. 차가 와요!', { force: true });
         return false;
       }
       enteredCrosswalk({ node: c.from }, { edgeId: c.edgeId, from: c.from, to: c.to, d: 1 }); // 기다렸다 건너면 +1분
+      emit('walk:stepOff');
       setTimeout(() => setCrossing((x) => (x ? { ...x, step: 'walking', held: 'green' } : x)), 350);
       return true;
     }
@@ -259,7 +260,7 @@ export default function WalkScene({
     const deliberate = userTapRef.current || fingerRef.current != null;
     if (signalMode === 'self' && !deliberate) {
       tapRef.current = null;
-      if (carWaitRef.current !== edgeId) { carWaitRef.current = edgeId; speech.say('차가 오고 있어요. 지나간 다음에 다시 눌러요.', { force: true }); }
+      if (carWaitRef.current !== edgeId) { carWaitRef.current = edgeId; speech.say('차가 와요. 지나가면 건너요.', { force: true }); }
     } else if (signalMode === 'self') {
       fingerRef.current = null; tapRef.current = null;
       lockUntilRef.current = t + 1;
@@ -267,7 +268,7 @@ export default function WalkScene({
       if (last != null && t - last < 3) return;
       streetNotedRef.current[edgeId] = t;
       statsRef.current.carViolations.push({ edgeId, t: Math.round(t) });
-      speech.say('잠깐 멈춰요! 차가 오고 있어요. 차가 지나간 다음에 건너요.', { force: true });
+      speech.say('멈춰요! 차가 와요.', { force: true });
     } else if (carWaitRef.current !== edgeId) {
       carWaitRef.current = edgeId;
       statsRef.current.carWaits += 1;
@@ -283,7 +284,7 @@ export default function WalkScene({
     if (last != null && t - last < 3) return;
     streetNotedRef.current[`c:${edgeId}`] = t;
     statsRef.current.constructionTries += 1;
-    speech.say('공사 중이에요. 이 길로는 못 가요. 다른 길로 돌아가요.', { force: true });
+    speech.say('공사 중이에요. 다른 길로 가요.', { force: true });
   }
 
   // 처음 안내
@@ -339,7 +340,7 @@ export default function WalkScene({
         emit('walk:crossWait'); // 3D 지도(1인칭 화면이 없음)에서도 처음 배우기가 이어지게
         if (autoSaidRef.current !== edgeId + sceneTRef.current.toFixed(0)) {
           autoSaidRef.current = edgeId + sceneTRef.current.toFixed(0);
-          speech.say(phase === 'flash' ? '초록불이 깜빡여요. 새로 건너지 않고 다음 초록불을 기다려요.' : '지금은 빨간불이에요. 초록불을 기다려요.', { force: true });
+          speech.say(phase === 'flash' ? '불이 깜빡여요. 다음 초록불을 기다려요.' : '빨간불이에요. 기다려요.', { force: true });
         }
       }
       return;
@@ -361,8 +362,8 @@ export default function WalkScene({
         posRef.current = np; setPos(np); lastNodeRef.current = null;
       }
       speech.say(phase === 'flash'
-        ? '잠깐 멈춰요! 불이 깜빡여요. 다음 초록불을 기다려요.'
-        : '잠깐 멈춰요! 지금은 빨간불이에요. 초록불에 건너요.', { force: true });
+        ? '멈춰요! 불이 깜빡여요.'
+        : '멈춰요! 빨간불이에요.', { force: true });
     }
   }
 
@@ -478,10 +479,9 @@ export default function WalkScene({
   // 도착 → 장면 끝
   const finished = useRef(false);
   useEffect(() => {
-    if (!done || finished.current) return undefined;
-    finished.current = true;
+    if (!done || paused || finished.current) return undefined;
     const optimal = shortestPath(gRoute, startNode, targetNode)?.length ?? walkedRef.current;
-    const t = setTimeout(() => onFinish?.({
+    const t = setTimeout(() => { finished.current = true; onFinish?.({
       status: 'arrived',
       stopId: targetStopId,
       clock: Math.floor(startClock + walkedRef.current * mpu + statsRef.current.waitMinutes), // 상단 시계와 같은 기준
@@ -490,9 +490,9 @@ export default function WalkScene({
       detourRatio: Math.round((walkedRef.current / optimal) * 100) / 100,
       ...statsRef.current,
       signalMode,
-    }), 1200);
+    }); }, 1200);
     return () => clearTimeout(t);
-  }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [done, paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 힌트 버튼 — 도움 사다리 (선생님 QA 2026-12-09: 정답부터 알려 주지 않기)
   //   1칸 볼 곳 → 2칸 구체적으로(다음 길·방면) → 3칸 정답(발자국 길 / 맞는 정류장 색 표시)
@@ -532,8 +532,11 @@ export default function WalkScene({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hintSignal]);
 
-  // 잠시 쉬기 → 손가락·누르기 멈춤
-  useEffect(() => { if (paused) { fingerRef.current = null; tapRef.current = null; waitingRef.current = null; } }, [paused]);
+  // 잠시 쉬기 → 끌기는 멈춤. 누른 곳으로 가던 길은 기억해 두었다가 이어서 걸음 (길 가운데에 멈춰 못 가는 일이 없게)
+  useEffect(() => {
+    if (paused) { fingerRef.current = null; waitingRef.current = null; return; }
+    if (quietStart && !posRef.current.node && !tapRef.current) tapRef.current = posRef.current.to;
+  }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 반대편 정류장 카드는 4초 뒤 사라짐
   useEffect(() => { if (!wrongStop) return undefined; const k = setTimeout(() => setWrongStop(null), 4000); return () => clearTimeout(k); }, [wrongStop]);
@@ -743,7 +746,7 @@ export default function WalkScene({
         {!crossOn && <div data-spot="walk-signal"><SignalWidget items={nearSignals} showRed={showRedRemain(signalMode)} /></div>}
         {!GROUND && !quietStart && <button
           type="button"
-          className="walk-scene__mode"
+          className="walk-scene__mode" disabled={paused}
           data-spot="walk-mode"
           onClick={() => {
             if (isInputGuarded()) return;

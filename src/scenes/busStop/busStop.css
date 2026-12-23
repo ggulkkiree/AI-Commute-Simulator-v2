@@ -60,7 +60,8 @@
 .bus-stop__bit-row { margin: .25em 0; display: flex; align-items: center; gap: .5em; }
 .bus-stop__bit-dest { flex: 1; color: #e7edf3; font-size: calc(1em * var(--text-scale, 1)); }
 .bus-stop__bit-eta { color: #ffd36b; white-space: nowrap; font-size: calc(1em * var(--text-scale, 1)); }
-.bus-stop__bit-away { color: #9fb3c8; font-size: .8em; } /* inherits the scaled ETA */
+.bus-stop__bit-away { display: none; } /* 글씨 줄이기 (선생님 2026-12-24): 남은 분만 */
+.bus-stop__bit-dest { white-space: nowrap; }
 
 /* 내 버스 번호판 (표지판 오른쪽) */
 .bus-stop__mine { position: absolute; left: 22.5%; top: 15%; z-index: 4; }

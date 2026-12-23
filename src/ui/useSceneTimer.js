@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePageHidden } from './usePageHidden.js';
 import { startTimer, advance, pauseTimer, resumeTimer, holdTimer, releaseTimer, ensureRemaining } from '../engine/sceneTimer.js';
 
 // 장면 타이머 훅: requestAnimationFrame으로 흐르고,
@@ -18,12 +19,7 @@ export function useSceneTimer({ kind, timing, paused, onDone, runKey }) {
   useEffect(() => { setTimer((t) => (paused ? pauseTimer(t) : t.paused ? resumeTimer(t) : t)); }, [paused]);
 
   // 화면이 숨으면 멈춤
-  const [hidden, setHidden] = useState(typeof document !== 'undefined' && document.visibilityState === 'hidden');
-  useEffect(() => {
-    const on = () => setHidden(document.visibilityState === 'hidden');
-    document.addEventListener('visibilitychange', on);
-    return () => document.removeEventListener('visibilitychange', on);
-  }, []);
+  const hidden = usePageHidden();
 
   useEffect(() => {
     if (paused || hidden) return undefined;

@@ -62,7 +62,7 @@ function applyAskHint(s, text, highlight) {
     ...s,
     asks: s.asks + 1,
     helpReasons: [...s.helpReasons, '도움요청'],
-    feedback: { tone: 'warn', text: s.asks >= 1 && highlight ? '반짝이는 것을 눌러요.' : text, highlight: s.asks >= 1 ? highlight : null },
+    feedback: { tone: 'warn', text: s.asks >= 1 && highlight ? '반짝이는 그림을 눌러요.' : text, highlight: s.asks >= 1 ? highlight : null },
   };
 }
 
@@ -120,8 +120,8 @@ export function initMorning({ plan, routine = [], company = null, level = 'ga', 
   const initText = !isOverslept
     ? (isAfternoon ? '일어날 시간이에요. 알람을 끄고 일어나요.' : '아침이에요. 알람을 끄고 일어나요.')
     : canRush
-      ? '어머, 15분이나 늦게 일어났어요!'
-      : '서둘러도 조금 늦을 것 같아요. 어떻게 할까요?';
+      ? '15분 늦게 일어났어요! 어떻게 할까요?'
+      : '늦을 것 같아요. 어떻게 할까요?';
 
   return {
     sceneId: 'morning',
@@ -168,11 +168,11 @@ export function morningReducer(state, action) {
     const optIds = state.activities.filter((a) => !a.mandatory).map((a) => a.activityId);
     const map = {
       wake: ['알람을 끄고 바로 일어나요.', 'WAKE_UP'],
-      routine: ['준비하기를 눌러 출발해요.', 'FINISH_ROUTINE'],
-      decide: ['덜 급한 준비를 줄이면 제시간에 가요.', 'rush'],
-      cut: ['덜 급한 활동을 눌러 시간을 줄여 봐요.', optIds],
-      decide_late: ['늦을 때는 회사에 먼저 알려요.', 'notify'],
-      contact: ['이유와 늦는 시간을 공손히 적어요.', 'proper'],
+      routine: ['다음에 할 준비를 골라요.', 'FINISH_ROUTINE'],
+      decide: ['준비를 줄이면 안 늦어요.', 'rush'],
+      cut: ['오늘 안 해도 되는 준비를 눌러요.', optIds],
+      decide_late: ['늦으면 회사에 알려요.', 'notify'],
+      contact: ['왜, 얼마나 늦는지 말해요.', 'proper'],
     };
     const [text, hl] = map[state.phase] ?? ['안내를 다시 확인해요.', null];
     return applyAskHint(state, text, hl);
@@ -181,25 +181,25 @@ export function morningReducer(state, action) {
   // 정상 기상 흐름
   if (state.phase === 'wake') {
     if (action.type === 'WAKE_UP') {
-      return { ...state, phase: 'routine', feedback: { tone: 'info', text: '아침 준비를 시작해요.', highlight: null } };
+      return { ...state, phase: 'routine', feedback: { tone: 'info', text: '무엇부터 할까요?', highlight: null } };
     }
     if (action.type === 'SNOOZE') {
-      const next = applyWrong(state, '더 자면 출근 시간이 늦어져요.', '더자기', 'WAKE_UP');
+      const next = applyWrong(state, '더 자면 늦어요.', '더자기', 'WAKE_UP');
       return { ...next, snoozeAttempts: state.snoozeAttempts + 1 };
     }
     return state;
   }
 
   if (state.phase === 'routine' && action.type === 'FINISH_ROUTINE') {
-    return finish(state, '잘 준비했어요! 날씨를 확인해요.', { phase: 'done', currentMin: state.leaveMin });
+    return finish(state, '준비 끝! 잘했어요.', { phase: 'done', currentMin: state.leaveMin });
   }
 
   // Lv.3 늦잠 — 경로 ① 상황 판단
   if (state.phase === 'decide' && action.type === 'CHOOSE_STRATEGY') {
     if (action.choiceId === 'rush') {
-      return { ...state, phase: 'cut', feedback: { tone: 'info', text: '늦지 않게 줄일 준비를 골라 봐요.', highlight: null } };
+      return { ...state, phase: 'cut', feedback: { tone: 'info', text: '무엇을 줄일까요?', highlight: null } };
     }
-    const text = action.choiceId === 'notify' ? '먼저 준비를 줄여볼 수 있어요.' : '평소대로 하면 출근이 늦어요.';
+    const text = action.choiceId === 'notify' ? '준비를 줄이면 안 늦어요.' : '천천히 하면 늦어요.';
     return applyWrong(state, text, '늦잠대처오답', 'rush');
   }
 
@@ -211,7 +211,7 @@ export function morningReducer(state, action) {
       if (act.mandatory) {
         const isMed = act.activityId === 'medicine';
         const optIds = state.activities.filter((a) => !a.mandatory).map((a) => a.activityId);
-        const text = isMed ? '약은 꼭 먹어야 해요.' : '약과 옷 입기 등 필수 준비는 빼면 안 돼요.';
+        const text = isMed ? '약은 꼭 먹어야 해요.' : '그 준비는 꼭 해요.';
         const next = applyWrong(state, text, isMed ? '약생략시도' : '필수준비생략시도', optIds);
         return { ...next, triedSkipMandatory: true, skippedMedAttempt: state.skippedMedAttempt || isMed };
       }
@@ -224,14 +224,14 @@ export function morningReducer(state, action) {
     }
     if (action.type === 'CONFIRM_CUT') {
       if (state.savedMinutes >= state.oversleptMin) {
-        return finish(state, '잘 대처했어요! 날씨를 확인해요.', {
+        return finish(state, '잘했어요!', {
           phase: 'done',
           currentMin: state.leaveMin,
           leavingLateMin: 0,
         });
       }
       const optIds = state.activities.filter((a) => !a.mandatory && !state.cutIds.includes(a.activityId)).map((a) => a.activityId);
-      const next = applyWrong(state, '조금 더 줄여야 제시간에 가요.', '시간줄이기부족', optIds);
+      const next = applyWrong(state, '조금 더 줄여요.', '시간줄이기부족', optIds);
       return { ...next, cutShortAttempts: state.cutShortAttempts + 1 };
     }
     return state;
@@ -240,15 +240,15 @@ export function morningReducer(state, action) {
   // Lv.3 늦잠 — 경로 ② 지각 확정
   if (state.phase === 'decide_late' && action.type === 'CHOOSE_STRATEGY') {
     if (action.choiceId === 'notify') {
-      return { ...state, phase: 'contact', feedback: { tone: 'info', text: '회사에 보낼 알맞은 말을 골라요.', highlight: null } };
+      return { ...state, phase: 'contact', feedback: { tone: 'info', text: '무엇이라고 보낼까요?', highlight: null } };
     }
-    const next = applyWrong(state, '늦을 때는 회사에 먼저 알려야 해요.', '지각미보고시도', 'notify');
+    const next = applyWrong(state, '늦으면 회사에 알려요.', '지각미보고시도', 'notify');
     return { ...next, noContactAttempts: state.noContactAttempts + 1 };
   }
 
   if (state.phase === 'contact' && action.type === 'SEND_MESSAGE') {
     if (action.messageId === 'proper') {
-      return finish(state, '잘 대처했어요! 날씨를 확인해요.', {
+      return finish(state, '잘했어요!', {
         phase: 'done',
         contactedCompany: true,
         contactMessageQuality: 'proper',
@@ -259,7 +259,7 @@ export function morningReducer(state, action) {
     const isAbsent = action.messageId === 'absent';
     const next = applyWrong(
       state,
-      isAbsent ? '지각이라도 회사에 이유를 알리고 출근해요.' : '늦는 이유와 시간을 공손히 알려요.',
+      isAbsent ? '늦어도 회사에 가요.' : '왜, 얼마나 늦는지 말해요.',
       isAbsent ? '무단결근선택' : '연락문구미흡',
       'proper',
     );
@@ -375,7 +375,7 @@ export function initWeatherApp({ weather, forecastWeather = null, items = [], le
     helpReasons: [],
     feedback: {
       tone: forecastChanged ? 'warn' : 'info',
-      text: forecastChanged ? '어제와 날씨가 달라졌어요! 챙길 물건을 골라요.' : '나가기 전에 오늘 날씨를 보고 물건을 골라요.',
+      text: forecastChanged ? '날씨가 바뀌었어요! 무엇을 챙길까요?' : '오늘 날씨를 봐요. 무엇을 챙길까요?',
       highlight: null,
     },
   };
@@ -390,7 +390,7 @@ export function weatherAppReducer(state, action) {
   if (state.done) return state;
 
   if (action.type === 'ASK_HINT') {
-    return applyAskHint(state, '날씨 화면의 그림을 다시 봐요.', state.correctOptionIds);
+    return applyAskHint(state, '위의 날씨 그림을 봐요.', state.correctOptionIds);
   }
 
   if (action.type === 'TOGGLE_OPTION' || action.type === 'SELECT_OPTION') {
@@ -408,13 +408,13 @@ export function weatherAppReducer(state, action) {
 
   if (action.type === 'SUBMIT') {
     if (state.selected.length === 0) {
-      return applyWrong(state, '오늘 날씨에 챙길 물건을 골라요.', '미선택', state.correctOptionIds);
+      return applyWrong(state, '챙길 물건을 골라요.', '미선택', state.correctOptionIds);
     }
     const picked = expandWeatherSelected(state);
     if (state.isSunny) {
       return state.selected.length === 1 && state.selected[0] === 'none'
-        ? finish(state, '맞아요! 이제 현관으로 나가요.')
-        : applyWrong(state, '오늘은 맑아서 따로 챙길 물건이 없어요.', '날씨물건오답', state.correctOptionIds);
+        ? finish(state, '맞아요!')
+        : applyWrong(state, '오늘은 맑아요. 안 챙겨도 돼요.', '날씨물건오답', state.correctOptionIds);
     }
     const hasNone = state.selected.includes('none');
     const hasWrong = picked.some((id) => !state.validItemIds.includes(id));
@@ -422,10 +422,10 @@ export function weatherAppReducer(state, action) {
       g.mode === 'any' ? g.itemIds.some((id) => picked.includes(id)) : g.itemIds.every((id) => picked.includes(id)),
     );
     if (!hasNone && !hasWrong && satisfied) {
-      return finish(state, '맞아요! 이제 현관으로 나가요.');
+      return finish(state, '맞아요!');
     }
     const partial = !hasNone && !hasWrong && picked.length > 0 && !satisfied;
-    const text = partial ? '하나 더 챙길 물건이 있어요.' : '오늘 날씨와 잘 맞지 않아요.';
+    const text = partial ? '하나 더 있어요.' : '오늘 날씨와 안 맞아요.';
     const next = applyWrong(state, text, partial ? '날씨물건일부누락' : '날씨물건오답', state.correctOptionIds);
     return { ...next, missedSecondItem: state.missedSecondItem || partial };
   }
@@ -518,7 +518,7 @@ export function initEntryItems({ company, weather, items = [], bagItems = null, 
     selfCorrected: false,
     wrongAttempts: 0,
     helpReasons: [],
-    feedback: { tone: 'info', text: '나가기 전에 현관에서 챙겨요.', highlight: null },
+    feedback: { tone: 'info', text: '가방을 봐요. 무엇이 빠졌을까요?', highlight: null },
   };
 }
 
@@ -527,7 +527,7 @@ export function entryItemsReducer(state, action) {
 
   if (action.type === 'ASK_HINT') {
     const missing = state.mustGrabIds.filter((id) => !state.grabbed.includes(id));
-    return applyAskHint(state, '선반 위를 한 번 더 살펴봐요.', missing);
+    return applyAskHint(state, '가방에 없는 물건을 찾아요.', missing);
   }
 
   if (action.type === 'TOGGLE_ITEM') {
@@ -538,7 +538,7 @@ export function entryItemsReducer(state, action) {
     }
     // 다 수준은 방해 물건 선택 즉시 차단
     if (state.level === 'da' && item.distractor) {
-      const next = applyWrong(state, '이 물건은 집에 두고 가요.', '방해물건선택', state.mustGrabIds);
+      const next = applyWrong(state, '그건 집에 두고 가요.', '방해물건선택', state.mustGrabIds);
       return { ...next, distractorHist: uniq(state.distractorHist, [item.id]) };
     }
     const grabbed = [...state.grabbed, item.id];
@@ -565,13 +565,13 @@ export function entryItemsReducer(state, action) {
     const bad = state.grabbed.filter((id) => !allowed.has(id));
 
     if (!leftEss.length && !leftComp.length && !leftWeather.length && !bad.length) {
-      return finish(state, '준비 끝! 조심히 출근해요.');
+      return finish(state, '다녀오겠습니다!');
     }
 
-    let text = '이 물건은 집에 두고 가요.';
+    let text = '그건 집에 두고 가요.';
     let reason = '불필요물건선택';
-    if (leftEss.length) { text = '교통카드와 휴대폰을 확인해요.'; reason = '필수물건누락'; }
-    else if (leftComp.length) { text = '회사 준비물을 두고 가려고 해요.'; reason = '회사준비물누락'; }
+    if (leftEss.length) { text = '교통카드, 휴대폰을 봐요.'; reason = '필수물건누락'; }
+    else if (leftComp.length) { text = '회사 물건이 빠졌어요.'; reason = '회사준비물누락'; }
     else if (leftWeather.length) { text = '오늘 날씨 물건이 빠졌어요.'; reason = '날씨물건누락'; }
 
     const next = applyWrong(state, text, reason, [...leftEss, ...leftComp, ...leftWeather]);

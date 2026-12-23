@@ -145,12 +145,12 @@ export function cardReducer(state, action) {
       if (wake == null) return state;
       const firstChosenWake = state.firstChosenWake ?? wake;
       if (wake === state.correctWake) {
-        return { ...state, done: true, chosenWake: wake, firstChosenWake, feedback: '맞아요! 내일 기상 시각을 정했어요.' };
+        return { ...state, done: true, chosenWake: wake, firstChosenWake, feedback: '맞아요! 시간을 정했어요.' };
       }
       const wakeErrorType = wake > state.correctWake ? 'late' : 'too_early';
       return {
         ...state, firstChosenWake, wakeErrorType, ...applyWrong(state, 'card_clue'),
-        feedback: state.matchMode ? "카드의 '일어날 시각'과 달라요. 같은 시각을 눌러요." : wakeErrorType === 'late' ? '그때 일어나면 출근이 늦어요.' : '조금 너무 일찍 일어나는 거예요.',
+        feedback: state.matchMode ? '달라요. 같은 시각을 찾아요.' : wakeErrorType === 'late' ? '그때 일어나면 출근이 늦어요.' : '너무 일찍 일어나요.',
       };
     }
     return state;
@@ -165,7 +165,7 @@ export function cardReducer(state, action) {
       if (block.distractor) {
         return {
           ...state, blockMisplacements: state.blockMisplacements + 1, ...applyWrong(state, 'tray'),
-          feedback: '출근 준비에 필요 없는 블록이에요.',
+          feedback: '출근 준비가 아니에요.',
         };
       }
       const expected = state.slotOrder[slotIndex];
@@ -175,7 +175,7 @@ export function cardReducer(state, action) {
       if (blockId !== expected && !swapOk) {
         return {
           ...state, blockMisplacements: state.blockMisplacements + 1, ...applyWrong(state, 'slot'),
-          feedback: '준비와 이동 순서를 다시 봐요.',
+          feedback: '먼저 할 일이 있어요.',
         };
       }
       const placed = state.placed.map((x) => (x === blockId ? null : x));
@@ -191,7 +191,7 @@ export function cardReducer(state, action) {
         const wakeErrorType = wake > state.correctWake ? 'late' : 'too_early';
         return { ...state, firstChosenWake, wakeErrorType, ...applyWrong(state, 'wake'), feedback: '일어날 시각을 다시 확인해요.' };
       }
-      return { ...state, done: true, chosenWake: wake, firstChosenWake, feedback: '맞아요! 내일 기상 시각을 정했어요.' };
+      return { ...state, done: true, chosenWake: wake, firstChosenWake, feedback: '맞아요! 시간을 정했어요.' };
     }
     return state;
   }
@@ -205,11 +205,11 @@ export function cardReducer(state, action) {
     const busOk = bus === String(state.map.busNumber);
     const travelOk = travel === state.correctTravel;
     if (busOk && travelOk) {
-      return { ...state, step: 'time', mapBusCorrect: true, mapTravelCorrect: true, feedback: '잘 읽었어요! 이제 출발 시각을 골라요.' };
+      return { ...state, step: 'time', mapBusCorrect: true, mapTravelCorrect: true, feedback: '잘 찾았어요!' };
     }
     return {
       ...state, mapBusCorrect: busOk, mapTravelCorrect: travelOk, mapReadFailed: true,
-      ...applyWrong(state, 'map'), feedback: '지도 앱을 다시 봐요.',
+      ...applyWrong(state, 'map'), feedback: '휴대폰을 다시 봐요.',
     };
   }
   if (action.type === 'SELECT_LEAVE') return { ...state, selectedLeave: action.leave };
@@ -221,12 +221,12 @@ export function cardReducer(state, action) {
     const wake = action.wake ?? state.selectedWake ?? (leave === state.correctLeave ? state.correctWake : floor5(leave - state.prepMinutes));
     const firstChosenWake = state.firstChosenWake ?? wake;
     if (leave === state.correctLeave && wake === state.correctWake) {
-      return { ...state, done: true, chosenLeave: leave, chosenWake: wake, firstChosenWake, feedback: '맞아요! 내일 기상 시각을 정했어요.' };
+      return { ...state, done: true, chosenLeave: leave, chosenWake: wake, firstChosenWake, feedback: '맞아요! 시간을 정했어요.' };
     }
     const wakeErrorType = (leave > state.correctLeave || wake > state.correctWake) ? 'late' : 'too_early';
     return {
       ...state, chosenLeave: leave, firstChosenWake, wakeErrorType, ...applyWrong(state, 'map_calc'),
-      feedback: state.matchMode ? "지도 앱의 '나갈 시각'과 달라요. 같은 시각을 눌러요." : wakeErrorType === 'late' ? '그때 나가면 출근이 늦어요.' : '조금 너무 일찍 나가는 거예요.',
+      feedback: state.matchMode ? '달라요. 같은 시각을 찾아요.' : wakeErrorType === 'late' ? '그때 나가면 출근이 늦어요.' : '너무 일찍 나가요.',
     };
   }
   return state;
@@ -315,7 +315,7 @@ export function alarmReducer(state, action) {
       if (!state.enabled) {
         return {
           ...state, savedWhileOffCount: state.savedWhileOffCount + 1,
-          ...applyWrong(state, 'switch'), feedback: '알람 스위치가 꺼져 있어요.',
+          ...applyWrong(state, 'switch'), feedback: '알람이 꺼져 있어요.',
         };
       }
       if (cur === state.correctWake) {
@@ -331,23 +331,23 @@ export function alarmReducer(state, action) {
           return { ...state, done: true, savedAlarm: cur, acceptedWrong: true, wrongAttempts: state.wrongAttempts + 1,
             wrongLateCount: state.wrongLateCount + (late ? 1 : 0), wrongEarlyCount: state.wrongEarlyCount + (late ? 0 : 1), feedback: '알람을 저장했어요.' };
         }
-        return { ...state, wrongAttempts: 1, feedback: '오늘의 퀘스트와 출근 카드를 한 번 더 확인해요. 그래도 맞으면 다시 저장해요.' };
+        return { ...state, wrongAttempts: 1, feedback: '오늘의 퀘스트를 한 번 더 봐요.' };
       }
       if (cur % 720 === state.correctWake % 720) {
         return {
           ...state, wrongAmPmCount: state.wrongAmPmCount + 1,
-          ...applyWrong(state, 'ampm'), feedback: '오전인지 오후인지 다시 봐요.',
+          ...applyWrong(state, 'ampm'), feedback: '오전, 오후를 다시 봐요.',
         };
       }
       if (cur > state.correctWake) {
         return {
           ...state, wrongLateCount: state.wrongLateCount + 1,
-          ...applyWrong(state, 'time'), feedback: '목표 시각보다 늦게 맞췄어요.',
+          ...applyWrong(state, 'time'), feedback: '너무 늦어요.',
         };
       }
       return {
         ...state, wrongEarlyCount: state.wrongEarlyCount + 1,
-        ...applyWrong(state, 'time'), feedback: '목표 시각보다 너무 빨라요.',
+        ...applyWrong(state, 'time'), feedback: '너무 빨라요.',
       };
     }
     default: return state;
@@ -453,7 +453,7 @@ function packItem(state, itemId) {
   const isNeutral = state.neutralIds.includes(itemId);
   const isWet = state.weatherId === 'rain' || state.weatherId === 'snow';
   const feedback = isNeutral
-    ? (isWet ? '장화도 좋아요. 편한 걸로 신어요.' : '오늘은 비가 안 와서 운동화가 편해요.')
+    ? (isWet ? '장화도 좋아요. 편한 걸로 신어요.' : '오늘은 비가 안 와요.')
     : '';
   return { ...state, packed: [...state.packed, itemId], feedback };
 }
@@ -496,15 +496,15 @@ export function bagReducer(state, action) {
       && missingWeather.length === 0 && packedDistractors.length === 0 && packedWrongWeather.length === 0;
     if (ok) {
       return {
-        ...state, done: true, feedback: '잘 챙겼어요! 이제 푹 주무세요.',
+        ...state, done: true, feedback: '잘 챙겼어요!',
         everMissingEssential, everMissingCompany, everMissingWeather, everPackedDistractors, everPackedWrongWeather,
       };
     }
     const feedback = packedDistractors.length || packedWrongWeather.length
-      ? '회사에 안 가져가는 물건이 있어요.'
+      ? '안 가져가는 물건이 있어요.'
       : missingEssential.length || missingCompany.length
-        ? '꼭 필요한 물건이 빠졌어요.'
-        : '내일 날씨에 맞는 물건을 챙겨요.';
+        ? '빠진 물건이 있어요.'
+        : '내일 날씨를 봐요.';
     return {
       ...state, ...applyWrong(state, 'banner'), feedback,
       everMissingEssential, everMissingCompany, everMissingWeather, everPackedDistractors, everPackedWrongWeather,

@@ -36,5 +36,9 @@
 .turn.is-wide { gap: 25em; bottom: 14%; }
 
 .stage--reduce-motion .crossing__car:not(.is-stopped) { display: none; }
-.stage--reduce-motion .crossing__car.is-near:nth-of-type(2) { display: block; transform: translateX(40%) scaleX(-1); }
-@media (prefers-reduced-motion: reduce) { .stage .crossing__car:not(.is-stopped) { display: none; } }
+/* 움직임 줄이기: 길을 막고 선 차 한 대만 (왜 기다리는지는 보이게) */
+.stage--reduce-motion .crossing__car.is-near:nth-of-type(2) { display: block; animation: none; transform: translateX(40%) scaleX(-1); }
+@media (prefers-reduced-motion: reduce) {
+  .stage .crossing__car:not(.is-stopped) { display: none; }
+  .stage .crossing__car.is-near:nth-of-type(2) { display: block; animation: none; transform: translateX(40%) scaleX(-1); }
+}

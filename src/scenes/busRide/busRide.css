@@ -49,8 +49,10 @@
 .bus-ride__bell.is-real:focus-visible { outline: .3em solid #ffb52e; border-radius: 1.4em; }
 .bus-ride__bell.is-pressed img { animation: bell-ding .5s ease; }
 @keyframes bell-ding { 25% { transform: scale(.92); } 55% { transform: scale(1.08); } }
-.bus-ride__bell.is-early { animation: bell-early .5s ease; }
+.bus-ride__bell.is-early-1 { animation: bell-early .5s ease; }
+.bus-ride__bell.is-early-0 { animation: bell-early-b .5s ease; } /* 이름만 다른 같은 흔들림: 단추를 새로 만들지 않고 다시 흔듦 */
 @keyframes bell-early { 25% { transform: translateX(-.4em); } 55% { transform: translateX(.35em); } 80% { transform: translateX(-.2em); } }
+@keyframes bell-early-b { 25% { transform: translateX(-.4em); } 55% { transform: translateX(.35em); } 80% { transform: translateX(-.2em); } }
 .bus-ride__bell.is-call::after { content: ''; position: absolute; inset: -.6em; border-radius: 1.8em; border: .4em solid #ffb52e; box-shadow: 0 0 1.4em #ffb52e; animation: bell-call 1.2s ease-in-out infinite; pointer-events: none; }
 @keyframes bell-call { 50% { opacity: .4; } }
 

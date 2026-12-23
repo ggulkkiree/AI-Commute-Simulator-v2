@@ -80,17 +80,17 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
     speech.say('버스를 탔어요. 어디로 갈까요?', { force: true });
   }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!going) return undefined;
+    if (!going || paused) return undefined;
     const t = setTimeout(() => { setPlace(going); dispatch({ type: 'placed', place: going }); emit('busRide:placed'); }, SIT_DOWN_MS);
     return () => clearTimeout(t);
-  }, [going]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [going, paused]); // eslint-disable-line react-hooks/exhaustive-deps
   const pickPlace = (id) => {
     if (id === 'aisle') {
       dispatch({ type: 'unsafe', what: 'place' }); emit('busRide:unsafePlace');
       if (!guided) speech.say('버스가 움직이면 넘어져요. 다시 골라요.', { force: true });
       return false;
     }
-    setGoing(id);
+    emit('busRide:picked'); setGoing(id);
     return true;
   };
 
@@ -107,11 +107,11 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
   useEffect(() => {
     if (!rolling) return;
     if (s.phase === 'riding') { emit('busRide:riding'); if (onTarget) emit('busRide:thisIsTarget'); }
-    if (s.phase === 'doorsOpen') emit('busRide:stopped');
+    if (s.phase === 'doorsOpen') { emit('busRide:stopped'); if (onTarget) emit('busRide:stoppedOnTarget'); }
     if (s.phase === 'alighted') emit('busRide:alighted');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.phase, segKey, rolling]);
-  useEffect(() => { if (s.bell) emit('busRide:bellPressed'); }, [s.bell]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (s.bell) { emit('busRide:bellPressed'); if (onTarget) emit('busRide:bellOnTarget'); } }, [s.bell]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 구간 시작: 안내 방송 (실제 말투). 잠시 쉬기 중에는 기다렸다가 다시 시작할 때 처음부터 (M3 결과 검토)
   const spokenSeg = useRef(null);
@@ -157,6 +157,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
       if (!guided) speech.say('버스가 아직 움직여요. 넘어질 수 있어요.', { force: true });
       return false;
     }
+    emit('busRide:picked');
     setTimeout(() => { setStayed(true); emit('busRide:sat'); }, 450);
     return true;
   };
@@ -215,10 +216,11 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
   const here = stopName(thisStopId);
   const climb = (auto) => {
     const next = Math.min(rung + 1, 3);
-    dispatch({ type: 'hint', auto, rung: next });
     setHelp({ key: askKey, rung: next });
+    // 자리 고르기·기다리기는 채점하지 않는 차례 → 힌트 횟수에도 넣지 않음
     if (!rolling) { speech.say('앉거나, 손잡이를 꼭 잡아요.', { force: true }); return; }
     if (s.phase === 'arriving') { speech.say('버스가 아직 움직여요. 멈출 때까지 기다려요.', { force: true }); return; }
+    dispatch({ type: 'hint', auto, rung: next });
     const text = next === 1 ? '위에 화면을 봐요. 여기는 어디예요?'
       : next === 2 ? `내릴 곳은 ${josa(mine, '이에요/예요')}. 여기는 ${josa(here, '이에요/예요')}. 같아요?`
         : s.phase === 'doorsOpen' ? (onTarget ? '내릴 곳이에요. 내려요.' : '내릴 곳이 아니에요. 계속 타요.')
@@ -267,9 +269,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
         bg={`/${outsideOf(s.atStopId).src}`} bgPosition={`${Math.round((outsideOf(s.atStopId).x ?? .5) * 100)}% 60%`}
         character={avatarUrl(avatar, 'work')}
         title={ok ? '잘 내렸어요!' : st === 'early' ? '조금 일찍 내렸어요' : '내릴 곳을 지났어요'}
-        body={ok ? (guided ? null : `이제 ${josa(goal, '으로/로')} 걸어가요.${run.trip ? ' 오늘도 수고했어요!' : ''}`)
-          : st === 'early' ? `내릴 곳은 ${josa(mine, '이에요/예요')}. ${countWord(gap)} 정거장을 걸어요.` : `${countWord(gap)} 정거장을 걸어서 돌아가요.`}
-        actionLabel={ok ? '다음' : '걸어가기'} onAction={finish}
+        actionLabel={ok ? '다음' : '걸어가요'} onAction={finish}
       >
         <div className="stop-marks">
           {!ok && <StopMark id={targetId} name={mine} label="내릴 곳" />}
@@ -279,7 +279,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
     );
   }
 
-  const showGoal = guided || !rolling || support.compareCard || rung >= 2; // 내릴 곳 그림: 다 = 늘 / 나 = 비교 칸부터 / 가 = '내 카드'를 열어 봄
+  const showGoal = guided || support.compareCard || (rolling && rung >= 2); // 내릴 곳 그림: 다 = 늘 / 나 = 비교 칸부터 / 가 = '내 카드'를 열어 봄
   return (
     <section ref={rootRef} className={`bus-ride bus-ride--${s.phase} ${rolling ? `is-${place}` : 'is-choosing'}`} aria-label="버스 안">
       {!rolling && (
@@ -308,7 +308,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
 
       <div className="bus-ride__controls">
         {rolling && !guided && s.phase === 'riding' && !s.bell && <TimerGauge timer={timer} label="이번 정류장 도착까지" />}
-        {rolling && s.phase === 'riding' && timing === 'unlimited' && !s.bell && (
+        {rolling && !guided && s.phase === 'riding' && timing === 'unlimited' && !s.bell && !paused && (
           <BigButton variant="ghost" ariaLabel="다음 정류장으로" onPress={() => dispatch({ type: 'segmentDone' })}>다음 정류장으로 ▶</BigButton>
         )}
       </div>
@@ -322,8 +322,8 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
 
       {/* 하차벨: 창틀·기둥에 달린 벨 — 문이 열리면 문 앞 장면이라 없음 */}
       {inCabin && <button
-        type="button" key={`bell-${early}`}
-        className={`bus-ride__bell is-real ${s.bell ? 'is-pressed' : ''} ${early ? 'is-early' : ''} ${rung >= 3 && onTarget && !s.bell ? 'is-call' : ''}`}
+        type="button"
+        className={`bus-ride__bell is-real ${s.bell ? 'is-pressed' : ''} ${early ? `is-early-${early % 2}` : ''} ${rung >= 3 && onTarget && !s.bell ? 'is-call' : ''}`}
         data-spot="bell"
         aria-label={s.bell ? '하차벨 눌림' : '하차벨 누르기'}
         disabled={!canBell}
@@ -339,6 +339,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
           disabled={paused}
           onBeep={(t) => speech.say(t, { force: true })}
           onMiss={(msg) => speech.say(msg, { force: true })}
+          onBusy={() => emit('busRide:cardMove')}
           onDone={() => { emit('busRide:cardTap'); dispatch({ type: 'cardTapped' }); }}
         />
       )}

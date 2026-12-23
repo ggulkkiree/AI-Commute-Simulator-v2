@@ -1,10 +1,14 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { initContact, contactReducer, contactSummary } from '../../engine/contact.js';
 import BigButton from '../../ui/BigButton.jsx';
+import TurnCards from '../../ui/TurnCards.jsx';
+import { CardPic } from '../../ui/Haebot.jsx';
+import { personUrl } from '../../ui/personPic.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
-import './home.css';
+import { Room, minutesPic } from './RoomKit.jsx';
 
-// E8 회사에 연락하기 (M8) — 엔진: src/engine/contact.js (Antigravity, 테스트 15개)
+// E8 회사에 연락하기 (M8 → 2026-12-24 그림으로 다시) — 엔진: src/engine/contact.js (Antigravity, 테스트 15개)
+// 휴대폰에 지금 일이 그림으로 보임 → 연락할 사람 고르기 → 누구·왜·언제를 하나씩 고르기 → 보내기 → 답장
 // 가 = 누구·왜·언제 조각 4개씩, 나 = 3개씩, 다 = 완성 문장 2개 중 고르기
 const LEVEL_KO = { ga: '가', na: '나', da: '다' };
 // 사건 → 늦는 이유(엔진 REASON_PHRASES 키)·늦는 시간(분). 0분이면 연락할 필요 없음
@@ -23,7 +27,17 @@ export function lateFromIncidents(incidents = []) {
   if (!hit.length) return { reason: '버스 지연', minutes: 0 };
   return hit.reduce((a, b) => (b.minutes > a.minutes ? b : a));
 }
-const SLOT_Q = { who: '👤 누구에게?', reason: '❓ 왜 늦어요?', eta: '⏱️ 언제 도착해요?' };
+
+const ASK = { who: '누구에게 보내요?', reason: '왜 늦어요?', eta: '언제 도착해요?' };
+// 엔진의 말 조각 → 그림 (글자를 못 읽어도 고를 수 있게)
+const WHY = [[/늦잠/, '늦잠', { item: 'pillow' }], [/충전|잔액/, '카드 충전', { item: 'transit-card' }], [/만원/, '만원 버스', { img: 'queue' }], [/공사/, '길 공사', { emoji: '🚧' }], [/정류장/, '정류장 이동', { img: 'stop' }], [/버스 시간|전광판/, '버스 시간', { emoji: '🕒' }], [/비/, '비', { img: 'weather' }], [/버스/, '버스 늦음', { img: 'late' }]];
+const whyOf = (label) => WHY.find(([re]) => re.test(label)) ?? WHY[7];
+const whyPic = (label) => whyOf(label)[2];
+const shortOf = (slot, label, co = '') => (slot === 'who' ? label.replace(co, '').replace('미래상사', '').trim() : slot === 'reason' ? whyOf(label)[1] : slot === 'eta' ? label.replace('쯤 늦게', ' 늦게') : label);
+const etaPic = (label) => { const n = Number(/(\d+)분/.exec(label)?.[1] ?? 0); return n ? { node: minutesPic(n) } : { img: 'company' }; };
+const WHO = [[/엄마/, 'c_mom'], [/민수/, 'c_friend'], [/박선생/, 'c_teacher'], [/이과장/, 'c_other'], [/최대리/, 'c_center']];
+const facePic = (id) => <span className="card-pic is-face"><img src={personUrl(id)} alt="" draggable="false" /></span>;
+const pictureOf = ({ node, ...rest }) => node ?? <CardPic {...rest} />;
 
 // clockLate: 게임 시계로 계산한 예상 지각(분, 앞 장면에서 버스를 놓치거나 잘못 탄 시간 포함). 사건 표 값과 큰 쪽을 5분 단위로 올림
 export function ContactScene({ company, person, incidents, clockLate = null, level, seed, hintSignal, onFinish, onSceneState }) {
@@ -41,27 +55,27 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
     seed,
   }));
   const speech = useSpeech();
+  const sayNow = (text) => speech.say(text, { force: true });
   useEffect(() => { onSceneState?.(s); }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    speech.say(level === 'ga'
-      ? '오늘 일을 생각해 봐요. 회사에 연락해야 할까요?'
-      : s.needsContact
-      ? `${late.minutes}분쯤 늦을 것 같아요. 휴대폰으로 회사에 연락해요.`
-      : '오늘은 늦지 않아요. 연락이 필요한지 생각해 봐요.', { id: 'contact.start' });
+    // 가 수준은 지각 이유·시간을 알려 주지 않음 — 스스로 떠올려 고르기 (선생님 결정 2026-12-06)
+    speech.say(level === 'ga' ? '회사에 연락해야 할까요?' : s.needsContact ? `${late.minutes}분쯤 늦어요. 누구에게 알릴까요?` : '오늘은 안 늦어요. 연락해야 할까요?', { id: 'contact.start' });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 늦지 않은 날의 정답은 '연락 안 해도 돼요' — 엔진의 정답 보여 주기는 연락처를 가리키므로 화면에서 바로잡음 (M8 결과 검토 1-5)
   const revealSkip = !s.needsContact && s.phase === 'pickContact' && s.revealedTarget != null;
-  const msg = revealSkip ? "오늘은 늦지 않았어요. '연락 안 해도 돼요'를 눌러요." : (s.activeHint?.message ?? s.feedback?.message);
-  const slotsFull = s.mode === 'sentence' ? s.selectedSentenceId != null : ['who', 'reason', 'eta'].every((k) => s.slots?.[k] != null);
-  const revealSend = s.phase === 'compose' && s.revealedTarget != null && slotsFull;
-  const sayNow = (text) => speech.say(text, { force: true }); // 고른 조각·문장을 바로 읽어 줌 (M8 결과 검토 1-4)
-  useEffect(() => { if (msg) speech.say(msg, { force: true }); }, [msg, s.wrongTarget, s.wrongReason, s.wrongEta, s.hints]); // eslint-disable-line react-hooks/exhaustive-deps
+  const msg = revealSkip ? '반짝이는 그림을 눌러요.' : (s.activeHint?.message ?? s.feedback?.message);
+  useEffect(() => { if (msg) sayNow(msg); }, [msg, s.wrongTarget, s.wrongReason, s.wrongEta, s.hints]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { // 답장도 읽어 줌
+    if (!s.replyMessage) return undefined;
+    const t = setTimeout(() => sayNow(s.replyMessage), 1300);
+    return () => clearTimeout(t);
+  }, [s.replyMessage]); // eslint-disable-line react-hooks/exhaustive-deps
   // 도움 버튼: 1·2번째는 힌트, 3번째부터 정답 보여 주기
   const lastHint = useRef(hintSignal);
   useEffect(() => {
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
-    dispatch({ type: s.hints >= 2 ? 'REVEAL' : 'REQUEST_HINT' });
+    dispatch({ type: s.hints >= 2 ? 'REVEAL' : 'REQUEST_HINT', target: s.phase === 'compose' && ask ? ask : undefined }); // 지금 묻는 것에 맞는 도움
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   const finished = useRef(false);
   useEffect(() => {
@@ -70,72 +84,100 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
     return () => clearTimeout(t);
   }, [s.done]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const tone = s.feedback?.kind === 'error' ? 'is-error' : s.feedback?.kind === 'incomplete' ? 'is-warn' : 'is-success';
+  const whoId = (label) => WHO.find(([re]) => re.test(label))?.[1] ?? person?.id;
+  const partPic = { who: (label) => ({ node: facePic(whoId(label)) }), reason: whyPic, eta: etaPic };
+  const chosen = (slot) => s.choices?.[slot].find((c) => c.id === s.slots[slot])?.label;
+
+  // 누구 → 왜 → 언제를 하나씩. 틀리게 보냈으면 나 수준은 틀린 것만 다시 물음, 가 수준은 스스로 눌러 바꿈
+  const composing = s.phase === 'compose' && s.mode !== 'sentence';
+  const [ask, setAsk] = useState('who');
+  const tries = s.wrongTarget + s.wrongReason + s.wrongEta;
+  const lastTries = useRef(tries);
+  useEffect(() => {
+    if (!composing) { lastTries.current = tries; return; }
+    if (tries > lastTries.current && level !== 'ga') setAsk(['who', 'reason', 'eta'].find((k) => s.slots[k] !== s.answer[k]) ?? null);
+    lastTries.current = tries;
+  }, [tries, composing]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { // 도움으로 하나 채워졌으면 → 남은 빈칸을 물음 (다 찼으면 보내기)
+    if (!composing || !s.revealedTarget) return undefined;
+    const t = setTimeout(() => setAsk(['who', 'reason', 'eta'].find((k) => s.slots[k] == null) ?? null), 1100);
+    return () => clearTimeout(t);
+  }, [s.revealed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const seenTries = useRef(0);
+  useEffect(() => { // 틀려서 다시 묻는 것이면 '다시 골라요'부터
+    if (!composing || !ask) return;
+    sayNow(tries > seenTries.current ? `다시 골라요. ${ASK[ask]}` : ASK[ask]);
+    seenTries.current = tries;
+  }, [ask, composing]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choose = (slot) => (id) => {
+    dispatch({ type: 'SELECT_SLOT', slot, value: id });
+    const nextSlot = ['who', 'reason', 'eta'].find((k) => k !== slot && s.slots[k] == null) ?? null;
+    sayNow(s.choices[slot].find((c) => c.id === id)?.label);
+    setTimeout(() => setAsk(nextSlot), 900);
+    return true;
+  };
+  const full = s.mode === 'sentence' ? s.selectedSentenceId != null : ['who', 'reason', 'eta'].every((k) => s.slots?.[k] != null);
+  // 다: 완성 문장 두 개 — 문장마다 누구·왜·언제 그림을 붙임
+  const partsOf = (text) => {
+    const who = text.split(',')[0];
+    const rest = text.split('안녕하세요. ')[1] ?? '';
+    const eta = /(\d+분쯤 늦게|제시간에)/.exec(rest)?.[1] ?? '';
+    return { who, reason: rest.split(eta)[0].trim(), eta };
+  };
+
+  const big = `chat__now ${s.phase === 'pickContact' || s.phase === 'skipped' ? 'is-big' : ''}`; // 고르기 전에는 지금 일을 크게
   return (
-    <main className="home-scene home-scene--contact">
-      <p className="home-banner"><span>🏢 {company?.name} · {level === 'ga' ? '📱 회사 연락' : s.needsContact ? `⏰ ${late.minutes}분쯤 늦어요 (${late.reason})` : '✅ 늦지 않았어요'}{/* 가 수준은 지각 이유·시간을 숨김 — 스스로 떠올려 고르기 (선생님 결정 2026-12-06) */}</span></p>
-      <section className="phone phone--chat" aria-label="휴대폰 메시지">
-        <p className="phone__app">💬 메시지</p>
-        {s.phase === 'pickContact' && (
-          <div className="contact__list" data-spot="contact-list">
-            {s.contacts.map((c) => (
-              <button key={c.id} type="button"
-                className={`contact__person ${s.needsContact && s.revealedTarget === c.id ? 'is-reveal' : ''} ${s.selectedContactId === c.id && c.id !== 'target' ? 'is-wrong' : ''}`}
-                onClick={() => { if (c.id === 'target' && s.needsContact) sayNow(`${c.name}, ${c.role}`); /* 틀린 사람이면 바로 오답 안내가 나오므로 이름은 읽지 않음 (끊김 방지, 학생 검토 2026-12-09) */ dispatch({ type: 'SELECT_CONTACT', contactId: c.id }); }}>
-                <b>{c.name}</b><span>{c.role}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        {s.phase === 'skipped' && <p className="contact__to">{s.needsContact ? '보낸 메시지가 없어요' : '✅ 연락하지 않아도 돼요'}</p>}
+    <Room bg="stop-empty" label="회사에 연락하기" className="room--split">
+      <section className="handy handy--chat" aria-label="휴대폰 메시지">
+        {level === 'ga' ? <p className={big}><CardPic img="phone" /><b>{company?.name}</b></p>
+          : s.needsContact ? <p className={big}><CardPic {...whyPic(s.reason)} />{minutesPic(late.minutes)}<b>{late.minutes}분 늦어요</b></p>
+            : <p className={big}><CardPic img="ok" /><b>안 늦어요</b></p>}
         {s.phase !== 'pickContact' && s.phase !== 'skipped' && (
-          <div className="contact__thread">
-            <p className="contact__to">받는 사람: <b>{s.company} {s.person}님</b></p>
-            {s.sentMessage
-              ? <p className="bubble bubble--me">{s.sentMessage}</p>
-              : (s.preview && <p className="bubble bubble--draft">{s.preview}</p>)}
+          <div className="chat__thread">
+            <p className="chat__to">{facePic(person?.id)}<b>{s.person}님</b></p>
+            {s.sentMessage ? <p className="bubble bubble--me">{s.sentMessage}</p>
+              : composing && (
+                <div className="chat__parts">{['who', 'reason', 'eta'].map((k) => (
+                  <button key={k} type="button" className={ask === k ? 'is-now' : ''} aria-label={`${ASK[k]} ${chosen(k) ?? '아직 안 골랐어요'}`} onClick={() => setAsk(k)}>
+                    {chosen(k) ? pictureOf(partPic[k](chosen(k))) : <span className="card-pic is-hole">?</span>}
+                  </button>
+                ))}</div>
+              )}
             {s.replyMessage && <p className="bubble bubble--them">{s.replyMessage}</p>}
           </div>
         )}
       </section>
-      <section className="home-choices contact__choices">
-        {msg && <p className={`home-note ${s.activeHint ? 'is-info' : tone}`} role="status">{msg}</p>}
-        {s.phase === 'pickContact' && (
-          <>
-            <p className="home-choices__q">📱 회사에 연락해야 할까요? 연락한다면 받을 사람을 골라요</p>
-            <BigButton variant="ghost" ariaLabel="연락하지 않기" reveal={revealSkip} onPress={() => dispatch({ type: 'SKIP' })}>연락 안 해도 돼요</BigButton>
-          </>
-        )}
-        {s.phase === 'compose' && s.mode !== 'sentence' && (
-          <>
-            {['who', 'reason', 'eta'].map((slot) => (
-              <div key={slot} className="contact__slot">
-                <p className="contact__q">{SLOT_Q[slot]}</p>
-                <div className="contact__chips">
-                  {s.choices[slot].map((c) => (
-                    <button key={c.id} type="button" aria-pressed={s.slots[slot] === c.id}
-                      className={`chip ${s.slots[slot] === c.id ? 'is-on' : ''} ${s.revealedTarget === slot && s.slots[slot] === c.id ? 'is-reveal' : ''}`}
-                      onClick={() => { sayNow(c.label); dispatch({ type: 'SELECT_SLOT', slot, value: c.id }); }}>{c.label}</button>
-                  ))}
-                </div>
-              </div>
-            ))}
-            <BigButton ariaLabel="보내기" reveal={revealSend} onPress={() => dispatch({ type: 'SEND' })}>📤 보내기</BigButton>
-          </>
-        )}
-        {s.phase === 'compose' && s.mode === 'sentence' && (
-          <>
-            <p className="home-choices__q">📝 보낼 문장을 골라요</p>
-            {s.sentenceChoices.map((c) => (
-              <button key={c.id} type="button" aria-pressed={s.selectedSentenceId === c.id}
-                className={`contact__sentence ${s.selectedSentenceId === c.id ? 'is-on' : ''} ${s.revealedTarget === c.id ? 'is-reveal' : ''}`}
-                onClick={() => { sayNow(c.text); dispatch({ type: 'SELECT_SENTENCE', sentenceId: c.id }); }}>{c.text}</button>
-            ))}
-            <BigButton ariaLabel="보내기" reveal={revealSend} onPress={() => dispatch({ type: 'SEND' })}>📤 보내기</BigButton>
-          </>
-        )}
-        {s.phase === 'reply' && <BigButton ariaLabel="답장 확인" onPress={() => dispatch({ type: 'ACK' })}>답장 읽었어요</BigButton>}
-      </section>
-    </main>
+
+      {s.phase === 'pickContact' && (
+        <>
+          <TurnCards className="is-side" label="연락할 사람 고르기" data-spot="contact-list" glow={revealSkip ? 'skip' : s.needsContact ? s.revealedTarget : null}
+            cards={[...s.contacts.map((c) => ({ id: c.id, node: facePic(c.id === 'target' ? person?.id : c.id), label: c.id === 'target' ? `${c.name}님` : c.name, aria: `${c.name}, ${c.role}`, say: `${c.name}, ${c.role}` })), { id: 'skip', node: <CardPic img="phone" className="is-not" />, label: '안 알려요', aria: '연락하지 않기' }]}
+            onPick={(id) => { dispatch(id === 'skip' ? { type: 'SKIP' } : { type: 'SELECT_CONTACT', contactId: id }); return id === 'skip' || id === 'target'; }} />
+        </>
+      )}
+      {composing && ask && (
+        <>
+          <TurnCards key={`${ask}-${tries}`} className="is-side" label={ASK[ask]} onPick={choose(ask)}
+            cards={s.choices[ask].map((c) => ({ id: c.id, ...partPic[ask](c.label), label: shortOf(ask, c.label, company?.name), say: c.label }))} />
+        </>
+      )}
+      {composing && !ask && <div className="room__go is-side"><BigButton ariaLabel="보내기" disabled={!full} reveal={s.revealedTarget != null && full} onPress={() => dispatch({ type: 'SEND' })}>보내기</BigButton></div>}
+      {s.phase === 'compose' && s.mode === 'sentence' && (
+        <section className="say-list is-side" aria-label="보낼 문장 고르기">
+          {s.sentenceChoices.map((c) => {
+            const p = partsOf(c.text);
+            return (
+              <button key={c.id} type="button" aria-pressed={s.selectedSentenceId === c.id} aria-label={c.text}
+                className={`say-line is-pics ${s.selectedSentenceId === c.id ? 'is-on' : ''} ${s.revealedTarget === c.id ? 'is-glow' : ''}`}
+                onClick={() => { sayNow(c.text); dispatch({ type: 'SELECT_SENTENCE', sentenceId: c.id }); }}>
+                {['who', 'reason', 'eta'].map((k) => <span key={k}>{pictureOf(partPic[k](p[k]))}<b>{shortOf(k, p[k], company?.name)}</b></span>)}
+              </button>
+            );
+          })}
+          <div className="room__go is-inline"><BigButton ariaLabel="보내기" disabled={!full} reveal={s.revealedTarget != null && full} onPress={() => dispatch({ type: 'SEND' })}>보내기</BigButton></div>
+        </section>
+      )}
+      {s.phase === 'reply' && <div className="room__go is-side"><BigButton ariaLabel="답장 확인" onPress={() => dispatch({ type: 'ACK' })}>읽었어요</BigButton></div>}
+    </Room>
   );
 }

@@ -236,7 +236,7 @@ function handleSelectContact(state, action) {
       selectedContactId: id,
       activeHint: null,
       revealedTarget: null,
-      feedback: { kind: 'ok', message: `${picked.name}님에게 보낼 내용을 만들어요.` },
+      feedback: { kind: 'ok', message: `${picked.name}님에게 보내요.` },
     };
   }
   return {
@@ -246,7 +246,7 @@ function handleSelectContact(state, action) {
     feedback: {
       kind: 'error',
       code: 'wrong_contact_target',
-      message: `${state.company} 담당자(${state.person})에게 연락해야 해요.`,
+      message: '회사 사람에게 알려요.',
     },
   };
 }
@@ -302,7 +302,7 @@ function handleSend(state) {
 
   if (state.mode === 'sentence') {
     if (!state.selectedSentenceId) {
-      return { ...state, feedback: { kind: 'incomplete', message: '보낼 문장을 골라 주세요.' } };
+      return { ...state, feedback: { kind: 'incomplete', message: '보낼 말을 골라요.' } };
     }
     const picked = state.sentenceChoices.find((s) => s.id === state.selectedSentenceId);
     if (picked.id === state.answer.sentenceId) {
@@ -314,7 +314,7 @@ function handleSend(state) {
         replyMessage: REPLY_MESSAGE,
         activeHint: null,
         revealedTarget: null,
-        feedback: { kind: 'ok', message: '연락을 보냈어요!' },
+        feedback: { kind: 'ok', message: '보냈어요!' },
       };
     }
     const field = picked.wrongField;
@@ -327,7 +327,7 @@ function handleSend(state) {
       feedback: {
         kind: 'error',
         code: SLOT_ERROR_CODE[field],
-        message: '내용이 다른 문장이에요. 다시 골라 보세요.',
+        message: '다른 것이 있어요. 다시 골라요.',
       },
     };
   }
@@ -335,7 +335,7 @@ function handleSend(state) {
   if (SLOTS.some((s) => !state.slots[s])) {
     return {
       ...state,
-      feedback: { kind: 'incomplete', message: '누구, 왜, 언제를 모두 골라 주세요.' },
+      feedback: { kind: 'incomplete', message: '세 가지를 다 골라요.' },
     };
   }
 
@@ -351,7 +351,7 @@ function handleSend(state) {
       replyMessage: REPLY_MESSAGE,
       activeHint: null,
       revealedTarget: null,
-      feedback: { kind: 'ok', message: '연락을 보냈어요!' },
+      feedback: { kind: 'ok', message: '보냈어요!' },
     };
   }
 
@@ -370,7 +370,7 @@ function handleSend(state) {
       ...(wrongWhy ? { reason: true } : {}),
       ...(wrongWhen ? { eta: true } : {}),
     },
-    feedback: { kind: 'error', codes, message: '틀린 부분을 다시 확인해 보세요.' },
+    feedback: { kind: 'error', codes, message: '다른 것이 있어요. 다시 봐요.' },
   };
 }
 
@@ -381,22 +381,22 @@ function handleHint(state, action) {
 
   if (state.phase === 'pickContact') {
     target = 'contact';
-    message = `${state.company} 담당자인 ${state.person}님을 찾아보세요.`;
+    message = `${state.person}님을 찾아요.`;
   } else if (state.mode === 'sentence') {
     target = 'sentence';
-    message = `'${state.answer.who}', '${state.answer.reason}', '${state.answer.eta}'가 모두 맞는 문장을 고르세요.`;
+    message = `${state.answer.who}, ${state.reason}, ${state.answer.eta}.`;
   } else {
     target = SLOTS.includes(action.target)
       ? action.target
       : SLOTS.find((s) => state.slots[s] !== state.answer[s]) || 'eta';
     message =
       target === 'who'
-        ? `${state.company} 담당자(${state.person})를 골라 보세요.`
+        ? `${state.person}님을 골라요.`
         : target === 'reason'
-          ? `늦게 된 이유(${state.reason})를 골라 보세요.`
+          ? `왜 늦었어요? ${state.reason}.`
           : state.lateMinutes > 0
-            ? `${state.lateMinutes}분 늦는 시간을 골라 보세요.`
-            : '제시간에 도착하는 표현을 골라 보세요.';
+            ? `${state.lateMinutes}분을 골라요.`
+            : '안 늦어요.';
   }
 
   return {
@@ -418,7 +418,7 @@ function handleReveal(state, action) {
       revealedTarget: state.answer.contactId,
       activeHint: {
         target: 'contact',
-        message: `정답 연락처는 ${state.company} ${state.person}님이에요.`,
+        message: `${state.person}님을 눌러요.`,
       },
     };
   }
@@ -433,7 +433,7 @@ function handleReveal(state, action) {
       preview: ok.text,
       failedSentence: true,
       revealedTarget: ok.id,
-      activeHint: { target: 'sentence', message: '맞는 문장을 골라 두었어요. 보내기를 눌러요.' },
+      activeHint: { target: 'sentence', message: "'보내기'를 눌러요." },
     };
   }
 
@@ -449,7 +449,7 @@ function handleReveal(state, action) {
     preview: buildPreview(state.choices, nextSlots),
     failedSlots: { ...state.failedSlots, [slot]: true },
     revealedTarget: slot,
-    activeHint: { target: slot, message: '정답 조각을 채워 두었어요.' },
+    activeHint: { target: slot, message: '내가 하나 골라 두었어요.' },
   };
 }
 
@@ -471,7 +471,7 @@ export function contactReducer(state, action) {
         phase: 'done',
         done: true,
         acknowledged: true,
-        feedback: { kind: 'ok', message: '연락을 마쳤어요.' },
+        feedback: { kind: 'ok', message: '잘 알렸어요!' },
       };
     case 'SKIP':
       if (state.phase !== 'pickContact' && state.phase !== 'compose') return state;
@@ -483,8 +483,8 @@ export function contactReducer(state, action) {
         contacted: false,
         activeHint: null,
         feedback: state.needsContact
-          ? { kind: 'error', code: 'contact_skipped', message: '늦을 때는 꼭 회사에 연락해야 해요.' }
-          : { kind: 'ok', message: '늦지 않아 연락을 건너뛰었어요.' },
+          ? { kind: 'error', code: 'contact_skipped', message: '늦으면 회사에 알려요.' }
+          : { kind: 'ok', message: '맞아요. 안 늦어서 괜찮아요.' },
       };
     case 'REQUEST_HINT':
       return handleHint(state, action);

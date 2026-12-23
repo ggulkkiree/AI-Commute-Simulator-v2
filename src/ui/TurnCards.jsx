@@ -4,8 +4,9 @@ import { CardPic } from './Haebot.jsx';
 import { useSpeech } from './useSpeech.jsx';
 import './turnCards.css';
 
-// 내 차례: 큰 그림 카드 2~4장에서 하나를 고름 (선생님 2026-12-24: '글씨 대신 플레이로, 학생의 선택을 많이, 턴제 느낌으로')
-// - cards: [{ id, img | num, label, aria, spot, mark, tone }] — 글은 한두 낱말, 그림만 봐도 고를 수 있게
+// 내 차례: 큰 그림 카드 2~5장에서 하나를 고름 (선생님 2026-12-24: '글씨 대신 플레이로, 학생의 선택을 많이, 턴제 느낌으로')
+// - cards: [{ id, img | item | num | emoji | node, label, aria, spot, mark, tone, say }] — 글은 한두 낱말, 그림만 봐도 고를 수 있게
+//   say: 카드마다 작은 스피커가 붙어 고르지 않고 먼저 들어 볼 수 있음 (인사말처럼 말로 고르는 것)
 //   mark: 'wait' 손바닥(기다려요) · 'go' 화살표(가요) — 그림이 비슷할 때 붙이는 큰 표시, tone: 'red' | 'green' 이면 그 색
 // - onPick(id)가 false를 돌려주면 '아니에요' (카드가 한 번 흔들리고 그대로 — 잃는 것은 없음)
 // - glow: 도움 사다리 마지막에 밝힐 카드 id
@@ -38,17 +39,26 @@ export default function TurnCards({ cards, onPick, glow = null, label = '골라�
   };
   return (
     <div className={`turn is-${cards.length} ${className}`} role="group" aria-label={label} {...rest}>
-      {cards.map((c, i) => (
-        <button
+      {cards.map((c, i) => {
+        const card = <button
           key={c.id} type="button" data-spot={c.spot} data-card={c.id} aria-label={c.aria ?? c.label} disabled={disabled || undefined}
           className={`turn__card ${glow === c.id ? 'is-glow' : ''} ${no?.id === c.id ? 'is-no' : ''} ${picked === c.id ? 'is-picked' : ''} ${picked && picked !== c.id ? 'is-off' : ''}`}
           style={{ '--i': i }} onClick={() => pick(c.id)}
         >
-          <CardPic img={c.img} num={c.num} />
+          {c.node ?? <CardPic img={c.img} item={c.item} num={c.num} emoji={c.emoji} />}
           {c.mark && <i className={`turn__mark ${c.tone ? `is-${c.tone}` : ''}`} aria-hidden="true"><svg viewBox="0 0 48 48">{MARKS[c.mark]}</svg></i>}
           {c.label && <b>{c.label}</b>}
-        </button>
-      ))}
+        </button>;
+        if (!c.say) return card;
+        return (
+          <div key={c.id} className="turn__slot">
+            {card}
+            <button type="button" className="turn__say" aria-label={`${c.label ?? c.aria} 들어 보기`} disabled={disabled || undefined} onClick={() => speech.say(c.say, { force: true })}>
+              <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 18h8L27 8v32L15 30H7z" fill="currentColor" /><path d="M33 17a10 10 0 0 1 0 14M38 11a18 18 0 0 1 0 26" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg>
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

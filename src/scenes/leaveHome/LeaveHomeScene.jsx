@@ -26,16 +26,19 @@ export default function LeaveHomeScene({ avatar, level = 'na', clock = 480, paus
   const timers = useRef([]);
   useEffect(() => { emit('home:start'); return () => timers.current.forEach(clearTimeout); }, []);
   const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+  const packed = useRef(false); // 카드를 챙긴 것이 기록된 뒤에만 문이 열림 (차례가 뒤바뀌지 않게)
 
   const pick = (id) => {
     if (id !== 'card') { emit('home:wrong'); return false; }
+    emit('home:picked');
     later(() => setCard(true), 420); // 고른 카드가 떠오른 모습을 잠깐 보여 줌
-    later(() => emit('home:card'), 900);
+    later(() => { packed.current = true; emit('home:card'); }, 900);
     return true;
   };
   const door = () => {
     if (paused || open) return;
     if (!card) { speech.say('교통카드부터 챙겨요.', { force: true }); return; }
+    if (!packed.current) return;
     setOpen(true); emit('home:door');
     speech.say('다녀오겠습니다!', { force: true });
   };

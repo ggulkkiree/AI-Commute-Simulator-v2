@@ -1,19 +1,24 @@
-.brief__kicker { display: block; font-size: .45em; color: #ffb066; letter-spacing: .04em; margin-bottom: .2em; }
-.brief__strip { display: flex; flex-wrap: wrap; gap: .3em; margin: 0 0 .9em; padding: 0; list-style: none; font-size: calc(.95em * var(--text-scale, 1)); }
-.brief__strip li { padding: .25em .7em; border-radius: 999px; background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .7); }
-.brief__strip li.is-done { color: #9be3b8; }
-.brief__strip li.is-now { background: #ff9d3a; color: #1b1f29; font-weight: 800; }
-.brief__todo { margin: 0 0 .8em; padding: 0; list-style: none; font-size: calc(1.15em * var(--text-scale, 1)); line-height: 1.45; }
-.brief__todo li { position: relative; padding-left: 1.3em; margin-bottom: .45em; }
-.brief__todo li::before { content: '✔'; position: absolute; left: 0; color: #ffb066; }
-.brief__todo.is-numbered li::before { content: attr(data-n); display: inline-grid; place-items: center; width: 1.1em; height: 1.1em; top: .2em;
-  border-radius: 50%; background: #ff9d3a; color: #1b1f29; font-size: .75em; font-weight: 800; }
-.brief__todo.is-numbered { font-size: calc(1.15em * var(--text-scale, 1)); }
-.brief__lead { margin: 0 0 .5em; font-size: calc(1.3em * var(--text-scale, 1)); font-weight: 800; line-height: 1.4; color: #fff; }
-.brief__how { margin: 0 0 1em; padding: .55em .8em; border-radius: .7em; background: rgba(255, 157, 58, .16); font-size: calc(1.1em * var(--text-scale, 1)); line-height: 1.45; }
-.brief__how b { color: #ffb066; margin-right: .3em; }
-.brief__note { margin: -.6em 0 1em; font-size: calc(.95em * var(--text-scale, 1)); color: rgba(255, 255, 255, .7); }
-/* 걷기 안내 카드: 실제 지도 미리보기 (3자 검토 2026-12-10) — 누를 수 없음 */
-.cut__panel--custom { background: #dfe6d6; }
-.brief__map { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-.brief__map .map-view { width: 100%; height: 100%; }
+/* 장면 시작 전: 할 일 그림이 왼쪽에서 오른쪽으로 이어지고 그 끝에 시작 버튼 */
+.brief__steps { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-start; gap: 2.5em; }
+.brief__steps li { position: relative; animation: brief-step .4s calc(.25s + var(--d, 0s)) cubic-bezier(.2, 1.4, .4, 1) both; }
+.brief__steps li:nth-child(2) { --d: .16s; }
+.brief__steps li:nth-child(3) { --d: .32s; }
+.brief__steps li:nth-child(4) { --d: .48s; }
+.brief__steps li:nth-child(5) { --d: .64s; }
+@keyframes brief-step { from { opacity: 0; transform: scale(.6); } }
+.brief__steps button { display: block; width: 9.4em; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.brief__steps button:focus-visible { outline: .3em solid #2f7de1; outline-offset: .2em; border-radius: 1em; }
+.brief__steps .card-pic { border-radius: 1.2em; box-shadow: 0 .25em .8em rgba(20, 24, 34, .2); }
+.brief__steps b { display: block; margin-top: .25em; text-align: center; font-size: calc(1.35em * var(--text-scale, 1)); line-height: 1.25; font-weight: 900; }
+/* 다음 그림으로 가는 화살표 */
+.brief__steps li:not(:last-child)::after { content: ''; position: absolute; left: calc(100% + .75em); top: 3.6em; border: 1em solid transparent; border-left: 1.35em solid #ff9d3a; border-right: 0; }
+.brief__steps:has(li:nth-child(4)) { gap: 2.1em; }
+.brief__steps:has(li:nth-child(4)) button { width: 7.9em; }
+.brief__steps:has(li:nth-child(4)) li:not(:last-child)::after { left: calc(100% + .55em); top: 3em; }
+.brief__steps:has(li:nth-child(5)) { gap: 1.6em; }
+.brief__steps:has(li:nth-child(5)) button { width: 7.2em; }
+/* 걷기: 곧 걸을 실제 지도 (누를 수 없음) */
+.brief__map { position: absolute; inset: 0; pointer-events: none; background: #a5cd80; }
+.brief__map .map-view { width: 100%; height: 100%; background: none; }
+.cut__bg:has(.brief__map)::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .brief__steps li { animation: none; } }

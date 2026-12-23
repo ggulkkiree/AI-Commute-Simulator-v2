@@ -24,8 +24,9 @@ export function BotHand({ x, y, className = '' }) {
   );
 }
 
-/** 카드 그림(images/cards) 또는 버스 번호판처럼 보이는 숫자 */
-export function CardPic({ img, num, className = '' }) {
+/** 카드 그림: img(images/cards) · item(물건, images/items) · num(버스 번호판 숫자) · emoji(그린 그림이 아직 없을 때) */
+export function CardPic({ img, item, num, emoji, className = '' }) {
   if (num) return <span className={`card-pic is-num ${className}`}><b>{num}</b></span>;
-  return <span className={`card-pic ${className}`}><img src={`${URL0}images/cards/${img}.webp`} alt="" draggable="false" /></span>;
+  if (emoji) return <span className={`card-pic is-emoji ${className}`} aria-hidden="true"><b>{emoji}</b></span>;
+  return <span className={`card-pic ${className}`}><img src={`${URL0}images/${item ? `items/${item}` : `cards/${img}`}.webp`} alt="" draggable="false" /></span>;
 }

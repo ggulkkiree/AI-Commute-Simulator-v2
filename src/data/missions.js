@@ -5,8 +5,35 @@ import { josa } from '../engine/korean.js';
 // 정답은 말하지 않는다: '내 버스면 타요, 아니면 보내요'처럼 할 일만 (어느 버스가 맞는지는 학생이 판단)
 // done: 이 단계를 끝내는 장면 이벤트들. 뒤 단계의 이벤트가 먼저 오면 앞 단계도 함께 끝난 것으로 본다(예: 횡단보도가 없는 길)
 
-/** @returns {{ id, text, done: string[] }[] | null} */
+// 할 일마다 그림(images/cards)과 한 낱말 — 시작 그림과 왼쪽 타임라인에 씀. 글을 못 읽어도 그림으로 따라가게 (선생님 2026-12-24)
+const SHOW = {
+  walk: { look: ['walk', '출발'], cross: ['green', '건너기'], arrive: ['stop', '정류장'] },
+  busStop: { look: ['number', '번호 보기'], choose: ['board', '타기'], card: ['tap', '카드'] },
+  busRide: { place: ['seat', '자리'], bell: ['bell', '하차벨'], wait: ['sit', '기다리기'], off: ['getoff', '내리기'] },
+  card: { blocks: ['plan', '시간표'], ok: ['ok', '정하기'], bus: ['bus', '버스'], time: ['alarm', '몇 분'], leave: ['door', '나갈 시각'], read: ['plan', '카드 보기'], wake: ['wakeup', '시각'] },
+  alarm: { time: ['alarm', '시각'], on: ['alarmon', '켜짐'], save: ['ok', '저장'] },
+  bag: { pack: ['bag', '넣기'], check: ['look', '다시 보기'], ok: ['ok', '다 챙김'] },
+  morning: { wake: ['wakeup', '일어나기'], ready: ['wash', '준비'] },
+  weatherApp: { look: ['weather', '날씨'], pick: ['pick', '고르기'], ok: ['ok', '정하기'] },
+  entryItems: { grab: ['pick', '챙기기'], check: ['look', '다시 보기'], go: ['door', '나가기'] },
+  contact: { think: ['late', '생각'], send: ['phone', '문자'], reply: ['reply', '답장'] },
+  clockIn: { stamp: ['idcard', '도장'], items: ['look', '준비물'], greet: ['greet', '인사'] },
+  work: { read: ['order', '보기'], do: ['work', '일하기'] },
+  clockOut: { tidy: ['tidy', '정리'], stamp: ['idcard', '도장'], greet: ['bye', '인사'] },
+  homeSide: { look: ['stop', '정류장'], pick: ['home', '집 쪽'] },
+};
+
+/** @returns {{ id, text, pic, short, done?: string[], when?, after? }[] | null} */
 export function missionsOf(step, ctx = {}) {
+  const show = SHOW[step?.scene];
+  return listOf(step, ctx)?.map((m) => {
+    const [pic, short] = show[m.id];
+    const toCompany = step.scene === 'walk' && m.id === 'arrive' && step.params?.from === 'alight';
+    return { ...m, pic: toCompany ? 'company' : pic, short: toCompany ? '회사' : short };
+  }) ?? null;
+}
+
+function listOf(step, ctx) {
   const { plan, company, boardStop, alightStop, person, level } = ctx;
   const p = step?.params ?? {};
   switch (step?.scene) {
@@ -27,8 +54,9 @@ export function missionsOf(step, ctx = {}) {
       ];
     case 'busRide':
       return [
-        { id: 'bell', text: `전광판에 '${alightStop?.name ?? '내릴 곳'}' 나오면 하차벨 누르기`, done: ['busRide:bellPressed'] },
-        { id: 'wait', text: '버스가 멈출 때까지 앉아 있기', done: ['busRide:stopped'] },
+        { id: 'place', text: '자리에 앉거나 손잡이 잡기', done: ['busRide:placed', 'busRide:riding'] },
+        { id: 'bell', text: `전광판에 '${alightStop?.name ?? '내릴 곳'}' 나오면 하차벨 누르기`, done: ['busRide:bellOnTarget'] }, // 다른 정류장에서 누르면 ✓ 하지 않음 ('내리기'로 넘어가 잘못 내리게 하지 않게)
+        { id: 'wait', text: '버스가 멈출 때까지 앉아 있기', done: ['busRide:stoppedOnTarget'] },
         { id: 'off', text: '카드 찍고 내리기', done: ['busRide:alighted'] },
       ];
     // ── 선택 장면: 장면 상태(when(s, s0))로 ✓. after(ms) = 읽기 단계 — 그 시간이 지나면 다음 할 일로 ──
@@ -43,7 +71,6 @@ export function missionsOf(step, ctx = {}) {
         return [
           { id: 'bus', text: '지도 앱에서 버스 번호 찾기', when: (s) => s.selectedBus != null || s.step !== 'read' },
           { id: 'time', text: '모두 몇 분 걸리는지 찾기', when: (s) => s.selectedTravel != null || s.step !== 'read' },
-          { id: 'found', text: "'다 찾았어요' 누르기", when: (s) => s.step !== 'read' },
           { id: 'leave', text: level && level !== 'ga' ? "지도 앱의 '나갈 시각'과 같은 시각 고르기" : '집에서 나갈 시각 고르기', when: (s) => s.done },
         ];
       }
@@ -73,7 +100,7 @@ export function missionsOf(step, ctx = {}) {
       return [
         { id: 'look', text: '오늘 날씨 보기', after: 3000, when: (s) => s.done || s.selected?.length > 0 },
         { id: 'pick', text: '날씨에 맞게 챙길 것 고르기', when: (s) => s.done || s.selected?.length > 0 },
-        { id: 'ok', text: "'이걸로 챙겨요' 누르기", when: (s) => s.done },
+        { id: 'ok', text: "'다 골랐어요' 누르기", when: (s) => s.done },
       ];
     case 'entryItems':
       return [
@@ -104,6 +131,11 @@ export function missionsOf(step, ctx = {}) {
         { id: 'stamp', text: '퇴근 도장 찍기', when: (s) => s.done || s.phase === 'greet' },
         { id: 'greet', text: `${person?.name ?? '담당자'}께 퇴근 인사하기`, when: (s) => s.done },
       ];
+    case 'homeSide': // 퇴근길: 고르면 바로 다음 장면으로
+      return [
+        { id: 'look', text: '정류장 표지판 두 개 보기', done: [], after: 5000 },
+        { id: 'pick', text: '집으로 가는 쪽 고르기', done: [] },
+      ];
     default:
       return null;
   }
@@ -122,7 +154,7 @@ export function missionAdvanceState(missions, index, s, s0) {
 export function missionAdvance(missions, index, ev) {
   if (!missions) return index;
   for (let k = missions.length - 1; k >= index; k -= 1) {
-    if (missions[k].done.includes(ev)) return k + 1;
+    if (missions[k].done?.includes(ev)) return k + 1;
   }
   return index;
 }

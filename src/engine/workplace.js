@@ -139,7 +139,7 @@ export function initClockIn({
     revealTarget: null,
     counts: { wrongTap: 0, wrongItemCheck: 0, unreported: 0, wrongGreeting: 0 },
     help: { hints: 0, revealed: 0, reasons: [] },
-    feedback: { tone: 'info', text: '출근했어요! 단말기에 사원증을 찍어 출근 도장을 남겨 볼까요?' },
+    feedback: { tone: 'info', text: '출근 도장을 찍어요. 무엇을 댈까요?' },
   };
 }
 
@@ -147,8 +147,8 @@ const clockInHintInfo = (state) => {
   if (state.phase === 'stamp') {
     return [
       'stamp-card',
-      "단말기의 '사원증 찍기'를 눌러요.",
-      '정답을 알려 드릴게요. 표시된 사원증 찍기 버튼을 눌러 보세요.',
+      '회사에서 쓰는 카드를 골라요.',
+      '반짝이는 사원증을 눌러요.',
     ];
   }
   if (state.phase === 'items') {
@@ -159,28 +159,28 @@ const clockInHintInfo = (state) => {
       const name = itemName(state.items, nextId);
       return [
         nextId,
-        '오늘 일할 때 꼭 필요한 물건을 가방에서 찾아 눌러 보세요.',
-        `정답을 알려 드릴게요. '${name}' 물건을 눌러 확인해 보세요.`,
+        '회사에 꼭 가져오는 물건을 눌러요.',
+        `${name}, 반짝이는 물건을 눌러요.`,
       ];
     }
     if (state.missingItemId) {
       return [
         'REPORT_MISSING',
-        '물건이 빠졌을 때는 혼자 고민하지 말고 알려 드리면 좋아요.',
-        '정답을 알려 드릴게요. 담당자께 말씀드리기를 선택해 보세요.',
+        '물건이 없으면 말씀드려요.',
+        '반짝이는 그림을 눌러요.',
       ];
     }
     return [
       'ITEMS_DONE',
-      '필요한 물건을 다 확인했어요. 확인 완료를 눌러 보세요.',
-      '정답을 알려 드릴게요. 표시된 확인 완료 버튼을 눌러 보세요.',
+      "'다 있어요'를 눌러요.",
+      "반짝이는 '다 있어요'를 눌러요.",
     ];
   }
   const correct = state.greetOptions.find((o) => o.correct);
   return [
     correct?.id ?? null,
-    '아침에 출근했을 때 담당자께 드리는 공손한 인사를 골라 보세요.',
-    `정답을 알려 드릴게요. "${correct?.text ?? ''}" 인사를 눌러 보세요.`,
+    '회사에 왔을 때 하는 인사를 골라요.',
+    '반짝이는 인사를 눌러요.',
   ];
 };
 
@@ -201,7 +201,7 @@ export function stepClockIn(state, action) {
         revealTarget: null,
         feedback: {
           tone: 'success',
-          text: '출근 도장을 찍었어요! 이제 가방 속 필요한 물건을 확인해 볼까요?',
+          text: '출근 도장을 찍었어요! 필요한 물건을 눌러요.',
         },
       };
     }
@@ -210,7 +210,7 @@ export function stepClockIn(state, action) {
       return {
         ...state,
         counts: { ...state.counts, wrongTap },
-        feedback: { tone: 'info', text: "괜찮아요. 단말기의 '사원증 찍기'를 눌러요." },
+        feedback: { tone: 'info', text: '교통카드는 버스에서 써요. 다시 골라요.' },
       };
     }
     return state;
@@ -228,33 +228,33 @@ export function stepClockIn(state, action) {
           counts: { ...state.counts, wrongItemCheck: state.counts.wrongItemCheck + 1 },
           feedback: {
             tone: 'warn',
-            text: `'${name}' 물건은 오늘 꼭 필요하지 않아요. 필요한 물건을 찾아 눌러 보세요.`,
+            text: '오늘 필요 없는 물건이에요.',
           },
         };
       }
       if (!state.bagItemIds.includes(itemId)) {
         return {
           ...state,
-          feedback: { tone: 'info', text: `가방에 '${name}' 물건이 없어요. 빠진 물건을 확인해 보세요.` },
+          feedback: { tone: 'info', text: `가방에 ${name}, 없어요.` },
         };
       }
       if (state.checkedItemIds.includes(itemId)) {
-        return { ...state, feedback: { tone: 'info', text: '이미 확인한 물건이에요.' } };
+        return { ...state, feedback: { tone: 'info', text: '벌써 확인했어요.' } };
       }
 
       const checkedItemIds = [...state.checkedItemIds, itemId];
       const allChecked = checkable.every((id) => checkedItemIds.includes(id));
       const awaitingMissingChoice = allChecked && state.missingItemId != null;
 
-      let feedback = { tone: 'success', text: `'${name}' 물건을 확인했어요!` };
+      let feedback = { tone: 'success', text: `${name}, 있어요!` };
       if (awaitingMissingChoice) {
         const missingName = itemName(state.items, state.missingItemId);
         feedback = {
           tone: 'warn',
-          text: `가방에 '${missingName}' 물건이 빠졌어요. 담당자께 말씀드릴까요?`,
+          text: `${missingName}, 없어요. 어떻게 할까요?`,
         };
       } else if (allChecked) {
-        feedback = { tone: 'success', text: '필요한 물건을 모두 확인했어요! 확인 완료를 눌러 보세요.' };
+        feedback = { tone: 'success', text: '다 있어요!' };
       }
 
       return { ...state, checkedItemIds, awaitingMissingChoice, revealTarget: null, feedback };
@@ -265,7 +265,7 @@ export function stepClockIn(state, action) {
       if (!allChecked) {
         return {
           ...state,
-          feedback: { tone: 'info', text: '아직 확인하지 않은 필요한 물건이 있어요. 하나씩 눌러 보세요.' },
+          feedback: { tone: 'info', text: '아직 더 있어요. 찾아봐요.' },
         };
       }
       if (state.missingItemId != null) {
@@ -275,7 +275,7 @@ export function stepClockIn(state, action) {
           awaitingMissingChoice: true,
           feedback: {
             tone: 'warn',
-            text: `'${missingName}' 물건이 없어요. 담당자께 말씀드릴지 먼저 골라 보세요.`,
+            text: `${missingName}, 없어요. 어떻게 할까요?`,
           },
         };
       }
@@ -283,7 +283,7 @@ export function stepClockIn(state, action) {
         ...state,
         phase: 'greet',
         revealTarget: null,
-        feedback: { tone: 'success', text: '준비물 점검 완료! 이제 담당자께 출근 인사를 해 볼까요?' },
+        feedback: { tone: 'success', text: '이제 인사해요.' },
       };
     }
 
@@ -296,7 +296,7 @@ export function stepClockIn(state, action) {
         revealTarget: null,
         feedback: {
           tone: 'success',
-          text: '빠진 물건을 잘 말씀드렸어요! 이제 담당자께 출근 인사를 해 볼까요?',
+          text: '잘 말했어요! 이제 인사해요.',
         },
       };
     }
@@ -311,7 +311,7 @@ export function stepClockIn(state, action) {
         revealTarget: null,
         feedback: {
           tone: 'warn',
-          text: '빠진 물건이 있을 때는 담당자께 말씀드리면 좋아요. 이제 출근 인사를 해 볼까요?',
+          text: '없는 물건은 꼭 말씀드려요. 이제 인사해요.',
         },
       };
     }
@@ -328,7 +328,7 @@ export function stepClockIn(state, action) {
         done: true,
         greeted: true,
         revealTarget: null,
-        feedback: { tone: 'success', text: '멋진 출근 인사예요! 이제 오늘 일을 시작해 볼까요?' },
+        feedback: { tone: 'success', text: '멋진 인사예요!' },
       };
     }
     return {
@@ -336,7 +336,7 @@ export function stepClockIn(state, action) {
       counts: { ...state.counts, wrongGreeting: state.counts.wrongGreeting + 1 },
       feedback: {
         tone: 'warn',
-        text: '출근할 때는 담당자께 공손하게 아침 인사를 해요. 다시 골라 볼까요?',
+        text: '만났을 때 하는 인사를 해요.',
       },
     };
   }
@@ -415,7 +415,7 @@ export function initClockOut({ company, level = 'na', seed = 1, errorless = fals
     revealTarget: null,
     counts: { wrongTidyOrder: 0, skipTidy: 0, missedClockOut: 0, wrongGreeting: 0 },
     help: { hints: 0, revealed: 0, reasons: [] },
-    feedback: { tone: 'info', text: '오늘 일이 끝났어요! 순서에 맞게 자리를 정리해 볼까요?' },
+    feedback: { tone: 'info', text: '일이 끝났어요. 무엇부터 정리할까요?' },
   };
 }
 
@@ -425,22 +425,22 @@ const clockOutHintInfo = (state) => {
     const step = state.tidyOptions.find((s) => s.id === nextId);
     return [
       nextId,
-      '먼저 해야 할 정리 순서를 천천히 생각해 볼까요?',
-      `정답을 알려 드릴게요. '${step?.label ?? ''}' 순서를 눌러 보세요.`,
+      '먼저 할 일을 골라요.',
+      `${step?.label ?? '반짝이는 것'}, 눌러요.`,
     ];
   }
   if (state.phase === 'stamp') {
     return [
       'stamp-card',
-      '집에 가기 전에 단말기에 사원증을 찍어 주세요.',
-      '정답을 알려 드릴게요. 표시된 퇴근 도장 찍기 버튼을 눌러 보세요.',
+      '집에 가기 전에 사원증을 찍어요.',
+      '반짝이는 사원증을 눌러요.',
     ];
   }
   const correct = state.greetOptions.find((o) => o.correct);
   return [
     correct?.id ?? null,
-    '퇴근할 때 담당자께 드리는 공손한 작별 인사를 골라 보세요.',
-    `정답을 알려 드릴게요. "${correct?.text ?? ''}" 인사를 눌러 보세요.`,
+    '집에 갈 때 하는 인사를 골라요.',
+    '반짝이는 인사를 눌러요.',
   ];
 };
 
@@ -461,12 +461,12 @@ export function stepClockOut(state, action) {
         counts: { ...state.counts, skipTidy: state.counts.skipTidy + 1 },
         feedback: {
           tone: 'warn',
-          text: '퇴근하기 전에 자리를 먼저 정리해요. 할 일을 순서대로 눌러 볼까요?',
+          text: '정리하고 집에 가요.',
         },
       };
     }
     if (state.completedTidyIds.includes(step.id)) {
-      return { ...state, feedback: { tone: 'info', text: '이미 마친 정리예요. 다음 할 일을 눌러 보세요.' } };
+      return { ...state, feedback: { tone: 'info', text: '벌써 했어요.' } };
     }
     const expectedId = state.tidyOrder[state.completedTidyIds.length];
     if (step.id !== expectedId) {
@@ -475,7 +475,7 @@ export function stepClockOut(state, action) {
         counts: { ...state.counts, wrongTidyOrder: state.counts.wrongTidyOrder + 1 },
         feedback: {
           tone: 'warn',
-          text: '순서가 조금 달라요. 지금 먼저 할 정리를 다시 찾아볼까요?',
+          text: '먼저 할 일이 있어요.',
         },
       };
     }
@@ -491,7 +491,7 @@ export function stepClockOut(state, action) {
         revealTarget: null,
         feedback: {
           tone: 'success',
-          text: '정리를 아주 잘했어요! 이제 단말기에 퇴근 도장을 찍어 볼까요?',
+          text: '깨끗해요! 이제 무엇을 할까요?',
         },
       };
     }
@@ -500,7 +500,7 @@ export function stepClockOut(state, action) {
       completedTidyIds,
       nextTidyStepId,
       revealTarget: null,
-      feedback: { tone: 'success', text: `'${step.label}' 완료! 다음 정리 순서를 눌러 볼까요?` },
+      feedback: { tone: 'success', text: '잘했어요! 다음은요?' },
     };
   }
 
@@ -513,7 +513,7 @@ export function stepClockOut(state, action) {
         revealTarget: null,
         feedback: {
           tone: 'success',
-          text: '퇴근 도장을 찍었어요! 이제 담당자께 퇴근 인사를 해 볼까요?',
+          text: '찍었어요! 이제 인사해요.',
         },
       };
     }
@@ -521,7 +521,7 @@ export function stepClockOut(state, action) {
       return {
         ...state,
         counts: { ...state.counts, missedClockOut: state.counts.missedClockOut + 1 },
-        feedback: { tone: 'warn', text: '퇴근 도장을 찍어요. 단말기에 사원증을 먼저 찍어 볼까요?' },
+        feedback: { tone: 'warn', text: '나가기 전에 퇴근 도장을 찍어요.' },
       };
     }
     return state;

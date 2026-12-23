@@ -1,167 +1,136 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { initClockIn, stepClockIn, clockInSummary, initClockOut, stepClockOut, clockOutSummary } from '../../engine/workplace.js';
 import { createWorkTask, workReducer, workSummary, TASKS } from '../../engine/workTasks.js';
-import { ITEM_EMOJI } from '../home/E1Scenes.jsx';
 import BigButton from '../../ui/BigButton.jsx';
+import TurnCards from '../../ui/TurnCards.jsx';
+import { CardPic } from '../../ui/Haebot.jsx';
+import { avatarUrl } from '../../ui/avatarArt.js';
+import { personUrl } from '../../ui/personPic.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import { josa } from '../../engine/korean.js';
 import { useAppState } from '../../storage/useAppState.jsx';
+import { Room, useSceneShell, ItemTile, itemLabel } from '../home/RoomKit.jsx';
+import { TIDY_PIC, WORK_PIC, breadPic } from '../../data/workPics.js';
+import { BookArt, BoxArt } from './WorkArt.jsx';
 import './work.css';
 
-// E7 출근해서 일하기 (M8): 출근(도장·준비물·인사) → 일하기(회사별 직무 4종) → 퇴근(정리·도장·인사)
+// E7 출근해서 일하기 (M8 → 2026-12-24 그림으로 다시): 출근(사원증·준비물·인사) → 일하기(회사별 직무) → 퇴근(정리·사원증·인사)
 // 엔진: engine/workplace.js·workTasks.js (Antigravity 작성). 모든 조작은 '누르기'(끌기 없음 — 태블릿·다 수준 공통)
 
-function useShell(state, dispatch, { hintSignal, hintAction = { type: 'ASK_HINT' }, summary, onFinish, done, text, sayKey, onSceneState }) {
-  useEffect(() => { onSceneState?.(state); }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
-  const speech = useSpeech();
-  useEffect(() => { if (text) speech.say(text, { force: true }); }, [text, sayKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lastHint = useRef(hintSignal);
-  useEffect(() => {
-    if (hintSignal === lastHint.current) return;
-    lastHint.current = hintSignal;
-    dispatch(hintAction);
-  }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
-  const finished = useRef(false);
-  useEffect(() => {
-    if (!done || finished.current) return undefined;
-    const t = setTimeout(() => { finished.current = true; onFinish?.(summary(state)); }, 2300); // 마지막 안내가 끝까지 들리게
-    return () => clearTimeout(t);
-  }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
-}
-
-const Note = ({ fb }) => (fb?.text ? <p className={`home-note is-${fb.tone === 'success' ? 'success' : fb.tone ?? 'info'}`} role="status">{fb.text}</p> : null);
-function Terminal({ label, reveal, onStamp, onWrong }) {
+const GREET = {
+  'in-polite': { img: 'greet', label: '안녕하세요' }, 'in-leave': { img: 'bye', label: '먼저 갈게요' }, 'in-casual': { emoji: '🙋', label: '나 왔어!' }, 'in-ignore': { img: 'work', label: '그냥 일해요' },
+  'out-polite': { img: 'bye', label: '내일 뵙겠습니다' }, 'out-morning': { img: 'greet', label: '안녕하세요' }, 'out-casual': { emoji: '🙋', label: '나 먼저 갈게' }, 'out-silent': { img: 'door', label: '그냥 나가요' },
+};
+/** 회사 앞: 나와 담당자가 마주 섬 */
+function Meet({ person, avatar, talk }) {
   return (
-    <div className="wp-terminal">
-      <button type="button" className="wp-terminal__screen" onClick={onWrong} aria-label="단말기 화면">🕘 출퇴근 기록</button>
-      <BigButton ariaLabel={label} reveal={reveal} onPress={onStamp} data-spot="stamp-card">🪪 {label}</BigButton>
-    </div>
+    <>
+      <img className="room__me is-left" src={avatarUrl(avatar, 'work')} alt="나" draggable="false" />
+      {talk && <figure className="wp-person"><img src={personUrl(person?.id, 'work')} alt="" draggable="false" /><figcaption>{person?.name ?? '담당자'}</figcaption></figure>}
+    </>
   );
 }
-function Greets({ options, revealTarget, onPick, title }) {
-  return (
-    <div className="wp-greets">
-      <p className="home-choices__q">{title}</p>
-      {options.map((o) => <BigButton key={o.id} variant="ghost" ariaLabel={o.text} reveal={revealTarget === o.id} onPress={() => onPick(o.id)}>{o.text}</BigButton>)}
-    </div>
-  );
-}
+const greetCards = (options) => options.map((o) => ({ id: o.id, ...GREET[o.id], aria: o.text, say: o.text.replace(/[()]/g, '') }));
 
 /** 출근: 사원증 찍기 → 가방 속 필요한 물건 확인(빠진 물건은 담당자께 말씀드리기) → 출근 인사 */
 export function ClockInScene({ company, person, items, packedItemIds, level, seed, missingItem, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(stepClockIn, null, () => initClockIn({ company, items, packedItemIds, level, seed, missingItem }));
-  useShell(s, dispatch, { hintSignal, summary: clockInSummary, onFinish, onSceneState, done: s.done, text: s.feedback?.text, sayKey: s.help.hints + s.counts.wrongItemCheck + s.counts.wrongGreeting });
-  const name = (id) => s.items.find((x) => x.id === id)?.name ?? id;
+  const { active } = useAppState();
+  useSceneShell(s, dispatch, { hintSignal, summary: clockInSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: s.help.hints + s.counts.wrongTap + s.counts.wrongItemCheck + s.counts.wrongGreeting, endMs: 2300 });
+  const item = (id) => s.items.find((x) => x.id === id) ?? { id, name: id };
+  const allSeen = s.neededItemIds.filter((id) => s.bagItemIds.includes(id)).every((id) => s.checkedItemIds.includes(id));
   return (
-    <main className="wp-scene">
-      {/* 단계 표시는 앱의 '지금 할 일' 목록이 대신함 (선생님 요청 2026-12-08) */}
-      <p className="home-banner"><span>🏢 {company.name} · {company.job}</span></p>
-      <Note fb={s.feedback} />
-      {s.phase === 'stamp' && <Terminal label="사원증 찍기" reveal={s.revealTarget === 'stamp-card'} onStamp={() => dispatch({ type: 'STAMP_CARD' })} onWrong={() => dispatch({ type: 'TAP_WRONG' })} />}
-      {s.phase === 'items' && (
-        <section className="wp-items">
-          <p className="home-choices__q">🎒 오늘 일할 때 필요한 물건을 눌러 확인해요</p>
-          <div className="wp-items__grid">
-            {s.bagItemIds.map((id) => (
-              <button key={id} type="button" className={`item-card ${s.checkedItemIds.includes(id) ? 'is-packed' : ''} ${s.revealTarget === id ? 'is-reveal' : ''}`}
-                aria-pressed={s.checkedItemIds.includes(id)} onClick={() => dispatch({ type: 'CHECK_ITEM', itemId: id })}>
-                <span className="item-card__icon">{ITEM_EMOJI[id] ?? '📦'}</span><b>{name(id)}</b><span>{s.checkedItemIds.includes(id) ? '✔ 확인' : ''}</span>
-              </button>
-            ))}
-          </div>
-          {s.awaitingMissingChoice ? (
-            <div className="home-choices__row">
-              <BigButton ariaLabel="담당자께 말씀드리기" reveal={s.revealTarget === 'REPORT_MISSING'} onPress={() => dispatch({ type: 'REPORT_MISSING' })}>🙋 {person?.name ?? '담당자'}께 말씀드리기</BigButton>
-              <BigButton variant="ghost" ariaLabel="그냥 일하기" onPress={() => dispatch({ type: 'IGNORE_MISSING' })}>그냥 일하기</BigButton>
-            </div>
-          ) : (
-            <BigButton ariaLabel="확인 완료" reveal={s.revealTarget === 'ITEMS_DONE'} onPress={() => dispatch({ type: 'ITEMS_DONE' })}>확인 완료</BigButton>
-          )}
-        </section>
+    <Room bg="office" label={`${company.name} 출근하기`} className="room--office">
+      {(s.phase !== 'items' || s.awaitingMissingChoice) && <Meet person={person} avatar={active?.avatar} talk={s.phase !== 'stamp'} />}
+      {s.phase === 'stamp' && (
+        <TurnCards label="무엇을 찍을까요?" glow={s.revealTarget}
+          cards={[{ id: 'stamp-card', img: 'idcard', label: '사원증', aria: '사원증 찍기', spot: 'stamp-card' }, { id: 'transit', item: 'transit-card', label: '교통카드' }]}
+          onPick={(id) => { dispatch({ type: id === 'transit' ? 'TAP_WRONG' : 'STAMP_CARD' }); return id !== 'transit'; }} />
       )}
-      {s.phase === 'greet' && <Greets title={`👋 ${person?.name ?? '담당자'}께 출근 인사`} options={s.greetOptions} revealTarget={s.revealTarget} onPick={(id) => dispatch({ type: 'GREET', optionId: id })} />}
-    </main>
+      {s.phase === 'items' && (s.awaitingMissingChoice ? (
+        <TurnCards label="빠진 물건이 있어요" glow={s.revealTarget} cards={[{ id: 'REPORT_MISSING', img: 'greet', label: '말씀드려요', aria: '담당자께 말씀드리기' }, { id: 'IGNORE_MISSING', img: 'work', label: '그냥 일해요', aria: '그냥 일하기' }]}
+          onPick={(id) => { dispatch({ type: id }); return id === 'REPORT_MISSING'; }} />
+      ) : (
+        <>
+          <section className="shelf shelf--low" aria-label="가방 속 물건">
+            {s.bagItemIds.map((id) => <ItemTile key={id} id={id} name={itemLabel(item(id))} on={s.checkedItemIds.includes(id)} glow={s.revealTarget === id} aria-pressed={s.checkedItemIds.includes(id)} onClick={() => dispatch({ type: 'CHECK_ITEM', itemId: id })} />)}
+          </section>
+          <div className="room__go is-corner"><BigButton ariaLabel="확인 완료" disabled={!allSeen && s.checkedItemIds.length === 0} reveal={s.revealTarget === 'ITEMS_DONE'} onPress={() => dispatch({ type: 'ITEMS_DONE' })}>다 있어요</BigButton></div>
+        </>
+      ))}
+      {s.phase === 'greet' && <TurnCards label="출근 인사 고르기" cards={greetCards(s.greetOptions)} glow={s.revealTarget} onPick={(id) => { dispatch({ type: 'GREET', optionId: id }); return Boolean(s.greetOptions.find((o) => o.id === id)?.correct); }} />}
+    </Room>
   );
 }
 
 /** 퇴근: 정리 순서대로 → 퇴근 도장(도장 없이 나가기 = 오류) → 퇴근 인사 */
 export function ClockOutScene({ company, person, level, seed, errorless = false, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(stepClockOut, null, () => initClockOut({ company, level, seed, errorless }));
-  const speech = useSpeech();
+  const { active } = useAppState();
+  useSceneShell(s, dispatch, { hintSignal, summary: clockOutSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: s.help.hints + s.counts.wrongTidyOrder + s.counts.skipTidy + s.counts.missedClockOut + s.counts.wrongGreeting, endMs: 2300 });
   // 무오류 학습(튜토리얼 단계): 틀릴 보기를 아예 보여 주지 않고 다음 할 일 하나만 반짝여 보여 줌 (선생님 결정 2026-12-06)
-  useEffect(() => { if (errorless) speech.say('일하는 시간이 끝나면 자리를 정리하고 퇴근해요. 반짝이는 것을 눌러요.', { id: 'clockOut.errorless' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const tidyShown = errorless ? s.tidyOptions.filter((o) => o.id === s.nextTidyStepId) : s.tidyOptions.filter((o) => !s.completedTidyIds.includes(o.id));
   const greetShown = errorless ? s.greetOptions.filter((o) => o.correct) : s.greetOptions;
-  useShell(s, dispatch, { hintSignal, summary: clockOutSummary, onFinish, onSceneState, done: s.done, text: s.feedback?.text, sayKey: s.help.hints + s.counts.wrongTidyOrder + s.counts.skipTidy + s.counts.missedClockOut + s.counts.wrongGreeting });
+  const stamp = [{ id: 'stamp-card', img: 'idcard', label: '사원증', aria: '퇴근 도장 찍기', spot: 'stamp-card' }, ...(errorless ? [] : [{ id: 'leave', img: 'door', label: '그냥 나가요', aria: '바로 나가기' }])];
+  const tidying = s.phase === 'tidy';
   return (
-    <main className="wp-scene">
-
-      <p className="home-banner"><span>🏢 {company.name} · 오늘 일 끝!</span></p>
-      <Note fb={s.feedback} />
-      {s.phase === 'tidy' && (
-        <section className="wp-tidy">
-          <p className="home-choices__q">🧹 순서대로 정리해요</p>
-          <ol className="wp-tidy__done">{s.completedTidyIds.map((id) => <li key={id}>✔ {s.tidyOptions.find((x) => x.id === id)?.label}</li>)}</ol>
-          <div className="wp-tidy__opts">
-            {tidyShown.map((o) => (
-              <BigButton key={o.id} variant="ghost" ariaLabel={o.label} reveal={errorless || s.revealTarget === o.id} onPress={() => dispatch({ type: 'TIDY_STEP', stepId: o.id })}>{o.label}</BigButton>
-            ))}
-          </div>
-        </section>
+    <Room key={tidying ? 'table' : 'office'} bg={tidying ? 'worktable' : 'office'} label={`${company.name} 퇴근하기`} className={tidying ? 'room--table' : 'room--office'}>
+      {!tidying && <Meet person={person} avatar={active?.avatar} talk={s.phase !== 'stamp'} />}
+      {tidying && (
+        <>
+          <ol className="wp-line" aria-label="정리한 일">{s.tidyOrder.map((id, i) => { const ok = s.completedTidyIds.includes(id); return <li key={id} className={`${ok ? 'is-done' : ''} ${i === s.completedTidyIds.length ? 'is-now' : ''}`}>{ok ? <CardPic {...TIDY_PIC(id)} /> : <span className="plan__hole">{i + 1}</span>}{ok && <i aria-hidden="true">✓</i>}</li>; })}</ol>
+          <TurnCards key={s.completedTidyIds.length} label="무엇부터 정리할까요?" glow={errorless ? s.nextTidyStepId : s.revealTarget} cards={tidyShown.map((o) => ({ id: o.id, ...TIDY_PIC(o.id), aria: o.label, say: o.label }))} /* 짧은 이름은 TIDY_PIC에 */
+            onPick={(id) => { dispatch({ type: 'TIDY_STEP', stepId: id }); return id === s.nextTidyStepId; }} />
+        </>
       )}
-      {s.phase === 'stamp' && (
-        <div className="wp-out">
-          <Terminal label="퇴근 도장 찍기" reveal={errorless || s.revealTarget === 'stamp-card'} onStamp={() => dispatch({ type: 'STAMP_CARD' })} onWrong={() => speech.say('아래 퇴근 도장 찍기 버튼을 눌러요.', { force: true })} />
-          {!errorless && <BigButton variant="ghost" ariaLabel="바로 나가기" onPress={() => dispatch({ type: 'LEAVE' })}>🚪 바로 나가기</BigButton>}
-        </div>
-      )}
-      {s.phase === 'greet' && <Greets title={`👋 ${person?.name ?? '담당자'}께 퇴근 인사`} options={greetShown} revealTarget={errorless ? greetShown[0]?.id : s.revealTarget} onPick={(id) => dispatch({ type: 'GREET', optionId: id })} />}
-    </main>
+      {s.phase === 'stamp' && <TurnCards label="퇴근할 때" glow={errorless ? 'stamp-card' : s.revealTarget} cards={stamp} onPick={(id) => { dispatch({ type: id === 'leave' ? 'LEAVE' : 'STAMP_CARD' }); return id !== 'leave'; }} />}
+      {s.phase === 'greet' && <TurnCards label="퇴근 인사 고르기" cards={greetCards(greetShown)} glow={errorless ? greetShown[0]?.id : s.revealTarget} onPick={(id) => { dispatch({ type: 'GREET', optionId: id }); return Boolean(s.greetOptions.find((o) => o.id === id)?.correct); }} />}
+    </Room>
   );
 }
 
-// 직무 오류 → 학생에게 보일 말 (탓하지 않는 말투)
+// 직무 오류 → 학생에게 들려줄 말 (탓하지 않는 말투, 한 문장)
 const WORK_MSG = {
-  WRONG_SLOT: '그 칸이 아니에요. 다시 골라 봐요.',
-  UNORDERED_ITEM: '주문에 없는 빵이에요. 주문서를 봐요.',
-  WRONG_SHELF: '번호(색)를 다시 봐요. 다른 칸이에요.',
-  WRONG_BASKET: '스티커의 동네 이름을 다시 봐요.',
-  MISSED_DAMAGED: '찌그러진 상자는 확인 필요 칸에 놓아요.',
-  WRONG_TYPE: '종류가 달라요. 칸 이름을 봐요.',
-  WRONG_STEP: '순서가 달라요. 레시피를 다시 봐요.', // 레시피가 숨겨진 가 수준은 아래 WRONG_STEP_RECALL
-  COUNT_UNDER: '개수가 모자라요. 주문서를 세어 봐요.',
-  COUNT_OVER: '너무 많이 담았어요. 하나 빼 봐요.',
+  WRONG_SLOT: '다른 칸이에요. 다시 골라요.',
+  UNORDERED_ITEM: '주문에 없는 빵이에요.',
+  WRONG_SHELF: '다른 칸이에요. 번호를 다시 봐요.',
+  WRONG_BASKET: '스티커를 다시 봐요.',
+  MISSED_DAMAGED: '찌그러진 상자예요.',
+  WRONG_TYPE: '종류가 달라요.',
+  WRONG_STEP: '순서가 달라요.',
+  COUNT_UNDER: '개수가 모자라요.',
+  COUNT_OVER: '너무 많이 담았어요.',
 };
 const SHELF_COLOR = { red: '#e5484d', blue: '#3e63dd', green: '#30a46c' };
-const BOOK = { red: '📕', blue: '📘', green: '📗' }; // 책 색 = 책장 색 단서 (M8 결과 검토 1-7)
-const BREAD = { 'white-bread': '🍞', croissant: '🥐', bagel: '🥯', muffin: '🧁', scone: '🍪' };
+const REGION_COLOR = { sunshine: '#f2a516', byeolbit: '#7b61d1', jungang: '#1f8f77' };
+const REGION_MARK = { sunshine: '☀️', byeolbit: '⭐', jungang: '🏙️' };
 
 // 일하기 힌트 도움 사다리의 말 (1 볼 곳 → 2 구체적으로 → 3 정답 자리)
 function hintLine(s, ev) {
   const clean = s.companyId === 'banjjak-clean';
   if (ev.rung === 1) {
     return {
-      countPack: '주문서를 봐요. 무엇을 몇 개 담아요?',
-      sequence: clean ? '청소할 곳을 봐요. 무엇부터 할까요?' : '음료 이름을 봐요. 무엇부터 넣을까요?',
-      sortByType: '무슨 종류인지 봐요. 같은 종류 칸이 있어요.',
-      sortByLabel: '책의 색과 번호를 봐요. 같은 표시의 책장이 있어요.',
-      sortWithReject: '상자의 스티커를 봐요. 찌그러진 상자도 있는지 봐요.',
+      countPack: '주문서를 봐요.',
+      sequence: clean ? '무엇부터 할까요?' : '무엇부터 넣을까요?',
+      sortByType: '무슨 종류인지 봐요.',
+      sortByLabel: '책의 색과 번호를 봐요.',
+      sortWithReject: '상자의 스티커를 봐요.',
     }[s.kind] ?? '다시 잘 봐요.';
   }
   if (ev.rung === 2) {
     const h = ev.hint ?? {};
     if (s.kind === 'countPack') {
-      if (h.action === 'submitRound') return "다 담은 것 같아요. 주문서와 같은지 세어 봐요.";
+      if (h.action === 'submitRound') return '주문서와 똑같아요.';
       const label = s.target.cards.find((c) => c.typeId === h.typeId)?.label ?? '빵';
-      return `${josa(label, '은/는')} ${h.required}개 필요해요. 지금 ${h.actual}개 담았어요.`;
+      return `${josa(label, '은/는')} ${h.required}개 필요해요.`;
     }
-    if (s.kind === 'sequence') return `반짝이는 ${(s.target.stepIndex ?? 0) + 1}번째 칸에 ${clean ? '할 일을' : '넣을 재료를'} 떠올려 봐요.`;
-    return '반짝이는 것을 골라요. 어느 칸과 같은 표시예요?';
+    if (s.kind === 'sequence') return `${(s.target.stepIndex ?? 0) + 1}번째를 생각해 봐요.`;
+    return '어느 칸과 같을까요?';
   }
-  return '반짝이는 곳을 봐요.';
+  return '반짝이는 곳을 눌러요.';
 }
 
-/** 일하기: 회사별 직무 (포장·도서 분류·음료 순서·상자 분류) */
+/** 일하기: 회사별 직무 (포장·도서 분류·음료 순서·상자 분류…). 물건이 하나씩 나오고, 놓을 곳을 고름 */
 // timing: 학생 시간 여유('normal'|'slow'|'unlimited'). 부르는 쪽이 넘기지 않으면 지금 학생 설정(students[].timing)을 앱 상태에서 읽음
 //   — 버스 장면과 같은 규칙: 제한 없음이면 남은 시간 막대·시간 끝 종료가 없고, 느리게는 1.6배 (engine/workTasks.js: timeLimitFor)
 export function WorkScene({ company, level, seed, rounds, hintSignal, paused = false, timing, onFinish, onSceneState }) {
@@ -170,109 +139,91 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
   const [s, dispatch] = useReducer(workReducer, null, () => createWorkTask(company.id, { level, seed, rounds, timing: studentTiming }));
   const clean = s.companyId === 'banjjak-clean'; // 순서대로 하기: 음료 대신 청소
   const sorting = s.kind === 'sortByLabel' || s.kind === 'sortWithReject' || s.kind === 'sortByType';
-  const [picked, setPicked] = useState(null);
-  const [tip, setTip] = useState(null); // 화면에서만 주는 안내 (물건을 먼저 고르지 않고 칸을 누름 등)
   const last = s.events[s.events.length - 1];
   const lastErr = [...s.events].reverse().find((e) => e.type === 'error' || (e.type === 'submitRound' && !e.ok));
   const errCode = lastErr?.code ?? lastErr?.errors?.[0]?.code;
   const done = s.phase === 'done';
-  const text = done ? (s.timedOut ? '일하는 시간이 끝났어요. 시간이 끝나면 정리하고 퇴근해요.' : '오늘 일을 다 했어요! 수고했어요.')
-    : last?.type === 'roundDone' ? `잘했어요! ${s.round}번째 일을 해요.`
-      : last?.type === 'error' || (last?.type === 'submitRound' && !last.ok)
-        ? (errCode === 'WRONG_STEP' && !s.target.recipeCardOpen && !s.target.alwaysShowHint
-          ? (s.hintsUsed < s.maxHints ? "순서가 달라요. 생각나지 않으면 위의 '힌트'를 눌러요." : `순서가 달라요. ${clean ? '첫 번째 일' : '처음 재료'}부터 다시 생각해 봐요.`) // 가 수준: 레시피를 외워서 함 (M8 결과 검토 1-6)
-          : errCode === 'WRONG_STEP' && clean ? '순서가 달라요. 청소 순서를 다시 봐요.' : WORK_MSG[errCode] ?? '다시 해 봐요.')
+  const text = done ? (s.timedOut ? '일하는 시간이 끝났어요.' : '오늘 일을 다 했어요!')
+    : last?.type === 'roundDone' ? '잘했어요! 하나 더 해요.'
+      : last?.type === 'error' || (last?.type === 'submitRound' && !last.ok) ? WORK_MSG[errCode] ?? '다시 해 봐요.'
         : last?.type === 'hint' ? hintLine(s, last)
-          : last?.type === 'hintLimit' ? (s.maxHints === 0 ? '이번 일은 스스로 해 봐요. 어려우면 선생님을 불러요.' : '힌트를 다 썼어요. 어려우면 선생님을 불러요.') : null;
-  useShell(s, dispatch, { hintSignal, hintAction: { type: 'hint' }, summary: workSummary, onFinish, onSceneState, done, text, sayKey: s.events.length });
+          : last?.type === 'hintLimit' ? (s.maxHints === 0 ? '이번 일은 스스로 해 봐요.' : '힌트를 다 썼어요.') : null;
+  useSceneShell(s, dispatch, { hintSignal, hintAction: { type: 'hint' }, summary: workSummary, onFinish, onSceneState, done, text, sayKey: s.events.length, endMs: 2300 });
   const speech = useSpeech();
-  // 시작 음성: ① 무슨 일 ② 누를 것 (학생 검토 2026-12-09: "○○을 해요" 한 줄뿐이라 조작을 몰랐음)
-  const HOW = {
-    countPack: "주문서를 봐요. 빵을 누르면 상자에 들어가요. 다 담으면 '포장 끝'을 눌러요.",
-    sequence: clean ? '할 일을 순서대로 하나씩 눌러요.' : '재료를 순서대로 하나씩 눌러요.',
-    sortByType: '물건을 누르고, 같은 종류 칸을 눌러요.',
-    sortByLabel: '책을 누르고, 같은 표시의 책장을 눌러요.',
-    sortWithReject: '상자를 누르고, 맞는 칸을 눌러요.',
-  };
-  useEffect(() => { speech.say(`${josa(TASKS[company.id]?.title ?? '오늘 일', '을/를')} 해요. ${HOW[s.kind] ?? ''}`, { id: 'work.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // 힌트를 다 썼거나 없는 수준이면 조용히 무시하지 않고 이유를 말함 (학생 검토 2026-12-09) — 엔진의 hintLimit 사건으로 위 text에서 말함
+  const HOW = { countPack: '주문서대로 빵을 담아요.', sequence: clean ? '차례대로 청소해요.' : '차례대로 넣어요.', sortByType: '같은 종류끼리 놓아요.', sortByLabel: '같은 표시의 책장에 꽂아요.', sortWithReject: '스티커가 같은 칸에 놓아요.' };
+  useEffect(() => { speech.say(HOW[s.kind] ?? '차근차근 해요.', { id: 'work.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 제한 시간 (다 수준은 없음)
   useEffect(() => {
     if (s.timeLimitSec == null || done || paused) return undefined; // 잠시 쉬는 동안 시간 멈춤 (M8 결과 검토 1-8)
     const t = setInterval(() => dispatch({ type: 'tick', seconds: 1 }), 1000);
     return () => clearInterval(t);
   }, [s.timeLimitSec, done, paused]);
-  useEffect(() => { setPicked(null); setTip(null); }, [s.round]);
   const hint = s.activeHint;
-  // 칸 누르기: 물건을 안 골랐으면 안내, 틀린 칸이면 고른 물건을 그대로 둠 — 바로 다른 칸을 누를 수 있게 (M8 결과 검토 1-7)
-  const place = (slotId) => {
-    if (!picked) { setTip(s.kind === 'sortByLabel' ? '먼저 위에서 책을 눌러 골라요.' : s.kind === 'sortByType' ? '먼저 위에서 물건을 눌러 골라요.' : '먼저 위에서 상자를 눌러 골라요.'); return; }
-    setTip(null);
-    dispatch({ type: 'place', itemId: picked, slotId });
-  };
-  useEffect(() => { if (picked && s.placed[picked] !== undefined) setPicked(null); }, [s.placed, picked]);
-  useEffect(() => { if (tip) speech.say(tip, { force: true }); }, [tip]); // eslint-disable-line react-hooks/exhaustive-deps
   const free = s.items.filter((it) => s.placed[it.id] === undefined);
-  const tone = last?.type === 'error' || (last?.type === 'submitRound' && !last.ok) ? 'warn' : 'success';
+  const inBox = s.items.filter((it) => s.placed[it.id] === 'box');
+  // 힌트가 가리키는 빵: 지금 상자에 담긴 개수로 다시 셈 — 다 담았으면 반짝임이 꺼짐 (따라 누르다 너무 많이 담지 않게)
+  const hintGap = hint?.typeId ? (s.target.cards?.find((c) => c.typeId === hint.typeId)?.count ?? 0) - inBox.filter((it) => it.typeId === hint.typeId).length : 0;
+  const [bad, setBad] = useState({ id: null, n: 0 }); // 틀린 카드는 한 번 흔들림
+  const act = (a) => { const ok = workReducer(s, a).errors.length === s.errors.length; dispatch(a); setBad((b) => (ok ? { ...b, id: null } : { id: a.stepId ?? a.slotId, n: b.n + 1 })); return ok; };
+
+  // 정리하기: 물건이 한 번에 하나씩 가운데에 나오고, 아래에서 놓을 칸을 고름
+  const now = sorting ? free.find((it) => it.id === hint?.itemId) ?? free[0] : null;
+  const thing = (it) => (s.kind === 'sortByType' ? <CardPic {...WORK_PIC(it.name, it.icon)} />
+    : s.kind === 'sortByLabel' ? <BookArt color={SHELF_COLOR[it.label.color]} num={it.label.number} />
+      : <BoxArt color={REGION_COLOR[it.region]} mark={REGION_MARK[it.region]} name={it.regionLabel} damaged={it.damaged} />);
+  const bin = (sl) => (s.kind === 'sortByType' ? WORK_PIC(sl.label, sl.icon)
+    : s.kind === 'sortByLabel' ? { node: <span className="card-pic is-shelf" style={{ '--c': sl.color ? SHELF_COLOR[sl.color] : '#7d8798' }}><i /><i /><i />{sl.range && <b>{sl.range[0]}<br />~{sl.range[1]}</b>}</span> }
+      : sl.isReject ? { node: <span className="card-pic is-bin is-reject"><b>!</b></span> } : { node: <span className="card-pic is-bin" style={{ '--c': REGION_COLOR[sl.id] ?? '#5a86c4' }}><b>{REGION_MARK[sl.id] ?? '✓'}</b></span> });
+  const binName = (sl) => (s.kind === 'sortByLabel' ? (sl.color ? sl.label.split(' ')[0] : '책장') : sl.isReject ? '확인' : sl.label);
 
   return (
-    <main className="wp-scene wp-scene--work">
-      <div className="wp-work__head">
-        <p className="home-banner"><span>🏢 {company.name} · {TASKS[company.id]?.title} · {Math.min(s.round, s.rounds)}/{s.rounds}번째</span></p>
-        {s.timeLimitSec != null && <div className="wp-timer" aria-label={`남은 시간 ${Math.max(0, s.timeLimitSec - s.elapsedSec)}초`}><span style={{ width: `${Math.max(0, 100 - (s.elapsedSec / s.timeLimitSec) * 100)}%` }} /></div>}
+    <Room bg="worktable" label={`${company.name} 일하기`} className={`room--table room--work is-${s.kind}`}>
+      <div className="room-signs wp-top">
+        <span className="room-sign"><CardPic img="company" /><b>{company.name}</b></span>
+        <span className="wp-rounds" role="img" aria-label={`${s.rounds}번 중 ${Math.min(s.round, s.rounds)}번째`}>{Array.from({ length: s.rounds }, (_, i) => <i key={i} className={i + 1 < s.round || done ? 'is-done' : i + 1 === s.round ? 'is-now' : ''} />)}</span>
+        {s.timeLimitSec != null && <span className="wp-timer" role="img" aria-label={`남은 시간 ${Math.max(0, s.timeLimitSec - s.elapsedSec)}초`}><i style={{ width: `${Math.max(0, 100 - (s.elapsedSec / s.timeLimitSec) * 100)}%` }} /></span>}
       </div>
-      {(tip || text) && <p className={`home-note is-${tip ? 'info' : tone}`} role="status">{tip ?? text}</p>}
 
       {s.kind === 'countPack' && (
-        <section className="wp-pack">
-          <div className="wp-order"><p className="wp-order__t">🧾 주문서</p>
-            {s.target.cards.map((c) => <p key={c.typeId} className={hint?.typeId === c.typeId ? 'is-reveal' : ''}>{c.label} <b>{c.count}개</b></p>)}
-          </div>
-          <div className="wp-tray" aria-label="진열대">
-            {free.map((it) => <button key={it.id} type="button" className={`wp-chip ${hint?.typeId === it.typeId && !(hint.actual > hint.required) ? 'is-reveal' : ''}`} onClick={() => dispatch({ type: 'place', itemId: it.id, slotId: 'box' })}>{BREAD[it.typeId] ?? '🍞'} {it.label}</button>)}
-          </div>
-          <div className={`wp-box ${hint?.slotId === 'box' ? 'is-reveal' : ''}`} aria-label="포장 상자">
-            <p className="wp-order__t">📦 포장 상자 <small>(누르면 빼요)</small></p>
-            {s.items.filter((it) => s.placed[it.id] === 'box').map((it) => <button key={it.id} type="button" className={`wp-chip is-in ${hint?.typeId === it.typeId && hint.actual > hint.required ? 'is-reveal' : ''}`} onClick={() => dispatch({ type: 'remove', itemId: it.id })}>{BREAD[it.typeId] ?? '🍞'} {it.label}</button>)}
-          </div>
-          <BigButton ariaLabel="포장 끝" reveal={hint?.action === 'submitRound'} onPress={() => dispatch({ type: 'submitRound' })}>포장 끝</BigButton>
-        </section>
+        <>
+          <section className="wp-order" aria-label="주문서">{s.target.cards.map((c) => (
+            <p key={c.typeId} className={hint?.typeId === c.typeId && hintGap !== 0 ? 'is-glow' : ''} aria-label={`${c.label} ${c.count}개`}>{Array.from({ length: c.count }, (_, i) => <CardPic key={i} {...breadPic(c.typeId)} />)}<b>{c.count}</b></p>
+          ))}</section>
+          <section className="wp-box" aria-label="포장 상자">{inBox.map((it) => (
+            <button key={it.id} type="button" className={hint?.typeId === it.typeId && hintGap < 0 ? 'is-glow' : ''} aria-label={`${it.label} 빼기`} onClick={() => dispatch({ type: 'remove', itemId: it.id })}><CardPic {...breadPic(it.typeId)} /></button>
+          ))}</section>
+          <section className="shelf shelf--low" aria-label="진열대">{[...new Map(s.items.map((it) => [it.typeId, it.label])).entries()].map(([typeId, label]) => {
+            const one = free.find((it) => it.typeId === typeId);
+            return <ItemTile key={typeId} name={label} off={!one} disabled={!one} glow={hint?.typeId === typeId && hintGap > 0} aria-label={`${label} 담기`} onClick={() => dispatch({ type: 'place', itemId: one.id, slotId: 'box' })}><CardPic {...breadPic(typeId)} /></ItemTile>;
+          })}</section>
+          <div className="room__go is-corner"><BigButton ariaLabel="포장 끝" disabled={inBox.length === 0} reveal={hint?.action === 'submitRound'} onPress={() => dispatch({ type: 'submitRound' })}>다 담았어요</BigButton></div>
+        </>
       )}
 
       {s.kind === 'sequence' && (
-        <section className="wp-seq">
-          <div className="wp-order"><p className="wp-order__t">{clean ? '🧹' : '☕'} {s.target.drinkName}</p>
-            {(s.target.recipeCardOpen || s.target.alwaysShowHint) && <p className="wp-recipe">{s.target.steps.map((id) => s.items.find((x) => x.id === id)?.label ?? id).join(' → ')}</p>}
-          </div>
-          <div className="wp-seq__slots">{s.slots.map((sl) => <span key={sl.id} className={`wp-slot ${s.placed[sl.id] ? 'is-filled' : ''} ${hint?.slotId === sl.id ? 'is-reveal' : ''}`}>{s.placed[sl.id] ? s.items.find((x) => x.id === s.placed[sl.id])?.label : sl.label}</span>)}</div>
-          <div className="wp-tray">{s.items.map((it) => <button key={it.id} type="button" className={`wp-chip ${hint?.stepId === it.id ? 'is-reveal' : ''}`} onClick={() => dispatch({ type: 'pressStep', stepId: it.id })}>{it.icon ? `${it.icon} ` : ''}{it.label}</button>)}</div>
-        </section>
+        <>
+          <section className="wp-recipe" aria-label={`${s.target.drinkName} 순서`}>
+            <h2>{s.target.drinkName}</h2>
+            <ol className="wp-line">{s.slots.map((sl, i) => {
+              const id = s.placed[sl.id]; const plan = s.target.steps[i];
+              const open = s.target.recipeCardOpen || s.target.alwaysShowHint;
+              const it = s.items.find((x) => x.id === (id ?? plan));
+              return <li key={sl.id} className={`${id ? 'is-done' : ''} ${!id && i === (s.target.stepIndex ?? 0) ? 'is-now' : ''} ${hint?.slotId === sl.id ? 'is-glow' : ''}`} aria-label={id || open ? it?.label : `${i + 1}번째`}>{id || open ? <CardPic {...WORK_PIC(it?.label, it?.icon)} /> : <span className="plan__hole">{i + 1}</span>}{id && <i aria-hidden="true">✓</i>}</li>;
+            })}</ol>
+          </section>
+          <section key={`${s.round}`} className="shelf shelf--low" aria-label="다음 고르기">{s.items.map((it) => {
+            const used = Object.values(s.placed).includes(it.id);
+            return <ItemTile key={it.id} name={it.label} on={used} disabled={used} no={bad.id === it.id ? bad.n : 0} glow={hint?.stepId === it.id} onClick={() => act({ type: 'pressStep', stepId: it.id })}><CardPic {...WORK_PIC(it.label, it.icon)} /></ItemTile>;
+          })}</section>
+        </>
       )}
 
-      {sorting && (
-        <section className="wp-sort">
-          <p className="home-choices__q">{s.kind === 'sortByLabel' ? '📚 책을 누르고, 맞는 책장을 눌러요' : s.kind === 'sortByType' ? '물건을 누르고, 같은 종류 칸을 눌러요' : '📦 상자를 누르고, 맞는 칸을 눌러요'}</p>
-          <div className="wp-tray">
-            {free.map((it) => (
-              <button key={it.id} type="button" aria-pressed={picked === it.id}
-                className={`wp-chip ${picked === it.id ? 'is-on' : ''} ${hint?.itemId === it.id ? 'is-reveal' : ''} ${it.damaged ? 'is-damaged' : ''}`}
-                style={it.label?.color ? { borderLeft: `.6em solid ${SHELF_COLOR[it.label.color]}` } : undefined}
-                onClick={() => setPicked((cur) => (cur === it.id ? null : it.id))}>
-                {s.kind === 'sortByType' ? `${it.icon} ${it.name}` : s.kind === 'sortByLabel' ? `${BOOK[it.label.color] ?? '📘'} ${it.label.number}` : `${it.damaged ? '💥 찌그러짐 ' : '📦 '}${it.regionLabel}`}
-              </button>
-            ))}
-          </div>
-          <div className="wp-bins">
-            {s.slots.map((sl) => (
-              <button key={sl.id} type="button" className={`wp-bin ${hint?.slotId === sl.id ? 'is-reveal' : ''} ${sl.isReject ? 'is-reject' : ''}`}
-                style={sl.color ? { borderTop: `.6em solid ${SHELF_COLOR[sl.color]}` } : undefined}
-                onClick={() => place(sl.id)} aria-label={`${sl.label} 칸`}>
-                <b>{sl.icon ? `${sl.icon} ` : ''}{sl.label}</b><span>{s.items.filter((it) => s.placed[it.id] === sl.id).length}개</span>
-              </button>
-            ))}
-          </div>
-        </section>
+      {sorting && now && (
+        <>
+          <div className="wp-now"><span className="wp-pile" aria-hidden="true">{free.slice(1, 5).map((it) => <i key={it.id} />)}</span><div key={now.id} className="wp-thing">{thing(now)}{s.kind === 'sortByType' && <b>{now.name}</b>}</div></div>
+          <TurnCards key={now.id} label="어디에 놓을까요?" glow={hint?.slotId ?? null} cards={s.slots.map((sl) => ({ id: sl.id, ...bin(sl), label: binName(sl), aria: `${sl.label} 칸` }))} onPick={(id) => act({ type: 'place', itemId: now.id, slotId: id })} />
+        </>
       )}
-    </main>
+    </Room>
   );
 }

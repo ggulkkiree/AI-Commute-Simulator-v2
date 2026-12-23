@@ -47,6 +47,13 @@ export function useGuide({ step, message, level, speech, frozen = false }) {
     return () => clearTimeout(t);
   }, [key, phase, frozen]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const wrong = step?.wrong ?? 0;
+  const heard = useRef({ key: null, wrong: 0 });
+  useEffect(() => { // 마지막 칸에서 또 틀려도 조용히 흔들리기만 하지 않고 그 칸의 말을 다시 들려줌
+    if (heard.current.key === key && wrong > heard.current.wrong && phase === 'turn' && !frozen && message) talk(message);
+    heard.current = { key, wrong };
+  }, [key, wrong]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const skip = () => { // 눌러서 빨리 넘기기 (다 수준은 끝까지 들음)
     if (phase === 'bot' && level !== 'da' && performance.now() - since.current > 600) to(step?.hi ? 'turn' : 'leave');
   };

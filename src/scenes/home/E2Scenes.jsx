@@ -1,156 +1,147 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import {
   initMorning, morningReducer, morningSummary, fmt,
   initWeatherApp, weatherAppReducer, weatherAppSummary,
   initEntryItems, entryItemsReducer, entryItemsSummary,
 } from '../../engine/homeE2.js';
-import { ITEM_EMOJI } from './E1Scenes.jsx';
 import BigButton from '../../ui/BigButton.jsx';
-import { useSpeech } from '../../ui/useSpeech.jsx';
-import './home.css';
+import TurnCards from '../../ui/TurnCards.jsx';
+import { CardPic } from '../../ui/Haebot.jsx';
+import { avatarUrl } from '../../ui/avatarArt.js';
+import { preload } from '../../ui/preload.js';
+import { josa } from '../../engine/korean.js';
+import { useAppState } from '../../storage/useAppState.jsx';
+import { Room, useSceneShell, ClockFace, AlarmClock, Sign, WeatherArt, WindowWeather, ItemTile, OpenBag, itemLabel } from './RoomKit.jsx';
 
-// E2 아침 준비 장면 (M7): 기상(늦잠 날 대처 포함) → 날씨 앱 → 현관 준비물
+// E2 아침 준비 장면 (M7 → 2026-12-24 그림으로 다시): 일어나기·아침 준비(늦잠 날 대처 포함) → 날씨 → 현관 준비물
 // 엔진: src/engine/homeE2.js (Antigravity 작성, 테스트 16개) — feedback은 { tone, text }
-const WEATHER_ICON = { sunny: '☀️', rain: '🌧️', hot: '🥵', cold: '🥶', dust: '😷', snow: '❄️' };
-const ROUTINE_NAME = { wash: '세수·양치', shower: '샤워', dress: '옷 입기', breakfast: '아침 먹기', medicine: '약 먹기', bag: '가방 챙기기', hair: '머리 정리' };
+const ROUTINE = { // 이름 · 하는 곳 그림 · 어디에 있나(%) · 세면대 뒤에 서면 cut, 식탁에 앉으면 sit
+  wash: { name: '세수·양치', bg: 'do-wash', x: 41, cut: true }, shower: { name: '샤워', bg: 'do-shower', x: null }, dress: { name: '옷 입기', bg: 'do-dress', x: 44 },
+  breakfast: { name: '아침 먹기', bg: 'do-breakfast', x: 46.2, sit: true }, medicine: { name: '약 먹기', bg: 'do-breakfast', x: 46.2, sit: true }, bag: { name: '가방 챙기기', bg: 'room-morning', x: 46 }, hair: { name: '머리 정리', bg: 'do-dress', x: 44 },
+};
+const nameOf = (id) => ROUTINE[id]?.name ?? id;
+const DO_MS = 1700;
+const fbKey = (s) => `${s.wrongAttempts}:${s.asks}`;
 
-function useShell(state, dispatch, { hintSignal, summary, onFinish, onSceneState }) {
-  const speech = useSpeech();
-  useEffect(() => { onSceneState?.(state); }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
-  const text = state.feedback?.text;
-  useEffect(() => { if (text) speech.say(text, { force: true }); }, [text, state.wrongAttempts]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lastHint = useRef(hintSignal);
-  useEffect(() => {
-    if (hintSignal === lastHint.current) return;
-    lastHint.current = hintSignal;
-    dispatch({ type: 'ASK_HINT' });
-  }, [hintSignal, dispatch]);
-  const finished = useRef(false);
-  useEffect(() => {
-    if (!state.done || finished.current) return undefined;
-    finished.current = true;
-    const t = setTimeout(() => onFinish?.(summary(state)), 1100);
-    return () => clearTimeout(t);
-  }, [state.done]); // eslint-disable-line react-hooks/exhaustive-deps
-}
+const STRATEGY = { rush: { img: 'late', label: '빨리 준비해요' }, normal: { emoji: '🐢', label: '천천히 해요' }, notify: { img: 'phone', label: '회사에 알려요' }, ignore: { img: 'walk', label: '그냥 가요' }, absent: { img: 'home', label: '안 가요' } };
 
-const Note = ({ fb }) => (fb?.text ? <p className={`home-note is-${fb.tone ?? 'info'}`} role="status">{fb.text}</p> : null);
-
-/** 기상: 알람 끄고 일어나기 → 아침 준비 / 늦잠 날: 줄일 준비 고르기 또는 회사에 연락 */
+/** 아침: 알람 끄고 일어나기 → 준비를 하나씩 / 늦잠 날: 줄일 준비 고르기 또는 회사에 연락 */
 export function MorningScene({ plan, routine, company, level, overslept, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(morningReducer, null, () => initMorning({ plan, routine, company, level, overslept, seed }));
-  useShell(s, dispatch, { hintSignal, summary: morningSummary, onFinish, onSceneState });
+  const speech = useSceneShell(s, dispatch, { hintSignal, summary: morningSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: fbKey(s) });
+  const { active } = useAppState();
   // 힌트·오답 때 엔진이 정한 정답(highlight: 행동 id·선택지 id·활동 id 목록)을 강조 (M7 결과 검토)
   const hl = s.feedback?.highlight;
   const isHl = (id) => hl === id || (Array.isArray(hl) && hl.includes(id));
+
+  // 아침 준비: 나의 순서대로 하나씩 누름. 누르면 그곳으로 가서 하고, 시계가 그만큼 감 (채점은 하지 않음 — 순서가 다르면 먼저 할 일을 알려 줌)
+  const acts = s.activities;
+  const [did, setDid] = useState([]);
+  const [now, setNow] = useState(null);
+  const next = acts.find((a) => !did.includes(a.activityId));
+  const later = useRef([]);
+  useEffect(() => { preload(...new Set(acts.map((a) => `images/scenes/v4/${ROUTINE[a.activityId]?.bg ?? 'room-morning'}.webp`)), 'images/scenes/v4/do-breakfast-front.webp'); return () => later.current.forEach(clearTimeout); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const doIt = (id) => {
+    if (id !== next?.activityId) { speech.say(`먼저 ${josa(nameOf(next.activityId), '을/를')} 해요.`, { force: true }); return false; }
+    speech.say(nameOf(id), { force: true });
+    later.current.push(setTimeout(() => setNow(id), 350));
+    later.current.push(setTimeout(() => { setNow(null); setDid((d) => [...d, id]); }, 350 + DO_MS));
+    return true;
+  };
+  useEffect(() => { if (s.phase === 'routine' && !next && !now) dispatch({ type: 'FINISH_ROUTINE' }); }, [s.phase, next, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const spent = acts.filter((a) => did.includes(a.activityId) || now === a.activityId).reduce((n, a) => n + a.minutes, 0);
+  const clock = s.phase === 'routine' || s.phase === 'done' ? Math.min(s.currentMin + (s.phase === 'routine' ? spent : 0), Math.max(s.currentMin, s.leaveMin)) : s.currentMin;
+  const rest = acts.filter((a) => !did.includes(a.activityId));
+  const show = rest.length <= 3 || level === 'ga' ? rest.slice(0, 4) : [rest[0], ...rest.slice(1, 3)]; // 한 번에 세 장까지 (가는 네 장)
+  const cards = [...show].sort((a, b) => a.activityId.localeCompare(b.activityId)); // 정답이 늘 맨 왼쪽이 되지 않게 고른 차례와 다르게
+
+  const [cutTry, setCutTry] = useState(0);
+  const [heard, setHeard] = useState(null);
+  const place = now ? ROUTINE[now] : null;
+  const bg = place?.bg ?? (s.phase === 'wake' ? 'room-wake' : 'room-morning');
   return (
-    <main className="home-scene home-scene--morning">
-      <section className="morning">
-        <p className="morning__clock">⏰ {fmt(s.currentMin)} <small>· 나갈 시각 {fmt(s.leaveMin)}</small></p>
-        <Note fb={s.feedback} />
-        {s.phase === 'wake' && (
-          <div className="home-choices__row">
-            <BigButton variant="ghost" ariaLabel="알람 5분 더 자기" reveal={isHl('SNOOZE')} onPress={() => dispatch({ type: 'SNOOZE' })}>😴 5분만 더</BigButton>
-            <BigButton ariaLabel="알람 끄고 일어나기" reveal={isHl('WAKE_UP')} onPress={() => dispatch({ type: 'WAKE_UP' })}>☀️ 일어나기</BigButton>
+    <Room key={bg} bg={bg} label="아침 준비" className={`room--morning ${now ? 'is-doing' : ''}`}>
+      {!['wake', 'cut', 'contact'].includes(s.phase) && !(place && place.x == null) && <img className={`room__me ${place?.cut ? 'is-cut' : place?.sit ? 'is-sit' : ''}`} style={{ left: `${place?.x ?? 91}%` }} src={avatarUrl(active?.avatar, 'work')} alt="나" draggable="false" />}
+      {place?.sit && <img className="room__front" src={`${import.meta.env.BASE_URL}images/scenes/v4/do-breakfast-front.webp`} alt="" draggable="false" />}
+      {s.phase === 'wake'
+        ? <div className="room-wake" role="img" aria-label={`알람이 울려요. 지금 ${fmt(clock)}`}><AlarmClock min={clock} ringing /></div>
+        : (
+          <div className="room-clock" aria-label={`지금 ${fmt(clock)}, 나갈 시각 ${fmt(s.leaveMin)}`}>
+            <ClockFace min={clock} smooth /><b>{fmt(clock)}</b><span><CardPic img="door" /><b>{fmt(s.leaveMin)}</b></span>
           </div>
         )}
-        {s.phase === 'routine' && (
-          <>
-            <ul className="morning__routine">{s.activities.map((a) => <li key={a.activityId}>{ROUTINE_NAME[a.activityId] ?? a.activityId} {a.minutes}분</li>)}</ul>
-            <BigButton ariaLabel="준비 다 했어요" reveal={isHl('FINISH_ROUTINE')} onPress={() => dispatch({ type: 'FINISH_ROUTINE' })}>준비 다 했어요</BigButton>
-          </>
-        )}
-        {(s.phase === 'decide' || s.phase === 'decide_late') && (
-          <div className="morning__choices">
-            {s.strategyChoices.map((c) => <BigButton key={c.id} variant="ghost" ariaLabel={c.label} reveal={isHl(c.id)} onPress={() => dispatch({ type: 'CHOOSE_STRATEGY', choiceId: c.id })}>{c.label}</BigButton>)}
-          </div>
-        )}
-        {s.phase === 'cut' && (
-          <>
-            <p className="morning__saved">줄인 시간 <b>{s.savedMinutes}분</b> / 필요한 시간 {s.oversleptMin}분</p>
-            <div className="morning__cuts">
-              {s.activities.map((a) => (
-                <button key={a.activityId} type="button" className={`item-card ${s.cutIds.includes(a.activityId) ? 'is-packed' : ''} ${isHl(a.activityId) ? 'is-reveal' : ''}`} disabled={a.locked}
-                  aria-pressed={s.cutIds.includes(a.activityId)} onClick={() => dispatch({ type: 'TOGGLE_CUT', activityId: a.activityId })}>
-                  <span>{s.cutIds.includes(a.activityId) ? '✂️ 줄임' : a.mandatory ? '꼭 해요' : ''}</span><b>{ROUTINE_NAME[a.activityId] ?? a.activityId}</b><span>{a.minutes}분</span>
-                </button>
-              ))}
-            </div>
-            <BigButton ariaLabel="이렇게 준비해요" onPress={() => dispatch({ type: 'CONFIRM_CUT' })}>이렇게 준비해요</BigButton>
-          </>
-        )}
-        {s.phase === 'contact' && (
-          <div className="morning__choices">
-            <p className="home-choices__q">📱 {company?.name} 담당자에게 보낼 말</p>
-            {s.messageChoices.map((m) => <BigButton key={m.id} variant="ghost" ariaLabel={m.label} reveal={isHl(m.id)} onPress={() => dispatch({ type: 'SEND_MESSAGE', messageId: m.id })}>{m.label}</BigButton>)}
-          </div>
-        )}
-      </section>
-    </main>
+      {s.phase === 'routine' && <ol className="room-did" aria-label="아침 준비 순서">{acts.map((a) => <li key={a.activityId} className={did.includes(a.activityId) ? 'is-done' : now === a.activityId ? 'is-now' : ''} aria-label={nameOf(a.activityId)}><CardPic item={a.activityId} />{did.includes(a.activityId) && <i aria-hidden="true">✓</i>}</li>)}</ol>}
+      {now && <div className="room-do"><CardPic item={now} /><b>{nameOf(now)}</b></div>}
+
+      {s.phase === 'wake' && <TurnCards label="알람이 울려요" glow={isHl('WAKE_UP') ? 'up' : null} cards={[{ id: 'more', item: 'pillow', label: '더 자요', aria: '알람 5분 더 자기' }, { id: 'up', img: 'wakeup', label: '일어나요', aria: '알람 끄고 일어나기' }]}
+        onPick={(id) => { dispatch({ type: id === 'up' ? 'WAKE_UP' : 'SNOOZE' }); return id === 'up'; }} />}
+      {s.phase === 'routine' && !now && rest.length > 0 && <TurnCards label="다음에 할 준비" glow={isHl('FINISH_ROUTINE') || level === 'da' ? next?.activityId : null} cards={cards.map((a) => ({ id: a.activityId, item: a.activityId, label: nameOf(a.activityId) }))} onPick={doIt} />}
+      {(s.phase === 'decide' || s.phase === 'decide_late') && <TurnCards key={s.phase} label="어떻게 할까요?" glow={s.strategyChoices.find((c) => isHl(c.id))?.id ?? null} cards={s.strategyChoices.map((c) => ({ id: c.id, ...STRATEGY[c.id], aria: c.label }))}
+        onPick={(id) => { dispatch({ type: 'CHOOSE_STRATEGY', choiceId: id }); return id === (s.phase === 'decide' ? 'rush' : 'notify'); }} />}
+      {s.phase === 'cut' && (
+        <>
+          <div className="cut-gauge" role="status" aria-label={`줄인 시간 ${s.savedMinutes}분, 필요한 시간 ${s.oversleptMin}분`}><CardPic img="late" /><span><i style={{ width: `${Math.min(100, (s.savedMinutes / s.oversleptMin) * 100)}%` }} /></span><b>{s.savedMinutes}/{s.oversleptMin}분</b></div>
+          <section key={cutTry} className="shelf shelf--wide" aria-label="줄일 준비 고르기">
+            {acts.map((a) => <ItemTile key={a.activityId} id={a.activityId} name={<>{nameOf(a.activityId)}<em>{a.minutes}분</em></>} on={s.cutIds.includes(a.activityId)} mark="✕" glow={isHl(a.activityId)} off={a.locked} disabled={a.locked} aria-pressed={s.cutIds.includes(a.activityId)} onClick={() => dispatch({ type: 'TOGGLE_CUT', activityId: a.activityId })} />)}
+          </section>
+          <div className="room__go"><BigButton ariaLabel="이렇게 준비해요" onPress={() => { dispatch({ type: 'CONFIRM_CUT' }); setCutTry((n) => n + 1); }}>이렇게 해요</BigButton></div>
+        </>
+      )}
+      {s.phase === 'contact' && (
+        <section className="say-list" aria-label={`${company?.name ?? '회사'}에 보낼 말`}>
+          {s.messageChoices.map((m) => <button key={m.id} type="button" className={`say-line ${heard === m.id ? 'is-on' : ''} ${isHl(m.id) ? 'is-glow' : ''}`} aria-pressed={heard === m.id} onClick={() => { setHeard(m.id); speech.say(m.label, { force: true }); }}>{m.label}</button>)}
+          <div className="room__go is-inline"><BigButton ariaLabel="보내기" disabled={!heard} onPress={() => dispatch({ type: 'SEND_MESSAGE', messageId: heard })}>보내기</BigButton></div>
+        </section>
+      )}
+    </Room>
   );
 }
 
-/** 날씨 앱: 오늘 날씨를 보고 챙길 물건 고르기 */
+/** 날씨 앱: 오늘 날씨 그림을 보고 챙길 물건 고르기. 하나만 고르면 될 때는 카드를 누르는 것이 곧 답 */
 export function WeatherAppScene({ weather, items, level, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(weatherAppReducer, null, () => initWeatherApp({ weather, items, level, seed }));
-  useShell(s, dispatch, { hintSignal, summary: weatherAppSummary, onFinish, onSceneState });
+  useSceneShell(s, dispatch, { hintSignal, summary: weatherAppSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: fbKey(s) });
+  const glow = (id) => s.feedback?.highlight?.includes?.(id) || (s.revealed && s.correctOptionIds.includes(id));
+  const pic = (o) => (o.itemIds.length > 1 ? { node: <span className="card-pic is-pair">{o.itemIds.map((id) => <CardPic key={id} item={id} />)}</span> } : o.itemIds.length ? { item: o.itemIds[0] } : { img: 'bag' });
+  const name = (o) => (o.itemIds.length ? o.itemIds.map((id) => itemLabel(items.find((x) => x.id === id) ?? { id, name: id })).join(' + ') : '없어도 돼요');
+  const pickOne = (id) => {
+    const act = { type: 'SELECT_OPTION', optionId: id };
+    dispatch(act); dispatch({ type: 'SUBMIT' });
+    return weatherAppReducer(weatherAppReducer(s, act), { type: 'SUBMIT' }).done;
+  };
   return (
-    <main className="home-scene home-scene--weather">
-      <section className="phone phone--weather" aria-label="날씨 앱">
-        <p className="phone__app">🌤️ 날씨</p>
-        <p className="weather__now"><span className="weather__icon">{WEATHER_ICON[weather?.id] ?? '☀️'}</span><b>{weather?.name ?? '맑음'}</b></p>
-        <Note fb={s.feedback} />
-      </section>
-      <section className="home-choices">
-        <p className="home-choices__q">🎒 무엇을 챙길까요?</p>
-        <div className="home-choices__row">
-          {s.options.map((o) => (
-            <button key={o.id} type="button" className={`item-card ${s.selected.includes(o.id) ? 'is-packed' : ''} ${s.revealed && o.correct ? 'is-reveal' : ''}`}
-              aria-pressed={s.selected.includes(o.id)} onClick={() => dispatch({ type: 'TOGGLE_OPTION', optionId: o.id })}>
-              <span className="item-card__icon">{o.itemIds.length ? o.itemIds.map((id) => ITEM_EMOJI[id] ?? '📦').join('') : '🙆'}</span><span>{o.name}</span>
-            </button>
-          ))}
-        </div>
-        <BigButton ariaLabel="이걸로 챙겨요" onPress={() => dispatch({ type: 'SUBMIT' })}>이걸로 챙겨요</BigButton>
-      </section>
-    </main>
+    <Room bg="room-morning" label="오늘 날씨" className="room--weather">
+      <WindowWeather id={weather?.id} />
+      <section className={`handy handy--sky is-${weather?.id ?? 'sunny'}`} aria-label={`날씨 앱: ${weather?.name ?? '맑음'}`}><WeatherArt id={weather?.id} /><b>{weather?.name ?? '맑음'}</b></section>
+      {s.multiSelect ? (
+        <>
+          <section className="shelf shelf--low" aria-label="챙길 물건 고르기">{s.options.map((o) => <ItemTile key={o.id} name={name(o)} on={s.selected.includes(o.id)} glow={glow(o.id)} aria-pressed={s.selected.includes(o.id)} onClick={() => dispatch({ type: 'TOGGLE_OPTION', optionId: o.id })}>{o.itemIds.length ? <CardPic item={o.itemIds[0]} /> : <CardPic img="bag" />}</ItemTile>)}</section>
+          <div className="room__go is-corner"><BigButton ariaLabel="다 골랐어요" onPress={() => dispatch({ type: 'SUBMIT' })}>다 골랐어요</BigButton></div>
+        </>
+      ) : <TurnCards label="무엇을 챙길까요?" disabled={s.done} glow={s.options.find((o) => glow(o.id))?.id ?? null} cards={s.options.map((o) => ({ id: o.id, ...pic(o), label: name(o) }))} onPick={pickOne} />}
+    </Room>
   );
 }
 
-/** 현관 준비물: 신발장 위 물건을 집어 들고 나가기 */
+/** 현관 준비물: 가방 속을 보고, 빠진 물건을 집어 들고 나가기 */
 export function EntryItemsScene({ company, weather, items, bagItems = null, level, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(entryItemsReducer, null, () => initEntryItems({ company, weather, items, bagItems, level, seed }));
-  useShell(s, dispatch, { hintSignal, summary: entryItemsSummary, onFinish, onSceneState });
-  const itemName = (id) => items.find((x) => x.id === id)?.name ?? id;
+  useSceneShell(s, dispatch, { hintSignal, summary: entryItemsSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: fbKey(s) });
+  const byId = (id) => items.find((x) => x.id === id) ?? { id, name: id };
+  const toggle = (id) => dispatch({ type: 'TOGGLE_ITEM', itemId: id });
+  const glow = (id) => (s.revealed && s.mustGrabIds?.includes(id)) || s.feedback?.highlight?.includes?.(id);
   return (
-    <main className="home-scene home-scene--entry">
-      <p className="home-banner"><span>🚪 현관 · 오늘 날씨 {WEATHER_ICON[weather?.id] ?? '☀️'} {weather?.name ?? '맑음'} · 🏢 {company?.name}</span></p>
+    <Room bg="home-hall" label="현관에서 챙기기" className="room--bag room--entry">
       {/* 가방 안에 든 물건을 보여 줌 — 보이지 않는 가방으로 판단시키던 문제 (학생 검토 2026-12-09) */}
-      <p className="home-banner entry__bag" data-testid="entry-bag"><span>🎒 가방 안: {s.bagItems.length ? s.bagItems.map((id) => `${ITEM_EMOJI[id] ?? ''}${itemName(id)}`).join(' · ') : '비어 있어요'}</span></p>
-      <div className="bag">
-        <section className="bag__shelf" aria-label="현관에 있는 물건">
-          {s.shelfItems.filter((it) => !s.grabbed.includes(it.id)).map((it) => (
-            <button key={it.id} type="button" className={`item-card ${s.revealed && s.mustGrabIds?.includes(it.id) ? 'is-reveal' : ''}`} onClick={() => dispatch({ type: 'TOGGLE_ITEM', itemId: it.id })} aria-label={`${it.name} 챙기기`}>
-              <span className="item-card__icon">{ITEM_EMOJI[it.id] ?? '📦'}</span><span>{it.name}</span>
-            </button>
-          ))}
-        </section>
-        <section className="bag__bag" aria-label="챙긴 물건">
-          <p className="bag__title">🙌 챙긴 물건</p>
-          <Note fb={s.feedback} />
-          <div className="bag__items">
-            {s.grabbed.map((id) => {
-              const it = s.shelfItems.find((x) => x.id === id);
-              return (
-                <button key={id} type="button" className="item-card is-packed" onClick={() => dispatch({ type: 'TOGGLE_ITEM', itemId: id })} aria-label={`${it?.name} 내려놓기`}>
-                  <span className="item-card__icon">{ITEM_EMOJI[id] ?? '📦'}</span><span>{it?.name}</span>
-                </button>
-              );
-            })}
-          </div>
-          <BigButton ariaLabel="집에서 나가기" onPress={() => dispatch({ type: 'LEAVE_HOME' })}>🚪 나가요</BigButton>
-        </section>
+      <OpenBag items={[...s.bagItems, ...s.grabbed].map(byId)} locked={s.bagItems} onTake={toggle} label="가방 안" data-testid="entry-bag" />
+      <div className="room-signs">
+        <Sign weather={weather?.id ?? 'sunny'} name={weather?.name ?? '맑음'} aria-label={`오늘 날씨 ${weather?.name ?? '맑음'}`} />
+        <Sign pic="company" name={company?.name ?? '회사'} />
       </div>
-    </main>
+      <section className="shelf" aria-label="현관에 있는 물건">
+        {s.shelfItems.filter((it) => !s.grabbed.includes(it.id)).map((it) => <ItemTile key={it.id} id={it.id} name={itemLabel(it)} glow={glow(it.id)} aria-label={`${it.name} 챙기기`} onClick={() => toggle(it.id)} />)}
+      </section>
+      <div className="room__go is-right"><BigButton ariaLabel="집에서 나가기" onPress={() => dispatch({ type: 'LEAVE_HOME' })}><CardPic img="door" />나가요</BigButton></div>
+    </Room>
   );
 }

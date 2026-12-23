@@ -1,8 +1,14 @@
 /* 버스 안에서 보는 화면: 뒤 = 움직이는 거리, 앞 = 창문을 뚫은 버스 안 그림 */
 .cabin { position: absolute; inset: 0; overflow: hidden; background: #dff1fb; }
 .cabin__out, .cabin__in { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; pointer-events: none; }
-.cabin__in { transform-origin: 50% 40%; transform: scale(1.012); }
-.cabin.is-moving .cabin__in { animation: cabin-sway 1.7s ease-in-out infinite; }
-@keyframes cabin-sway { 25% { transform: scale(1.012) translateY(.1em); } 60% { transform: scale(1.012) translateY(-.08em); } 80% { transform: scale(1.012) translateY(.05em); } }
+/* 흔들림(cabinWarp.js)이 켜져도 그림 자리가 안 바뀌게 같은 배율·같은 중심 */
+.cabin__in { transform-origin: 52.3% 39.3%; transform: scale(1.04); }
+.cabin.is-sit .cabin__in { transform-origin: 43.5% 31.2%; }
+.cabin__live { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.cabin__live canvas { display: block; width: 100%; height: 100%; }
+.cabin.is-live .cabin__live { opacity: 1; }
+.cabin.is-live .cabin__in { opacity: 0; }
+.cabin.is-moving:not(.is-live) .cabin__in { animation: cabin-sway 1.7s ease-in-out infinite; }
+@keyframes cabin-sway { 25% { transform: scale(1.04) translateY(.1em); } 60% { transform: scale(1.04) translateY(-.08em); } 80% { transform: scale(1.04) translateY(.05em); } }
 .stage--reduce-motion .cabin.is-moving .cabin__in { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cabin.is-moving .cabin__in { animation: none; } }

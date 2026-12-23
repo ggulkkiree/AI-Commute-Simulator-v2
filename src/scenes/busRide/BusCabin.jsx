@@ -1,10 +1,13 @@
-import { useEffect, useImperativeHandle, useRef } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { CAM, SEAT_CAM, project as projectWith, visible } from '../../engine/busView.js';
+import { loadRidePhysics } from '../../engine/ridePhysics.js';
 import './busCabin.css';
 
 // 버스 안에서 보는 화면 (선생님 2026-12-23: '버스 타고 갈 때 전처럼 버스 내부에서 보는 걸로')
 // - 버스 안 그림의 창문을 뚫고, 그 뒤에서 거리가 실제 원근으로 지나감 (출근 연습·오픈월드가 함께 씀)
-// - 부르는 쪽이 view.current.draw(pos, items, sec)로 버스가 온 거리를 알려 줌
+// - 부르는 쪽이 view.current.draw(pos, items, sec, 빠르기, 지난 시간)으로 버스가 온 거리를 알려 줌
+// - 흔들림(2026-12-24): 빠르기 → C++(wasm)로 버스·손잡이·승객·내 머리의 움직임 계산 → three.js로 버스 안 그림을 흔듦(cabinWarp.js).
+//   WebGL이 없거나 '움직임 줄이기'면 멈춘 그림(img)을 그대로 씀
 // - seat: 'stand' = 통로에 서서 / 'sit' = 오른쪽 창가에 앉아서 (선생님 2026-12-24: 의자가 그림과 따로 떠 있던 것을 앉은 눈높이 그림으로)
 const URL0 = import.meta.env.BASE_URL;
 const K = .7; // 창밖은 조금 작게 그려 가볍게
@@ -19,15 +22,50 @@ const ready = (im) => im.complete && im.naturalWidth > 0;
 
 export default function BusCabin({ viewRef, moving = false, seat = 'stand', children }) {
   const canvasRef = useRef(null);
+  const warpRef = useRef(null); // three.js 캔버스 자리
+  const swing = useRef(null); // { ride: 흔들림 계산, warp: 그리는 것 }
+  const [live, setLive] = useState(false);
   const last = useRef(null);
-  const draw = (pos, items, sec = 0) => {
+  const draw = (pos, items, sec = 0, v = null, dt = 0) => {
     last.current = [pos, items, sec];
     const ctx = canvasRef.current?.getContext('2d');
-    if (ctx) paint(ctx, pos, items, sec, seatRef.current === 'sit' ? SEAT_CAM : CAM);
+    const w = swing.current;
+    let tilt = null;
+    if (w) {
+      if (v != null) { if (!w.on) { w.on = true; w.ride.cruise(v); } w.ride.step(v, dt); }
+      tilt = w.ride.out;
+      w.warp.render(tilt, pos);
+    }
+    if (ctx) paint(ctx, pos, items, sec, seatRef.current === 'sit' ? SEAT_CAM : CAM, tilt);
   };
+  useEffect(() => { // 흔들림 준비 (three.js와 C++ 계산기를 그때 받아 옴)
+    const box = warpRef.current;
+    if (!box || box.closest('.stage--reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    let off = false;
+    const canvas = document.createElement('canvas');
+    const lost = () => { swing.current = null; setLive(false); };
+    canvas.addEventListener('webglcontextlost', lost);
+    box.append(canvas);
+    (async () => {
+      const [{ createCabinWarp }, ride] = await Promise.all([import('./cabinWarp.js'), loadRidePhysics(`${URL0}wasm/ride.wasm`)]);
+      const warp = await createCabinWarp(canvas, seat, URL0);
+      if (off) { warp.dispose(); return; }
+      ride.reset(warp.straps, warp.people, 7);
+      swing.current = { ride, warp, on: false };
+      warp.render(ride.out);
+      setLive(true);
+    })().catch(() => { swing.current = null; }); // WebGL이 없으면 멈춘 그림 그대로
+    return () => {
+      off = true;
+      canvas.removeEventListener('webglcontextlost', lost);
+      swing.current?.warp.dispose();
+      swing.current = null;
+      canvas.remove();
+    };
+  }, [seat]);
   const seatRef = useRef(seat); seatRef.current = seat;
   useEffect(() => { if (last.current) draw(...last.current); }, [seat]); // eslint-disable-line react-hooks/exhaustive-deps
-  useImperativeHandle(viewRef, () => ({ draw }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useImperativeHandle(viewRef, () => ({ draw, kick: (power) => swing.current?.ride.kick(power) }), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // 그림이 늦게 오면 다시 그림
     const list = [...PICS.map(pic), picture(`${URL0}images/scenes/v4/car.svg`)].filter((im) => !ready(im));
     const again = () => { if (last.current) draw(...last.current); };
@@ -35,9 +73,10 @@ export default function BusCabin({ viewRef, moving = false, seat = 'stand', chil
     return () => list.forEach((im) => im.removeEventListener('load', again));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className={`cabin is-${seat} ${moving ? 'is-moving' : ''}`}>
+    <div className={`cabin is-${seat} ${moving ? 'is-moving' : ''} ${live ? 'is-live' : ''}`}>
       <canvas ref={canvasRef} className="cabin__out" width={Math.round(CAM.w * K)} height={Math.round(CAM.h * K)} aria-hidden="true" />
       <img className="cabin__in" src={`${URL0}images/scenes/v4/${seat === 'sit' ? 'bus-seat' : 'bus-cabin'}.webp`} alt={seat === 'sit' ? '버스 창가 자리에 앉아 있어요. 창밖으로 거리가 지나가요' : '버스 안. 창밖으로 거리가 지나가요'} draggable="false" />
+      <span ref={warpRef} className="cabin__live" aria-hidden="true" />
       {children}
     </div>
   );
@@ -57,15 +96,16 @@ const flat = (ctx, color, x1, x2, z1, z2) => quad(ctx, color, [project(x1, 0, z1
 const NEAR = 1.6;
 const FAR = 400;
 
-function paint(ctx, pos, items, sec, view = CAM) {
-  cam = view;
+function paint(ctx, pos, items, sec, view = CAM, tilt = null) {
+  // 버스가 기울면(앞뒤·좌우) 창밖이 그만큼 어긋나 보임
+  cam = tilt ? { ...view, vy: view.vy + view.f * (tilt[1] - tilt[0] * .25), vx: view.vx + view.f * tilt[2] * .35 } : view;
   ctx.setTransform(K, 0, 0, K, 0, 0);
   // 하늘·구름·먼 산
   const sky = ctx.createLinearGradient(0, 0, 0, cam.vy);
   sky.addColorStop(0, '#5eb4f0'); sky.addColorStop(1, '#dff1fb');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, cam.w, cam.vy + 4);
   ctx.fillStyle = 'rgba(255,255,255,.85)';
-  for (const [x, y, r] of cam === SEAT_CAM ? [[60, 150, 26], [95, 140, 36], [140, 152, 26], [1330, 92, 40], [1390, 72, 58], [1465, 95, 42]] : [[90, 170, 34], [130, 158, 46], [185, 172, 34], [905, 318, 9], [922, 314, 13], [942, 319, 10], [1460, 200, 36], [1510, 184, 50], [1570, 202, 36]]) { ctx.beginPath(); ctx.ellipse(x, y, r * 1.5, r * .7, 0, 0, 7); ctx.fill(); }
+  for (const [x, y, r] of view === SEAT_CAM ? [[60, 150, 26], [95, 140, 36], [140, 152, 26], [1330, 92, 40], [1390, 72, 58], [1465, 95, 42]] : [[90, 170, 34], [130, 158, 46], [185, 172, 34], [905, 318, 9], [922, 314, 13], [942, 319, 10], [1460, 200, 36], [1510, 184, 50], [1570, 202, 36]]) { ctx.beginPath(); ctx.ellipse(x, y, r * 1.5, r * .7, 0, 0, 7); ctx.fill(); }
   const hill = (color, h, wave, shift) => {
     ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, cam.vy + 2);
     for (let x = 0; x <= cam.w; x += 22) ctx.lineTo(x, cam.vy - h - Math.sin(x / wave + shift) * h * .45 - Math.sin(x / (wave * .37) + shift) * h * .16);

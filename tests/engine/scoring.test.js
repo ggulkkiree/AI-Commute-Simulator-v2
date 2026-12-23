@@ -91,7 +91,7 @@ test('결과 문구: 잘한 점·다음에 볼 점·마무리', () => {
   assert.equal(f.good, '인도로 안전하게 걸었어요');
   assert.equal(f.next, '버스 앞 번호를 다시 봐요');
   assert.equal(feedbackFor({ areaScores: { walk: 0 }, errors: [], total: 0 }).title, '끝까지 해냈어요');
-  assert.equal(feedbackFor({ areaScores: {}, errors: [], total: null, targetId: 'ORI' }).title, '연습 방법을 익혔어요!');
+  assert.equal(feedbackFor({ areaScores: {}, errors: [], total: null, targetId: 'ORI' }).title, '버스 타기, 해냈어요!');
   assert.equal(feedbackFor({ areaScores: { walk: 3 }, errors: [], total: 100, errorFree: true, level: 1 }).title, '실수 없이 해냈어요!');
   // 모두 2점이어도 잘한 점 하나, 자동 멈춤 도움이면 그에 맞는 다음에 볼 점
   const two = scoreRun([{ scene: 'walk', rubricArea: 'walk', summary: { ...walkOk, signalAutoStops: 1 } }]);

@@ -41,7 +41,12 @@ export default function BusRide({ ride, level = 'na', reduceMotion = false, paus
     const from = track.at[leg];
     const to = track.at[leg + 1];
     const wait = leg === 0 ? 1.2 : STOP_SEC;
-    const put = (x) => cabinRef.current?.draw(x, track.items, reduceMotion ? 0 : clock.current);
+    const at = { x: from };
+    const put = (x, dt = 0) => { // 빠르기 = 온 거리 ÷ 지난 시간 (쉬는 중이면 dt 0)
+      const v = dt > 0 && !reduceMotion ? Math.max(0, (x - at.x) / dt) : null;
+      at.x = x;
+      cabinRef.current?.draw(x, track.items, reduceMotion ? 0 : clock.current, v, dt);
+    };
     put(from);
     const frame = (now) => {
       const dt = Math.min(1, (now - prev) / 1000); // 화면이 뜸하게 그려져도(느린 컴퓨터) 버스 시간은 그대로
@@ -54,7 +59,7 @@ export default function BusRide({ ride, level = 'na', reduceMotion = false, paus
         live.current.say?.(lastLeg ? `이번 정류장은 ${ride.stops[leg + 1].name}. 내릴 곳이에요. 벨을 눌러요.` : `이번 정류장은 ${ride.stops[leg + 1].name}.`, { force: true });
       }
       const ease = p < .5 ? 2 * p * p : 1 - ((-2 * p + 2) ** 2) / 2;
-      if (!reduceMotion) put(from + (to - from) * ease);
+      if (!reduceMotion) put(from + (to - from) * ease, live.current.paused ? 0 : dt);
       if (p >= 1) {
         put(to);
         setRunning(false);

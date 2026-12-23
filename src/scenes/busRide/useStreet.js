@@ -12,7 +12,7 @@ export function useStreet({ rootRef, startName, running, arriving, stops, atName
   now.current = { paused, stopping: arriving && stops, scenery: sceneryOf(sceneryId) };
   const inside = running || arriving;
   const calm = () => Boolean(rootRef.current?.closest('.stage--reduce-motion')) || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const draw = () => { const w = world.current; cabinRef.current?.draw(w.pos, w.road.items, calm() ? 0 : w.sec); };
+  const draw = (dt = 0) => { const w = world.current; cabinRef.current?.draw(w.pos, w.road.items, calm() ? 0 : w.sec, calm() ? null : w.v, dt); }; // dt 0 = 쉬는 중 (흔들림도 멈춤)
   const fill = () => { const w = world.current; extendRoad(trimRoad(w.road, w.pos), w.pos + SEE, now.current.scenery); };
 
   useEffect(() => { // 정류장이 다가옴
@@ -45,7 +45,7 @@ export function useStreet({ rootRef, startName, running, arriving, stops, atName
         w.pos += ((v0 + w.v) / 2) * dt;
         w.sec += dt;
       }
-      fill(); draw();
+      fill(); draw(d.paused ? 0 : dt);
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);

@@ -72,7 +72,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
   const askedPlace = useRef(false);
   useEffect(() => { // 자리·창밖·뒷문·벨 그림을 미리 (앉는 순간 빈 화면이 보이지 않게)
     emit('busRide:place');
-    preload('images/scenes/v4/bus-seat.webp', 'images/scenes/v4/bus-cabin.webp', 'images/scenes/v4/bus-rear.webp', 'images/haebot/bell-off.webp', 'images/haebot/bell-on.webp');
+    preload('images/scenes/v4/bus-seat.webp', 'images/scenes/v4/bus-cabin.webp', 'images/scenes/v4/bus-cabin-plate.webp', 'images/scenes/v4/bus-cabin-straps.webp', 'images/scenes/v4/bus-rear.webp', 'images/haebot/bell-off.webp', 'images/haebot/bell-on.webp');
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (paused || guided || place || askedPlace.current) return;
@@ -154,6 +154,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
   const pickWait = (id) => {
     if (id === 'stand') {
       dispatch({ type: 'unsafe', what: 'stand' }); emit('busRide:stoodUp');
+      cabinRef.current?.kick?.(1); // 달리는데 일어나면 휘청 (흔들림 계산이 있을 때)
       if (!guided) speech.say('버스가 아직 움직여요. 넘어질 수 있어요.', { force: true });
       return false;
     }

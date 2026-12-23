@@ -1,304 +1,167 @@
 /**
- * 오리엔테이션 코치 대본 데이터 (`src/data/orientationCoach.js`)
+ * 처음 배우기 대본 (해봇이 들어와 한마디 → 나감 → 학생이 해 봄. 선생님 2026-12-24)
  *
- * 구조:
- *   coach = { leaveHome: Step[], walk: Step[], busStop: Step[], busRide: Step[] }
+ * 기준: "글을 못 읽는 학생도 처음 배우기를 혼자 끝까지 할 수 있다."
+ *   장면마다 글은 많아야 한 줄, 할 일이나 고를 것은 적어도 하나. 해봇은 '무엇을 할지'만 말하고 답은 말하지 않는다.
  *
- * 각 단계(Step) 필드:
- * - id: 단계 고유 식별자
- * - target: 스포트라이트로 밝힐 CSS 선택자. `null`이면 화면을 어둡게 하지 않고 말풍선만 표시
- * - message: 기본 안내 문구 (성인 해요체, 20자 안팎, TTS 낭독 겸용)
- * - advance: 다음 단계로 넘어가는 조건
- *     - `{ tap: true }`: 화면(또는 `block: true`일 때 밝힌 대상)을 누르면 진행
- *     - `{ event: '장면:이벤트' }`: 해당 장면 이벤트가 발생하면 진행
- * - block: `true`면 `target` 외 터치 차단(오터치 시 무반응 + 2초 뒤 부드럽게 재안내), `false`면 말풍선만 띄우고 조작 허용
- * - when (선택): 이 단계를 표시하기 위해 기다리는 장면 이벤트.
- *     정류장 갈래(`busStop:wrongBusDwelling` / `busStop:targetBusDwelling`)처럼
- *     조건에 맞는 이벤트가 발생한 단계만 실행하고, 맞지 않는 갈래는 건너뜀
- * - levels (선택): 지원 수준별 덮어쓰기 문구 (`{ na: '...', da: '...' }`, 생략 시 `message` 사용)
- * - ladder (선택): 도움 사다리(최소→최대 촉구). 처음 문구는 묻기만 하고, after초 동안 못 하거나
- *     escalateOn 이벤트(틀린 선택)가 오면 한 칸씩 더 분명하게: [{ after, message, levels, target, block }]. 마지막 칸 = 정답 알려 주기
+ * 구조: coach = { leaveHome, walk, busStop, busRide } — 장면마다 단계(Step) 목록
+ * 단계 하나의 차례 (화면은 src/ui/CoachGuide.jsx, 진행은 src/ui/useGuide.js·src/engine/coach.js):
+ *   ① bot   해봇이 들어와 message를 말하고 나감 (자세 이름). 없으면 바로 내 차례
+ *   ② demo  흰 장갑 손이 target을 눌러 보임 — 처음 해 보는 동작에만
+ *   ③ 내 차례: 장면의 진짜 버튼·카드를 누름. glow면 target이 빛남. hold면 고를 때까지 장면 시간이 기다려 줌
+ * 필드:
+ * - message (40자 이하, 해요체, 한 문장) · levels: 지원 수준별 말 · pic/pics/num: 말풍선 그림(images/cards)·번호판
+ * - cards: 해봇이 내는 그림 카드 [{ id, img|num, label, ok, min }] (min: 그 수준부터 나옴 — da < na < ga). 맞으면 'pick:ok', 아니면 'pick:no'
+ * - hi: 해봇을 눌러 인사하는 단계 ('bot:hi') · show: 보여 주기만 하고 저절로 넘어가는 단계 ('guide:shown')
+ * - when: 이 이벤트가 올 때까지 숨어서 기다림 · advance: { event } 가 오면 다음 단계
+ * - skill: 기록·칭찬할 단계 이름 (혼자/도움 몇 칸에서 해냈는지 선생님 기록에 남음)
+ * - escalateOn + ladder: 도움 사다리. 못 하고 시간이 지나면 한 칸씩, 틀리게 고르면 마지막 바로 앞 칸(비교)으로.
+ *     칸마다 { after(초), message, bot, pic, glow, point, target }. point = 손이 답을 가리킴 (마지막 칸)
  */
+const spot = (name) => `[data-spot="${name}"]`;
 
 export const coach = {
-  // 우리 집 현관 (2026-12-23): 첫 화면에서 '밝은 곳 누르기'를 두 번 해 보고 나감
+  // 우리 집 현관: 인사 → 버스에 필요한 것 고르기 → 문 열기
   leaveHome: [
     {
-      id: 'home-1',
-      target: '[data-spot="home-card"]',
-      message: '버스를 타려면 교통카드가 있어야 해요. 눌러서 챙겨요.',
-      advance: { event: 'home:card' },
-      block: true,
-      levels: {
-        na: '교통카드를 눌러서 챙겨요.',
-        da: '교통카드를 눌러요.',
-      },
+      id: 'home-hi', bot: 'wave', hi: true, message: '나는 해봇이에요. 나를 눌러 인사해요!',
+      target: spot('haebot'), advance: { event: 'bot:hi' },
+      ladder: [{ point: true, message: '나를 눌러 봐요.' }],
     },
     {
-      id: 'home-2',
-      target: '[data-spot="home-door"]',
-      message: '이제 문손잡이를 눌러서 문을 열어요.',
-      advance: { event: 'home:door' },
-      block: true,
-      levels: {
-        na: '문손잡이를 눌러요.',
-        da: '문손잡이를 눌러요.',
-      },
+      id: 'home-1', bot: 'talk', pic: 'bus', message: '버스를 타러 가요. 무엇이 있어야 해요?', skill: '교통카드 챙기기',
+      advance: { event: 'home:card' }, escalateOn: ['home:wrong'],
+      ladder: [
+        { bot: 'talk', pic: 'tap', message: '버스에서 삑! 하고 찍는 거예요.' },
+        { point: true, target: spot('home-card'), message: '교통카드예요. 눌러요.' },
+      ],
     },
     {
-      id: 'home-3',
-      target: null,
-      message: '밖으로 나가요. 정류장으로 가요.',
-      advance: { event: 'home:left' },
-      block: false,
-      levels: {
-        da: '밖으로 나가요.',
-      },
+      id: 'home-2', bot: 'point', pic: 'door', message: '이제 나가요. 문을 열어요!', skill: '문 열고 나가기',
+      target: spot('home-door'), demo: true, glow: true, advance: { event: 'home:door' },
+      ladder: [{ point: true, message: '손잡이를 눌러요.' }],
     },
   ],
 
-  // 3자 검토(2026-12-10): 첫 안내는 나 → 갈 곳 → 직접 한 번 움직이기. '다음'만 누르다 끝나지 않게, 설명 단계는 둘만
+  // 정류장까지: 동그라미를 누르며 걷기 → 횡단보도에서 기다릴지 건널지 고르기
   walk: [
     {
-      id: 'walk-0',
-      target: '[data-spot="walk-me"]',
-      message: '여기가 나예요. 지금 집 앞이에요.',
-      advance: { tap: true },
-      block: true,
-      levels: {
-        da: '여기가 나예요.',
-      },
+      id: 'walk-1', bot: 'point', pic: 'stop', message: '정류장까지 걸어가요. 동그라미를 눌러요.', skill: '길 따라 걷기',
+      target: spot('walk-next'), demo: true, glow: true, advance: { event: 'walk:dragStart' },
+      ladder: [{ point: true, message: '동그라미를 눌러요.' }],
     },
     {
-      id: 'walk-1',
-      target: '[data-spot="walk-target"]',
-      keep: ['[data-spot="walk-me"]'], // 갈 곳을 밝힐 때도 '나'는 보이게 (어디서 어디로 가는지)
-      message: '여기가 가야 할 정류장이에요.',
-      advance: { tap: true },
-      block: true,
-      levels: {
-        da: '저기가 정류장이에요.',
-      },
+      id: 'walk-2', advance: { event: 'walk:nearCrossing' }, target: spot('walk-next'),
+      ladder: [{ after: 9, glow: true, message: '다음 동그라미를 눌러요.' }, { point: true, message: '여기를 눌러요.' }],
     },
     {
-      id: 'walk-4',
-      target: '[data-spot="walk-me"]',
-      levelTargets: { da: '[data-spot="walk-taps"]' }, // 다 = 누를 점을 밝힘
-      keep: ['[data-spot="walk-target"]', '[data-spot="walk-me"]'],
-      message: '나를 손가락으로 끌어서 정류장 쪽으로 걸어요.',
-      advance: { event: 'walk:dragStart' }, // 누르며 걷기(tapNode)로도 통과
-      block: false,
-      levels: {
-        na: '나를 길을 따라 끌어 봐요.',
-        da: '길 위의 하얀 점을 눌러요. 그쪽으로 걸어가요.', // 다 수준은 '누르며 걷기'로 시작 (QA 2026-12-09: 끌라고 하면 맞지 않음)
-      },
-    },
-    // 선생님 QA(2026-12-09): 스포트라이트가 나오면 게임이 잠깐 멈춰야 — 횡단보도 앞에서 멈추고 신호등을 먼저 보게 한 뒤([다음]) 건너기
-    {
-      id: 'walk-5',
-      when: 'walk:nearCrossing',
-      target: '[data-spot="walk-signal"]',
-      message: '횡단보도예요. 잠깐 멈춰요. 여기 신호등을 봐요.',
-      advance: { tap: true },
-      block: true,
-      levels: {
-        na: '횡단보도예요. 잠깐! 신호등을 봐요.',
-        da: '잠깐! 신호등을 봐요.',
-      },
+      id: 'walk-5', when: 'walk:nearCrossing', bot: 'talk', pics: ['red', 'green'], message: '횡단보도예요. 신호등을 봐요!', skill: '빨간불에 기다리기',
+      advance: { event: 'walk:crossWait' }, escalateOn: ['walk:crossWrong'],
+      ladder: [
+        { glow: true, target: spot('walk-signal'), message: '무슨 색이에요?' },
+        { bot: 'talk', pic: 'red', message: '빨간불이에요. 건너도 될까요?' },
+        { point: true, target: spot('cross-wait'), message: '빨간불이에요. 기다려요.' },
+      ],
     },
     {
-      id: 'walk-5b',
-      target: '[data-spot="walk-signal"]',
-      message: '빨간불이면 기다려요. 초록불이 되면 건너요.',
-      advance: { event: 'walk:crossed' },
-      block: false,
-      levels: {
-        na: '빨간불은 기다려요. 초록불에 건너요.',
-        da: '초록불에 건너요.',
-      },
+      id: 'walk-6', when: 'walk:crossGreen', skill: '초록불에 건너기',
+      advance: { event: 'walk:crossed' }, escalateOn: ['walk:crossLate'],
+      ladder: [
+        { glow: true, target: spot('walk-signal'), message: '무슨 색이에요?' },
+        { point: true, target: spot('cross-go'), message: '초록불이에요. 건너요.' },
+      ],
     },
     {
-      id: 'walk-6',
-      when: 'walk:nearStop',
-      target: '[data-spot="walk-target"]',
-      message: '정류장까지 마저 걸어가요.',
-      advance: { event: 'walk:arrived' },
-      block: false,
-      levels: {
-        na: '앞에 있는 정류장으로 가요.',
-        da: '정류장으로 들어가요.',
-      },
+      id: 'walk-7', advance: { event: 'walk:arrived' }, target: spot('walk-next'),
+      ladder: [{ after: 7, glow: true, message: '정류장까지 가요. 동그라미를 눌러요.' }, { point: true, message: '여기를 눌러요.' }],
     },
   ],
 
+  // 정류장: 내 버스 번호 찾기 → 다른 버스 보내기 → 내 버스 타기 → 카드 찍기
   busStop: [
     {
-      id: 'stop-1',
-      when: 'busStop:sign',
-      target: '[data-spot="stop-sign"]',
-      message: '정류장 이름과 방향을 확인해요.',
-      advance: { tap: true },
-      block: true,
-      levels: {
-        na: '맞는 정류장인지 확인해요.',
-        da: '정류장 표지판을 봐요.',
-      },
-    },
-    {
-      id: 'stop-2',
-      target: '[data-spot="stop-bit"]',
-      message: '전광판에서 200번을 확인해요.',
-      advance: { tap: true },
-      block: true,
-      levels: {
-        na: '200번 버스가 언제 오는지 봐요.',
-        da: '화면에서 200번을 찾아요.',
-      },
-    },
-    {
-      id: 'stop-3',
-      when: 'busStop:approaching',
-      target: '[data-spot="bus-led"]',
-      message: '오는 버스 앞 번호를 확인해요.',
-      advance: { event: 'busStop:dwelling' },
-      block: false,
-      levels: {
-        na: '버스 앞 숫자가 200번인지 봐요.',
-        da: '버스 앞 숫자를 봐요.',
-      },
-    },
-    // 선생님 QA(2026-12-09): 정답을 바로 알려 주지 않기 — 먼저 스스로 고르게 묻고(두 버튼 다 열림),
-    // 못 하거나 틀리면 한 칸씩: 볼 곳 → 비교 → 마지막에 정답
-    {
-      id: 'stop-4',
-      when: 'busStop:wrongBusDwelling',
-      target: '[data-spot="bus-choice"]',
-      keep: ['[data-spot="bus-led"]'], // 버스 번호는 고를 때도 밝게
-      message: '버스가 섰어요. 내 버스일까요? 골라서 눌러 봐요.',
-      advance: { event: 'busStop:passed' }, // 보내기를 누르면 바로 다음으로 (M6 결과 검토)
-      block: true,
-      levels: {
-        na: '버스가 섰어요. 탈까요, 보낼까요?',
-        da: '내 버스일까요? 눌러 봐요.',
-      },
-      escalateOn: ['busStop:wrongChoice'],
+      id: 'stop-1', when: 'busStop:sign', hold: true, bot: 'talk', num: '200', message: '내 버스는 200번이에요. 200을 찾아요!', skill: '내 버스 번호 알기',
+      cards: [
+        { id: '510', num: '510', label: '' },
+        { id: '200', num: '200', label: '', ok: true },
+        { id: '300', num: '300', label: '', min: 'na' },
+        { id: '201', num: '201', label: '', min: 'ga' },
+      ],
+      advance: { event: 'pick:ok' }, escalateOn: ['pick:no'],
       ladder: [
-        { after: 8, target: '[data-spot="bus-led"]', block: false, message: '버스 앞 숫자를 봐요. 몇 번이에요?', levels: { da: '버스 앞 숫자를 봐요.' } },
-        { after: 8, target: '[data-spot="bus-choice"]', block: true, message: '내 버스는 200번이에요. 이 버스도 200번이에요?', levels: { da: '200번이에요? 아니에요?' } },
-        { target: '[data-spot="btn-pass"]', block: true, message: '200번이 아니에요. 보내요를 눌러요.', levels: { da: '아니에요. 보내요를 눌러요.' } },
+        { bot: 'talk', num: '200', message: '200! 똑같은 숫자를 골라요.' },
+        { point: true, target: spot('pick-200'), message: '이거예요. 200을 눌러요.' },
+      ],
+    },
+    // 정답을 바로 알려 주지 않기 (선생님 QA 2026-12-09): 스스로 고르게 두고 → 볼 곳 → 비교 → 마지막에 정답
+    {
+      id: 'stop-4', when: 'busStop:wrongBusDwelling', bot: 'talk', pic: 'number', message: '버스가 왔어요. 내 버스일까요?', skill: '다른 버스 보내기',
+      advance: { event: 'busStop:passed' }, escalateOn: ['busStop:wrongChoice'],
+      ladder: [
+        { glow: true, target: spot('bus-led'), message: '버스 앞 숫자를 봐요.' },
+        { bot: 'talk', num: '200', message: '내 버스는 200번이에요. 숫자가 같아요?' },
+        { point: true, target: spot('btn-pass'), message: '숫자가 달라요. 보내요.' },
       ],
     },
     {
-      id: 'stop-5',
-      when: 'busStop:targetBusDwelling',
-      target: '[data-spot="bus-choice"]',
-      keep: ['[data-spot="bus-led"]'], // 버스 번호는 고를 때도 밝게
-      message: '버스가 섰어요. 내 버스일까요? 골라서 눌러 봐요.',
-      advance: { event: 'busStop:boarding' }, // 타요를 눌러 카드 찍기로 넘어가면
-      block: true,
-      levels: {
-        na: '버스가 섰어요. 탈까요, 보낼까요?',
-        da: '내 버스일까요? 눌러 봐요.',
-      },
-      escalateOn: ['busStop:wrongChoice'],
+      id: 'stop-5', when: 'busStop:targetBusDwelling', skill: '내 버스 타기',
+      advance: { event: 'busStop:boarding' }, escalateOn: ['busStop:wrongChoice'],
       ladder: [
-        { after: 8, target: '[data-spot="bus-led"]', block: false, message: '버스 앞 숫자를 봐요. 몇 번이에요?', levels: { da: '버스 앞 숫자를 봐요.' } },
-        { after: 8, target: '[data-spot="bus-choice"]', block: true, message: '내 버스는 200번이에요. 이 버스도 200번이에요?', levels: { da: '200번이에요? 아니에요?' } },
-        { target: '[data-spot="btn-board"]', block: true, message: '200번이에요. 타요를 눌러요.', levels: { da: '200번이에요. 타요를 눌러요.' } },
+        { glow: true, target: spot('bus-led'), message: '버스 앞 숫자를 봐요.' },
+        { bot: 'talk', num: '200', message: '내 버스는 200번이에요. 숫자가 같아요?' },
+        { point: true, target: spot('btn-board'), message: '숫자가 같아요. 타요!' },
       ],
     },
     {
-      id: 'stop-6',
-      target: '[data-spot="card"]',
-      message: '교통카드를 눌러 요금을 찍어요.',
-      advance: { event: 'busStop:cardTap' },
-      block: true,
-      levels: {
-        na: '교통카드를 눌러 찍어요.',
-        da: '카드를 눌러요.',
-      },
-    },
-    {
-      id: 'stop-7',
-      target: null,
-      message: '카드를 찍었어요. 버스에 타요.',
-      advance: { event: 'busStop:boarded' },
-      block: false,
-      levels: {
-        na: '잘 찍었어요. 이제 버스에 타요.',
-        da: '찍었어요. 버스에 타요.',
-      },
+      id: 'stop-6', when: 'busStop:cardReady', bot: 'point', pic: 'tap', message: '카드를 단말기에 대요. 삑!', skill: '탈 때 카드 찍기',
+      target: spot('card'), demo: true, glow: true, advance: { event: 'busStop:cardTap' },
+      ladder: [{ point: true, message: '카드를 눌러요.' }],
     },
   ],
 
+  // 버스 안: 자리 고르기 → 내릴 곳 듣고 벨 누르기 → 멈출 때까지 앉아 있기 → 내리기
   busRide: [
     {
-      id: 'ride-1',
-      when: 'busRide:riding',
-      target: '[data-spot="ride-led"]',
-      message: '위쪽 화면에서 지금 정류장 이름을 봐요.',
-      advance: { tap: true },
-      block: true,
-      levels: {
-        na: '화면에 나오는 정류장을 봐요.',
-        da: '위쪽 화면을 잘 봐요.',
-      },
+      id: 'ride-0', when: 'busRide:place', bot: 'talk', pics: ['seat', 'strap'], message: '버스를 탔어요. 어디로 갈까요?', skill: '안전한 자리 고르기',
+      advance: { event: 'busRide:placed' }, escalateOn: ['busRide:unsafePlace'],
+      ladder: [
+        { bot: 'talk', pics: ['seat', 'strap'], message: '앉거나, 손잡이를 꼭 잡아요.' },
+        { point: true, target: spot('place-seat'), message: '빈자리에 앉아요.' },
+      ],
     },
     {
-      id: 'ride-2',
-      when: 'busRide:nextIsTarget',
-      target: '[data-spot="ride-led"]',
-      message: '다음이 내릴 곳이에요. 아직 기다려요.',
-      advance: { event: 'busRide:thisIsTarget' },
-      block: false, // 기다리는 단계는 어둡게 막지 않음 (누르는 단계와 구분 — M6 결과 검토)
-      levels: {
-        na: '아직이에요. 조금 더 기다려요.',
-        da: '아직이에요. 기다려요.',
-      },
+      id: 'ride-1', when: 'busRide:riding', bot: 'point', pic: 'bell', message: '중앙시장에서 내려요. 벨은 이렇게 눌러요.',
+      target: spot('bell'), demo: true, show: true, advance: { event: 'guide:shown' },
     },
     {
-      id: 'ride-3',
-      target: '[data-spot="bell"]',
-      message: '이번에 내려요. 하차벨을 눌러요.',
+      id: 'ride-3', when: 'busRide:thisIsTarget', hold: true, skill: '내릴 곳에서 벨 누르기',
       advance: { event: 'busRide:bellPressed' },
-      block: true,
-      levels: {
-        na: '내릴 곳이에요. 벨을 눌러요.',
-        da: '지금 벨을 눌러요.',
-      },
+      ladder: [
+        { after: 9, glow: true, target: spot('ride-led'), message: '여기는 어디예요? 내릴 곳이에요?' },
+        { bot: 'talk', pic: 'getoff', message: '중앙시장이에요. 여기서 내려요!' },
+        { point: true, target: spot('bell'), message: '빨간 벨을 눌러요.' },
+      ],
     },
     {
-      id: 'ride-4',
-      target: null,
-      message: '버스가 멈출 때까지 기다려요.',
-      advance: { event: 'busRide:stopped' },
-      block: false,
-      levels: {
-        na: '완전히 멈출 때까지 기다려요.',
-        da: '멈출 때까지 기다려요.',
-      },
+      id: 'ride-4', when: 'busRide:standTurn', hold: true, skill: '멈출 때까지 앉아 있기',
+      advance: { event: 'busRide:sat' }, escalateOn: ['busRide:stoodUp'],
+      ladder: [
+        { bot: 'talk', pic: 'sit', message: '버스가 아직 움직여요. 일어나도 될까요?' },
+        { point: true, target: spot('ride-sit'), message: '멈출 때까지 기다려요.' },
+      ],
     },
     {
-      id: 'ride-5',
-      target: '[data-spot="door-card"]',
-      message: '멈췄어요. 뒷문 카드를 찍어요.',
-      advance: { event: 'busRide:cardTap' },
-      block: true,
-      levels: {
-        na: '버스가 멈췄어요. 카드를 찍어요.',
-        da: '멈췄어요. 카드를 눌러요.',
-      },
+      id: 'ride-5', when: 'busRide:stopped', skill: '내리기',
+      advance: { event: 'busRide:alighting' }, escalateOn: ['busRide:wrongChoice'],
+      ladder: [
+        { bot: 'talk', pic: 'getoff', message: '중앙시장이에요. 내릴까요, 계속 탈까요?' },
+        { point: true, target: spot('btn-alight'), message: '내릴 곳이에요. 내려요.' },
+      ],
     },
     {
-      id: 'ride-6',
-      target: null,
-      message: '안전하게 내렸어요. 수고했어요.',
-      advance: { event: 'busRide:alighted' },
-      block: false,
-      levels: {
-        na: '잘 내렸어요. 연습을 마쳐요.',
-        da: '다 끝났어요. 수고했어요.',
-      },
+      id: 'ride-6', when: 'busRide:cardReady', skill: '내릴 때 카드 찍기',
+      target: spot('door-card'), advance: { event: 'busRide:cardTap' },
+      ladder: [{ glow: true, message: '내릴 때도 카드를 찍어요.' }, { point: true, message: '카드를 눌러요.' }],
     },
   ],
 };

@@ -3,7 +3,7 @@ import './mapView.css';
 
 // 누를 수 있는 지점 하나 — 터치·마우스(click)와 키보드·스위치(Enter·Space) 모두 같은 이동
 // SVG 요소는 브라우저마다 outline이 안 보일 수 있어 초점 링을 직접 그림
-function TapNode({ n, onPress }) {
+function TapNode({ n, onPress, next = false }) {
   const [focused, setFocused] = useState(false);
   const onKeyDown = (e) => {
     if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
@@ -13,7 +13,7 @@ function TapNode({ n, onPress }) {
   };
   return (
     <g
-      className="map-view__tap"
+      className={`map-view__tap ${next ? 'is-next' : ''}`}
       transform={`translate(${n.x}, ${n.y})`}
       onClick={onPress}
       onKeyDown={onKeyDown}
@@ -28,10 +28,12 @@ function TapNode({ n, onPress }) {
       role="button"
       aria-label={`${n.label ?? '이 지점'}까지 걷기`}
     >
-      <circle r="46" fill="rgba(255,255,255,.001)" />
+      <circle r="58" fill="rgba(255,255,255,.001)" />
       {focused && <circle r="34" fill="none" stroke="#1d2433" strokeWidth="6" />}
       {focused && <circle r="34" fill="none" stroke="#ffd36b" strokeWidth="3" />}
-      <circle r="19" fill="#fff" stroke="#e56f00" strokeWidth="6" />
+      <circle className="map-view__tap-ring" r="30" fill="rgba(255,157,58,.3)" />
+      <circle r="23" fill="#fff" stroke="#e56f00" strokeWidth="7" data-spot={next ? 'walk-next' : undefined} />
+      <circle r="8" fill="#e56f00" />
     </g>
   );
 }
@@ -47,11 +49,13 @@ function TapNode({ n, onPress }) {
 //   targetNodeId 목적지 노드 (가 수준: 목적지 표시)
 //   footsteps    [nodeId...] 발자국 화살표 (다 수준)
 //   tapNodes     [nodeId...] 누를 수 있는 다음 교차점 (가까운 지점 누르기)
+//   nextNodeId   그중 목적지로 가는 다음 교차점 (처음 배우기의 해봇이 가리킴: data-spot="walk-next")
 //   onTapNode(nodeId)
 //   blocked      막힌 길 id (공사)
 // 건물·나무 그림 (2026-12-22, 나노바나나 → scripts/avatar/cut_map_art.py): [가로, 세로]
 const ART = { apartment: [246, 302], shop: [257, 236], store: [281, 217], pharmacy: [238, 209], public: [285, 230], bank: [280, 257], park: [282, 236] };
-const artUrl = (k) => `${import.meta.env?.BASE_URL ?? '/'}town/map/${k}.webp`;
+const URL0 = import.meta.env?.BASE_URL ?? '/';
+const artUrl = (k) => `${URL0}town/map/${k}.webp`;
 const isH = (r) => r.w > r.h;
 
 // 가로·세로 도로가 겹치는 교차로 사각형
@@ -108,7 +112,7 @@ function RoadMarkings({ road, crossings }) {
 }
 
 // stopStyle: { [stopId]: { color, big } } — 정류장 카드 색 배지(다 수준 짝짓기)·큰 방면 글자(나 수준) (M6 검토, 길 건너편 고르기)
-export default function MapView({ map, stops = [], signalState = {}, character = null, characterImg, targetNodeId = null, footsteps = [], tapNodes = [], onTapNode, blocked = [], children, svgRef, stopStyle = {}, nearCrosswalks = [], view = null }) {
+export default function MapView({ map, stops = [], signalState = {}, character = null, characterImg, targetNodeId = null, footsteps = [], tapNodes = [], nextNodeId = null, onTapNode, blocked = [], children, svgRef, stopStyle = {}, nearCrosswalks = [], view = null }) {
   const node = useMemo(() => new Map(map.nodes.map((n) => [n.id, n])), [map]);
   const crossings = useMemo(() => intersectionsOf(map.roads), [map]);
   const stopNodes = Object.entries(map.places?.stops ?? {}).map(([stopId, nodeId]) => ({ stop: stops.find((s) => s.id === stopId), n: node.get(nodeId), stopId }));
@@ -250,7 +254,7 @@ export default function MapView({ map, stops = [], signalState = {}, character =
       {/* 집 */}
       {map.places?.home && (() => {
         const n = node.get(map.places.home);
-        return <g transform={`translate(${n.x}, ${n.y - 16})`}><circle r="22" fill="#fff" stroke="#e56f00" strokeWidth="4" /><text y="9" textAnchor="middle" className="map-view__icon">🏠</text></g>;
+        return <g transform={`translate(${n.x}, ${n.y - 16})`}><circle r="24" fill="#fff" stroke="#e56f00" strokeWidth="5" /><path d="M-14 1 0-12 14 1M-9-3V11H9V-3" fill="#ffe3c2" stroke="#e56f00" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></g>;
       })()}
 
       {/* 정류장: 쉘터(차도 쪽) + 파란 표지 + 이름·방면 카드 */}
@@ -262,8 +266,9 @@ export default function MapView({ map, stops = [], signalState = {}, character =
           <g key={stopId}>
             <rect x={n.x - 50} y={shelterY} width="100" height="16" rx="4" fill="#2b5fd9" stroke="#fff" strokeWidth="2" />
             <g transform={`translate(${n.x}, ${n.y})`}>
-              <circle r="22" fill="#1a4fd6" stroke="#fff" strokeWidth="4" />
-              <text y="8" textAnchor="middle" className="map-view__icon">🚌</text>
+              <circle r="31" fill="#fff" stroke="#1a4fd6" strokeWidth="6" />
+              <clipPath id={`stop-${stopId}`}><circle r="27" /></clipPath>
+              <image href={`${URL0}images/cards/stop.webp`} x="-29" y="-29" width="58" height="58" clipPath={`url(#stop-${stopId})`} />
               <g transform={`translate(0, ${north ? -66 : 64})`}>
                 <rect x="-96" y="-24" width="192" height={stopStyle[stopId]?.big ? 62 : 52} rx="8" fill="#fff" stroke={stopStyle[stopId]?.color ?? '#1a4fd6'} strokeWidth={stopStyle[stopId]?.color ? 6 : 3} />
                 {stopStyle[stopId]?.color && <circle cx="-80" cy="2" r="10" fill={stopStyle[stopId].color} />}
@@ -311,7 +316,7 @@ export default function MapView({ map, stops = [], signalState = {}, character =
       {/* 누를 수 있는 다음 교차점 (터치 영역 크게) */}
       {tapNodes.length > 0 && <g data-spot="walk-taps">{tapNodes.map((id) => {
         const n = node.get(id);
-        return <TapNode key={id} n={n} onPress={() => onTapNode?.(id)} />;
+        return <TapNode key={id} n={n} next={id === nextNodeId} onPress={() => onTapNode?.(id)} />;
       })}</g>}
 
       {/* 캐릭터 (발밑 후광 링) */}

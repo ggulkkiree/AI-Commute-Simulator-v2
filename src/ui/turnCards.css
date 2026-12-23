@@ -1,0 +1,31 @@
+/* 내 차례 그림 카드: 자막 바로 위에서 한 장씩 올라옴 */
+.turn { position: absolute; left: 0; right: 0; bottom: 14.5%; z-index: 30; display: flex; justify-content: center; align-items: flex-end; gap: 1.8em; pointer-events: none; }
+.turn__card {
+  --lift: 0; position: relative; width: 13.4em; padding: .55em .55em .5em; border: 0; border-radius: 1.4em; pointer-events: auto; cursor: pointer;
+  font: inherit; color: #1d2433; background: #fffdf8; box-shadow: 0 .5em 0 #d9cdb8, 0 1em 1.8em rgba(20, 24, 34, .38);
+  animation: turn-in .42s cubic-bezier(.2, 1.3, .4, 1) both; animation-delay: calc(var(--i) * 80ms); transition: transform .12s, box-shadow .12s, opacity .25s, filter .25s;
+}
+.turn.is-3 .turn__card { width: 12.4em; }
+.turn.is-4 { gap: 1.3em; }
+.turn.is-4 .turn__card { width: 11.2em; }
+/* 자리: 가운데(기본) · 왼쪽(버스가 오른쪽에 있을 때) · 오른쪽(문이 가운데 있을 때) */
+.turn.is-left { left: 13%; right: 45%; }
+.turn.is-right { left: 70%; right: 1%; bottom: 20%; gap: 1em; }
+.turn.is-right .turn__card { width: 10.6em; }
+@keyframes turn-in { from { opacity: 0; translate: 0 5em; } }
+.turn__card b { display: block; margin-top: .25em; font-size: calc(1.45em * var(--text-scale, 1)); line-height: 1.25; font-weight: 900; word-break: keep-all; }
+/* 손바닥·화살표 표시: 그림 오른쪽 위에 크게 */
+.turn__mark { position: absolute; right: -.75em; top: -.9em; width: 4.7em; height: 4.7em; box-sizing: border-box; padding: .55em; border-radius: 50%; background: #33404d; border: .3em solid #fffdf8; box-shadow: 0 .25em .7em rgba(20, 24, 34, .4); }
+.turn__mark svg { display: block; width: 100%; height: 100%; }
+.turn__mark.is-red { background: #dc2f33; }
+.turn__mark.is-green { background: #17935a; }
+.turn__card:active:not(:disabled) { transform: translateY(.35em); box-shadow: 0 .15em 0 #d9cdb8, 0 .4em .8em rgba(20, 24, 34, .35); }
+.turn__card:focus-visible { outline: .3em solid #2f7de1; outline-offset: .2em; }
+.turn__card.is-picked { transform: translateY(-.8em) scale(1.04); box-shadow: 0 0 0 .35em #27a35d, 0 1em 1.8em rgba(20, 24, 34, .38); }
+.turn__card.is-off { opacity: .45; filter: saturate(.5); }
+.turn__card.is-no { animation: turn-no .6s ease both; }
+@keyframes turn-no { 20% { transform: translateX(-.55em) rotate(-2deg); } 45% { transform: translateX(.45em) rotate(1.6deg); } 70% { transform: translateX(-.25em); } }
+.turn__card.is-glow::after { content: ''; position: absolute; inset: -.45em; border-radius: 1.75em; border: .38em solid #ffb52e; box-shadow: 0 0 1.4em #ffb52e; animation: turn-glow 1.3s ease-in-out infinite; pointer-events: none; }
+@keyframes turn-glow { 50% { opacity: .45; } }
+.stage--reduce-motion .turn__card.is-no { outline: .3em dashed #8a94a8; }
+@media (prefers-reduced-motion: reduce) { .turn__card.is-no { outline: .3em dashed #8a94a8; } }

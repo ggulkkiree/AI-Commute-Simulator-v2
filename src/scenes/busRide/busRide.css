@@ -1,61 +1,61 @@
-.bus-ride { position: absolute; inset: 0; background: #1d2433; }
+.bus-ride { position: absolute; inset: 0; background: #1d2433; overflow: hidden; }
 
-/* 버스 안 전광판: 검정 바탕 빨강·주황 글씨 */
+/* ── 자리 고르기: 버스에 막 올라탄 눈 → 고른 자리로 다가감 ── */
+.bus-ride__aisle { position: absolute; inset: 0; overflow: hidden; animation: aisle-in .5s ease-out; }
+.bus-ride__aisle img { width: 100%; height: 100%; object-fit: cover; user-select: none; transition: transform .8s cubic-bezier(.5, .05, .3, 1), opacity .8s ease-in; }
+@keyframes aisle-in { from { opacity: 0; transform: scale(.96); } }
+.bus-ride__aisle.is-to-seat img { transform-origin: 27% 70%; transform: scale(2.1); opacity: .25; }
+.bus-ride__aisle.is-to-strap img { transform-origin: 72% 18%; transform: scale(1.9); opacity: .25; }
+
+/* ── 버스 안 전광판: 앞유리 위에 달린 검은 판 (그림 + 이름) ── */
 .bus-ride__board {
-  position: absolute; left: 50%; top: 14%; transform: translateX(-50%);
-  min-width: 34em; padding: .7em 1.4em; border-radius: .6em;
-  background: #0b0d10; color: #ff6b4a; box-shadow: 0 .5em 1.4em rgba(0, 0, 0, .5);
-  font-weight: 800;
+  position: absolute; left: 42%; top: 14.4%; transform: translateX(-50%); z-index: 4; box-sizing: border-box; min-width: 21em; max-width: 34em; padding: .45em 1.1em .55em; border-radius: .7em;
+  background: linear-gradient(#14181d, #080a0c); color: #ff8a5c; border: .28em solid #333a43; box-shadow: 0 .5em 1.4em rgba(0, 0, 0, .4), inset 0 0 1em rgba(255, 120, 70, .16); font-weight: 800; word-break: keep-all; overflow-wrap: anywhere;
 }
-.bus-ride__row { margin: .15em 0; display: flex; align-items: baseline; gap: .8em; }
-.bus-ride__label { font-size: calc(.85em * var(--text-scale, 1)); color: #ffb08f; min-width: 6.5em; }
-.bus-ride__this { font-size: calc(2em * var(--text-scale, 1)); color: #ff8a5c; text-shadow: 0 0 .3em rgba(255, 120, 80, .6); }
-.bus-ride__row--next { color: #e7b7a4; font-size: 1.1em; }
+.is-strap .bus-ride__board { left: 51.4%; }
+.bus-ride__row { margin: 0; display: flex; align-items: center; justify-content: center; gap: .7em; }
+.bus-ride__label { font-size: calc(1em * var(--text-scale, 1)); color: #ffb08f; }
+.bus-ride__row.is-this img { width: 4em; height: 3.4em; object-fit: contain; border-radius: .4em; background: #eaf3f8; padding: .1em; }
+.bus-ride__this { font-size: calc(2.1em * var(--text-scale, 1)); line-height: 1.25; color: #ff9a5c; text-shadow: 0 0 .3em rgba(255, 120, 80, .6); }
+.bus-ride__row--next { margin-top: .15em; color: #d8a894; }
+.bus-ride__row--next > span:last-child { font-size: calc(1.05em * var(--text-scale, 1)); }
+.bus-ride__board.is-look { animation: board-look 1.2s ease-in-out infinite; }
+@keyframes board-look { 50% { border-color: #ffb52e; box-shadow: 0 0 1.8em rgba(255, 181, 46, .85); } }
+/* 벨을 누르면 전광판 아래 줄에 빨간 불 (진짜 버스의 '정차합니다') */
+.bus-ride__stop { margin: .35em -.5em -.1em; padding: .1em .6em; border-radius: .4em; background: #d6262b; color: #fff; font-weight: 900; font-size: calc(1.35em * var(--text-scale, 1)); box-shadow: 0 0 1em rgba(214, 38, 43, .7); animation: stop-lamp .5s ease; }
+.bus-ride__stop img { width: 1.7em; height: 1.7em; object-fit: contain; }
+@keyframes stop-lamp { 30% { filter: brightness(1.9); } 60% { filter: brightness(.8); } }
 
-.bus-ride__stoplamp {
-  position: absolute; right: 4%; top: 14%;
-  padding: .4em .9em; border-radius: .4em; font-weight: 900; letter-spacing: .1em;
-  background: #3a1d1d; color: #6b3a3a; border: .15em solid #5a2a2a;
- font-size: calc(1em * var(--text-scale, 1)); }
-.bus-ride__stoplamp.is-on { background: #d6262b; color: #fff; border-color: #ff8a8a; box-shadow: 0 0 1em rgba(214, 38, 43, .7); }
+/* ── 정류장 그림 카드 (내릴 곳) ── */
+.stop-mark { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: 9.4em; padding: .45em .55em .5em; border-radius: 1.1em; background: #fffdf8; color: #1d2433; box-shadow: 0 .4em 1.1em rgba(20, 24, 34, .32); text-align: center; word-break: keep-all; }
+.stop-mark small { font-size: calc(1.05em * var(--text-scale, 1)); font-weight: 900; color: #b35400; }
+.stop-mark img { width: 6.6em; height: 5em; object-fit: contain; user-select: none; }
+.stop-mark b { font-size: calc(1.15em * var(--text-scale, 1)); line-height: 1.2; }
+.bus-ride__goal { position: absolute; left: 1.6%; top: 14.4%; z-index: 5; }
+.bus-ride__goal.is-look { animation: board-look 1.2s ease-in-out infinite; }
+.stop-marks { display: flex; gap: 1.2em; margin: .4em 0 1.5em; }
+.stop-marks .stop-mark { width: 10.5em; }
+.stop-mark.is-ok { box-shadow: 0 0 0 .3em #27a35d; }
+.stop-mark.is-off { box-shadow: 0 0 0 .3em #e5484d; }
 
-.bus-ride__card-hint {
-  position: absolute; left: 3%; top: 14%;
-  padding: .6em 1em; border-radius: .8em; background: var(--paper); font-size: calc(1.15em * var(--text-scale, 1));
-}
+.bus-ride__controls { position: absolute; left: 0; right: 0; bottom: 14.5%; display: flex; flex-direction: column; align-items: center; gap: .9em; pointer-events: none; }
+.bus-ride__controls > * { pointer-events: auto; }
 
-.bus-ride__controls {
-  position: absolute; left: 0; right: 0; bottom: 14%;
-  display: flex; flex-direction: column; align-items: center; gap: .9em;
-}
-.bus-ride__buttons { display: flex; gap: 1.5em; }
-.bus-ride__wait { margin: 0; padding: .6em 1.2em; border-radius: 1em; background: var(--paper); font-size: calc(1.3em * var(--text-scale, 1)); font-weight: 800; }
+/* ── 하차벨: 창틀(앉음)·기둥(섬)에 달린 진짜 벨 ── */
+.bus-ride__bell.is-real { position: absolute; left: 70.8%; top: 18%; z-index: 4; width: 7.4em; margin-left: -3.7em; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 .45em .6em rgba(10, 14, 24, .45)); }
+.is-strap .bus-ride__bell.is-real { left: 80%; }
+.bus-ride__bell.is-real img { display: block; width: 100%; pointer-events: none; user-select: none; transition: transform .1s; }
+.bus-ride__bell.is-real:active:not(:disabled) img { transform: scale(.94); }
+.bus-ride__bell.is-real:focus-visible { outline: .3em solid #ffb52e; border-radius: 1.4em; }
+.bus-ride__bell.is-pressed img { animation: bell-ding .5s ease; }
+@keyframes bell-ding { 25% { transform: scale(.92); } 55% { transform: scale(1.08); } }
+.bus-ride__bell.is-early { animation: bell-early .5s ease; }
+@keyframes bell-early { 25% { transform: translateX(-.4em); } 55% { transform: translateX(.35em); } 80% { transform: translateX(-.2em); } }
+.bus-ride__bell.is-call::after { content: ''; position: absolute; inset: -.6em; border-radius: 1.8em; border: .4em solid #ffb52e; box-shadow: 0 0 1.4em #ffb52e; animation: bell-call 1.2s ease-in-out infinite; pointer-events: none; }
+@keyframes bell-call { 50% { opacity: .4; } }
 
-/* 하차벨: 오른쪽 기둥의 빨간 버튼 */
-.bus-ride__bell {
-  position: absolute; right: 5%; bottom: 20%;
-  width: 9.5em; height: 9.5em; border-radius: 50%;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3em;
-  background: radial-gradient(circle at 40% 35%, #ff7b7b, #d6262b 60%, #9e1a1e);
-  color: #fff; font-weight: 900; font-size: 1.15em;
-  box-shadow: 0 .45em 0 #7a1316, 0 1em 2em rgba(0, 0, 0, .4);
-  border: .3em solid #f3f3f3;
-}
-.bus-ride__bell:active:not(:disabled) { transform: translateY(.3em); box-shadow: 0 .15em 0 #7a1316; }
-.bus-ride__bell:disabled { opacity: .55; }
-.bus-ride__bell.is-pressed { opacity: 1; filter: brightness(1.2); }
-.bus-ride__bell-dot { width: 1.2em; height: 1.2em; border-radius: 50%; background: #fff; opacity: .85; }
-
-.bus-ride__row--next > span:last-child, .bus-ride__bell > span:last-child { font-size: calc(1em * var(--text-scale, 1)); }
-.bus-ride__board { min-width: 0; width: 54%; }
-.bus-ride__row, .bus-ride__buttons { flex-wrap: wrap; }
-.bus-ride__row, .bus-ride__card-hint, .bus-ride__wait { word-break: keep-all; overflow-wrap: anywhere; }
-.bus-ride__card-hint { left: 1.6%; max-width: 20.4%; box-sizing: border-box; }
-.bus-ride__wait { max-width: 90%; }
-.bus-ride__bell { height: auto; min-height: 9.5em; padding-block: .6em; }
-/* 문이 열리면(뒷문 앞): 전광판은 문 오른쪽으로, 버튼은 단말기 아래로 */
-.bus-ride--doorsOpen .bus-ride__board { left: 71.5%; width: 27%; top: 20%; transform: none; box-sizing: border-box; }
+/* ── 문이 열리면(뒷문 앞): 전광판은 내릴 곳 그림 옆으로 (그림 짝 맞추기) ── */
+.bus-ride--doorsOpen .bus-ride__board { left: 14.6%; transform: none; min-width: 0; }
 .bus-ride--alightingCard .bus-ride__board { display: none; }
-.bus-ride--doorsOpen .bus-ride__controls { left: 71.5%; right: 1.5%; bottom: 22%; }
-.bus-ride--doorsOpen .bus-ride__buttons { flex-direction: column; align-items: center; gap: 1em; }
-.bus-ride--alightingCard .bus-ride__card-hint, .bus-ride--alightingCard .bus-ride__stoplamp { display: none; }
+@media (prefers-reduced-motion: reduce) { .bus-ride__aisle img { transition: none; } .bus-ride__board.is-look, .bus-ride__goal.is-look, .bus-ride__bell.is-call::after { animation: none; } }
+.stage--reduce-motion .bus-ride__aisle img { transition: none; }

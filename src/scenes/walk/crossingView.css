@@ -1,0 +1,40 @@
+/* 횡단보도 앞 1인칭. 자리 숫자 = 그림(scripts/avatar/art/n_cross.jpg)에서 잰 신호등 칸 */
+.crossing { position: absolute; inset: 0; z-index: 6; overflow: hidden; background: #cfe3ee; animation: crossing-in .45s ease-out; }
+@keyframes crossing-in { from { opacity: 0; transform: scale(1.06); } }
+.crossing__view { position: absolute; inset: 0; transform-origin: 50% 55%; }
+.crossing__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+.crossing__light { position: absolute; left: 62.6%; top: 14.8%; width: 7.3%; height: 26.6%; }
+.crossing__lamp { position: absolute; left: 17.8%; width: 66.4%; height: 33.5%; display: grid; place-items: center; border-radius: .5em; background: #2a2c2c; }
+.crossing__lamp.is-red { top: 10.5%; }
+.crossing__lamp.is-green { top: 57.5%; }
+.crossing__lamp svg { width: 78%; height: 78%; fill: #45494b; }
+.crossing__lamp.is-red.is-on { background: #3a0f10; box-shadow: 0 0 2.2em .5em rgba(255, 60, 60, .55); }
+.crossing__lamp.is-red.is-on svg { fill: #ff4a4a; filter: drop-shadow(0 0 .3em #ff4a4a); }
+.crossing__lamp.is-green.is-on { background: #06301c; box-shadow: 0 0 2.2em .5em rgba(50, 230, 140, .5); }
+.crossing__lamp.is-green.is-on svg { fill: #3df096; filter: drop-shadow(0 0 .3em #3df096); }
+.is-flash .crossing__lamp.is-green svg { animation: walk-flash 1s steps(2, start) infinite; }
+/* 남은 초 (실제 신호등처럼 옆에) */
+.crossing__lamp b { position: absolute; left: 128%; top: 50%; translate: 0 -50%; padding: .1em .35em; border-radius: .3em; background: #12171a; color: #3df096; font: 900 1.9em/1.15 "Consolas", "D2Coding", monospace; box-shadow: inset 0 0 0 .1em #3b4248; }
+
+/* 차: 우측통행 — 가까운 차로는 왼쪽에서, 먼 차로는 오른쪽에서 옴 */
+.crossing__car { position: absolute; max-width: none; pointer-events: none; user-select: none; }
+.crossing__car.is-near { width: 44%; left: 0; bottom: 20%; z-index: 2; animation: car-near 3.8s linear infinite both; }
+.crossing__car.is-far { width: 23%; left: 0; bottom: 35%; z-index: 1; animation: car-far 3.8s linear infinite both; }
+@keyframes car-near { 0% { transform: translateX(-110%) scaleX(-1); } 62%, 100% { transform: translateX(240%) scaleX(-1); } }
+@keyframes car-far { 0% { transform: translateX(450%); } 66%, 100% { transform: translateX(-120%); } }
+.crossing__car.is-stopped { animation: car-stop 1.1s ease-out both; }
+@keyframes car-stop { from { transform: translateX(-110%) scaleX(-1); } to { transform: translateX(-58%) scaleX(-1); } }
+.crossing.is-still .crossing__car { animation-play-state: paused; }
+
+/* 건너기: 앞으로 걸어 나감 */
+.crossing.is-walking .crossing__view { animation: crossing-walk 2.5s ease-in-out both; }
+@keyframes crossing-walk {
+  12% { transform: scale(1.05) translateY(-.5em); } 24% { transform: scale(1.12) translateY(.3em); } 36% { transform: scale(1.2) translateY(-.5em); } 48% { transform: scale(1.3) translateY(.3em); }
+  60% { transform: scale(1.42) translateY(-.5em); } 74% { transform: scale(1.58) translateY(.3em); opacity: 1; } 100% { transform: scale(1.95); opacity: 0; }
+}
+.crossing.is-walking { background: transparent; }
+.turn.is-wide { gap: 25em; bottom: 14%; }
+
+.stage--reduce-motion .crossing__car:not(.is-stopped) { display: none; }
+.stage--reduce-motion .crossing__car.is-near:nth-of-type(2) { display: block; transform: translateX(40%) scaleX(-1); }
+@media (prefers-reduced-motion: reduce) { .stage .crossing__car:not(.is-stopped) { display: none; } }

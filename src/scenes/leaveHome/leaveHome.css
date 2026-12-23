@@ -15,15 +15,10 @@
 .leave-home__door img { display: block; width: 100%; height: 100%; }
 .leave-home__grip { position: absolute; left: 46%; top: 32%; width: 38%; height: 28%; }
 .is-open .leave-home__door { transform: rotateY(-86deg); }
-.leave-home__door:focus-visible, .leave-home__card:focus-visible { outline: .3em solid #2f7de1; outline-offset: -.3em; }
-/* 신발장 위 교통카드 */
-.leave-home__card {
-  position: absolute; left: 8%; top: 52%; width: 9.4em; height: 5.9em; padding: .6em .8em; border: .12em solid rgba(255, 255, 255, .6); border-radius: .7em; cursor: pointer;
-  display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; font: inherit; font-weight: 800; color: #fff;
-  background: linear-gradient(135deg, #5b8cf5, #2a4fb3 70%); box-shadow: 0 .4em .9em rgba(40, 30, 20, .4); transition: transform .8s ease, opacity .8s ease;
-}
-.leave-home__card.is-taken { transform: translate(44em, 9em) scale(.35) rotate(14deg); opacity: 0; }
-.leave-home__got { position: absolute; left: 5%; top: 70%; margin: 0; padding: .4em 1em; border-radius: 1em; background: #1f8a5b; color: #fff; font-weight: 800; font-size: calc(1.15em * var(--text-scale, 1)); }
-.stage--reduce-motion .leave-home__street, .stage--reduce-motion .leave-home__door, .stage--reduce-motion .leave-home__card { transition: none; }
+.leave-home__door:focus-visible { outline: .3em solid #2f7de1; outline-offset: -.3em; }
+/* 챙긴 교통카드: 화면 왼쪽 위 주머니로 */
+.leave-home__got { position: absolute; left: 2%; bottom: 16%; width: 7.5em; border-radius: 1.2em; border: .35em solid #fffdf8; box-shadow: 0 .4em 1em rgba(20, 24, 34, .35); animation: got-in .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes got-in { from { opacity: 0; transform: translate(26em, -2em) scale(1.5); } }
+.stage--reduce-motion .leave-home__street, .stage--reduce-motion .leave-home__door { transition: none; }
 .stage--reduce-motion .is-open .leave-home__street { transform: none; }
-@media (prefers-reduced-motion: reduce) { .leave-home__street, .leave-home__door, .leave-home__card { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .leave-home__street, .leave-home__door { transition: none; } .stage .leave-home__got { animation: none; } }

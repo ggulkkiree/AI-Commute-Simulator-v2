@@ -257,6 +257,9 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
     if (lastText) play(lastText, lastId.current);
   }, [lastText, play]);
 
+  /** 말을 그치고 자막도 지움 (학생이 골라서 앞의 말이 필요 없어졌을 때). '다시 듣기'는 그대로 됨 */
+  const hush = useCallback(() => { stopAll(); setSubtitle(''); }, [stopAll]);
+
   /** 첫 터치의 동기 핸들러 안에서 부른다 (iOS 잠금 해제). 바로 뒤의 say()를 방해하지 않는다 */
   const unlock = useCallback(() => {
     if (unlocked.current) return;
@@ -284,7 +287,7 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
     return () => { document.removeEventListener('visibilitychange', onVis); stopAll(); };
   }, [stopAll]);
 
-  const value = useMemo(() => ({ say, repeat, stop: stopAll, unlock, lastText, subtitle, speaking }), [say, repeat, stopAll, unlock, lastText, subtitle, speaking]);
+  const value = useMemo(() => ({ say, repeat, stop: stopAll, hush, unlock, lastText, subtitle, speaking }), [say, repeat, stopAll, hush, unlock, lastText, subtitle, speaking]);
   return (
     <SpeechContext.Provider value={value}>
       {children}

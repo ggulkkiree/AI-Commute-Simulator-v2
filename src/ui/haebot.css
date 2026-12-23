@@ -1,0 +1,26 @@
+/* 해봇: 가로 8컷 × 세로 6줄 그림을 한 컷씩 넘김 */
+.bot-sprite { display: block; position: relative; width: 100%; aspect-ratio: 300 / 330; overflow: hidden; pointer-events: none; }
+.bot-sprite i {
+  position: absolute; left: 0; top: 0; width: 800%; height: 600%; background-size: 100% 100%;
+  transform: translate(0, calc(var(--row) * -16.6667%)); animation: bot-play 1s steps(8) infinite;
+}
+@keyframes bot-play { to { transform: translate(-100%, calc(var(--row) * -16.6667%)); } }
+.bot-sprite.is-idle i { animation-duration: 1.7s; }
+.bot-sprite.is-talk i { animation-duration: .8s; }
+.bot-sprite.is-wave i { animation-duration: 1.05s; }
+.bot-sprite.is-cheer i { animation-duration: .85s; }
+.bot-sprite.is-fly i { animation-duration: .6s; }
+/* 움직임 줄이기: 무대 공통 규칙이 애니메이션을 끝 모습으로 보내면 빈 칸이 보이므로 첫 컷에 세움 */
+.stage--reduce-motion .bot-sprite i { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .stage .bot-sprite i { animation: none !important; } }
+
+/* 누르는 손: 손가락 끝이 (x, y)에 닿음 */
+.bot-hand { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 3; }
+.bot-hand img { position: absolute; left: -1.1em; top: -.4em; width: 8.4em; max-width: none; transform-origin: 14% 6%; filter: drop-shadow(0 .35em .35em rgba(20, 24, 34, .35)); }
+.bot-hand u { position: absolute; left: -2.4em; top: -2.4em; width: 4.8em; height: 4.8em; border-radius: 50%; border: .4em solid #ffb52e; opacity: 0; }
+
+/* 그림 카드·번호판 */
+.card-pic { display: block; position: relative; width: 100%; aspect-ratio: 1; border-radius: .9em; overflow: hidden; background: #dfe9f2; }
+.card-pic img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+.card-pic.is-num { display: grid; place-items: center; background: linear-gradient(#2b3038, #15171b); box-shadow: inset 0 0 0 .4em #3b424d; container-type: inline-size; }
+.card-pic.is-num b { color: #ffb020; font: 900 42cqw/1 "Consolas", "D2Coding", monospace; letter-spacing: -.02em; text-shadow: 0 0 .14em rgba(255, 176, 32, .75); }

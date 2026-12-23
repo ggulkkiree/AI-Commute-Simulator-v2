@@ -2,12 +2,15 @@
 .bus-door { position: absolute; inset: 0; overflow: hidden; background: #c9ccd0; animation: bus-door-in .35s ease-out; }
 @keyframes bus-door-in { from { opacity: 0; } }
 .bus-door img { user-select: none; pointer-events: none; }
-.bus-door__view { position: absolute; inset: 0; transform-origin: 35.1% 40%; transition: transform .7s ease-in-out; }
-.bus-door.is-near .bus-door__view { transform: scale(1.7); }
+.bus-door__view { position: absolute; inset: 0; transition: transform .8s ease-in-out; }
+/* 단말기 앞으로 다가섬 (카드 찍을 때): 단말기가 있는 쪽으로 커짐 */
+.bus-door--board .bus-door__view { transform-origin: 39% 51%; background: var(--bus); } /* 버스 옆면은 노선 색이 비침 */
+.bus-door--alight .bus-door__view { transform-origin: 35.1% 40%; }
+.bus-door--board.is-near .bus-door__view { transform: translateY(9.5%) scale(2.1); } /* 위 버튼에 기사님 얼굴이 가리지 않게 조금 내림 (cardTap.css .card-tap--board와 함께) */
+.bus-door--alight.is-near .bus-door__view { transform: scale(1.7); }
 .bus-door__art { position: absolute; inset: 0; width: 100%; height: 100%; }
-.bus-door--board .bus-door__view { background: var(--bus); } /* 버스 옆면은 노선 색이 비침 */
 .bus-door__gap { position: absolute; overflow: hidden; }
-.bus-door--board .bus-door__gap { left: 20.6%; top: 0; width: 75%; height: 93%; }
+.bus-door--board .bus-door__gap { left: 4.5%; top: 0; width: 88%; height: 93%; }
 .bus-door--alight .bus-door__gap { left: 42%; top: 16%; width: 28.5%; height: 75.4%; background: #cfe6f2; }
 .bus-door__out { position: absolute; bottom: -44%; max-width: none; }
 .bus-door__out.is-plain { inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 3% 50%; } /* 문은 늘 보도 쪽으로 */
@@ -23,7 +26,7 @@
 .bus-door--board.is-open .bus-door__leaf.is-r { transform: translateX(101%); }
 .stage--reduce-motion .bus-door__leaf, .stage--reduce-motion .bus-door__view { transition: none; }
 
-.bus-door__sign { position: absolute; top: 5.5%; translate: -50% 0; padding: .25em 1em; border-radius: .5em; background: #1f8a5b; color: #fff; font-size: calc(1.15em * var(--text-scale, 1)); white-space: nowrap; }
+.bus-door__sign { position: absolute; top: 5.5%; translate: -50% 0; padding: .25em 1em; border-radius: .5em; background: #1f8a5b; color: #fff; font-size: calc(1.3em * var(--text-scale, 1)); white-space: nowrap; }
 .bus-door--alight .bus-door__sign { left: 56.2%; top: 18%; }
 .bus-door--board .bus-door__sign { left: 47%; }
 .bus-door.is-near .bus-door__sign { display: none; }

@@ -15,12 +15,13 @@ const sunny = { startTime: true, weather: ['sunny'], incidents: 0, busPool: 'pla
 
 export const orientation = {
   id: 'ORI', name: '처음 배우기', icon: '🧭', guided: true, // 학생에게 보이는 이름 — '오리엔테이션'은 어려운 말 (선생님 QA 2026-12-09)
-  taskAnalysis: ['밝게 보이는 곳 누르기', '교통카드 챙겨 집 나서기', '손가락으로 끌어 걷기', '버스 번호 보기', '하차벨 누르기'],
+  taskAnalysis: ['교통카드 챙겨 집 나서기', '빨간불에 기다리고 초록불에 건너기', '내 버스 번호 골라 타기', '자리에 앉기', '하차벨 누르고 내리기'],
   levels: {
     1: {
       title: '처음 해 보기', easy: '따라 하며 익혀요', order: 0,
       // 오리엔테이션: 버스 순서 고정(다른 번호 1대 보내기 → 200번 타기), 신호는 자동 멈춤으로 보여 주기 (M6 검토)
-      companyId: 'sunshine-bakery', random: { startTime: false, weather: ['sunny'], incidents: 0, busPool: 'plain', fixedOrder: true }, street: { level: 1 },
+      // 회사는 중앙시장(두 정거장)의 햇살 마트: 한 번은 '아직', 그다음이 '내릴 곳' — 짧고 분명하게 (2026-12-24)
+      companyId: 'haessal-mart', random: { startTime: false, weather: ['sunny'], incidents: 0, busPool: 'plain', fixedOrder: true }, street: { level: 1 },
       sequence: [
         // 출근 카드는 오리엔테이션 대본에 없어서 넣지 않음 (E1에서 연습)
         { scene: 'leaveHome', rubricArea: null }, // 우리 집 현관에서 시작 (선생님 2026-12-23: 더 리얼하게)

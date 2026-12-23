@@ -1,13 +1,15 @@
 # 튜토리얼·버스 장면 그림(제미나이, 2026-12-24)을 앱에 넣을 모양으로 자르고 뚫기
 #   python scripts/avatar/compose_scenes.py scripts/avatar/art public/images/scenes/v4
-# r_home_door → home-hall.webp(현관), home-door.webp(문짝만) · r_board_door → bus-front.webp(버스 옆면은 노선 색이 비치게)
-# r_ride_people → bus-inside.webp(안내 카드용)
-# r_rear_door → bus-rear.webp(문 자리를 뚫음) · r_ride_people + j_ride → bus-cabin.webp에 앉은 사람들을 얹음
+# r_home_door → home-hall.webp(현관), home-door.webp(문짝만) · n_front → bus-front.webp(버스 옆면은 노선 색이 비치게)
+# n_rear → bus-rear.webp(문 자리를 뚫음) · n_seat → bus-seat.webp(앉은 자리, 창문을 뚫음) · n_choose → bus-aisle.webp(자리 고르기)
+# r_ride_people + j_ride → bus-cabin.webp(서서 가는 자리)에 앉은 사람들을 얹음 · n_cards1~4 → public/images/cards/*.webp(고르기·할 일 그림)
+import os
 import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 SRC, OUT = sys.argv[1], sys.argv[2]
+CARD_OUT = os.path.join(os.path.dirname(os.path.dirname(OUT.rstrip('/'))), 'cards')  # public/images/cards
 W, H = 1195, 672  # 오른쪽 가장자리를 잘라 낸 16:9
 
 
@@ -42,32 +44,76 @@ door = (541, 98, 837, 595)
 save(hall.crop(door), 'home-door')
 print('home door', pct(*door))
 
-# 앞문: 왼쪽 버스 옆면(파랑)은 그늘·빛만 남겨 뒤에 깐 노선 색이 비치게
-c = np.asarray(load('r_board_door', 50), float)
+def cut(c, pad=6):
+    """자홍색 자리를 투명하게. 둘레에 묻은 자홍색은 잿빛으로"""
+    hole = np.clip((np.minimum(c[..., 0], c[..., 2]) - c[..., 1] - 60) / 130, 0, 1)
+    near = grow(hole > .02, 3)
+    c = c.copy()
+    c[near] = np.minimum(c[near], c[near][:, 1:2] * 1.08 + 6)
+    return c, hole
+
+
+# 앞문 (2026-12-24 다시 그림: 버스가 오른쪽으로 달리므로 기사님은 오른쪽 안에서 오른쪽을 봄)
+# 양 끝 버스 옆면(파랑)은 그늘·빛만 남겨 뒤에 깐 노선 색이 비치게
+im = Image.open(f'{SRC}/n_front.jpg').convert('RGB')
+c = np.asarray(im, float)
 r, g, b = c[..., 0], c[..., 1], c[..., 2]
-x = np.arange(W)[None, :]
-body = soft((b - r > 45) & (b - g > 14) & (x < 135) & (b > 90), 1.2)
+x = np.arange(im.width)[None, :] / im.width
+y = np.arange(im.height)[:, None] / im.height
+side = (x < .05) | ((x > .9) & (x < .97) & (y > .02))
+body = soft((b - r > 45) & (b - g > 14) & side & (b > 80), 1.4)
 body = np.where(body > .35, np.minimum(1, body * 1.3), 0)
 L = c @ np.array([.3, .59, .11])
 mid = np.median(L[body > .9])
 shade = np.clip((L - mid) / 120, -.75, .75)
 tone = np.where(shade[..., None] < 0, 0, 255) * np.ones(3)
-save(rgba(c * (1 - body[..., None]) + tone * body[..., None], 1 - body * (1 - np.abs(shade))), 'bus-front')
+rgba(c * (1 - body[..., None]) + tone * body[..., None], 1 - body * (1 - np.abs(shade))).save(f'{OUT}/bus-front.webp', quality=84, method=6)
 
-# 뒷문: 자홍색 문 자리를 뚫음
-c = np.asarray(load('r_rear_door', 50), float)
-hole = np.clip((np.minimum(c[..., 0], c[..., 2]) - c[..., 1] - 60) / 130, 0, 1)
+# 뒷문: 자홍색 문 자리를 뚫음 (의자는 모두 앞쪽=왼쪽을 봄)
+c, hole = cut(np.asarray(load('n_rear', 50), float))
 ys, xs = np.nonzero(hole > .9)
-hole[:max(0, ys.min() - 6)] = 0
-hole[ys.max() + 7:] = 0
-hole[:, :max(0, xs.min() - 6)] = 0
-hole[:, xs.max() + 7:] = 0
-near = grow(hole > .02, 3)
-c[near] = np.minimum(c[near], c[near][:, 1:2] * 1.08 + 6)  # 둘레에 묻은 자홍색을 잿빛으로
 save(rgba(c, 1 - hole), 'bus-rear')
 print('rear door', pct(xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
 
-save(load('r_ride_people', 0), 'bus-inside')  # 안내 카드에 쓰는 버스 안
+# 앉은 자리: 오른쪽 창가에 앉아 앞을 봄 (내 무릎·가방, 앞자리 등받이). 창문을 모두 뚫음
+SW, SH, SY = 1808, 1017, 49  # 오른쪽 가장자리를 잘라 낸 16:9
+im = Image.open(f'{SRC}/n_seat.jpg').convert('RGB').crop((0, SY, SW, SY + SH)).resize((1920, 1080), Image.LANCZOS)
+c, hole = cut(np.asarray(im, float))
+rgba(c, 1 - hole).save(f'{OUT}/bus-seat.webp', quality=86, method=6)
+for n, px, py in (('vanishing point', .41, .34), ('led', .3497, .2315), ('led end', .4427, .2804), ('bell', .6667, .2765)):
+    print('seat', n, f'{px * 1920 / SW:.2%} {(py * 1080 - SY) / SH:.2%}')
+
+# 자리 고르기: 앞에서 뒤쪽 통로를 봄 (의자가 모두 나를 봄)
+save(load('n_choose', 40), 'bus-aisle')
+
+# 그림 카드 36장 (3×3 그림 넉 장을 잘라 냄)
+CARDS = (('board', 'leave', 'seat', 'strap', 'aisle', 'getoff', 'red', 'green', 'bell'),
+         ('card', 'remote', 'mug', 'brush', 'tap', 'number', 'driver', 'door', 'medal'),
+         ('alarm', 'weather', 'bag', 'walk', 'stop', 'bus', 'phone', 'company', 'idcard'),
+         ('sit', 'stand', 'wait', 'cross', 'window', 'onphone', 'sleep', 'queue', 'giveseat'))
+TRIM = {'bell': (.07, .03, .83, .79), 'medal': (.11, .07, .89, .85), 'idcard': (0, 0, .885, .885)}
+os.makedirs(CARD_OUT, exist_ok=True)
+
+
+def runs(on):
+    """하얀 틈 사이의 그림 칸 셋"""
+    e = np.flatnonzero(np.diff(np.r_[0, on.astype(int), 0]))
+    got = [(p, q) for p, q in zip(e[::2], e[1::2]) if q - p > len(on) * .2]
+    assert len(got) == 3, got
+    return got
+
+
+for i, names in enumerate(CARDS):
+    im = Image.open(f'{SRC}/n_cards{i + 1}.jpg').convert('RGB')
+    dark = np.asarray(im, float).min(2) < 246
+    cols, rows = runs(dark.mean(0) > .2), runs(dark.mean(1) > .2)
+    for j, name in enumerate(names):
+        (x0, x1), (y0, y1) = cols[j % 3], rows[j // 3]
+        a0, b0, a1, b1 = TRIM.get(name, (0, 0, 1, 1))
+        w, h = x1 - x0, y1 - y0
+        m = 5
+        box = (x0 + w * a0 + m, y0 + h * b0 + m, x0 + w * a1 - m, y0 + h * b1 - m)
+        im.crop(tuple(round(v) for v in box)).resize((360, 360), Image.LANCZOS).save(f'{CARD_OUT}/{name}.webp', quality=83, method=6)
 
 # 창문에 겹치는 사람 테두리 (1672×941 그림에서 잰 자리): 할머니, 기사님, 단발머리, 양복
 PEOPLE = (

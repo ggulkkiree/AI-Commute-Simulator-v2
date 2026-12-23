@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initCoach, currentStep, coachEvent, coachTap, coachHolds, stepMessage, ladderDelay, coachEscalate } from '../../src/engine/coach.js';
+import { initCoach, currentStep, coachEvent, coachTap, coachHolds, stepMessage, stepCards, ladderDelay, coachEscalate } from '../../src/engine/coach.js';
 import { coach } from '../../src/data/orientationCoach.js';
 
 const steps = [
@@ -47,49 +47,61 @@ test('정류장 갈래: 오답 버스가 먼저 오면 보내기 단계, 정답 
 
 test('실제 오리엔테이션 대본: 걷기 장면을 이벤트대로 끝까지 진행할 수 있다', () => {
   let c = initCoach(coach.walk);
-  const evs = ['walk:start', 'walk:dragStart', 'walk:nearCrossing', 'walk:crossed', 'walk:nearStop', 'walk:arrived'];
-  for (let i = 0; i < 20 && !c.done; i++) {
-    const s = currentStep(c);
-    if (s?.advance?.tap) c = coachTap(c);
-    else c = coachEvent(c, evs.shift() ?? 'walk:arrived');
+  const did = [];
+  for (const ev of ['walk:start', 'walk:tapNode', 'walk:nearCrossing', 'walk:crossWait', 'walk:crossGreen', 'walk:crossed', 'walk:tapNode', 'walk:arrived']) {
+    const before = c.last;
+    c = coachEvent(c, ev);
+    if (c.last && c.last !== before) did.push(`${c.last.id}:${c.last.help}`);
   }
   assert.equal(c.done, true);
-  assert.equal(stepMessage(coach.walk[0], 'da'), coach.walk[0].levels.da);
+  assert.deepEqual(did, ['walk-1:alone', 'walk-2:alone', 'walk-5:alone', 'walk-6:alone', 'walk-7:alone']);
+  assert.equal(stepMessage({ message: '눌러요.', levels: { da: '여기를 눌러요.' } }, 'da'), '여기를 눌러요.');
   assert.equal(stepMessage(coach.walk[0], 'ga'), coach.walk[0].message);
 });
 
 test('도움 사다리: 처음엔 묻기만, 시간이 지나거나 틀리게 고르면 한 칸씩 더 도와주고 마지막 칸에서 정답 (선생님 QA 2026-12-09)', () => {
   let c = initCoach(coach.busStop);
-  for (const ev of ['busStop:sign']) c = coachEvent(c, ev);
-  c = coachTap(c); c = coachTap(c); // 표지판·전광판 설명
+  c = coachEvent(c, 'busStop:sign');
+  assert.deepEqual(stepCards(currentStep(c), 'da').map((x) => x.id), ['510', '200']); // 도움이 많이 필요할수록 고를 카드가 적음
+  assert.equal(stepCards(currentStep(c), 'ga').length, 4);
+  c = coachEvent(c, 'pick:no'); // 틀리게 고름 → 똑같은 숫자를 보여 줌
+  assert.equal(currentStep(c).num, '200');
+  c = coachEvent(c, 'pick:ok');
+  assert.deepEqual([c.last.id, c.last.help, c.last.wrong], ['stop-1', 'told', 1]);
   c = coachEvent(c, 'busStop:approaching');
   c = coachEvent(c, 'busStop:dwelling');
   c = coachEvent(c, 'busStop:targetBusDwelling');
   let s = currentStep(c);
   assert.equal(s.id, 'stop-5');
   assert.equal(s.rung, 0);
-  assert.doesNotMatch(stepMessage(s, 'na'), /타요를 눌러요|200번이에요\./); // 처음엔 정답을 말하지 않음
-  assert.equal(ladderDelay(c), 8);
+  assert.equal(stepMessage(s, 'na'), null); // 처음엔 아무 말도 하지 않음 (앞 버스에서 해 본 대로 스스로)
+  assert.deepEqual(['ga', 'na', 'da'].map((lv) => ladderDelay(c, lv)), [5, 6, 8]); // 도움이 많이 필요할수록 오래 기다려 줌
   c = coachEscalate(c); // 시간이 지남 → 볼 곳
   assert.equal(currentStep(c).target, '[data-spot="bus-led"]');
   c = coachEvent(c, 'busStop:wrongChoice'); // 틀리게 고름 → 비교
-  assert.match(stepMessage(currentStep(c), 'na'), /200번이에요\?/);
+  assert.match(stepMessage(currentStep(c), 'na'), /200번이에요\. 숫자가 같아요\?/);
   c = coachEscalate(c); // 마지막 칸 = 정답
   s = currentStep(c);
   assert.equal(s.target, '[data-spot="btn-board"]');
-  assert.match(stepMessage(s, 'da'), /타요를 눌러요/);
+  assert.match(stepMessage(s, 'da'), /같아요\. 타요!/);
+  assert.equal(s.point, true); // 손이 가리킴
   assert.equal(ladderDelay(c), null); // 더 올라갈 칸 없음
   assert.equal(coachEscalate(c).rung, c.rung);
   c = coachEvent(c, 'busStop:boarding'); // 타면 다음 단계, 사다리는 처음으로
+  assert.deepEqual([c.last.help, c.last.wrong], ['shown', 1]);
+  assert.equal(currentStep(c), null); // 단말기 앞까지 다가갈 때까지 기다림
+  c = coachEvent(c, 'busStop:cardReady');
   assert.equal(currentStep(c).id, 'stop-6');
   assert.equal(c.rung, 0);
 });
 
 test('횡단보도 앞에서는 게임을 멈추고 신호등부터 보게 한다 (선생님 QA 2026-12-09)', () => {
   const s = coach.walk.find((x) => x.when === 'walk:nearCrossing');
-  assert.equal(s.target, '[data-spot="walk-signal"]');
-  assert.ok(s.block && s.advance.tap); // 누름으로 넘기는 막 단계 = 멈춤
-  let c = initCoach([s]);
-  c = coachEvent(c, 'walk:nearCrossing');
-  assert.equal(coachHolds(c), true);
+  assert.ok(s.bot && /신호등을 봐요/.test(s.message)); // 해봇이 말하는 동안 장면은 멈춤 (useGuide)
+  assert.equal(s.advance.event, 'walk:crossWait'); // 학생이 기다리기를 골라야 다음으로
+  let c = coachEvent(initCoach([s]), 'walk:nearCrossing');
+  c = coachEvent(c, 'walk:crossWrong'); // 빨간불에 건너기를 고름 → 답이 아니라 되묻기
+  assert.match(currentStep(c).message, /건너도 될까요\?/);
+  c = coachEvent(c, 'walk:crossWrong');
+  assert.equal(currentStep(c).target, '[data-spot="cross-wait"]'); // 두 번째에는 가리킴
 });

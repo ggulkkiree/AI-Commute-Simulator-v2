@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { josa } from '../../engine/korean.js';
 import { rideSeconds } from '../../engine/cityWorld.js';
-import { buildTrack, outsideOf } from '../../engine/busView.js';
+import { buildTrack, markOf, outsideOf } from '../../engine/busView.js';
 import BusCabin from '../busRide/BusCabin.jsx';
 import BusDoor from '../busRide/BusDoor.jsx';
 import '../busRide/busRide.css';
@@ -9,6 +9,7 @@ import '../busRide/busRide.css';
 // 오픈월드: 버스 타고 다른 동네로 가기. 출근 연습과 같은 버스 안에서 창밖을 봄 (선생님 2026-12-23)
 // - 내릴 정류장이 다음이면 하차벨. 안 누르고 도착하면 버스가 기다려 줌 (틀림 없음)
 // - 움직임 줄이기: 풍경이 흐르지 않고 정류장마다 한 번씩만 바뀜
+const URL0 = import.meta.env.BASE_URL;
 const SPEED = 12; // 1초에 가는 거리(m)
 const STOP_SEC = 1.4;
 
@@ -50,7 +51,7 @@ export default function BusRide({ ride, level = 'na', reduceMotion = false, paus
       if (!went && p > 0) { went = true; setRunning(true); }
       if (!told && t > .3) { // 진짜 버스처럼 다음 정류장 안내
         told = true;
-        live.current.say?.(lastLeg ? `다음은 ${ride.stops[leg + 1].name}. 내릴 곳이에요. 하차벨을 눌러요.` : `다음은 ${ride.stops[leg + 1].name}.`, { force: true });
+        live.current.say?.(lastLeg ? `이번 정류장은 ${ride.stops[leg + 1].name}. 내릴 곳이에요. 벨을 눌러요.` : `이번 정류장은 ${ride.stops[leg + 1].name}.`, { force: true });
       }
       const ease = p < .5 ? 2 * p * p : 1 - ((-2 * p + 2) ** 2) / 2;
       if (!reduceMotion) put(from + (to - from) * ease);
@@ -68,7 +69,7 @@ export default function BusRide({ ride, level = 'na', reduceMotion = false, paus
     return () => cancelAnimationFrame(raf);
   }, [leg]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { if (waiting && !bell) live.current.say?.('내릴 곳에 왔어요. 하차벨을 눌러요.', { force: true }); }, [waiting]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (waiting && !bell) live.current.say?.('내릴 곳에 왔어요. 벨을 눌러요.', { force: true }); }, [waiting]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (waiting && bell) setOpened(true); }, [waiting, bell]);
   useEffect(() => {
     if (!opened) return undefined;
@@ -80,16 +81,17 @@ export default function BusRide({ ride, level = 'na', reduceMotion = false, paus
   const press = () => { setBell(true); if (!waiting) live.current.say?.('딩동! 다음에 내려요.', { force: true }); };
   const next = ride.stops[leg + 1];
   return (
-    <div className="ow-ride" data-testid="ow-ride">
+    <div className="ow-ride is-seat" data-testid="ow-ride">
       {opened
         ? <BusDoor mode="alight" outside={outsideOf(ride.stops[last].id)} />
-        : <BusCabin viewRef={cabinRef} moving={running && !paused && !reduceMotion} />}
+        : <BusCabin viewRef={cabinRef} moving={running && !paused && !reduceMotion} seat="sit" />}
       {!opened && (
         <div className="bus-ride__board ow-ride__board">
-          <p className="bus-ride__row"><span className="bus-ride__label">{waiting ? '도착' : '다음 정류장'}</span><b className="bus-ride__this">{next.name}</b></p>
+          <p className="bus-ride__row"><span className="bus-ride__label">{waiting ? '도착' : '이번 정류장'}</span></p>
+          <p className="bus-ride__row is-this"><img src={`${URL0}town/map/${markOf(next.id)}.webp`} alt="" draggable="false" /><b className="bus-ride__this">{next.name}</b></p>
+          {bell && <p className="bus-ride__row bus-ride__stop" aria-label="하차 표시등 켜짐"><img src={`${URL0}images/haebot/bell-on.webp`} alt="" draggable="false" />서요!</p>}
         </div>
       )}
-      {!opened && <div className={`bus-ride__stoplamp ${bell ? 'is-on' : ''}`} aria-label={bell ? '하차 표시등 켜짐' : '하차 표시등 꺼짐'}>하차</div>}
       {!opened && <ol className="ow-ride__line" aria-label="정류장 순서">
         {ride.stops.map((s, i) => (
           <li key={s.id} className={`${i <= leg || waiting ? 'is-done' : ''} ${i === leg + 1 && !waiting ? 'is-next' : ''} ${i === last ? 'is-goal' : ''}`}>
@@ -98,9 +100,9 @@ export default function BusRide({ ride, level = 'na', reduceMotion = false, paus
         ))}
       </ol>}
       {(lastLeg || waiting) && !opened && (
-        <button type="button" className={`bus-ride__bell ow-ride__bell ${bell ? 'is-pressed' : ''} ${!bell && (waiting || level !== 'ga') ? 'is-call' : ''} ${reduceMotion ? 'is-calm' : ''}`} disabled={bell}
+        <button type="button" className={`bus-ride__bell is-real ow-ride__bell ${bell ? 'is-pressed' : ''} ${!bell && (waiting || level !== 'ga') ? 'is-call' : ''} ${reduceMotion ? 'is-calm' : ''}`} disabled={bell}
           aria-label={bell ? '하차벨 눌림' : '하차벨 누르기'} data-testid="ow-ride-bell" onClick={press}>
-          <span className="bus-ride__bell-dot" aria-hidden="true" /><span>{bell ? '딩동!' : '하차벨'}</span>
+          <img src={`${URL0}images/haebot/${bell ? 'bell-on' : 'bell-off'}.webp`} alt="" draggable="false" />
         </button>
       )}
       {opened && <p className="ow-ride__done">{ride.stops[last].name} 도착!</p>}

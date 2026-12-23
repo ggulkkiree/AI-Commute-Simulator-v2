@@ -100,10 +100,13 @@ export function busRideReducer(s, a) {
       const status = at === target ? 'arrived' : at < target ? 'early' : 'overshot';
       return log({ ...s, phase: 'alighted', result: { status, stopId: s.atStopId, trap: s.atStopId === s.trapStopId } }, { type: 'alighted', status, stopId: s.atStopId });
     }
-    case 'hint': {
+    case 'hint': { // auto = 나·다에서 기다려도 못 해서 저절로 올라간 도움 (학생이 부탁한 힌트로 세지 않음)
       if (s.phase === 'alighted') return s;
-      return log({ ...s, hints: s.hints + 1 }, { type: 'hint' });
+      return log({ ...s, hints: a.auto ? s.hints : s.hints + 1 }, { type: a.auto ? 'prompt' : 'hint', rung: a.rung ?? null });
     }
+    // 고르기 기록 (2026-12-24, 점수에는 넣지 않음): 자리 고르기 / 위험한 고르기('place' 안 잡고 서기, 'stand' 움직일 때 일어나기)
+    case 'placed': return log(s, { type: 'placed', place: a.place });
+    case 'unsafe': return log(s, { type: 'unsafe', what: a.what });
     default:
       return s;
   }
@@ -137,6 +140,9 @@ export function busRideSummary(s) {
     passedTarget: s.events.some((e) => e.type === 'passedTarget'),
     forced: s.events.find((e) => e.type === 'forcedStop')?.reason ?? null,
     hints: s.hints,
+    autoPrompts: s.events.filter((e) => e.type === 'prompt').length,
+    place: s.events.find((e) => e.type === 'placed')?.place ?? null,
+    unsafe: s.events.filter((e) => e.type === 'unsafe').length,
     clock: s.clock,
   };
 }

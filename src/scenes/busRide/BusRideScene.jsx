@@ -1,6 +1,6 @@
 import { avatarUrl } from '../../ui/avatarArt.js';
 import { tripCompany } from '../../engine/homeTrip.js';
-import { useEffect, useMemo, useReducer, useRef } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { initBusRide, busRideReducer, OVERSHOOT_LIMIT, rideDisplay, upcomingStopId, busRideSummary, isBusRideSavePoint, restoreBusRide } from '../../engine/sceneMachines/busRide.js';
 import { useSceneTimer } from '../../ui/useSceneTimer.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
@@ -8,133 +8,248 @@ import TimerGauge from '../../ui/TimerGauge.jsx';
 import BigButton from '../../ui/BigButton.jsx';
 import CutScene from '../../ui/CutScene.jsx';
 import CardTap from '../../ui/CardTap.jsx';
+import TurnCards from '../../ui/TurnCards.jsx';
 import BusCabin from './BusCabin.jsx';
 import BusDoor from './BusDoor.jsx';
 import { useStreet } from './useStreet.js';
-import { outsideOf } from '../../engine/busView.js';
+import { markOf, outsideOf } from '../../engine/busView.js';
 import { guardInput } from '../../ui/inputGuard.js';
+import { preload } from '../../ui/preload.js';
 import { josa, countWord } from '../../engine/korean.js';
 import './busRide.css';
 
 // 버스 안 장면 (1인칭: 버스 안 시야)
+// - 내 차례(그림 카드, 선생님 2026-12-24): 자리 고르기 → 하차벨 누를 때 정하기 → 멈출 때까지 기다리기 → 내리기 / 계속 타기
 // - 앞 정류장을 떠나면 전광판·방송: "이번 정류장 ○○ / 다음 정류장 △△"
 // - 이번 정류장이 내릴 곳이면 도착 전에 하차벨 → "띵동" + 정차 표시등
 // - 버스가 감속(내리기 꺼짐) → 완전히 서면 문 열림 → 뒷문 카드 "삑, 하차입니다" → 내림
 // - 제한 없음 타이밍이면 '다음 정류장으로' 버튼으로 진행
+// - paused = 다 멈춤(해봇이 말하는 동안 포함) / hold = 버스는 달리지만 학생이 할 때까지 시간만 기다려 줌
+const URL0 = import.meta.env.BASE_URL;
 const DECEL_MS = 1800;
 const EARLY_WALK_MIN = 6;
 const OVERSHOT_WALK_MIN = 8;
+const SIT_DOWN_MS = 800;
+const WAIT_TURN_MS = 8000; // 실전: 못 고르면 버스가 그냥 섬
+const NEAR_MS = 1000;
+const PLACES = {
+  seat: { id: 'seat', img: 'seat', label: '앉아요', aria: '빈자리에 앉기', spot: 'place-seat' },
+  strap: { id: 'strap', img: 'strap', label: '손잡이', aria: '손잡이 잡고 서기', spot: 'place-strap' },
+  aisle: { id: 'aisle', img: 'aisle', label: '그냥 서요', aria: '안 잡고 그냥 서기' },
+};
+const WAIT_CARDS = {
+  seat: [{ id: 'stand', img: 'stand', label: '일어나요', mark: 'go' }, { id: 'stay', img: 'sit', label: '기다려요', aria: '앉아서 기다리기', spot: 'ride-sit', mark: 'wait' }],
+  strap: [{ id: 'stand', img: 'aisle', label: '걸어가요', mark: 'go' }, { id: 'stay', img: 'strap', label: '기다려요', aria: '손잡이를 잡고 기다리기', spot: 'ride-sit', mark: 'wait' }],
+};
 
-export default function BusRideScene({ world, run, level, timing, paused, avatar, boardClock, hintSignal = 0, onClock, onFinish, initialState = null, onProgress, onCoachEvent, boardStopId = null }) {
+/** 정류장 그림 + 이름 (내릴 곳과 이번 정류장을 그림으로도 짝 맞춤) */
+function StopMark({ id, name, className = '', label = null }) {
+  return (
+    <div className={`stop-mark ${className}`} role="img" aria-label={`${label ?? ''} ${name}`.trim()}>
+      {label && <small>{label}</small>}
+      <img src={`${URL0}town/map/${markOf(id)}.webp`} alt="" draggable="false" /><b>{name}</b>
+    </div>
+  );
+}
+
+export default function BusRideScene({ world, run, level, timing, paused, hold = false, guided = false, avatar, boardClock, hintSignal = 0, onClock, onFinish, initialState = null, onProgress, onCoachEvent, boardStopId = null }) {
   const speech = useSpeech();
   const support = world.supportLevels[level] ?? world.supportLevels.na;
   const coachRef = useRef(onCoachEvent); coachRef.current = onCoachEvent;
+  const emit = (ev) => coachRef.current?.(ev);
   const company = tripCompany(world, run); // 퇴근길이면 반대 방향 길 (OW8)
+  const targetId = company.alightStopId;
   const stopName = (id) => world.stops.find((x) => x.id === id)?.name ?? '';
   const [s, dispatch] = useReducer(busRideReducer, null, () => restoreBusRide(initialState) ?? initBusRide(world, {
     routeId: company.routeId, direction: company.direction, boardStopId: boardStopId ?? company.boardStopId, // 임시 정류장에서 타면 한 정류장 더 감 (M8)
-    targetStopId: company.alightStopId, trapStopId: run.trapStopId, clock: boardClock,
+    targetStopId: targetId, trapStopId: run.trapStopId, clock: boardClock,
   }));
 
+  // ── 내 차례 1: 어디로 갈까요 (버스가 떠나기 전, 이어하기 때도 다시 고름) ──
+  const [place, setPlace] = useState(null); // null 고르는 중 | 'seat' 앉음 | 'strap' 손잡이 잡고 섬
+  const [going, setGoing] = useState(null); // 고른 자리로 다가가는 중
+  const rolling = Boolean(place);
+  const askedPlace = useRef(false);
+  useEffect(() => { // 자리·창밖·뒷문·벨 그림을 미리 (앉는 순간 빈 화면이 보이지 않게)
+    emit('busRide:place');
+    preload('images/scenes/v4/bus-seat.webp', 'images/scenes/v4/bus-cabin.webp', 'images/scenes/v4/bus-rear.webp', 'images/haebot/bell-off.webp', 'images/haebot/bell-on.webp');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (paused || guided || place || askedPlace.current) return;
+    askedPlace.current = true;
+    speech.say('버스를 탔어요. 어디로 갈까요?', { force: true });
+  }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!going) return undefined;
+    const t = setTimeout(() => { setPlace(going); dispatch({ type: 'placed', place: going }); emit('busRide:placed'); }, SIT_DOWN_MS);
+    return () => clearTimeout(t);
+  }, [going]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickPlace = (id) => {
+    if (id === 'aisle') {
+      dispatch({ type: 'unsafe', what: 'place' }); emit('busRide:unsafePlace');
+      if (!guided) speech.say('버스가 움직이면 넘어져요. 다시 골라요.', { force: true });
+      return false;
+    }
+    setGoing(id);
+    return true;
+  };
+
   // 이어하기 저장 지점: 정류장을 떠나 달리기 시작할 때
-  useEffect(() => { if (isBusRideSavePoint(s)) onProgress?.(s); }, [s.phase, s.departedStopId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (rolling && isBusRideSavePoint(s)) onProgress?.(s); }, [s.phase, s.departedStopId, rolling]); // eslint-disable-line react-hooks/exhaustive-deps
   const display = useMemo(() => rideDisplay(world, s), [world, s]);
   const thisStopId = upcomingStopId(s);
+  const onTarget = thisStopId === targetId; // 달리는 중 = 이번 정류장이 내릴 곳 / 서 있으면 = 여기가 내릴 곳
   const segKey = `${s.departedStopId}`;
 
   useEffect(() => { onClock?.(s.clock); }, [s.clock, onClock]);
 
-  // 오리엔테이션 코치에게 알리는 장면 이벤트 (M6)
+  // 오리엔테이션 코치·'할 일' 목록에 알리는 장면 이벤트 (M6)
   useEffect(() => {
-    const emit = (ev) => coachRef.current?.(ev);
-    if (s.phase === 'riding') {
-      emit('busRide:riding');
-      if (thisStopId === company.alightStopId) emit('busRide:thisIsTarget');
-      else if (display?.display?.nextStopId === company.alightStopId || display?.display?.nextStop === stopName(company.alightStopId)) emit('busRide:nextIsTarget');
-    }
+    if (!rolling) return;
+    if (s.phase === 'riding') { emit('busRide:riding'); if (onTarget) emit('busRide:thisIsTarget'); }
     if (s.phase === 'doorsOpen') emit('busRide:stopped');
     if (s.phase === 'alighted') emit('busRide:alighted');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.phase, segKey]);
-
-  // '지금 할 일' 목록용 (선생님 요청 2026-12-08): 하차벨을 눌렀는지
-  useEffect(() => { if (s.bell) coachRef.current?.('busRide:bellPressed'); }, [s.bell]);
+  }, [s.phase, segKey, rolling]);
+  useEffect(() => { if (s.bell) emit('busRide:bellPressed'); }, [s.bell]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 구간 시작: 안내 방송 (실제 말투). 잠시 쉬기 중에는 기다렸다가 다시 시작할 때 처음부터 (M3 결과 검토)
   const spokenSeg = useRef(null);
   useEffect(() => {
-    if (paused || s.phase !== 'riding' || !display) return;
+    if (paused || !rolling || s.phase !== 'riding' || !display) return;
     if (spokenSeg.current === segKey) return;
     spokenSeg.current = segKey;
-    // 방송(실제 정보)과 코치 안내(학습 도움)를 분리: 내릴 곳 이름을 다시 짚어 준다
-    const coach = support.compareCard && thisStopId === company.alightStopId
-      ? ` 내릴 곳인 ${josa(stopName(thisStopId), '이에요/예요')}. 지금 하차벨을 눌러요.` : '';
-    speech.say(display.speech + coach, { id: `ride.${thisStopId}` });
+    speech.say(display.speech, { id: `ride.${thisStopId}` });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [segKey, s.phase === 'riding', paused]);
+  }, [segKey, s.phase === 'riding', paused, rolling]);
   // 잠시 쉬기에서 돌아오면 지금 구간 방송을 다시
   useEffect(() => { if (paused) spokenSeg.current = null; }, [paused]);
 
   // 정류장 사이 진행 (잠시 쉬기·감속·문 열림 중에는 멈춤)
-  const { timer } = useSceneTimer({
-    kind: 'betweenStops', timing, paused: paused || s.phase !== 'riding',
+  const { timer, guaranteeAtLeast } = useSceneTimer({
+    kind: 'betweenStops', timing, paused: paused || hold || !rolling || s.phase !== 'riding',
     runKey: segKey, onDone: () => dispatch({ type: 'segmentDone' }),
   });
+  useEffect(() => { // 벨을 누르면 오래 기다리지 않게 곧 정류장에 닿음
+    if (!s.bell || s.phase !== 'riding' || paused) return undefined;
+    const t = setTimeout(() => dispatch({ type: 'segmentDone' }), guided ? 2600 : 4200);
+    return () => clearTimeout(t);
+  }, [s.bell, s.phase, paused, guided]);
+
+  // ── 내 차례 2: 벨을 누른 뒤 버스가 설 때까지 (일어날까요, 기다릴까요?) ──
+  const [stayed, setStayed] = useState(false);
+  useEffect(() => { if (s.phase === 'riding') setStayed(false); }, [s.phase]);
+  const waitTurn = s.phase === 'arriving' && s.bell && !stayed;
+  useEffect(() => {
+    if (!waitTurn) return;
+    emit('busRide:standTurn');
+  }, [waitTurn]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!waitTurn || paused) return undefined;
+    speech.say('버스가 곧 서요. 어떻게 할까요?', { force: true });
+    if (guided || hold) return undefined;
+    const t = setTimeout(() => setStayed(true), WAIT_TURN_MS);
+    return () => clearTimeout(t);
+  }, [waitTurn, paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickWait = (id) => {
+    if (id === 'stand') {
+      dispatch({ type: 'unsafe', what: 'stand' }); emit('busRide:stoodUp');
+      if (!guided) speech.say('버스가 아직 움직여요. 넘어질 수 있어요.', { force: true });
+      return false;
+    }
+    setTimeout(() => { setStayed(true); emit('busRide:sat'); }, 450);
+    return true;
+  };
 
   // 창밖 거리: 달리면 지나가고, 서야 하면 정류장 앞에서 부드럽게 섬 (2026-12-23)
   const rootRef = useRef(null);
   const atIndex = s.stopIds.indexOf(s.atStopId);
+  const arriving = s.phase === 'arriving' && !waitTurn;
   const cabinRef = useStreet({
-    rootRef, startName: stopName(s.departedStopId), running: s.phase === 'riding', arriving: s.phase === 'arriving',
-    stops: s.bell || atIndex === s.stopIds.length - 1 || atIndex - s.stopIds.indexOf(company.alightStopId) >= OVERSHOOT_LIMIT,
-    atName: stopName(s.atStopId), atGoal: s.atStopId === company.alightStopId, sceneryId: thisStopId ?? '', legKey: segKey, paused, stopSec: DECEL_MS / 1000,
+    rootRef, startName: stopName(s.departedStopId), running: rolling && (s.phase === 'riding' || waitTurn), arriving,
+    stops: s.bell || atIndex === s.stopIds.length - 1 || atIndex - s.stopIds.indexOf(targetId) >= OVERSHOOT_LIMIT,
+    atName: stopName(s.atStopId), atGoal: s.atStopId === targetId, sceneryId: thisStopId ?? '', legKey: segKey, paused: paused || !rolling, stopSec: DECEL_MS / 1000,
   });
-  const inCabin = s.phase === 'riding' || s.phase === 'arriving';
+  const inCabin = rolling && (s.phase === 'riding' || s.phase === 'arriving');
 
   // 감속 → 완전 정차
   useEffect(() => {
-    if (s.phase !== 'arriving' || paused) return undefined;
-    const passingTarget = !s.bell && s.atStopId === company.alightStopId;
-    speech.say(
-      s.bell ? '버스가 서고 있어요. 완전히 멈출 때까지 앉아 있어요.'
-        : passingTarget ? `${stopName(s.atStopId)}. 하차벨을 누르지 않아서 그냥 지나가요.`
-          : `${stopName(s.atStopId)}. 내리는 사람이 없어서 지나가요.`,
-      { force: s.bell || passingTarget },
-    );
+    if (!arriving || paused) return undefined;
+    if (!s.bell) speech.say(s.atStopId === targetId ? `${stopName(s.atStopId)}. 벨을 안 눌러서 그냥 지나가요.` : `${stopName(s.atStopId)}, 지나가요.`, { force: s.atStopId === targetId });
     const t = setTimeout(() => dispatch({ type: 'stopped' }), DECEL_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.phase, s.atStopId, paused]);
+  }, [arriving, s.atStopId, paused]);
 
+  // ── 내 차례 3: 문이 열리면 (내릴까요, 계속 탈까요?) ──
   useEffect(() => {
     if (s.phase !== 'doorsOpen' || paused) return;
     if (s.forced === 'terminal') speech.say('종점이에요. 모두 내려 주세요.', { force: true });
-    else if (s.forced === 'overshoot') speech.say('내릴 곳을 지나쳤어요. 여기서 내려서 걸어서 돌아가요.', { force: true });
-    else speech.say(`문이 열렸어요. ${josa(stopName(s.atStopId), '이에요/예요')}. 뒷문에서 카드를 찍고 내릴까요?`);
+    else if (s.forced === 'overshoot') speech.say('내릴 곳을 지났어요. 여기서 내려요.', { force: true });
+    else speech.say(`문이 열렸어요. ${josa(stopName(s.atStopId), '이에요/예요')}. 내릴까요?`, { force: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.phase === 'doorsOpen', paused]);
+  const pickDoor = (id) => {
+    if (id === 'stay') {
+      if (guided) { emit('busRide:wrongChoice'); return false; }
+      dispatch({ type: 'stayOn' });
+      return true;
+    }
+    emit('busRide:alighting'); dispatch({ type: 'alight' });
+    return true;
+  };
+  const [reader, setReader] = useState(false); // 뒷문 단말기 앞까지 다가섬 → 카드가 나옴
+  useEffect(() => {
+    if (s.phase !== 'alightingCard') { setReader(false); return undefined; }
+    if (paused || reader) return undefined;
+    const t = setTimeout(() => { setReader(true); emit('busRide:cardReady'); }, NEAR_MS);
+    return () => clearTimeout(t);
+  }, [s.phase, paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 힌트 — 도움 사다리 (선생님 QA 2026-12-09: 정답부터 알려 주지 않기). 정류장 구간이 바뀌면 처음 칸부터
-  //   1칸 볼 곳(전광판) → 2칸 비교(내 카드와 같아요?) → 3칸 정답(벨 누르기 / 기다리기)
+  // ── 도움 사다리 (선생님 QA 2026-12-09: 정답부터 알려 주지 않기): 1칸 볼 곳(전광판) → 2칸 비교(내릴 곳과 같아요?) → 3칸 정답 ──
+  // 힌트 버튼 = 한 칸 / 나·다는 내릴 곳인데 못 누르고 있으면 저절로 (나 = 비교까지, 다 = 정답까지). 처음 배우기는 해봇이 함
+  const askKey = `${segKey}:${s.phase}`;
+  const [help, setHelp] = useState({ key: null, rung: 0 });
+  const rung = help.key === askKey ? help.rung : 0;
+  const mine = stopName(targetId);
+  const here = stopName(thisStopId);
+  const climb = (auto) => {
+    const next = Math.min(rung + 1, 3);
+    dispatch({ type: 'hint', auto, rung: next });
+    setHelp({ key: askKey, rung: next });
+    if (!rolling) { speech.say('앉거나, 손잡이를 꼭 잡아요.', { force: true }); return; }
+    if (s.phase === 'arriving') { speech.say('버스가 아직 움직여요. 멈출 때까지 기다려요.', { force: true }); return; }
+    const text = next === 1 ? '위에 화면을 봐요. 여기는 어디예요?'
+      : next === 2 ? `내릴 곳은 ${josa(mine, '이에요/예요')}. 여기는 ${josa(here, '이에요/예요')}. 같아요?`
+        : s.phase === 'doorsOpen' ? (onTarget ? '내릴 곳이에요. 내려요.' : '내릴 곳이 아니에요. 계속 타요.')
+          : onTarget ? (s.bell ? '벨을 눌렀어요. 버스가 설 때까지 기다려요.' : '같아요. 벨을 눌러요.') : '달라요. 아직 기다려요.';
+    speech.say(text, { force: true });
+    guaranteeAtLeast?.(5500);
+  };
   const lastHint = useRef(hintSignal);
-  const hintRung = useRef({ seg: null, rung: 0 });
   useEffect(() => {
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
-    dispatch({ type: 'hint' });
-    if (hintRung.current.seg !== segKey) hintRung.current = { seg: segKey, rung: 0 };
-    const rung = Math.min(hintRung.current.rung + 1, 3);
-    hintRung.current.rung = rung;
-    const mine = stopName(company.alightStopId);
-    const here = stopName(thisStopId);
-    const isTarget = thisStopId === company.alightStopId;
-    const text = rung === 1 ? '전광판을 봐요. 이번 정류장은 어디예요?'
-      : rung === 2 ? `내 카드의 내리는 곳은 ${josa(mine, '이에요/예요')}. 이번 정류장은 ${josa(here, '이에요/예요')}. 같아요?`
-        : s.phase === 'doorsOpen' ? (s.atStopId === company.alightStopId ? '내릴 곳이에요. 카드를 찍고 내려요.' : '내릴 곳이 아니에요. 그대로 앉아 있어요.')
-          : isTarget ? (s.bell ? '하차벨을 눌렀어요. 버스가 설 때까지 기다려요.' : '같아요. 지금 하차벨을 눌러요.') : '달라요. 아직 내리지 않아요. 기다려요.';
-    speech.say(text, { force: true });
+    climb(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hintSignal]);
+  const autoTop = guided ? 0 : level === 'da' ? 3 : level === 'na' ? 2 : 0;
+  const needHelp = rolling && rung < autoTop && ((s.phase === 'riding' && onTarget && !s.bell) || (s.phase === 'doorsOpen' && !s.forced));
+  useEffect(() => {
+    if (!needHelp || paused || speech.speaking) return undefined;
+    const t = setTimeout(() => climb(true), level === 'da' ? 3800 : 4500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needHelp, askKey, rung, paused, speech.speaking]);
+
+  const canBell = rolling && s.phase === 'riding' && !s.bell && !paused;
+  const [early, setEarly] = useState(0);
+  const pressBell = () => {
+    if (!canBell) return;
+    if (guided && !onTarget) { setEarly((n) => n + 1); speech.say(`아직이에요. ${mine}에서 눌러요.`, { force: true }); return; } // 처음 배우기: 잘못 눌러도 서지 않음
+    dispatch({ type: 'bell' });
+    speech.say('띵동. 이번 정류장에 서요.', { force: true });
+  };
 
   // 결과 컷
   if (s.phase === 'alighted') {
@@ -144,99 +259,88 @@ export default function BusRideScene({ world, run, level, timing, paused, avatar
     // M4(지도 걷기) 전까지는 정거장 차이만큼 걷는 시간을 더한다. M4에서는 alightedStopId에서 실제로 걷는다.
     const add = st === 'early' ? EARLY_WALK_MIN * gap : st === 'overshot' ? OVERSHOT_WALK_MIN * gap : 0;
     const finish = () => { guardInput(400); onFinish?.({ ...summary, walkMinutes: add, clock: s.clock + add }); };
-    const target = stopName(company.alightStopId);
-    const here = stopName(s.atStopId);
+    const at = stopName(s.atStopId);
     const goal = run.trip ? '집' : company.name; // 퇴근길이면 집으로 (OW8)
-    if (st === 'arrived') {
-      return (
-        <CutScene
-          bg={`/${outsideOf(s.atStopId).src}`} bgPosition={`${Math.round((outsideOf(s.atStopId).x ?? .5) * 100)}% 60%`}
-          character={avatarUrl(avatar, 'work')}
-          tag={here} title={run.trip ? '집 앞 정류장에서 내렸어요' : '내릴 곳에서 내렸어요'}
-          body={s.bellStop
-            ? `전광판의 '이번 정류장'을 보고 하차벨을 눌렀어요. 이제 ${josa(goal, '으로/로')} 걸어가요.${run.trip ? ' 오늘 하루 수고했어요!' : ''}`
-            : `${josa(here, '이에요/예요')}. 다음에는 '이번 정류장'에 내릴 곳이 뜨면 하차벨을 눌러요. 이제 ${josa(goal, '으로/로')} 걸어가요.`}
-          actionLabel="다음" onAction={finish}
-        />
-      );
-    }
+    const ok = st === 'arrived';
     return (
       <CutScene
         bg={`/${outsideOf(s.atStopId).src}`} bgPosition={`${Math.round((outsideOf(s.atStopId).x ?? .5) * 100)}% 60%`}
         character={avatarUrl(avatar, 'work')}
-        tag={here}
-        title={st === 'early' ? `여기는 ${josa(here, '이에요/예요')}` : '내릴 곳을 지나쳤어요'}
-        body={st === 'early'
-          ? `내 카드의 내리는 곳은 ${josa(target, '이에요/예요')}.${s.result.trap ? ' 이름 앞부분이 비슷했어요.' : ''} ${countWord(gap)} 정거장을 걸어가요. (${add}분)`
-          : `${josa(target, '을/를')} 지나 ${here}에서 내렸어요. ${countWord(gap)} 정거장을 걸어서 돌아가요. (${add}분)`}
-        actionLabel="걸어가기" onAction={finish}
-      />
+        title={ok ? '잘 내렸어요!' : st === 'early' ? '조금 일찍 내렸어요' : '내릴 곳을 지났어요'}
+        body={ok ? (guided ? null : `이제 ${josa(goal, '으로/로')} 걸어가요.${run.trip ? ' 오늘도 수고했어요!' : ''}`)
+          : st === 'early' ? `내릴 곳은 ${josa(mine, '이에요/예요')}. ${countWord(gap)} 정거장을 걸어요.` : `${countWord(gap)} 정거장을 걸어서 돌아가요.`}
+        actionLabel={ok ? '다음' : '걸어가기'} onAction={finish}
+      >
+        <div className="stop-marks">
+          {!ok && <StopMark id={targetId} name={mine} label="내릴 곳" />}
+          <StopMark id={s.atStopId} name={at} label="내린 곳" className={ok ? 'is-ok' : 'is-off'} />
+        </div>
+      </CutScene>
     );
   }
 
-  const canBell = s.phase === 'riding' && !s.bell && !paused;
+  const showGoal = guided || !rolling || support.compareCard || rung >= 2; // 내릴 곳 그림: 다 = 늘 / 나 = 비교 칸부터 / 가 = '내 카드'를 열어 봄
   return (
-    <section ref={rootRef} className={`bus-ride bus-ride--${s.phase}`} aria-label="버스 안">
-      {inCabin ? <BusCabin viewRef={cabinRef} moving={s.phase === 'riding' && !paused} /> : <BusDoor mode="alight" near={s.phase === 'alightingCard'} outside={outsideOf(s.atStopId)} />}
+    <section ref={rootRef} className={`bus-ride bus-ride--${s.phase} ${rolling ? `is-${place}` : 'is-choosing'}`} aria-label="버스 안">
+      {!rolling && (
+        <div className={`bus-ride__aisle ${going ? `is-to-${going}` : ''}`}>
+          <img src={`${URL0}images/scenes/v4/bus-aisle.webp`} alt="버스 안 통로. 빈자리와 손잡이가 있어요" draggable="false" />
+        </div>
+      )}
+      {!rolling && !going && !paused && (
+        <TurnCards label="어디로 갈까요?" cards={(level === 'da' ? ['seat', 'strap'] : ['aisle', 'seat', 'strap']).map((k) => PLACES[k])} onPick={pickPlace} />
+      )}
+      {rolling && (inCabin
+        ? <BusCabin viewRef={cabinRef} moving={(s.phase === 'riding' || waitTurn) && !paused} seat={place === 'strap' ? 'stand' : 'sit'} />
+        : <BusDoor mode="alight" near={s.phase === 'alightingCard'} outside={outsideOf(s.atStopId)} />)}
 
       {/* 버스 안 전광판 */}
-      <div className="bus-ride__board" aria-live="polite" data-spot="ride-led">
-        {s.phase === 'riding' && display ? (
-          <>
-            <p className="bus-ride__row"><span className="bus-ride__label">이번 정류장</span><b className="bus-ride__this">{display.display.thisStop}</b></p>
-            <p className="bus-ride__row bus-ride__row--next"><span className="bus-ride__label">다음 정류장</span><span>{display.display.nextStop ?? '종점'}</span></p>
-          </>
-        ) : (
-          <p className="bus-ride__row"><span className="bus-ride__label">{s.phase === 'arriving' ? '도착 중' : '정차 중'}</span><b className="bus-ride__this">{stopName(s.atStopId)}</b></p>
-        )}
-      </div>
-
-      {/* 정차 표시등 */}
-      <div className={`bus-ride__stoplamp ${s.bell ? 'is-on' : ''}`} aria-label={s.bell ? '하차 표시등 켜짐' : '하차 표시등 꺼짐'}>하차</div>
-
-      {/* 다 수준: 내 카드의 내리는 곳 */}
-      {support.compareCard && (
-        <div className="bus-ride__card-hint">내 카드 · 내리는 곳 <b>{stopName(company.alightStopId)}</b></div>
+      {rolling && (
+        <div className={`bus-ride__board ${rung >= 1 && s.phase === 'riding' ? 'is-look' : ''}`} aria-live="polite" data-spot="ride-led">
+          <p className="bus-ride__row"><span className="bus-ride__label">{s.phase === 'riding' ? '이번 정류장' : s.phase === 'arriving' ? '곧 서요' : '도착'}</span></p>
+          <p className="bus-ride__row is-this"><img src={`${URL0}town/map/${markOf(thisStopId)}.webp`} alt="" draggable="false" /><b className="bus-ride__this">{here}</b></p>
+          {inCabin && s.bell && <p className="bus-ride__row bus-ride__stop" aria-label="하차 표시등 켜짐"><img src={`${URL0}images/haebot/bell-on.webp`} alt="" draggable="false" />서요!</p>}
+          {s.phase === 'riding' && !guided && !s.bell && <p className="bus-ride__row bus-ride__row--next"><span className="bus-ride__label">다음 정류장</span><span>{display?.display.nextStop ?? '종점'}</span></p>}
+        </div>
       )}
 
-      <div className="bus-ride__controls">
-        {s.phase === 'riding' && <TimerGauge timer={timer} label="이번 정류장 도착까지" />}
-        {s.phase === 'arriving' && s.bell && <p className="bus-ride__wait">잠깐! 버스가 멈춘 뒤 내려요</p>}
-        <div className="bus-ride__buttons">
-          {s.phase === 'riding' && timing === 'unlimited' && (
-            <BigButton variant="ghost" ariaLabel="다음 정류장으로" onPress={() => dispatch({ type: 'segmentDone' })}>다음 정류장으로 ▶</BigButton>
-          )}
-          {s.phase === 'doorsOpen' && !s.forced && (
-            <BigButton variant="ghost" ariaLabel="계속 타기" onPress={() => dispatch({ type: 'stayOn' })}>계속 타기</BigButton>
-          )}
-          {s.phase === 'doorsOpen' && (
-            <BigButton ariaLabel="카드 찍고 내리기" data-spot="door-card" onPress={() => dispatch({ type: 'alight' })}>💳 카드 찍고 내리기</BigButton>
-          )}
-        </div>
-      </div>
+      {showGoal && s.phase !== 'alightingCard' && <StopMark id={targetId} name={mine} label="내릴 곳" className={`bus-ride__goal ${rung >= 2 ? 'is-look' : ''}`} />}
 
-      {/* 하차벨 (오른쪽 기둥) — 문이 열리면 문 앞 장면이라 없음 */}
+      <div className="bus-ride__controls">
+        {rolling && !guided && s.phase === 'riding' && !s.bell && <TimerGauge timer={timer} label="이번 정류장 도착까지" />}
+        {rolling && s.phase === 'riding' && timing === 'unlimited' && !s.bell && (
+          <BigButton variant="ghost" ariaLabel="다음 정류장으로" onPress={() => dispatch({ type: 'segmentDone' })}>다음 정류장으로 ▶</BigButton>
+        )}
+      </div>
+      {waitTurn && !paused && <TurnCards label="어떻게 할까요?" cards={WAIT_CARDS[place === 'strap' ? 'strap' : 'seat']} onPick={pickWait} glow={rung >= 2 ? 'stay' : null} />}
+      {s.phase === 'doorsOpen' && !paused && (
+        <TurnCards
+          className="is-right" label="내릴까요?" onPick={pickDoor} glow={rung >= 3 ? (onTarget ? 'off' : 'stay') : null}
+          cards={[...(s.forced ? [] : [{ id: 'stay', img: 'sit', label: '계속 타요', spot: 'btn-stay' }]), { id: 'off', img: 'getoff', label: '내려요', spot: 'btn-alight' }]}
+        />
+      )}
+
+      {/* 하차벨: 창틀·기둥에 달린 벨 — 문이 열리면 문 앞 장면이라 없음 */}
       {inCabin && <button
-        type="button"
-        className={`bus-ride__bell ${s.bell ? 'is-pressed' : ''}`}
+        type="button" key={`bell-${early}`}
+        className={`bus-ride__bell is-real ${s.bell ? 'is-pressed' : ''} ${early ? 'is-early' : ''} ${rung >= 3 && onTarget && !s.bell ? 'is-call' : ''}`}
         data-spot="bell"
         aria-label={s.bell ? '하차벨 눌림' : '하차벨 누르기'}
         disabled={!canBell}
-        onClick={() => { if (canBell) { dispatch({ type: 'bell' }); coachRef.current?.('busRide:bellPressed'); speech.say('띵동. 이번 정류장에 서요.', { force: true }); } }}
+        onClick={pressBell}
       >
-        <span className="bus-ride__bell-dot" aria-hidden="true" />
-        <span>하차벨</span>
+        <img src={`${URL0}images/haebot/${s.bell ? 'bell-on' : 'bell-off'}.webp`} alt="" draggable="false" />
       </button>}
 
-      {s.phase === 'alightingCard' && (
-        <div className="bus-ride__card-spot"><CardTap
+      {s.phase === 'alightingCard' && reader && (
+        <CardTap
           mode="alight"
           spot="door-card"
-          tapMode={Boolean(support.tapMode)}
+          disabled={paused}
           onBeep={(t) => speech.say(t, { force: true })}
           onMiss={(msg) => speech.say(msg, { force: true })}
-          onDone={() => { coachRef.current?.('busRide:cardTap'); dispatch({ type: 'cardTapped' }); }}
-        /></div>
+          onDone={() => { emit('busRide:cardTap'); dispatch({ type: 'cardTapped' }); }}
+        />
       )}
     </section>
   );

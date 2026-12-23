@@ -130,17 +130,17 @@ test('approach moves opacity at a steady rate without overshooting', () => {
 
 test('ground coach replaces drag / white-dot steps with the arrow-button step', () => {
   const steps = groundCoachSteps(coach.walk);
-  const move = steps.find((s) => s.id === 'walk-4');
+  const move = steps.find((s) => s.id === 'walk-1');
   assert.equal(move.message, GROUND_MOVE_MESSAGE);
   assert.equal(move.levels, null);
   assert.equal(stepMessage(move, 'na'), GROUND_MOVE_MESSAGE);
   assert.equal(stepTarget(move, 'ga'), '[data-spot="walk-taps"]');
   assert.equal(stepTarget(move, 'da'), '[data-spot="walk-taps"]');
   assert.equal(move.advance.event, 'walk:dragStart'); // 화살표 누름(walk:tapNode)으로 통과
-  for (const s of steps) for (const text of [s.message, ...Object.values(s.levels ?? {})]) assert.ok(!/끌어|하얀 점/.test(text), text);
-  assert.equal(steps.find((s) => s.id === 'walk-0'), coach.walk.find((s) => s.id === 'walk-0')); // 다른 단계는 그대로
+  for (const s of steps) for (const text of [s.message, ...Object.values(s.levels ?? {}), ...(s.ladder ?? []).map((r) => r.message)]) assert.ok(!/끌어|하얀 점|동그라미/.test(text ?? ''), text);
+  assert.equal(steps.find((s) => s.id === 'walk-5'), coach.walk.find((s) => s.id === 'walk-5')); // 다른 단계는 그대로
   // 원본 대본은 그대로, 적용은 한 번만
-  assert.match(coach.walk.find((s) => s.id === 'walk-4').levels.na, /끌어/);
+  assert.match(coach.walk.find((s) => s.id === 'walk-1').message, /동그라미/);
   const copy = { walk: [...coach.walk] };
   applyGroundCoach(copy); const once = copy.walk; applyGroundCoach(copy);
   assert.equal(copy.walk, once);

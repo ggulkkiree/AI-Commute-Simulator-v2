@@ -3,7 +3,7 @@ import './busDoor.css';
 
 // 버스 문 앞 (튜토리얼을 더 실감 나게, 선생님 2026-12-23 / 제미나이 그림 2026-12-24): 문이 스르륵 열리고, 단말기에 카드를 찍음
 // - mode 'board' = 길에서 앞문을 봄(기사님·계단) / 'alight' = 버스 안에서 뒷문을 봄(열리면 밖이 보임)
-// - near = 뒷문 단말기 앞으로 다가섬(카드 찍을 때). 단말기 화면 글은 CardTap이 그림 속 화면 자리에 올림
+// - near = 단말기 앞으로 다가섬(카드 찍을 때). 단말기 화면 글은 CardTap이 그림 속 화면 자리에 올림
 const URL0 = import.meta.env.BASE_URL;
 const EMPTY = { src: 'images/scenes/v4/stop-empty.webp', x: null };
 const WIDE = 3.9; // 바깥 동네 그림을 문 폭의 몇 배로 그리나
@@ -23,7 +23,7 @@ export default function BusDoor({ mode = 'alight', busType = 'trunk', outside = 
   return (
     <div className={`bus-door bus-door--${mode} ${open && show ? 'is-open' : ''} ${near ? 'is-near' : ''}`} style={{ '--bus': `var(--bus-${busType})` }}>
       <div className="bus-door__view">{board ? <>{art}{gap}</> : <>{gap}{art}</>}</div>
-      <b className="bus-door__sign">{board ? '앞문 · 타는 문' : '뒷문 · 내리는 문'}</b>
+      <b className="bus-door__sign">{board ? '타는 문' : '내리는 문'}</b>
       {children}
     </div>
   );

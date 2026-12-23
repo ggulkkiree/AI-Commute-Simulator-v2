@@ -235,8 +235,6 @@
 .ow-ride__line li.is-next i { border-color: #ffd166; }
 .ow-ride__line li.is-goal { opacity: 1; color: #ffd9a8; }
 .ow-ride__line li small { display: block; font-size: .8em; color: #ffd166; }
-.ow-ride__board { width: 36%; }
-.ow-ride__bell.is-call { outline: .3em solid #ffd166; }
 .ow-ride__bell.is-call:not(.is-calm) { animation: ow-bell .7s ease-in-out infinite alternate; }
 @keyframes ow-bell { to { transform: scale(1.06); } }
 .ow-ride__done { position: absolute; left: 72%; top: 60%; margin: 0; padding: .6em 1.2em; border-radius: 1.2em; background: #1f8a5b; color: #fff; font-size: 2em; font-weight: 900; }

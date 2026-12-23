@@ -1,25 +1,23 @@
-// '땅에서 보기' 시험 (?walk3d=ground)에서만: 오리엔테이션 코치의 '끌어 봐요 / 하얀 점을 눌러요' 단계를
+// '땅에서 보기' 시험 (?walk3d=ground)에서만: 처음 배우기 해봇의 '동그라미를 눌러요' 단계를
 // 화살표 버튼 안내로 바꾼다. 땅에서 보기에는 끌기·지도 점 누르기가 없고 화면 아래 화살표만 있기 때문.
 // 시험이 끝나 정식으로 넣을 때는 이 내용을 data/orientationCoach.js 쪽으로 옮길 것.
 export const GROUND_MOVE_MESSAGE = '화살표를 눌러 걸어가요.';
 const TAPS = '[data-spot="walk-taps"]';
 
-const mentionsDragOrDots = (text) => typeof text === 'string' && /끌어|하얀 점/.test(text);
+const mentionsDragOrDots = (text) => typeof text === 'string' && /끌어|하얀 점|동그라미/.test(text);
 
 /** 코치 단계 목록 → 땅에서 보기용 (원본은 바꾸지 않음) */
 export function groundCoachSteps(steps) {
   return steps.map((s) => {
-    const texts = [s.message, ...Object.values(s.levels ?? {})];
+    const texts = [s.message, ...Object.values(s.levels ?? {}), ...(s.ladder ?? []).map((r) => r.message)];
     const isMove = s.advance?.event === 'walk:dragStart' || texts.some(mentionsDragOrDots);
     if (!isMove) return s;
     return {
       ...s,
-      message: GROUND_MOVE_MESSAGE,
+      ...(s.message ? { message: GROUND_MOVE_MESSAGE } : {}),
       levels: null,
       target: TAPS,
-      levelTargets: null,
-      // '나'·목적지는 작은 지도에서 계속 보이게
-      keep: ['[data-spot="walk-target"]', '[data-spot="walk-me"]'],
+      ladder: s.ladder?.map((r) => ({ ...r, message: GROUND_MOVE_MESSAGE })),
     };
   });
 }

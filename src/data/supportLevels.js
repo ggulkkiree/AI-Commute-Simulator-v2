@@ -4,14 +4,14 @@ export const supportLevels = {
     id: 'ga', name: '가', description: '독립 수행',
     emphasize: false, compareCard: false, askAgain: false, revealAfterErrors: null,
     tts: 'onDemand', speechRate: 1.0, maxChoices: 6, busCountDelta: 0,
-    walk: { guide: 'destinationOnly', offPathTolerance: 'walkThenTell' },
+    walk: { guide: 'destinationOnly', offPathTolerance: 'walkThenTell', tapMode: true } // 지도 걷기는 모두 '누르며 걷기'로 시작 (2026-12-24, 옆 버튼으로 끌며 걷기),
   },
   na: {
     id: 'na', name: '나', description: '부분 지원',
     emphasize: true, compareCard: false, askAgain: true, revealAfterErrors: 2,
     tts: 'auto', speechRate: 1.0, maxChoices: 4, busCountDelta: 0,
     tapMode: true, // 교통카드: 끌기가 서툰 학생이 많아 누르기를 앞에 (학생 검토 2026-12-09). 지도 걷기는 walk.tapMode로 따로
-    walk: { guide: 'landmarkHint', offPathTolerance: 'tellNow' },
+    walk: { guide: 'landmarkHint', offPathTolerance: 'tellNow', tapMode: true },
   },
   da: {
     id: 'da', name: '다', description: '집중 지원',

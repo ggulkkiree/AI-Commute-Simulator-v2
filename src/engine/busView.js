@@ -2,7 +2,9 @@
 // - 길이는 m. pos = 버스가 온 거리, z = 앞쪽 거리(pos에서 잰 것이 아니라 길 위의 자리), x = 옆(오른쪽 +)
 // - 건물은 길을 따라 선 벽(그림 한 장), 나무는 늘 나를 보는 그림
 export const CAM = { w: 1672, h: 941, vx: 875, vy: 370, f: 900, eye: 2.3 }; // 버스 안 그림의 소실점에 맞춤
-export const project = (x, y, z) => [CAM.vx + (CAM.f * x) / z, CAM.vy + (CAM.f * (CAM.eye - y)) / z];
+// 오른쪽 창가에 앉아서 보는 눈 (2026-12-24, bus-seat.webp): side = 눈이 버스 가운데에서 오른쪽으로 비켜난 거리
+export const SEAT_CAM = { w: 1672, h: 941, vx: 728, vy: 294, f: 950, eye: 2.15, side: 0.95 };
+export const project = (x, y, z, cam = CAM) => [cam.vx + (cam.f * (x - (cam.side ?? 0))) / z, cam.vy + (cam.f * (cam.eye - y)) / z];
 
 export const ROW = { right: 14, left: -17 }; // 건물이 선 자리
 export const STOP_AHEAD = 7; // 버스가 서면 정류장 표지판은 이만큼 앞(오른쪽 큰 창에 보임)
@@ -25,6 +27,10 @@ export function sceneryOf(stopId = '') {
   if (/^industrial/.test(stopId)) return WORKS;
   return TOWN;
 }
+
+/** 정류장을 알아보는 그림: 글을 못 읽어도 '내릴 곳'과 '이번 정류장'의 그림을 짝 맞출 수 있게 (2026-12-24) */
+const MARKS = [[/^home-front/, 'apartment'], [/^central-market/, 'gate'], [/^villa/, 'hanok'], [/^bakery/, 'church'], [/^village/, 'hanok2'], [/^blue-library/, 'pavilion'], [/^byeolbit-park/, 'park'], [/^byeolbit/, 'store'], [/^industrial/, 'factory'], [/^pharmacy/, 'pharmacy'], [/^(community|city)/, 'public']];
+export const markOf = (stopId = '') => MARKS.find(([re]) => re.test(stopId ?? ''))?.[1] ?? 'shop';
 
 const WIDE = 10; // 건물 한 채 폭
 const GAP = 1.4;

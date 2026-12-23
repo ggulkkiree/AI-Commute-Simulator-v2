@@ -1,0 +1,35 @@
+/* 화면 가득 걷기 지도: 설 때마다 부드럽게 화면을 잡고, 걷는 동안에는 캐릭터만 움직임 */
+.cam-map { position: absolute; inset: 0; overflow: hidden; background: #a5cd80; }
+.cam-map__world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; transition: transform .55s cubic-bezier(.4, 0, .2, 1); }
+.stage--reduce-motion .cam-map__world { transition: none; }
+@media (prefers-reduced-motion: reduce) { .cam-map__world { transition: none; } }
+.cam-map__world .map-view { background: none; }
+.cam-map__me { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+.cam-map__body { position: relative; display: block; aspect-ratio: 3 / 4; }
+.cam-map__body img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; user-select: none; filter: drop-shadow(0 .15em .2em rgba(30, 40, 20, .35)); }
+.cam-map__body img.is-on { opacity: 1; }
+.cam-map__shadow { position: absolute; left: 14%; right: 14%; bottom: 1%; height: 11%; border-radius: 50%; background: rgba(35, 45, 25, .32); filter: blur(.15em); }
+.cam-map__tag { position: absolute; left: 50%; bottom: 100%; translate: -50% 0; transform-origin: 50% 100%; padding: .1em .65em; border-radius: 999px; background: #e56f00; color: #fff; font-size: calc(1.15em * var(--text-scale, 1)); line-height: 1.45; box-shadow: 0 .15em .4em rgba(20, 24, 34, .3); }
+.cam-map__tag::after { content: ''; position: absolute; left: 50%; top: 96%; translate: -50% 0; border: .42em solid transparent; border-top-color: #e56f00; border-bottom: 0; }
+
+/* 작은 지도 (연습할 때): 오른쪽 위 버튼 아래. 갈 곳 이름은 바로 밑에 붙음 */
+.cam-map__mini { position: absolute; right: 1.6%; top: 14.6%; width: 17%; box-sizing: border-box; aspect-ratio: 16 / 9; border-radius: .9em .9em 0 0; overflow: hidden; border: .28em solid #fffdf8; box-shadow: 0 .4em 1.1em rgba(20, 24, 34, .32); background: #a5cd80; pointer-events: none; }
+.cam-map__mini > i { position: absolute; width: 1.15em; height: 1.15em; margin: -.58em; border-radius: 50%; background: #e56f00; border: .22em solid #fff; box-sizing: border-box; box-shadow: 0 0 .5em rgba(0, 0, 0, .4); }
+.cam-map__mini > img { position: absolute; width: 2.4em; height: 2.4em; margin: -1.2em; border-radius: 50%; border: .2em solid #1a4fd6; box-sizing: border-box; }
+
+/* 화면 가득 걷기: 갈 곳 카드는 왼쪽 위(처음 배우기) 또는 작은 지도 밑(연습), 걷는 방법 바꾸기는 오른쪽 아래 */
+.walk-scene.is-cam { display: block; padding: 0; background: #a5cd80; }
+.walk-scene.is-cam .walk-scene__map { position: absolute; inset: 0; border-radius: 0; box-shadow: none; }
+.walk-scene.is-cam .walk-scene__side { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: visible; padding: 0; display: block; }
+.walk-scene.is-cam .walk-scene__goal { position: absolute; left: 1.6%; top: 14.6%; width: 11em; box-sizing: border-box; padding: .5em .6em .55em; border: 0; border-radius: 1.1em; background: #fffdf8; box-shadow: 0 .4em 1.1em rgba(20, 24, 34, .32); }
+.walk-scene.is-cam .walk-scene__goal-pic { width: 100%; aspect-ratio: 5 / 4; object-fit: cover; border-radius: .7em; }
+.walk-scene.is-cam .walk-scene__goal small { font-size: calc(1.05em * var(--text-scale, 1)); font-weight: 900; color: #b35400; }
+.walk-scene.is-cam .walk-scene__goal b { font-size: calc(1.15em * var(--text-scale, 1)); line-height: 1.25; color: #1d2433; }
+.walk-scene.is-cam .walk-scene__goal .walk-scene__toward { color: #1a4fd6; font-size: calc(1.1em * var(--text-scale, 1)); }
+.walk-scene.is-cam.has-mini .walk-scene__goal { left: auto; right: 1.6%; top: calc(14.6% + 7.65em); width: 17%; display: flex; align-items: center; gap: .5em; padding: .3em .5em .4em; border-radius: 0 0 .9em .9em; text-align: left; }
+.walk-scene.is-cam.has-mini .walk-scene__goal-pic { width: 3.2em; aspect-ratio: 1; flex: none; }
+.walk-scene.is-cam.has-mini .walk-scene__goal > span { min-width: 0; line-height: 1.2; }
+.walk-scene.is-cam.has-mini .walk-scene__goal small { display: block; font-size: calc(.9em * var(--text-scale, 1)); }
+.walk-scene.is-cam .walk-scene__notice { position: absolute; left: 16.5%; top: 14.6%; max-width: 40em; }
+.walk-scene.is-cam .walk-scene__mode { position: absolute; right: 1.6%; bottom: 15%; pointer-events: auto; }
+.walk-scene.is-cam .walk-scene__compare { top: 15.5%; z-index: 4; }

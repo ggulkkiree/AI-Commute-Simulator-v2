@@ -7,6 +7,8 @@ import Subtitle from './ui/Subtitle.jsx';
 import Modal from './ui/Modal.jsx';
 import CutScene from './ui/CutScene.jsx';
 import Spotlight from './ui/Spotlight.jsx';
+import CoachGuide, { Praise } from './ui/CoachGuide.jsx';
+import { useGuide } from './ui/useGuide.js';
 import { SpeechProvider, useSpeech } from './ui/useSpeech.jsx';
 import { guardInput } from './ui/inputGuard.js';
 import { AppStateProvider, useAppState } from './storage/useAppState.jsx';
@@ -55,7 +57,9 @@ const MISSION_SCREENS = ['walk', 'busStop', 'busRide', 'card', 'alarm', 'bag', '
 import { IMPLEMENTED_SCENES } from './data/practice.js';
 import { scoreRun } from './engine/scoring.js';
 import { coach as coachScript } from './data/orientationCoach.js';
-import { initCoach, currentStep, coachEvent, coachTap, coachHolds, stepMessage, stepTarget, ladderDelay, coachEscalate } from './engine/coach.js';
+import { initCoach, currentStep, coachEvent, stepMessage, stepTarget, stepCards, ladderDelay, coachEscalate } from './engine/coach.js';
+// 처음 배우기에서 해봇이 나오는 장면
+const GUIDE_SCREENS = ['leaveHome', 'walk', 'busStop', 'busRide'];
 
 // 정류장 임시 이동 사건이 이 판의 타는 정류장을 옮기는가 (M8) → { fromStopId, toStopId, notice } | null
 function relocationOf(run, company) {
@@ -172,14 +176,33 @@ function Shell() {
 
   const go = (next) => { guardInput(400); setScreen(next); };
 
-  // ── 오리엔테이션 코치 ──
+  // ── 처음 배우기: 해봇이 들어와 한마디 → 나감 → (처음 해 보는 동작이면 손이 눌러 보임) → 내 차례 (선생님 2026-12-24) ──
   const guided = Boolean(practice && world.stages.find((x) => x.id === practice.stageId)?.guided);
   const coachStep = coach ? currentStep(coach) : null;
-  const coachHold = Boolean(guided && coach && coachHolds(coach));
+  const coachMsg = coachStep ? stepMessage(coachStep, active?.level) : null;
+  const frozen = paused || cardOpen || gateOpen || settingsOpen;
+  const guide = useGuide({ step: guided ? coachStep : null, message: coachMsg, level: active?.level, speech, frozen });
+  const sceneStop = frozen || guide.busy;                                          // 장면이 모두 멈춤
+  const turnHold = Boolean(guided && coachStep?.hold && guide.phase === 'turn');   // 학생이 할 때까지 장면 시간만 기다려 줌
+  const [pulse, setPulse] = useState(0); // 학생이 무엇이든 하고 있으면 도움 사다리 시계를 다시 셈
   const onCoachEvent = (ev) => {
     setCoach((c) => (c ? coachEvent(c, ev) : c));
     setMission((m) => (m ? { ...m, index: missionAdvance(m.list, m.index, ev) } : m));
+    setPulse((n) => n + 1);
   };
+  // 해낸 단계마다: 반짝(혼자 해내면 크게) + 기록 { 무엇을, 어떤 도움으로, 틀린 횟수, 몇 초 } → 판 기록의 turns (과제분석표)
+  const [cheer, setCheer] = useState({ n: 0, strong: false });
+  const turnsRef = useRef([]);
+  const turnAt = useRef({ id: null, at: 0 });
+  useEffect(() => {
+    if (guide.phase === 'turn' && coachStep && turnAt.current.id !== coachStep.id) turnAt.current = { id: coachStep.id, at: Date.now() };
+  }, [guide.phase, coachStep?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const did = coach?.last;
+    if (!did?.skill) return;
+    setCheer((c) => ({ n: c.n + 1, strong: ['alone', 'cued'].includes(did.help) && !did.wrong }));
+    turnsRef.current.push({ id: did.id, skill: did.skill, help: did.help, wrong: did.wrong, sec: turnAt.current.id === did.id ? Math.round((Date.now() - turnAt.current.at) / 1000) : 0 });
+  }, [coach?.last]);
   // 선택 장면(집 준비·연락·회사): 장면 상태를 보고 '지금 할 일' ✓ (s0 = 장면 첫 상태)
   // 읽기 단계(after): 그 할 일이 떠 있고 시간이 지나면 다음으로 (잠시 쉬기 중에는 멈춤)
   useEffect(() => {
@@ -207,20 +230,13 @@ function Shell() {
       person: world.people.find((x) => x.id === co?.contactPersonId),
     };
   };
-  const coachMsg = coachStep ? stepMessage(coachStep, active?.level) : null;
-  const introRef = useRef(null); // 오리엔테이션 시작 안내를 첫 코치 문구 앞에 붙여 읽음 (잘리지 않게 — M6 결과 검토)
+  // 도움 사다리: 내 차례에 스스로 못 하고 시간이 지나면 한 칸 더 도와줌 (잠시 쉬기·해봇이 말하는 동안에는 세지 않음)
+  const ladderWait = guided && coach && guide.phase === 'turn' ? ladderDelay(coach, active?.level) : null;
   useEffect(() => {
-    if (!coachMsg) return;
-    const intro = introRef.current; introRef.current = null;
-    speech.say(intro ? `${intro} ${coachMsg}` : coachMsg, { force: true });
-  }, [coachStep?.id, coachStep?.rung]); // eslint-disable-line react-hooks/exhaustive-deps
-  // 도움 사다리: 스스로 못 하고 시간이 지나면 한 칸 더 도와줌 (잠시 쉬기·카드 보기 중에는 멈춤)
-  const ladderWait = coach ? ladderDelay(coach) : null;
-  useEffect(() => {
-    if (ladderWait == null || paused || cardOpen) return undefined;
+    if (ladderWait == null || frozen) return undefined;
     const t = setTimeout(() => setCoach((c) => (c ? coachEscalate(c) : c)), ladderWait * 1000);
     return () => clearTimeout(t);
-  }, [coachStep?.id, coachStep?.rung, ladderWait, paused, cardOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [coachStep?.id, coachStep?.rung, ladderWait, frozen, pulse]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 걷기 장면의 지도: 집→정류장은 햇살동(또는 오리엔테이션 지도), 내린 정류장→회사(E6)는 회사 정류장의 동네 지도
   const runCompany = run ? world.companies.find((c) => c.id === run.companyId) : null;
@@ -273,14 +289,15 @@ function Shell() {
       go('roundCut');
       return;
     }
+    const st = world.stages.find((x) => x.id === p.stageId);
     // 장면 시작 전 안내 카드 "이번에는 ○○" (선생님 요청 2026-12-08). 첫 라운드만 — 다음 라운드는 라운드 카드가 알려 줌
-    if ((step.round ?? 1) === 1 && !p.briefed?.includes(p.index)) {
+    // 처음 배우기는 글 카드 대신 해봇이 장면 안으로 들어와 알려 줌 (선생님 2026-12-24)
+    if (!st?.guided && (step.round ?? 1) === 1 && !p.briefed?.includes(p.index)) {
       const np = { ...p, briefed: [...(p.briefed ?? []), p.index] };
       setPractice(np); setCoach(null); setBrief({ p: np, r });
       go('brief');
       return;
     }
-    const st = world.stages.find((x) => x.id === p.stageId);
     setCoach(st?.guided ? initCoach(coachScript[step.scene] ?? []) : null);
     { const list = st?.guided ? null : missionsOf(step, runCtx(r, step, p)); setMission(list ? { list, index: 0 } : null); }
     setRestore(null);
@@ -290,9 +307,6 @@ function Shell() {
       const prevStop = [...p.summaries].reverse().find((x) => x.scene === 'busStop' && x.round === step.round);
       setBoardClock(prevStop?.summary?.clock ?? r.plan.busArrival);
     }
-    // 버스 안 연습만 할 때(정류장 장면 없음): 탑승 컷에 '내릴 곳'을 먼저 보여 줌 (M6 검토 — 작업기억 부담 줄이기)
-    // (방금 안내 카드에서 내릴 곳을 말했으면 탑승 컷은 건너뜀)
-    if (step.scene === 'busRide' && !p.briefed?.includes(p.index) && !p.summaries.some((x) => x.scene === 'busStop' && x.round === step.round)) { go('boardCut'); return; }
     go(step.scene);
   }
   function startPractice(assignment, companyId) {
@@ -308,6 +322,7 @@ function Shell() {
       scenes: Array.from({ length: resolved.stage.rounds ?? 1 }, (_, k) => seq.executed.filter((x) => x.scene !== 'result').map((x) => ({ ...x, round: k + 1 }))).flat(),
       skipped: seq.skipped, isFullSequence: seq.isFullSequence, startedAt: Date.now(),
     };
+    turnsRef.current = [];
     setRun(r); setPractice(p); setHomeSeed(newSeed());
     enterScene(p, r);
     // (3자 검토 2026-12-10: '실패 없는 연습이에요' 같은 할 일 없는 설명은 뺌)
@@ -356,7 +371,8 @@ function Shell() {
       const { quest } = practice.ow;
       logWork({ where: quest.kind === 'work' ? 'work' : 'center', companyId: summary.companyId ?? quest.companyId, summary, acc: workAccuracy(summary) });
     }
-    const p = { ...practice, summaries: [...practice.summaries, { scene: sceneStep.scene, rubricArea: sceneStep.rubricArea ?? null, round: sceneStep.round ?? 1, summary, ...(sceneStep.params?.home ? { home: true } : {}) }], index: practice.index + 1 };
+    const p = { ...practice, summaries: [...practice.summaries, { scene: sceneStep.scene, rubricArea: sceneStep.rubricArea ?? null, round: sceneStep.round ?? 1, summary, ...(sceneStep.params?.home ? { home: true } : {}) }], index: practice.index + 1, turns: [...(practice.turns ?? []), ...turnsRef.current] };
+    turnsRef.current = [];
     // 오픈월드: 알람을 퀘스트와 다르게 맞췄으면 그만큼 일찍/늦게 집을 나섬 → 정류장 버스·도착 시각도 그만큼 (선생님 확정: 출발해서 겪기)
     let r = run;
     if (practice.ow && sceneStep.scene === 'alarm' && summary?.acceptedWrong && summary.alarmOffset) {
@@ -388,6 +404,7 @@ function Shell() {
       companyId: p.companyId, seed: String(p.seed), dataVersion: run?.dataVersion ?? null, cbm: p.cbm, ...(p.chosen ? { chosen: true } : {}),
       isFullSequence: p.isFullSequence, executedScenes: p.scenes.map((x) => x.scene), skippedScenes: p.skipped,
       durationSec: Math.round((Date.now() - p.startedAt) / 1000),
+      ...(p.turns?.length ? { turns: p.turns } : {}),
       ...score,
     };
     addRecord(record);
@@ -480,7 +497,7 @@ function Shell() {
           timing={active?.timing}
           speaking={speech.speaking}
           onRepeat={speech.repeat}
-          onHint={() => (inBus || screen === 'owInterview' || screen === 'owTry' ? setHintSignal((n) => n + 1) : speech.say('지금은 힌트가 없어요.', { force: true }))}
+          onHint={() => (guided && GUIDE_SCREENS.includes(screen) ? (guide.phase === 'turn' && coachStep?.ladder ? setCoach((c) => (c ? coachEscalate(c) : c)) : speech.repeat()) : inBus || screen === 'owInterview' || screen === 'owTry' ? setHintSignal((n) => n + 1) : speech.say('지금은 힌트가 없어요.', { force: true }))}
           onCard={() => setCardOpen(true)}
           onPause={() => { speech.stop(); setPaused(true); }}
         />
@@ -632,8 +649,8 @@ function Shell() {
       )}
 
       {screen === 'leaveHome' && run && active && (
-        <LeaveHomeScene key={"scene-leave-" + (practice?.index ?? 0)} avatar={active.avatar} clock={gameClock ?? run.plan.leaveHome}
-          paused={paused || cardOpen || gateOpen || settingsOpen || coachHold} hintSignal={hintSignal} onCoachEvent={onCoachEvent} onFinish={(sm) => sceneDone(sm)} />
+        <LeaveHomeScene key={"scene-leave-" + (practice?.index ?? 0)} avatar={active.avatar} level={active.level} clock={gameClock ?? run.plan.leaveHome}
+          paused={sceneStop} onCoachEvent={onCoachEvent} onFinish={(sm) => sceneDone(sm)} />
       )}
 
       {screen === 'busStop' && run && active && (
@@ -645,7 +662,8 @@ function Shell() {
           boardStopId={relocation?.toStopId ?? null}
           level={active.level}
           timing={guided ? 'unlimited' : active.timing}
-          paused={paused || cardOpen || gateOpen || settingsOpen || coachHold}
+          paused={sceneStop}
+          hold={turnHold}
           onCoachEvent={onCoachEvent}
           avatar={active.avatar}
           hintSignal={hintSignal}
@@ -668,9 +686,11 @@ function Shell() {
           run={run}
           boardStopId={relocation?.toStopId ?? null}
           level={active.level}
-          // 오리엔테이션: 버스는 '느리게' 저절로 달림 (제한 없음이면 다음 정류장 버튼을 코치 막이 가림), 설명 단계에선 코치가 멈춤
-          timing={guided ? 'slow' : active.timing}
-          paused={paused || cardOpen || gateOpen || settingsOpen || coachHold}
+          // 처음 배우기: 버스는 저절로 달리고, 내릴 곳에서는 벨을 누를 때까지 기다려 줌(hold). 해봇이 말하는 동안에는 멈춤
+          guided={guided}
+          timing={guided ? 'normal' : active.timing}
+          paused={sceneStop}
+          hold={turnHold}
           onCoachEvent={onCoachEvent}
           avatar={active.avatar}
           boardClock={boardClock}
@@ -703,9 +723,10 @@ function Shell() {
             : run.alarmShift > 0 ? `알람이 늦어서 계획보다 ${run.alarmShift}분 늦게 나왔어요.`
               : run.alarmShift < 0 ? `알람이 일러서 계획보다 ${-run.alarmShift}분 일찍 나왔어요.`
                 : run.lateStartMin > 0 ? `늦잠을 자서 계획보다 ${run.lateStartMin}분 늦게 나왔어요.` : null}
-          paused={paused || cardOpen || gateOpen || settingsOpen || coachHold}
+          paused={sceneStop}
           onCoachEvent={onCoachEvent}
           characterImg={avatarUrl(active.avatar, 'portrait')}
+          avatar={active.avatar}
           hintSignal={hintSignal}
           targetStopId={relocation && walkMap === haessalDongRelocated ? relocation.toStopId : world.companies.find((c) => c.id === run.companyId).boardStopId}
           usualStopId={relocation && walkMap === haessalDongRelocated ? relocation.fromStopId : null}
@@ -854,25 +875,6 @@ function Shell() {
         );
       })()}
 
-      {screen === 'boardCut' && run && active && (() => {
-        const c = world.companies.find((x) => x.id === run.companyId);
-        const r = world.routes.find((x) => x.id === c.routeId);
-        const alight = world.stops.find((x) => x.id === c.alightStopId)?.name;
-        return (
-          <CutScene
-            bg="/images/scenes/v4/bus-inside.webp"
-            bgPosition="center"
-            character={avatarUrl(active.avatar, 'seated')}
-            characterStyle={{ left: '12%', height: '80%' }}
-            tag={`${r.number}번 버스 안`}
-            title={`${r.number}번 버스를 탔어요`}
-            body={`내릴 곳: ${alight}. 전광판의 '이번 정류장'을 잘 봐요.`}
-            actionLabel="출발"
-            onAction={() => go('busRide')}
-          />
-        );
-      })()}
-
       {screen === 'cut' && (        <CutScene
           bg="/images/scenes/v4/stop-empty.webp"
           bgPosition="8% 60%"
@@ -934,28 +936,13 @@ function Shell() {
       </Modal>
 
       {!guided && mission && MISSION_SCREENS.includes(screen) && <MissionTracker missions={mission.list} index={mission.index} placement={['walk', 'busStop', 'busRide'].includes(screen) ? 'left' : 'corner'} />}
-      {guided && coachStep && ['leaveHome', 'walk', 'busStop', 'busRide'].includes(screen) && !paused && (
-        stepTarget(coachStep, active?.level) ? (
-          <Spotlight
-            key={`coach-${coachStep.id}-${coachStep.rung}`}
-            target={stepTarget(coachStep, active?.level)}
-            keep={coachStep.keep}
-            message={coachMsg}
-            blocking={Boolean(coachStep.block)}
-            dim={coachStep.block ? 0.6 : 0.2}
-            actionLabel={coachStep.advance?.tap ? '다음' : undefined}
-            onAction={() => setCoach((c) => coachTap(c))}
-            onOutsidePress={() => speech.say(coachMsg, { force: true })}
-          />
-        ) : (
-          <div className="coach-note" role="status">
-            <p>{coachMsg}</p>
-            {coachStep.advance?.tap && <BigButton size="sub" ariaLabel="다음" onPress={() => setCoach((c) => coachTap(c))}>다음</BigButton>}
-          </div>
-        )
+      {guided && coachStep && GUIDE_SCREENS.includes(screen) && !paused && (
+        <CoachGuide step={coachStep} phase={guide.phase} message={coachMsg} target={stepTarget(coachStep, active?.level)} cards={stepCards(coachStep, active?.level)}
+          onSkip={guide.skip} onEvent={onCoachEvent} reduceMotion={Boolean(active?.sensory.reduceMotion)} />
       )}
+      {guided && GUIDE_SCREENS.includes(screen) && <Praise {...cheer} />}
 
-      <Subtitle text={speech.subtitle} speaking={speech.speaking} />
+      {!(guided && guide.talking) && <Subtitle text={speech.subtitle} speaking={speech.speaking} />}
 
       <PauseOverlay
         open={paused}

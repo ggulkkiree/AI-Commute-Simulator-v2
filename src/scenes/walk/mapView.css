@@ -12,6 +12,10 @@
 .map-view__me-label { font-size: 22px; font-weight: 900; fill: #e56f00; paint-order: stroke; stroke: #fff; stroke-width: 6px; }
 .map-view__blocked { font-size: 26px; font-weight: 900; fill: #fff; paint-order: stroke; stroke: #d6262b; stroke-width: 10px; }
 .map-view__tap { cursor: pointer; }
+.map-view__tap-ring { transform-box: fill-box; transform-origin: center; animation: tap-ring 1.6s ease-out infinite; }
+@keyframes tap-ring { from { transform: scale(.75); opacity: 1; } to { transform: scale(1.55); opacity: 0; } }
+.stage--reduce-motion .map-view__tap-ring { animation: none; }
+@media (prefers-reduced-motion: reduce) { .map-view__tap-ring { animation: none; } }
 /* 깜빡임: 1초에 1번(초당 3번 미만 기준 지킴). 움직임 줄이기(학생 설정·기기 설정)면 깜빡이지 않고 그대로 보임 */
 .map-view__flash { animation: walk-flash 1s steps(2, start) infinite; }
 @keyframes walk-flash { to { opacity: .15; } }

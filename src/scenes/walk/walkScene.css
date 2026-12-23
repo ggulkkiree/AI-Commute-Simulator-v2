@@ -13,7 +13,8 @@
   padding: .55em .8em; border-radius: 1em;
   background: #fff; border: .18em solid #1a4fd6; box-shadow: 0 .2em .6em rgba(0, 0, 0, .12);
 }
-.walk-scene__goal-icon { font-size: 1.8em; }
+.walk-scene__goal { flex-direction: column; text-align: center; gap: .3em; }
+.walk-scene__goal-pic { width: 9em; border-radius: .9em; }
 .walk-scene__goal b { display: block; font-size: calc(1.1em * var(--text-scale, 1)); color: #1a4fd6; }
 .walk-scene__goal small { display: block; font-size: calc(.8em * var(--text-scale, 1)); font-weight: 700; color: #5b6476; }
 .walk-scene__goal .walk-scene__toward { font-size: calc(1em * var(--text-scale, 1)); color: #1d2433; }

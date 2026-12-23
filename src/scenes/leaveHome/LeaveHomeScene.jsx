@@ -2,39 +2,48 @@ import { useEffect, useRef, useState } from 'react';
 import { avatarUrl } from '../../ui/avatarArt.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import { guardInput } from '../../ui/inputGuard.js';
+import TurnCards from '../../ui/TurnCards.jsx';
 import './leaveHome.css';
 
-// 처음 배우기의 첫 장면: 우리 집 현관 (선생님 2026-12-23: '튜토리얼을 더 리얼하게')
-// 교통카드를 챙기고 → 문을 열면 우리 동네가 보이고 → 밖으로. 틀릴 것이 없음 (카드를 안 챙기면 문 대신 카드를 알려 줌)
+// 처음 배우기의 첫 장면: 우리 집 현관 (선생님 2026-12-23: '튜토리얼을 더 리얼하게', 2026-12-24: '글씨 대신 플레이로, 선택을 많이')
+// 버스를 탈 때 무엇이 있어야 하는지 그림 카드에서 고르고 → 문을 열면 우리 동네가 보이고 → 밖으로
 const URL0 = import.meta.env.BASE_URL;
 const OUT_MS = 2300;
+const ITEMS = {
+  card: { id: 'card', img: 'card', label: '교통카드', spot: 'home-card' },
+  mug: { id: 'mug', img: 'mug', label: '컵' },
+  remote: { id: 'remote', img: 'remote', label: '리모컨' },
+  brush: { id: 'brush', img: 'brush', label: '빗' },
+};
+const CHOICES = { da: ['mug', 'card'], na: ['mug', 'card', 'remote'], ga: ['brush', 'mug', 'card', 'remote'] }; // 도움이 많이 필요할수록 적게
 
-export default function LeaveHomeScene({ avatar, clock = 480, paused = false, hintSignal = 0, onCoachEvent, onFinish }) {
+export default function LeaveHomeScene({ avatar, level = 'na', clock = 480, paused = false, onCoachEvent, onFinish }) {
   const speech = useSpeech();
   const [card, setCard] = useState(false);
   const [open, setOpen] = useState(false);
   const live = useRef({}); live.current = { onCoachEvent, onFinish };
   const emit = (ev) => live.current.onCoachEvent?.(ev);
-  useEffect(() => { emit('home:start'); }, []);
+  const timers = useRef([]);
+  useEffect(() => { emit('home:start'); return () => timers.current.forEach(clearTimeout); }, []);
+  const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
 
-  const take = () => { if (paused || card) return; setCard(true); emit('home:card'); };
+  const pick = (id) => {
+    if (id !== 'card') { emit('home:wrong'); return false; }
+    later(() => setCard(true), 420); // 고른 카드가 떠오른 모습을 잠깐 보여 줌
+    later(() => emit('home:card'), 900);
+    return true;
+  };
   const door = () => {
     if (paused || open) return;
     if (!card) { speech.say('교통카드부터 챙겨요.', { force: true }); return; }
     setOpen(true); emit('home:door');
+    speech.say('다녀오겠습니다!', { force: true });
   };
   useEffect(() => { // 문이 열리고 밖으로 (잠시 쉬는 동안에는 기다림)
     if (!open || paused) return undefined;
     const t = setTimeout(() => { guardInput(400); emit('home:left'); live.current.onFinish?.({ left: true }); }, OUT_MS);
     return () => clearTimeout(t);
   }, [open, paused]);
-
-  const lastHint = useRef(hintSignal);
-  useEffect(() => {
-    if (hintSignal === lastHint.current) return;
-    lastHint.current = hintSignal;
-    speech.say(card ? '문을 눌러요.' : '신발장 위의 교통카드를 눌러요.', { force: true });
-  }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const min = ((Math.round(clock) % 720) + 720) % 720;
   return (
@@ -52,10 +61,8 @@ export default function LeaveHomeScene({ avatar, clock = 480, paused = false, hi
           <img src={`${URL0}images/scenes/v4/home-door.webp`} alt="" draggable="false" /><span className="leave-home__grip" data-spot="home-door" aria-hidden="true" />
         </button>
       </div>
-      <button type="button" className={`leave-home__card ${card ? 'is-taken' : ''}`} data-spot="home-card" data-testid="home-card" aria-label="교통카드 챙기기" disabled={card} onClick={take}>
-        <span className="card-tap__chip" aria-hidden="true" /><span>교통카드</span>
-      </button>
-      {card && !open && <p className="leave-home__got">교통카드를 챙겼어요 ✓</p>}
+      {!card && !paused && <TurnCards label="무엇이 있어야 할까요?" cards={(CHOICES[level] ?? CHOICES.na).map((k) => ITEMS[k])} onPick={pick} />}
+      {card && <img className="leave-home__got" src={`${URL0}images/cards/card.webp`} alt="챙긴 교통카드" draggable="false" />}
     </section>
   );
 }

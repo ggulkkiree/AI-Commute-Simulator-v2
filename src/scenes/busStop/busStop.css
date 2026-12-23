@@ -6,6 +6,7 @@
 .bus-stop__bus { position: absolute; left: 0; top: 0; width: 34.6em; height: 29.7em; transform-origin: 0 100%; transform: translate(31em, 5.8em); }
 .bus-stop__bus::before { content: ''; position: absolute; left: 3%; right: -3%; bottom: -1.5%; height: 13%; border-radius: 50%; background: radial-gradient(closest-side, rgba(20, 24, 34, .6), rgba(20, 24, 34, 0)); }
 .bus-stop__bus > img { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; pointer-events: none; }
+.is-waiting .bus-stop__bus { visibility: hidden; }
 .is-approaching .bus-stop__bus { animation: bus-approach 2.6s linear both; }
 @keyframes bus-approach {
   0% { transform: translate(43.2em, -8em) scale(.055); }
@@ -61,19 +62,14 @@
 .bus-stop__bit-eta { color: #ffd36b; white-space: nowrap; font-size: calc(1em * var(--text-scale, 1)); }
 .bus-stop__bit-away { color: #9fb3c8; font-size: .8em; } /* inherits the scaled ETA */
 
-.bus-stop__compare {
-  position: absolute; left: 50%; top: 34%; transform: translateX(-50%);
-  display: flex; gap: 1em; align-items: center;
-  padding: .7em 1.2em; border-radius: 1em; background: var(--paper);
-  font-size: calc(1.3em * var(--text-scale, 1)); box-shadow: 0 .5em 1.4em rgba(0, 0, 0, .25);
-}
-.bus-stop__compare b { font-size: 1.3em; }
-.bus-stop__compare-vs { color: var(--ink-soft); }
-
-.bus-stop__actions {
-  position: absolute; left: 0; right: 0; bottom: 14%;
-  display: flex; flex-direction: column; align-items: center; gap: .9em;
-}
+/* 내 버스 번호판 (표지판 오른쪽) */
+.bus-stop__mine { position: absolute; left: 22.5%; top: 15%; z-index: 4; }
+/* 서 있는 시간: 그림 카드 바로 위 */
+.bus-stop__gauge { position: absolute; left: 13%; right: 45%; bottom: 55.5%; display: flex; justify-content: center; z-index: 30; }
+/* 다른 버스를 탔을 때: 낯선 버스 안 */
+.bus-stop__inside { position: absolute; inset: 0; }
+.bus-stop__inside img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 40% 50%; }
+.plates.is-cut { justify-content: flex-start; margin: 0 0 1.6em; }
 .bus-stop__buttons { display: flex; gap: 1.5em; justify-content: center; }
 
 .bus-stop__confirm {
@@ -85,6 +81,7 @@
 .bus-stop__confirm-body { margin: .5em 0 1.2em; color: var(--ink-soft); font-size: calc(1.2em * var(--text-scale, 1)); }
 
 
+.bus-stop__confirm .plates { margin: 1em 0 1.3em; }
 /* 돌발 사건 (M8) */
 .bus-stop__choices { display: flex; flex-direction: column; gap: .5em; margin-top: .6em; }
 .bus-stop__bit-delay { color: #e5484d; font-weight: 900; }
@@ -94,5 +91,4 @@
 .bus-stop__bit-row, .bus-stop__buttons { flex-wrap: wrap; }
 .bus-stop__bit-eta { white-space: normal; }
 .bus-stop__confirm { top: 49%; max-height: 70%; overflow-y: auto; width: 52%; }
-.bus-stop__compare { max-width: 90%; flex-wrap: wrap; justify-content: center; }
 .bus-stop__sign .route-badge, .bus-stop__bit .route-badge { font-size: calc(1em * var(--text-scale, 1)); }

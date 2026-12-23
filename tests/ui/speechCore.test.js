@@ -5,6 +5,11 @@ import { splitSubtitle, chunkMs, subtitleMaxChars, endsWithConnective } from '..
 const expect = (a) => ({ toEqual: (b) => assert.deepEqual(a, b), toBe: (b) => assert.equal(a, b) });
 
 describe('splitSubtitle', () => {
+  it('줄바꿈은 꼭 끊어 읽는 자리: 짧아도 앞뒤를 묶지 않는다', () => {
+    expect(splitSubtitle('실수 없이 해냈어요!\n인도로 안전하게 걸었어요.\n\n다음엔 혼자 해 봐요.')).toEqual(['실수 없이 해냈어요!', '인도로 안전하게 걸었어요.', '다음엔 혼자 해 봐요.']);
+    expect(splitSubtitle('맞아요. 잘했어요.\n카드를 찍어요.')).toEqual(['맞아요. 잘했어요.', '카드를 찍어요.']);
+  });
+
   it('짧은 문장은 합치고 한도 안의 문장은 그대로 둔다', () => {
     expect(splitSubtitle('오늘은 3가지를 차례로 연습해요. 첫 번째는 걷기예요. 지금부터 집에서 "햇살아파트" 정류장까지 걸어가는 연습을 해요.')).toEqual([
       '오늘은 3가지를 차례로 연습해요. 첫 번째는 걷기예요.',

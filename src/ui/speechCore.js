@@ -69,9 +69,13 @@ function splitLong(sentence, maxChars) {
   return [...splitLong(best.left, maxChars), ...splitLong(best.right, maxChars)];
 }
 
-/** 문장 부호와 닫는 따옴표를 함께 유지. 짧은 문장은 maxChars까지 묶고, 긴 한 문장은 의미 단위로 나눔 */
+/**
+ * 문장 부호와 닫는 따옴표를 함께 유지. 짧은 문장은 maxChars까지 묶고, 긴 한 문장은 의미 단위로 나눔
+ * 줄바꿈(\n) = 꼭 끊어 읽는 자리: 앞뒤 문장을 한 덩어리로 묶지 않음 (한 번에 한 가지만 말하기, 2026-12-24)
+ */
 export function splitSubtitle(text, maxChars = 44) {
   const source = String(text ?? '').trim();
+  if (source.includes('\n')) return source.split(/\s*\n\s*/).filter(Boolean).flatMap((part) => splitSubtitle(part, maxChars));
   const sentences = [];
   let start = 0;
   for (const match of source.matchAll(/[.!?]+["'”’」』]*/g)) {

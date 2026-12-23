@@ -179,7 +179,7 @@ await attempt('feedback combinations', async () => {
       const errors = good === 'selfCorrected' ? [{ code: 'bellSelfCorrected', grade: 'allowed' }] : [];
       if (next) errors.push({ code: next, grade: 'task' });
       const feedback = feedbackFor({ areaScores: good ? { [good]: 3 } : {}, errors, ...outcome });
-      add([feedback.title, feedback.good, feedback.next].filter(Boolean).join(' '));
+      [feedback.title, feedback.good, feedback.next].filter(Boolean).forEach((x) => add(/[.!?]$/.test(x) ? x : `${x}.`)); // 결과 화면은 한 문장씩 끊어 읽음
     }
   }
 });

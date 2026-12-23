@@ -293,9 +293,9 @@ export default function WalkScene({
   useEffect(() => { emit('walk:start'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const where = companyGoal ? companyGoal.name : targetStop ? (chooseSide ? `${targetStop.name} 정류장, ${targetStop.toward}` : `${targetStop.name} 정류장`) : '정류장';
-    const note = startNote ? `${startNote} ` : '';
+    const note = startNote ? `${startNote}\n` : '';
     const how = GROUND ? '화살표를 눌러요.' : mode === 'tap' ? '동그라미를 눌러요.' : '가고 싶은 쪽으로 손가락을 대고 있어요.';
-    if (!quietStart) speech.say(`${note}${josa(where, '으로/로')} 걸어가요. ${how}`, { id: 'walk.start' });
+    if (!quietStart) speech.say(`${note}${josa(where, '으로/로')} 걸어가요.\n${how}`, { id: 'walk.start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

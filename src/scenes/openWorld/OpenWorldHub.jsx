@@ -65,37 +65,37 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
 
   function tryDepart() {
     const c = canDepart(ow, quest);
-    if (!c.ok) { setNotice(`교통카드 잔액이 ${ow.cardBalance}원이에요. 출근하고 퇴근하려면 버스 요금 ${c.need}원이 있어야 해요. 저축으로 충전해요.`); setView('card'); return; }
+    if (!c.ok) { setNotice('교통카드에 돈이 모자라요. 충전해요.'); setView('card'); return; }
     onDepart?.(quest);
   }
   function charge(amount) {
     const r = onChargeCard?.(amount);
-    if (r?.ok) say?.(`${amount}원을 충전했어요. 교통카드 잔액은 ${ow.cardBalance + amount}원이에요.${r.questDone ? ' 퀘스트 완료! 교통카드 충전하기.' : ''}`, { force: true });
+    if (r?.ok) say?.(`${amount}원을 충전했어요.${r.questDone ? '\n퀘스트를 끝냈어요!' : ''}`, { force: true });
     else say?.('저축이 모자라서 충전할 수 없어요.', { force: true });
   }
 
   useEffect(() => {
     if (view === 'hub') {
       if (notice) { say?.(notice, { force: true }); setNotice(null); }
-      else if (hasMail && !checked) say?.(transferMail ? '우편함에 다른 회사의 이직 제안이 왔어요. 궁금하면 우편함을 눌러 봐요.' : '우편함에 취업 제안이 왔어요! 우편함을 눌러 봐요.');
-      else say?.(checked ? '오늘의 퀘스트를 확인했어요. 출발 준비를 눌러요.' : `오늘은 ${quest.day}일째예요. 오늘의 출근 퀘스트를 확인해요.`);
+      else if (hasMail && !checked) say?.(transferMail ? '다른 회사에서 편지가 왔어요. 우편함을 눌러 봐요.' : '우편함에 취업 제안이 왔어요! 우편함을 눌러 봐요.');
+      else say?.(checked ? "이제 '출발해요'를 눌러요." : "'오늘 갈 곳'을 눌러 봐요.");
     }
     if (view === 'quest') sayQuest();
-    if (view === 'card') { say?.(notice ?? `교통카드 잔액은 ${ow.cardBalance}원이에요. 회사 가는 날마다 버스 요금 ${CARD_RULES.fare}원이 빠져요. 저축은 ${ow.savings}원이에요.`, { force: true }); setNotice(null); }
+    if (view === 'card') { say?.(notice ?? `교통카드에 ${ow.cardBalance}원 있어요.${lowCard ? '\n충전해요.' : ''}`, { force: true }); setNotice(null); }
     if (view === 'badges') say?.(`배지 ${ow.badges.filter((b) => BADGES.some((x) => x.id === b)).length}개를 모았어요. 모두 ${BADGES.length}개예요.`, { force: true });
-    if (view === 'mail') say?.(ow.offers.length > 1 ? `취업 제안이 ${ow.offers.length}개 있어요. 하나씩 눌러서 조건을 비교해 봐요.` : '취업 제안이 1개 있어요. 눌러서 조건을 봐요.', { force: true });
+    if (view === 'mail') say?.(ow.offers.length > 1 ? `제안이 ${ow.offers.length}개 있어요. 하나씩 눌러 비교해 봐요.` : '제안이 왔어요. 눌러 봐요.', { force: true });
     if (view === 'offer' && offer) {
       const co = companies.find((c) => c.id === offer.companyId);
-      say?.(`${offer.transfer ? '이직 제안이에요. ' : ''}${co?.name ?? ''}에서 같이 일하자는 제안이 왔어요. ${co?.job ?? ''} 일이에요. 출근은 ${timeWords(offer.startTime)}, 시급은 ${offer.wage}원이에요.`, { force: true });
+      say?.(`${co?.name ?? ''}에서 같이 일하자고 해요.\n그림을 하나씩 눌러 봐요.`, { force: true });
     }
   }, [view, offerId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function sayQuest() {
-    const parts = [`오늘의 출근 퀘스트. ${quest.placeName}에 ${quest.timeText}까지 가요.`];
+    const parts = [`오늘은 ${quest.placeName}에 가요.`, `${quest.timeText}까지 가요.`];
     if (quest.afternoon) parts.push('오늘은 오후 출근이에요. 시간을 꼭 확인해요.');
     if (quest.firstDay && quest.kind === 'work') parts.push('새 회사 첫 출근이에요.');
-    if (quest.kind === 'center' && quest.trainingJobType) parts.push(`오늘 배울 일은 ${JOB_TYPES[quest.trainingJobType].name}. 다른 일을 배우고 싶으면 골라요.`);
-    say?.(parts.join(' '), { force: true });
+    if (quest.kind === 'center' && quest.trainingJobType) parts.push(`오늘 배울 일은 ${josa(JOB_TYPES[quest.trainingJobType].name, '이에요/예요')}.`);
+    say?.(parts.join('\n'), { force: true });
   }
 
   // 3D 마을에서 건물 앞에 섰을 때: 어떤 곳인지 말하고 카드 보여 주기 (집은 아래 큰 버튼으로 충분해서 카드 없음)
@@ -107,7 +107,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
     if (seen || id === 'home') return;
     const co = companies.find((c) => c.id === id);
     const jt = Object.values(JOB_TYPES).find((x) => x.companyId === id);
-    say?.(`${josa(co?.name, '이에요/예요')}. ${jt ? `${jt.name} 일을 해요.` : '여기서 일을 배워요.'}`, { force: true });
+    say?.(`${josa(co?.name, '이에요/예요')}.\n${jt ? `${jt.name} 일을 해요.` : '여기서 일을 배워요.'}`, { force: true });
   }
   function learnHere(jobType) { setTraining(jobType); setView('quest'); }
 
@@ -115,7 +115,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
     setTraining(k);
     const sk = ow.skills[k];
     const goal = nextSkillGoal(sk);
-    say?.(`${JOB_TYPES[k].name}. 지금 레벨 ${sk?.level ?? 0}.${goal ? ` 레벨 ${goal.level}까지 ${goal.more ? `앞으로 ${goal.more}번` : '정확도를 조금 더 올려요'}.` : ' 최고 레벨이에요.'}`, { force: true });
+    say?.(`${JOB_TYPES[k].name}. 별 ${sk?.level ?? 0}개예요.${goal ? (goal.more ? `\n${goal.more}번 더 하면 별을 받아요.` : '\n조금 더 정확하게 하면 별을 받아요.') : ''}`, { force: true });
   }
 
   const toMap = () => setView('hub');
@@ -379,12 +379,12 @@ export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trust
     : result.status === 'early' ? '너무 일찍 도착했어요'
       : `${result.lateMin}분 늦었어요`;
   const detail = result.status === 'early'
-    ? `오늘은 ${quest.timeText}까지였어요. 아직 문이 열리지 않아 ${Math.floor(result.earlyMin / 60) ? `${Math.floor(result.earlyMin / 60)}시간 ` : ''}${result.earlyMin % 60 ? `${result.earlyMin % 60}분 ` : ''}기다렸어요. 다음에는 퀘스트 시간을 꼭 확인해요.`
+    ? `오늘은 ${quest.timeText}까지였어요. 다음에는 시간을 꼭 확인해요.`
     : result.status === 'late'
-      ? (quest.kind === 'work' ? `늦은 만큼 일한 시간이 줄었어요. 오늘 일한 시간: ${result.workedHours}시간` : '다음에는 조금 더 일찍 나와요.')
-      : '약속 시간을 잘 지켰어요.';
+      ? (quest.kind === 'work' && result.workedHours < (quest.workHours ?? 4) ? '늦은 만큼 일한 시간이 줄었어요.' : '다음에는 조금 더 일찍 나와요.')
+      : '';
   const dTrust = trustAfter - trustBefore;
-  const warnText = warning ? `지각 경고가 ${warning.strikes}번이에요. 한 번 더 늦으면 일을 그만두게 돼요. 내일은 일찍 나가요.` : '';
+  const warnText = warning ? `지각이 ${warning.strikes}번이에요. 한 번 더 늦으면 일을 그만두게 돼요.\n내일은 일찍 나가요.` : '';
   const dayQuests = payday ? [] : questsDone; // 주급날 끝난 퀘스트는 주급 카드에서
   // 퇴근길 (OW8): 탓하지 않고 무엇을 다음에 볼지
   const home = result.home ?? null;
@@ -396,7 +396,8 @@ export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trust
             : '집 앞 정류장을 지나쳤어요. 전광판을 보고 하차벨을 눌러요';
   useEffect(() => {
     if (steps[step] !== 'day') return;
-    say?.(`${head}. ${detail}${homeText ? ` ${homeText}.` : ''}${warnText ? ` ${warnText}` : ''}${levelUp ? ` ${lt?.name} 기술이 ${josa(`레벨 ${levelUp.level}`, '이/가')} 되었어요.` : ''}${offer ? ` ${offerText}` : ''}`, { force: true });
+    // 한 문장씩, 화면의 그림 칸을 누르면 들을 수 있는 것은 줄임
+    say?.([`${head}.`, detail, homeText && `${homeText}.`, warnText, levelUp && `${lt?.name} 기술이 별 ${levelUp.level}개가 되었어요.`, offer && offerText].filter(Boolean).join('\n'), { force: true });
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   if (steps[step] === 'pay') return <PaydayCard avatar={avatar} payday={payday} questsDone={questsDone} newBadges={newBadges} say={say} onNext={next} nextLabel={lastLabel} />;
   if (steps[step] === 'fired') return <FiredCard fired={fired} companies={companies} say={say} onNext={next} />;
@@ -436,7 +437,7 @@ function PaydayCard({ avatar, payday, questsDone, newBadges = [], say, onNext, n
   const got = newBadges.map((id) => BADGES.find((x) => x.id === id)).filter(Boolean);
   const promo = payday.promoted ? `축하해요! ${josa(payday.promoted.name, '이/가')} 되었어요. ` : '';
   useEffect(() => {
-    say?.(`주급날이에요! 이번 주 ${payday.hours}시간 일해서 ${payday.pay}원을 받았어요. 주간 평가는 ${g.name}. ${promo}${wageLine}${done.length ? ` 퀘스트 완료: ${done.map((s) => s.title).join(', ')}.` : ''}`, { force: true });
+    say?.(['주급날이에요!', `${payday.hours}시간 일해서 ${payday.pay}원을 받았어요.`, promo.trim(), wageLine].filter(Boolean).join('\n'), { force: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const gStars = { great: 3, good: 2, effort: 1 }[g.id] ?? 1;
   return (
@@ -466,7 +467,7 @@ function PaydayCard({ avatar, payday, questsDone, newBadges = [], say, onNext, n
 function FiredCard({ fired, companies, say, onNext }) {
   const name = companies.find((c) => c.id === fired.companyId)?.name ?? '회사';
   useEffect(() => {
-    say?.(`${name}에서 일을 그만두게 됐어요. 지각이 ${fired.strikes}번 있었어요. 괜찮아요. 배운 기술과 저축은 그대로예요. 내일부터 취업센터에서 다시 도전해요.`, { force: true });
+    say?.(`${name} 일을 그만두게 됐어요.\n괜찮아요. 배운 기술과 저축은 그대로예요.\n내일부터 취업센터에서 다시 도전해요.`, { force: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <OwPage at={fired.companyId} tone="late" title="일을 그만두게 됐어요" aria-label="일을 그만두게 됐어요" data-testid="ow-fired"

@@ -109,17 +109,17 @@ function OralRun({ student, offer, company, person, seed, say, hintSignal = 0, p
     else if (s.phase === 'pick' || s.phase === 'coach') {
       setHints((n) => n + 1);
       say?.(hints >= 1 ? '밝게 빛나는 대답을 눌러요.' : `${who}의 질문을 다시 봐요. 질문에 맞는 대답 하나를 눌러요.`, { force: true });
-    } else if (s.phase === 'repeat') say?.(`화면의 대답을 소리 내어 말해요. ${s.said}`, { force: true });
+    } else if (s.phase === 'repeat') say?.(`소리 내어 말해요.\n${s.said}`, { force: true });
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (s.done) {
-      say?.(s.passed ? `면접이 끝났어요. ${who}: 함께 일해요! 합격이에요.` : '면접이 끝났어요. 아쉬워요. 한 번 더 연습하고 다시 도전해요.', { force: true });
+      say?.(s.passed ? '합격이에요!\n함께 일해요.' : '아쉬워요.\n한 번 더 연습하고 다시 도전해요.', { force: true });
       return;
     }
-    if (s.phase === 'listen') say?.(`${q.prompt} 다 들으면 '다 들었어요'를 눌러요.`, { force: true });
+    if (s.phase === 'listen') say?.(`${q.prompt}\n다 들으면 '다 들었어요'를 눌러요.`, { force: true });
     if (s.phase === 'pick') say?.('알맞은 대답을 골라요.', { force: true });
-    if (s.phase === 'coach') say?.(`${s.coach} 한 번 더 골라 봐요.`, { force: true });
-    if (s.phase === 'repeat') say?.(`${s.reveal ? `${s.coach} 좋은 대답은, ` : ''}${s.said} 따라서 말해요.`, { force: true });
+    if (s.phase === 'coach') say?.(`${s.coach}\n한 번 더 골라 봐요.`, { force: true });
+    if (s.phase === 'repeat') say?.(`${s.reveal ? '좋은 대답이에요.\n' : ''}${s.said}\n따라서 말해요.`, { force: true });
   }, [s.index, s.phase, s.tries, s.done]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (s.done) {

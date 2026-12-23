@@ -140,9 +140,10 @@ function RoadMarkings({ road, crossings }) {
 
 // 걷기 시작 그림(view)에서만: 지도 밖이 빈 풀밭으로 보이지 않게 끝에 닿은 길을 바깥으로 잇고, 이름 없는 집과 나무를 놓음
 const OUT = 1400;
-function carryOn(r, { w, h }) {
-  if (isH(r)) { const x0 = r.x <= 0 ? -OUT : r.x; return { ...r, x: x0, w: (r.x + r.w >= w ? w + OUT : r.x + r.w) - x0 }; }
-  const y0 = r.y <= 0 ? -OUT : r.y; return { ...r, y: y0, h: (r.y + r.h >= h ? h + OUT : r.y + r.h) - y0 };
+const NEAR = 264; // 화면 가득 걷기(bleed): 화면이 지도 밖으로 나갈 수 있는 만큼만 (engine/walkCam.js EDGES보다 조금 크게)
+function carryOn(r, { w, h }, out) {
+  if (isH(r)) { const x0 = r.x <= 0 ? -out : r.x; return { ...r, x: x0, w: (r.x + r.w >= w ? w + out : r.x + r.w) - x0 }; }
+  const y0 = r.y <= 0 ? -out : r.y; return { ...r, y: y0, h: (r.y + r.h >= h ? h + out : r.y + r.h) - y0 };
 }
 const OUT_KINDS = ['shop', 'apartment', 'store', 'apartment', 'public'];
 function outsideTown({ size: { w, h } }, roads) {
@@ -156,10 +157,11 @@ function outsideTown({ size: { w, h } }, roads) {
 }
 
 // stopStyle: { [stopId]: { color, big } } — 정류장 카드 색 배지(다 수준 짝짓기)·큰 방면 글자(나 수준) (M6 검토, 길 건너편 고르기)
-export default function MapView({ map, stops = [], signalState = {}, character = null, characterImg, targetNodeId = null, footsteps = [], tapNodes = [], nextNodeId = null, onTapNode, blocked = [], children, svgRef, stopStyle = {}, nearCrosswalks = [], view = null }) {
+export default function MapView({ map, stops = [], signalState = {}, character = null, characterImg, targetNodeId = null, footsteps = [], tapNodes = [], nextNodeId = null, onTapNode, blocked = [], children, svgRef, stopStyle = {}, nearCrosswalks = [], view = null, bleed = false }) {
   const node = useMemo(() => new Map(map.nodes.map((n) => [n.id, n])), [map]);
   const wide = Boolean(view);
-  const roads = useMemo(() => (wide ? map.roads.map((r) => carryOn(r, map.size)) : map.roads), [map, wide]);
+  const out = wide ? OUT : bleed ? NEAR : 0; // 지도 밖으로 길과 잔디를 잇는 만큼
+  const roads = useMemo(() => (out ? map.roads.map((r) => carryOn(r, map.size, out)) : map.roads), [map, out]);
   const outside = useMemo(() => (wide ? outsideTown(map, roads) : []), [map, roads, wide]);
   const crossings = useMemo(() => intersectionsOf(roads), [roads]);
   const stopNodes = Object.entries(map.places?.stops ?? {}).map(([stopId, nodeId]) => ({ stop: stops.find((s) => s.id === stopId), n: node.get(nodeId), stopId }));
@@ -190,9 +192,8 @@ export default function MapView({ map, stops = [], signalState = {}, character =
       </defs>
 
       {/* 땅 */}
-      {wide && <rect x={-OUT} y={-OUT} width={map.size.w + OUT * 2} height={map.size.h + OUT * 2} fill="url(#mv-grass)" />}
-      <rect x="0" y="0" width={map.size.w} height={map.size.h} fill="url(#mv-grass)" />
-      {!wide && <rect x="0" y="0" width={map.size.w} height={map.size.h} fill="url(#mv-shade)" />}
+      <rect x={-out} y={-out} width={map.size.w + out * 2} height={map.size.h + out * 2} fill="url(#mv-grass)" />
+      {!wide && <rect x={-out} y={-out} width={map.size.w + out * 2} height={map.size.h + out * 2} fill="url(#mv-shade)" />}
 
       {/* 인도 띠 (보도블록 + 바깥 경계) */}
       {roads.map((r) => {

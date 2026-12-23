@@ -140,4 +140,4 @@
 ---
 
 ### 11. [확인] '내 카드'는 5분 내림 전 시각(예: `7:34`)을 보여 주는데 알람 장면은 5분 단위 + 내림(`7:30`)만 정답으로 쳐서 `7:35`를 맞춘 학생이 오답·지각 처리됨
-- **파일:줄**: `src/ui/MyCard.jsx:32-33`, `src/scenes/home/E1Scenes.jsx:143`, `src/engine/homeE1.js:76-77`, [homeE1.js](file:///src/engine/homeE
+- **파일:줄**: `src/ui/MyCard.jsx:32-33`, `src/scenes/home/E1Scenes.jsx:143`, `src/engine/homeE1.js:76-77`, `src/engine/homeE1.js` … (여기서 답이 끊김)

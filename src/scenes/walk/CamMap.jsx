@@ -28,7 +28,7 @@ export default function CamMap({ map, view, character, avatar, dir = { x: 0, y: 
   return (
     <div className="cam-map">
       <div className="cam-map__world" style={{ width: `${(w / base) * 100}%`, aspectRatio: `${w} / ${h}`, transform: `translate3d(${(-c.x / w) * k * 100}%, ${(-c.y / h) * k * 100}%, 0) scale(${k})` }}>
-        <StillMap map={map} onTapNode={onTap} childKey={childKey} {...rest}>{children}</StillMap>
+        <StillMap map={map} bleed onTapNode={onTap} childKey={childKey} {...rest}>{children}</StillMap>
         <span className={`cam-map__me ${moving ? 'is-moving' : ''}`} data-spot="walk-me" style={{ width: `${(tw / w) * 100}%`, transform: `translate3d(${(character.x / tw) * 100 - 50}%, ${(character.y / ME_TALL) * 100 - 95}%, 0)` }}>
           <i className="cam-map__shadow" />
           <span className="cam-map__body" style={{ transform: `translateY(${moving && stepN % 2 ? -3.5 : 0}%) scaleX(${flip ? -1 : 1})` }}>

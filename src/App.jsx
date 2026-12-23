@@ -36,11 +36,12 @@ import PracticeHome from './scenes/home/PracticeHome.jsx';
 import ResultScreen from './scenes/result/ResultScreen.jsx';
 import { CardScene, CardBScene, CardCScene, AlarmScene, BagScene } from './scenes/home/E1Scenes.jsx';
 import { MorningScene, WeatherAppScene, EntryItemsScene } from './scenes/home/E2Scenes.jsx';
-import { ContactScene, lateFromIncidents } from './scenes/home/ContactScene.jsx';
+import { ContactScene } from './scenes/home/ContactScene.jsx';
+import { lateFromIncidents } from './engine/contact.js';
 import { ClockInScene, WorkScene, ClockOutScene } from './scenes/work/WorkplaceScenes.jsx';
 import { resolvePractice, runnableSequence, targetsOf } from './engine/practice.js';
 import BriefScene from './ui/BriefScene.jsx';
-import { briefOf, briefStrip, goalOf, placeOf } from './data/briefing.js';
+import { briefOf, briefStrip, goalOf, ownPic } from './data/briefing.js';
 import { missionsOf, missionAdvance, missionAdvanceState } from './data/missions.js';
 import QuestTimeline from './ui/QuestTimeline.jsx';
 import MyCard from './ui/MyCard.jsx';
@@ -246,6 +247,7 @@ function Shell() {
       boardStop: world.stops.find((x) => x.id === co?.boardStopId),
       alightStop: world.stops.find((x) => x.id === co?.alightStopId),
       person: world.people.find((x) => x.id === co?.contactPersonId),
+      onBus: Boolean(p?.summaries?.some((x) => x.scene === 'busStop' && (x.round ?? 1) === (step?.round ?? 1))), // 이번 판에서 이미 버스를 탔는지 (연락하기의 배경)
     };
   };
   // 도움 사다리: 내 차례에 스스로 못 하고 시간이 지나면 한 칸 더 도와줌 (잠시 쉬기·해봇이 말하는 동안에는 세지 않음)
@@ -284,6 +286,7 @@ function Shell() {
   // ── 연습 실행기 ──
   const stageOfRun = run ? (run.stageId === OW_STAGE.id ? OW_STAGE : world.stages.find((s) => s.id === run.stageId)) : null;
   const sceneStep = practice ? practice.scenes[practice.index] : null;
+  const stopSeen = practice?.summaries?.find((x) => x.scene === 'busStop' && (x.round ?? 1) === (sceneStep?.round ?? 1))?.summary ?? null; // 이번 판 정류장에서 겪은 일
   function enterScene(p, r0) {
     const step = p.scenes[p.index];
     if (!step) { setCoach(null); finishPractice(p); return; }
@@ -702,6 +705,7 @@ function Shell() {
           world={world}
           run={stopRun}
           boardStopId={relocation?.toStopId ?? null}
+          overslept={Boolean(run.incidents?.includes('oversleep') && run.lateStartMin > 0 && !practice?.scenes?.some((x) => x.scene === 'walk' && x.params?.from !== 'alight'))} /* 걷기부터 하는 판은 걷기에서 이미 알려 줌 */
           level={active.level}
           timing={guided ? 'unlimited' : active.timing}
           paused={sceneStop}
@@ -762,9 +766,9 @@ function Shell() {
           support={supportLevels[active.level]}
           startClock={walkToCompany ? (lastRideClock ?? run.plan.startTime - run.plan.arrivalBuffer - (runCompany.walkMinutes?.stopToCompany ?? 3)) : run.plan.leaveHome + (run.lateStartMin ?? 0)}
           startNote={walkToCompany ? null
-            : run.alarmShift > 0 ? `알람이 늦어서 계획보다 ${run.alarmShift}분 늦게 나왔어요.`
-              : run.alarmShift < 0 ? `알람이 일러서 계획보다 ${-run.alarmShift}분 일찍 나왔어요.`
-                : run.lateStartMin > 0 ? `늦잠을 자서 계획보다 ${run.lateStartMin}분 늦게 나왔어요.` : null}
+            : run.alarmShift > 0 ? `알람이 늦어서 ${run.alarmShift}분 늦게 나왔어요.`
+              : run.alarmShift < 0 ? `알람이 일러서 ${-run.alarmShift}분 일찍 나왔어요.`
+                : run.lateStartMin > 0 ? `늦잠을 자서 ${run.lateStartMin}분 늦게 나왔어요.` : null}
           paused={sceneStop}
           onCoachEvent={onCoachEvent}
           characterImg={avatarUrl(active.avatar, 'portrait')}
@@ -836,9 +840,9 @@ function Shell() {
 
       {/* E8 회사에 연락하기 (M8) */}
       {screen === 'contact' && run && active && (
-        <ContactScene onSceneState={onSceneState} key={`scene-contact-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)}
+        <ContactScene stop={stopSeen} onSceneState={onSceneState} key={`scene-contact-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)}
           incidents={run.incidents} level={active.level} seed={`${run.seed}:contact`}
-          clockLate={gameClock != null && practice?.summaries?.some((x) => x.scene === 'busStop' && (x.round ?? 1) === (sceneStep?.round ?? 1)) ? gameClock + run.plan.ride + run.plan.walkToCompany - run.plan.startTime : null} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
+          clockLate={gameClock != null && stopSeen ? gameClock + run.plan.ride + run.plan.walkToCompany - run.plan.startTime : null} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}
 
       {/* E7 출근해서 일하기 (M8) */}
@@ -897,7 +901,7 @@ function Shell() {
             key={`brief-${p.index}`}
             map={map}
             brief={b}
-            steps={(missionsOf(step, ctx) ?? []).map((m) => (m.pic === 'company' ? { ...m, pic: placeOf(r.companyId) } : m))}
+            steps={(missionsOf(step, ctx) ?? []).map((m) => ({ ...m, pic: ownPic(m.pic, r.companyId, practice?.ow?.quest?.trainingCompanyId ?? r.companyId) }))}
             avatar={active.avatar}
             say={(text) => speech.say(text, { force: true })}
             onStart={() => enterScene(p, r)}
@@ -944,7 +948,7 @@ function Shell() {
 
       {!guided && practice && QUEST_SCREENS.includes(screen) && (() => {
         const strip = briefStrip(practice.scenes, practice.index);
-        const own = (x) => (x?.pic === 'company' ? { ...x, pic: placeOf(runCompany?.id) } : x); // 도착할 회사는 그 회사 건물 그림으로
+        const own = (x) => ({ ...x, pic: ownPic(x.pic, runCompany?.id, practice.ow?.quest?.trainingCompanyId ?? runCompany?.id) }); // 회사 건물과 일은 그 회사 그림으로
         return <QuestTimeline strip={strip.map(own)} goal={own(goalOf(strip, Boolean(run?.trip)))} missions={screen === 'brief' ? [] : (mission?.list ?? []).map(own)} index={mission?.index ?? 0} onSay={(t) => speech.say(t, { force: true })} />;
       })()}
       {guided && coachStep && GUIDE_SCREENS.includes(screen) && !paused && (

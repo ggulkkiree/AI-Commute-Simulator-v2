@@ -35,6 +35,7 @@ export const weather = [
 export const incidents = [
   { id: 'oversleep', name: '늦잠', stageMin: 4, effects: [{ type: 'addMinutes', minutes: 15, reason: '알람을 끄고 다시 잠들었어요' }] },
   { id: 'bus-delay', name: '버스 지연', stageMin: 4, effects: [{ type: 'delayBus', minutes: 15 }] },
+  { id: 'bus-delay-long', name: '버스 많이 지연', stageMin: 99, effects: [{ type: 'delayBus', minutes: 25 }] }, // 거의 늘 늦는 날 — 연락하기를 배우는 연습에서만 (stageMin 99 = 저절로는 안 뽑힘)
   { id: 'crowded-bus', name: '만원 버스', stageMin: 4, effects: [{ type: 'skipBus', count: 1 }] },
   { id: 'construction', name: '공사 중 길 막힘', stageMin: 4, effects: [{ type: 'blockPath', mapId: 'haessal-dong', segmentId: 'main-crossing', notice: '공사 중입니다. 돌아가 주세요.' }] },
   // 200번과 510번 모두 서는 햇살동주민센터로 이동 → 어느 단계에서 뽑혀도 탈 수 있음

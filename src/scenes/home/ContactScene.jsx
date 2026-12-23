@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { initContact, contactReducer, contactSummary } from '../../engine/contact.js';
+import { initContact, contactReducer, contactSummary, lateFromIncidents, lateWhy } from '../../engine/contact.js';
 import BigButton from '../../ui/BigButton.jsx';
 import TurnCards from '../../ui/TurnCards.jsx';
 import { CardPic } from '../../ui/Haebot.jsx';
@@ -11,27 +11,10 @@ import { Room, minutesPic } from './RoomKit.jsx';
 // 휴대폰에 지금 일이 그림으로 보임 → 연락할 사람 고르기 → 누구·왜·언제를 하나씩 고르기 → 보내기 → 답장
 // 가 = 누구·왜·언제 조각 4개씩, 나 = 3개씩, 다 = 완성 문장 2개 중 고르기
 const LEVEL_KO = { ga: '가', na: '나', da: '다' };
-// 사건 → 늦는 이유(엔진 REASON_PHRASES 키)·늦는 시간(분). 0분이면 연락할 필요 없음
-export const INCIDENT_LATE = {
-  'bus-delay': { reason: '버스 지연', minutes: 15 },
-  oversleep: { reason: '늦잠', minutes: 15 },
-  'crowded-bus': { reason: '만원 버스', minutes: 10 },
-  construction: { reason: '도로 공사', minutes: 5 },
-  'stop-relocated': { reason: '정류장 이동', minutes: 10 },
-  'card-low-balance': { reason: '잔액 부족', minutes: 5 },
-  'bit-broken': { reason: '전광판 고장', minutes: 0 },
-  'sudden-rain': { reason: '갑자기 비', minutes: 0 }, // 지붕 아래에서 기다려도 버스는 제시간 — 늦으면 게임 시계(clockLate)로
-};
-export function lateFromIncidents(incidents = []) {
-  const hit = incidents.map((id) => INCIDENT_LATE[id]).filter((x) => x && x.minutes > 0); // 늦게 만들지 않는 사건(전광판 고장 등)은 이유가 아님 (M8 결과 검토 1-9)
-  if (!hit.length) return { reason: '버스 지연', minutes: 0 };
-  return hit.reduce((a, b) => (b.minutes > a.minutes ? b : a));
-}
-
 const ASK = { who: '누구에게 보내요?', reason: '왜 늦어요?', eta: '언제 도착해요?' };
 // 엔진의 말 조각 → 그림 (글자를 못 읽어도 고를 수 있게)
-const WHY = [[/늦잠/, '늦잠', { item: 'pillow' }], [/충전|잔액/, '카드 충전', { item: 'transit-card' }], [/만원/, '만원 버스', { img: 'queue' }], [/공사/, '길 공사', { icon: 'work' }], [/정류장/, '정류장 이동', { img: 'stop' }], [/버스 시간|전광판/, '버스 시간', { icon: 'clock' }], [/비/, '비', { img: 'weather' }], [/버스/, '버스 늦음', { img: 'late' }]];
-const whyOf = (label) => WHY.find(([re]) => re.test(label)) ?? WHY[7];
+const WHY = [[/다른 버스|잘못/, '다른 버스', { node: <CardPic img="board" className="is-not" /> }], [/놓/, '버스 놓침', { img: 'leave' }], [/늦잠/, '늦잠', { img: 'wakeup' }], [/충전|잔액/, '카드 충전', { img: 'charge' }], [/만원/, '만원 버스', { img: 'full' }], [/공사/, '길 공사', { icon: 'work' }], [/정류장/, '정류장 이동', { img: 'stop' }], [/버스 시간|전광판/, '버스 시간', { icon: 'clock' }], [/비/, '비', { img: 'weather' }], [/버스/, '버스 늦음', { img: 'late' }]];
+const whyOf = (label) => WHY.find(([re]) => re.test(label)) ?? WHY.at(-1);
 const whyPic = (label) => whyOf(label)[2];
 const shortOf = (slot, label, co = '') => (slot === 'who' ? label.replace(co, '').replace('미래상사', '').trim() : slot === 'reason' ? whyOf(label)[1] : slot === 'eta' ? label.replace('쯤 늦게', ' 늦게') : label);
 const etaPic = (label) => { const n = Number(/(\d+)분/.exec(label)?.[1] ?? 0); return n ? { node: minutesPic(n) } : { img: 'company' }; };
@@ -43,16 +26,18 @@ const facePic = (id, at) => <span className="card-pic is-face"><img src={personU
 const pictureOf = ({ node, ...rest }) => node ?? <CardPic {...rest} />;
 
 // clockLate: 게임 시계로 계산한 예상 지각(분, 앞 장면에서 버스를 놓치거나 잘못 탄 시간 포함). 사건 표 값과 큰 쪽을 5분 단위로 올림
-export function ContactScene({ company, person, incidents, clockLate = null, level, seed, hintSignal, onFinish, onSceneState }) {
+export function ContactScene({ company, person, incidents, stop = null, clockLate = null, level, seed, hintSignal, onFinish, onSceneState }) {
   const base = lateFromIncidents(incidents);
   // 게임 시계가 있으면(정류장·버스를 실제로 겪은 판) 시계 기준 — 늦잠·지연·만원·잔액 부족은 이미 시계에 들어 있음.
   // 여유 시간 덕분에 제시간이면 '연락 안 해도 돼요'가 정답 (M8 통합 확인: 시계는 제시간인데 '15분 늦어요'로 나오던 문제)
   const worst = clockLate != null ? clockLate : base.minutes;
-  const late = { reason: base.reason, minutes: worst > 0 ? Math.ceil(worst / 5) * 5 : 0 };
+  const why = lateWhy(incidents, stop); // 앞 정류장에서 버스를 잘못 탔거나 놓쳤으면 그것이 까닭
+  const late = { reason: why.reason, minutes: worst > 0 ? Math.ceil(worst / 5) * 5 : 0 };
   const [s, dispatch] = useReducer(contactReducer, null, () => initContact({
     company: company?.name ?? '회사',
     person: (person?.name ?? '담당자님').replace(/\s*님$/, ''),
     reason: late.reason,
+    alsoTrue: why.alsoTrue,
     lateMinutes: late.minutes,
     level: LEVEL_KO[level] ?? '나',
     seed,
@@ -137,10 +122,10 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
 
   const big = `chat__now ${s.phase === 'pickContact' || s.phase === 'skipped' ? 'is-big' : ''}`; // 고르기 전에는 지금 일을 크게
   return (
-    <Room bg="stop-empty" label="회사에 연락하기" className="room--split">
+    <Room bg={stop ? 'bus-aisle' : 'home-hall'} label="회사에 연락하기" className="room--split">
       <section className="handy handy--chat" aria-label="휴대폰 메시지">
         {level === 'ga' ? <p className={big}><CardPic img="phone" /><b>{company?.name}</b></p>
-          : s.needsContact ? <p className={big}><CardPic {...whyPic(s.reason)} />{minutesPic(late.minutes)}<b>{late.minutes}분 늦어요</b></p>
+          : s.needsContact ? <p className={big}>{pictureOf(whyPic(s.reason))}{minutesPic(late.minutes)}<b>{late.minutes}분 늦어요</b></p>
             : <p className={big}><CardPic img="ok" /><b>안 늦어요</b></p>}
         {s.phase !== 'pickContact' && s.phase !== 'skipped' && (
           <div className="chat__thread">

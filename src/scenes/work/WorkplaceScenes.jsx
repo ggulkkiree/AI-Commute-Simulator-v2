@@ -12,6 +12,7 @@ import { josa } from '../../engine/korean.js';
 import { useAppState } from '../../storage/useAppState.jsx';
 import { Room, useSceneShell, ItemTile, itemLabel } from '../home/RoomKit.jsx';
 import { TIDY_PIC, WORK_PIC, breadPic } from '../../data/workPics.js';
+import { ownPic } from '../../data/briefing.js';
 import { BookArt, BoxArt } from './WorkArt.jsx';
 import PicIcon from '../../ui/PicIcon.jsx';
 import './work.css';
@@ -32,7 +33,7 @@ function Meet({ person, avatar, talk }) {
     </>
   );
 }
-const greetCards = (options) => options.map((o) => ({ id: o.id, ...GREET[o.id], aria: o.text, say: o.text.replace(/[()]/g, '') }));
+const greetCards = (options, companyId) => options.map((o) => ({ id: o.id, ...GREET[o.id], img: ownPic(GREET[o.id]?.img, companyId), aria: o.text, say: o.text.replace(/[()]/g, '') }));
 
 /** 출근: 사원증 찍기 → 가방 속 필요한 물건 확인(빠진 물건은 담당자께 말씀드리기) → 출근 인사 */
 export function ClockInScene({ company, person, items, packedItemIds, level, seed, missingItem, hintSignal, onFinish, onSceneState }) {
@@ -50,7 +51,7 @@ export function ClockInScene({ company, person, items, packedItemIds, level, see
           onPick={(id) => { dispatch({ type: id === 'transit' ? 'TAP_WRONG' : 'STAMP_CARD' }); return id !== 'transit'; }} />
       )}
       {s.phase === 'items' && (s.awaitingMissingChoice ? (
-        <TurnCards label="빠진 물건이 있어요" glow={s.revealTarget} cards={[{ id: 'REPORT_MISSING', img: 'greet', label: '말씀드려요', aria: '담당자께 말씀드리기' }, { id: 'IGNORE_MISSING', img: 'work', label: '그냥 일해요', aria: '그냥 일하기' }]}
+        <TurnCards label="빠진 물건이 있어요" glow={s.revealTarget} cards={[{ id: 'REPORT_MISSING', img: 'greet', label: '말씀드려요', aria: '담당자께 말씀드리기' }, { id: 'IGNORE_MISSING', img: ownPic('work', company.id), label: '그냥 일해요', aria: '그냥 일하기' }]}
           onPick={(id) => { dispatch({ type: id }); return id === 'REPORT_MISSING'; }} />
       ) : (
         <>
@@ -60,7 +61,7 @@ export function ClockInScene({ company, person, items, packedItemIds, level, see
           <div className="room__go is-corner"><BigButton ariaLabel="확인 완료" disabled={!allSeen && s.checkedItemIds.length === 0} reveal={s.revealTarget === 'ITEMS_DONE'} onPress={() => dispatch({ type: 'ITEMS_DONE' })}>다 있어요</BigButton></div>
         </>
       ))}
-      {s.phase === 'greet' && <TurnCards label="출근 인사 고르기" cards={greetCards(s.greetOptions)} glow={s.revealTarget} onPick={(id) => { dispatch({ type: 'GREET', optionId: id }); return Boolean(s.greetOptions.find((o) => o.id === id)?.correct); }} />}
+      {s.phase === 'greet' && <TurnCards label="출근 인사 고르기" cards={greetCards(s.greetOptions, company.id)} glow={s.revealTarget} onPick={(id) => { dispatch({ type: 'GREET', optionId: id }); return Boolean(s.greetOptions.find((o) => o.id === id)?.correct); }} />}
     </Room>
   );
 }
@@ -86,7 +87,7 @@ export function ClockOutScene({ company, person, level, seed, errorless = false,
         </>
       )}
       {s.phase === 'stamp' && <TurnCards label="퇴근할 때" glow={errorless ? 'stamp-card' : s.revealTarget} cards={stamp} onPick={(id) => { dispatch({ type: id === 'leave' ? 'LEAVE' : 'STAMP_CARD' }); return id !== 'leave'; }} />}
-      {s.phase === 'greet' && <TurnCards label="퇴근 인사 고르기" cards={greetCards(greetShown)} glow={errorless ? greetShown[0]?.id : s.revealTarget} onPick={(id) => { dispatch({ type: 'GREET', optionId: id }); return Boolean(s.greetOptions.find((o) => o.id === id)?.correct); }} />}
+      {s.phase === 'greet' && <TurnCards label="퇴근 인사 고르기" cards={greetCards(greetShown, company.id)} glow={errorless ? greetShown[0]?.id : s.revealTarget} onPick={(id) => { dispatch({ type: 'GREET', optionId: id }); return Boolean(s.greetOptions.find((o) => o.id === id)?.correct); }} />}
     </Room>
   );
 }

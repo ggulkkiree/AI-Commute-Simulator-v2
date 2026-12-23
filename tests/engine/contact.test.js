@@ -5,6 +5,8 @@ import {
   contactReducer,
   contactSummary,
   fromContact,
+  lateFromIncidents,
+  lateWhy,
 } from '../../src/engine/contact.js';
 
 const BASE = {
@@ -270,5 +272,29 @@ describe('contact engine', () => {
     assert.equal(afterDone, sDone);
     assert.equal(contactReducer(s1, { type: 'UNKNOWN' }), s1);
     assert.deepEqual(s0, snapshot);
+  });
+
+  it('16. 버스를 잘못 타거나 놓쳐서 늦었으면 그 말이 정답 (사실대로 말하기)', () => {
+    assert.deepEqual(lateWhy([], { wrongBoards: 1, missedTarget: 0 }), { reason: '다른 버스', alsoTrue: [] });
+    assert.deepEqual(lateWhy([], { wrongBoards: 0, missedTarget: 2 }), { reason: '버스 놓침', alsoTrue: [] });
+    assert.deepEqual(lateWhy(['oversleep'], { wrongBoards: 1, missedTarget: 1 }), { reason: '다른 버스', alsoTrue: ['버스 놓침', '늦잠'] });
+    assert.deepEqual(lateWhy(['oversleep', 'bus-delay'], { wrongBoards: 0, missedTarget: 0 }), { reason: '늦잠', alsoTrue: ['버스 지연'] });
+    assert.deepEqual(lateWhy(['bit-broken']), { reason: '버스 지연', alsoTrue: [] });
+    assert.equal(lateFromIncidents(['bit-broken']).minutes, 0);
+    const s = initContact({ ...BASE, reason: '다른 버스', level: '나', seed: 3 });
+    assert.equal(s.choices.reason.find((c) => c.id === s.answer.reason).label, '버스를 잘못 타서');
+  });
+
+  it('17. 함께 일어난 일은 맞는 말이므로 틀린 보기로 나오지 않음', () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const { reason, alsoTrue } = lateWhy(['oversleep'], { wrongBoards: 1, missedTarget: 0 });
+      for (const level of ['가', '나']) {
+        const labels = initContact({ ...BASE, reason, alsoTrue, level, seed }).choices.reason.map((c) => c.label);
+        assert.ok(labels.includes('버스를 잘못 타서'));
+        assert.ok(!labels.includes('늦잠을 자서'), `${level} ${seed}`);
+      }
+      const da = initContact({ ...BASE, reason, alsoTrue, level: '다', seed });
+      assert.ok(da.sentenceChoices.every((x) => !x.text.includes('늦잠')), `다 ${seed}`);
+    }
   });
 });

@@ -20,6 +20,11 @@ const BG = {
 /** 회사 그림: 그 회사 건물 (마을 그림에서 오림 — scripts/avatar/cut_places.py) */
 export const placeOf = (id) => (id ? `place-${id}` : 'company');
 
+/** '일하기' 그림: 그 회사에서 하는 일 (빵 포장이 아닌 회사) */
+const WORK_PIC = { 'blue-library': 'sort-books', 'byeolbit-cafe': 'coffee', 'green-logistics': 'boxes', 'haessal-mart': 'cart', 'pogeun-laundry': 'basket', 'banjjak-clean': 'mop' };
+/** 회사마다 달라지는 그림: company = 그 회사 건물, work = 그 회사 일 (workId = 취업센터에서 배우는 일의 회사) */
+export const ownPic = (pic, companyId, workId = companyId) => (pic === 'company' ? placeOf(companyId) : pic === 'work' ? WORK_PIC[workId] ?? pic : pic);
+
 /** 장면 그림 (왼쪽 타임라인의 전체 줄) */
 export const SCENE_PIC = {
   leaveHome: 'door', card: 'plan', alarm: 'alarm', bag: 'bag', morning: 'wakeup', weatherApp: 'weather', entryItems: 'pick', walk: 'walk', busStop: 'bus', busRide: 'sit',
@@ -133,7 +138,7 @@ function briefBase(step, ctx) {
         '하차벨을 누르고, 버스가 멈추면 일어나요.',
       ] };
     case 'contact':
-      return { icon: '📱', name: '회사에 연락하기', lead: '회사에 연락하는 연습을 해요.', bg: BG.stop, todo: [
+      return { icon: '📱', name: '회사에 연락하기', lead: '회사에 연락하는 연습을 해요.', bg: ctx.onBus ? BG.ride : BG.hall, todo: [
         '오늘 출근길에 문제가 생겼어요.',
         '회사에 늦을 것 같은지 생각해요.',
         `늦을 것 같으면 ${person?.name ?? '담당자'}께 문자로 알려요.`,

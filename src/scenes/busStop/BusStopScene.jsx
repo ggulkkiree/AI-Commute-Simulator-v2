@@ -74,7 +74,17 @@ const INCIDENT_MSG = {
   rain_waitUnderShelter: '챙겨 온 우산이 있어요! 다른 방법을 골라 봐요.',
 };
 
-export default function BusStopScene({ world, run, level, timing, paused, hold = false, avatar, hintSignal = 0, onFinish, onClock, initialState = null, onProgress, onCoachEvent, guided = false, boardStopId = null }) {
+// 오늘 생긴 일: 글을 안 읽어도 알게 그림과 말로 먼저 알려 주고, 학생이 알았다고 누르면 버스가 옴 (2026-12-24)
+const BIT_OFF = ( // 꺼진 전광판 + 빨간 ✕
+  <span className="card-pic is-drawn" aria-hidden="true"><svg viewBox="0 0 48 48"><rect width="48" height="48" fill="#cfe3ee" /><path d="M24 33v12" stroke="#5c6672" strokeWidth="4" /><rect x="4" y="11" width="40" height="23" rx="3" fill="#15191f" /><path d="M10 18h9M23 18h7M10 24h9M23 24h5M10 30h9" stroke="#ffb020" strokeWidth="2.6" opacity=".5" /><circle cx="32" cy="31" r="9.500" fill="#e0383e" stroke="#fff" strokeWidth="2" /><path d="M28.300 27.300l7.400 7.400M35.700 27.300l-7.400 7.400" stroke="#fff" strokeWidth="3.200" strokeLinecap="round" /></svg></span>
+);
+const NEWS = {
+  oversleep: { pic: { img: 'wakeup' }, title: '늦잠을 잤어요', card: { img: 'nextbus', label: '버스 기다리기', mark: 'wait' }, say: (num, min) => `늦잠을 자서 ${min}분 늦게 나왔어요.` },
+  delay: { pic: { img: 'late' }, title: '버스가 늦어요', card: { img: 'nextbus', label: '기다려요', mark: 'wait' }, say: (num) => `오늘은 ${num}번 버스가 늦게 와요.` },
+  bit: { node: BIT_OFF, title: '전광판 고장', card: { img: 'number', label: '앞 번호 보기' }, say: () => '전광판이 고장 났어요.\n버스 앞 번호를 봐요.' },
+};
+
+export default function BusStopScene({ world, run, level, timing, paused, hold = false, avatar, hintSignal = 0, onFinish, onClock, initialState = null, onProgress, onCoachEvent, guided = false, boardStopId = null, overslept = false }) {
   const speech = useSpeech();
   // 오리엔테이션(guided): 대본에 없는 되묻기 창이 끼어들지 않게 되묻기·정답 강조 끔
   const baseSupport = world.supportLevels[level] ?? world.supportLevels.na;
@@ -112,8 +122,13 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.phase, s.index, s.restarts]);
 
-  // 버스가 다가오기 → 도착 (잠시 쉬기·해봇 차례 중에는 기다림)
-  const waiting = paused || hold;
+  const [news, setNews] = useState(() => (guided || s.index > 0 || s.restarts > 0 ? [] : [overslept && 'oversleep', run.busQueue.some((b) => b.target && b.delayed) && 'delay', bitBroken && 'bit'].filter(Boolean)));
+  const tell = news[0] ?? null;
+  const sayNews = () => speech.say(NEWS[tell].say(world.routes.find((r) => r.id === company.routeId)?.number ?? '', run.lateStartMin), { force: true });
+  useEffect(() => { if (tell && !paused) sayNews(); }, [tell, paused]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 버스가 다가오기 → 도착 (잠시 쉬기·해봇 차례·오늘 생긴 일을 듣는 동안에는 기다림)
+  const waiting = paused || hold || tell != null;
   useEffect(() => {
     if (s.phase !== 'approaching' || waiting) return undefined;
     const say = () => speech.say(guided ? '버스가 와요!' : '버스가 와요. 번호판을 봐요.', { id: 'busStop.approach' });
@@ -188,6 +203,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
   useEffect(() => {
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
+    if (tell) { sayNews(); return; }
     dispatch({ type: 'hint' });
     // 정차 중이면 사다리 칸 말은 아래 효과가 함. 버스가 오는 중이면 기다리는 법만
     if (s.phase === 'approaching') speech.say('버스 앞의 번호를 봐요.', { force: true });
@@ -281,7 +297,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
       {/* 정류장 표지판 */}
       <aside className="bus-stop__sign" aria-label="정류장 표지판" data-spot="stop-sign">
         <p className="bus-stop__sign-name">{stop.name}</p>
-        {!guided && <p className="bus-stop__sign-meta">{formatArsId(stop.arsId)} · {towardLabel(idx, stop.id, company.routeId, company.direction)}</p>}
+        {!guided && <p className="bus-stop__sign-meta">{formatArsId(stop.arsId)} · {stop.toward ?? towardLabel(idx, stop.id, company.routeId, company.direction)}</p>}
         <ul className="bus-stop__sign-routes">
           {stopRoutes.map((r) => <li key={`${r.routeId}-${r.direction}`} className={`route-badge route-badge--${r.busType}`}>{r.number}</li>)}
         </ul>
@@ -317,10 +333,17 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
           <p className="bus-stop__confirm-title">{s.confirmFor ? '정말 탈까요?' : '정말 보낼까요?'}</p>
           <Plates mine={companyRoute.number} other={bus?.number} />
           <div className="bus-stop__buttons" data-spot="bus-choice">
-            <BigButton variant="ghost" ariaLabel="다시 볼래요" onPress={() => dispatch({ type: 'confirmAnswer', keep: false })}><CardPic img="number" />다시 봐요</BigButton>
-            <BigButton variant="ghost" ariaLabel={s.confirmFor ? '네, 타요' : '네, 보내요'} onPress={() => dispatch({ type: 'confirmAnswer', keep: true })}><CardPic img={s.confirmFor ? 'board' : 'leave'} />{s.confirmFor ? '타요' : '보내요'}</BigButton>
+            <BigButton variant="ghost" ariaLabel="다시 볼래요" onPress={() => { speech.hush(); dispatch({ type: 'confirmAnswer', keep: false }); }}><CardPic img="number" />다시 봐요</BigButton>
+            <BigButton variant="ghost" ariaLabel={s.confirmFor ? '네, 타요' : '네, 보내요'} onPress={() => { speech.hush(); dispatch({ type: 'confirmAnswer', keep: true }); }}><CardPic img={s.confirmFor ? 'board' : 'leave'} />{s.confirmFor ? '타요' : '보내요'}</BigButton>
           </div>
         </div>
+      )}
+
+      {tell && (
+        <>
+          <p className="bus-stop__alert">{NEWS[tell].node ?? <CardPic {...NEWS[tell].pic} />}<b>{NEWS[tell].title}</b></p>
+          <TurnCards label={NEWS[tell].title} cards={[{ id: `news-${tell}`, ...NEWS[tell].card }]} onPick={() => setNews((n) => n.slice(1))} disabled={paused} />
+        </>
       )}
 
       {/* 돌발 사건 (M8, 엔진: incidents.js·busStop.js — Antigravity): 그림 카드로 고름, 스피커로 먼저 들어 볼 수 있음 */}

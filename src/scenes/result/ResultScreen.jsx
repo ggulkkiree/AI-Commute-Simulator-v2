@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { world } from '../../data/index.js';
 import { feedbackFor, rewardPresets } from '../../data/feedback.js';
-import { AREA_PIC } from '../../data/briefing.js';
+import { AREA_PIC, ownPic } from '../../data/briefing.js';
 import { TURN_PIC } from '../../data/orientationCoach.js';
 import { targetsOf } from '../../engine/practice.js';
 import BigButton from '../../ui/BigButton.jsx';
@@ -73,7 +73,7 @@ export default function ResultScreen({ record, history = [], avatar, onAgain, on
               return (
                 <li key={a.id} style={{ '--i': i }}>
                   <button type="button" aria-label={text} onClick={() => say(`${short}, ${reward.label} ${n}개.`)}>
-                    <CardPic img={pic} /><b>{short}</b>
+                    <CardPic img={ownPic(pic, record.companyId)} /><b>{short}</b>
                     <span className="result__marks" aria-hidden="true">
                       {Array.from({ length: max }, (_, k) => <span key={k} className={k < n ? 'is-on' : ''} style={{ '--k': k }}>{reward.on === '★' ? '★' : k < n ? reward.on : reward.off}</span>)}
                     </span>

@@ -16,7 +16,40 @@ const REASON_PHRASES = Object.freeze({
   '잔액 부족': '교통카드를 충전하느라',
   '정류장 이동': '임시 정류장으로 이동하느라',
   '전광판 고장': '버스 시간을 확인하느라',
+  '다른 버스': '버스를 잘못 타서',
+  '버스 놓침': '버스를 놓쳐서',
 });
+
+// 사건 → 늦는 이유(REASON_PHRASES 키)·늦는 시간(분). 0분이면 연락할 필요 없음
+export const INCIDENT_LATE = Object.freeze({
+  'bus-delay': { reason: '버스 지연', minutes: 15 },
+  'bus-delay-long': { reason: '버스 지연', minutes: 25 },
+  oversleep: { reason: '늦잠', minutes: 15 },
+  'crowded-bus': { reason: '만원 버스', minutes: 10 },
+  construction: { reason: '도로 공사', minutes: 5 },
+  'stop-relocated': { reason: '정류장 이동', minutes: 10 },
+  'card-low-balance': { reason: '잔액 부족', minutes: 5 },
+  'bit-broken': { reason: '전광판 고장', minutes: 0 },
+  'sudden-rain': { reason: '갑자기 비', minutes: 0 }, // 지붕 아래에서 기다려도 버스는 제시간 — 늦으면 게임 시계(clockLate)로
+});
+const lateHits = (incidents) => incidents.map((id) => INCIDENT_LATE[id]).filter((x) => x && x.minutes > 0); // 늦게 만들지 않는 사건(전광판 고장 등)은 이유가 아님 (M8 결과 검토 1-9)
+
+export function lateFromIncidents(incidents = []) {
+  const hit = lateHits(incidents);
+  if (!hit.length) return { reason: '버스 지연', minutes: 0 };
+  return hit.reduce((a, b) => (b.minutes > a.minutes ? b : a));
+}
+
+/**
+ * 늦은 까닭 — 학생이 겪은 그대로 (사실과 다른 말을 정답으로 내지 않음, 2026-12-24)
+ * 버스를 잘못 탔거나 놓쳤으면 그것이 까닭. 함께 일어난 다른 일도 맞는 말이므로 alsoTrue → 틀린 보기로 내지 않음
+ * stop: 앞 정류장 장면의 결과 요약 (busStopSummary)
+ */
+export function lateWhy(incidents = [], stop = null) {
+  const own = [stop?.wrongBoards > 0 && '다른 버스', stop?.missedTarget > 0 && '버스 놓침'].filter(Boolean);
+  const reason = own[0] ?? lateFromIncidents(incidents).reason;
+  return { reason, alsoTrue: [...new Set([...own, ...lateHits(incidents).map((x) => x.reason)])].filter((x) => x !== reason) };
+}
 
 const DISTRACTOR_CONTACTS = Object.freeze([
   { id: 'c_mom', name: '엄마', role: '가족', company: '' },
@@ -101,6 +134,7 @@ export function initContact({
   company = '행복물류',
   person = '김팀장',
   reason = '버스 지연',
+  alsoTrue = [],
   lateMinutes = 10,
   level = '나',
   seed = 1,
@@ -135,7 +169,7 @@ export function initContact({
   const reasonDistractors = shuffleWith(
     rng,
     Object.entries(REASON_PHRASES)
-      .filter(([k, v]) => k !== reason && v !== reasonLabel)
+      .filter(([k, v]) => k !== reason && v !== reasonLabel && !alsoTrue.includes(k))
       .map(([, v]) => v),
   );
   const etaPool = ETA_CANDIDATES.filter((m) => m !== mins).map(formatEta);

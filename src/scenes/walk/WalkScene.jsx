@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView from './MapView.jsx';
 import PicIcon from '../../ui/PicIcon.jsx';
+import { CardPic } from '../../ui/Haebot.jsx';
 // 3D 걷기 지도 시험 (선생님 요청 2026-12-11): 주소에 ?walk3d 가 있을 때만. three.js는 그때만 불러옴
 const MapView3D = lazy(() => import('./MapView3D.jsx'));
 const WALK_PARAM = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('walk3d') : null;
@@ -96,6 +97,7 @@ export default function WalkScene({
   const noticeNode = useMemo(() => map.nodes.find((n) => n.notice)?.id ?? null, [map]);
   const [noticeSeen, setNoticeSeen] = useState(false);
   const beforeNotice = Boolean(noticeNode && usualStopId && !noticeSeen && !companyGoal);
+  const hintAt = (id) => { const n = map.nodes.find((x) => x.id === id); return (noticeNode && !beforeNotice && n?.hintMoved) || n?.hint; }; // 정류장이 옮겨졌으면 새 정류장 쪽 말
   const targetNode = companyGoal ? map.places.company : beforeNotice ? noticeNode : map.places.stops[targetStopId];
   const targetStop = companyGoal ? null : stops.find((s) => s.id === (beforeNotice ? usualStopId : targetStopId));
   const goalName = companyGoal ? companyGoal.name : `${targetStop?.name ?? ''} 정류장`;
@@ -383,7 +385,7 @@ export default function WalkScene({
       lockUntilRef.current = sceneTRef.current + 1.5;
       setNoticeSeen(true);
       statsRef.current.noticeSeen = true;
-      speech.say(`안내문이에요. ${g.node.get(id)?.notice ?? ''}`, { force: true });
+      speech.say(g.node.get(id)?.notice ?? '', { force: true });
       return;
     }
     if (id === targetNode) {
@@ -403,10 +405,10 @@ export default function WalkScene({
       speech.say(guide === 'destinationOnly' ? `${sign} 내가 가는 방향이 맞나요?` : `${sign} ${targetStop?.toward ?? ''} 정류장은 길 건너편이에요.`, { force: true });
       return;
     }
-    const n = g.node.get(id);
-    if (!quietStart && guide !== 'destinationOnly' && n?.hint && hintSaidRef.current !== id) {
+    const hint = hintAt(id);
+    if (!quietStart && guide !== 'destinationOnly' && hint && hintSaidRef.current !== id) {
       hintSaidRef.current = id; // 같은 교차점에서 서성여도 한 번만
-      speech.say(n.hint);
+      speech.say(hint);
     }
   }, [g, guide, speech, stopAtNode, targetNode, targetStop, beforeNotice, noticeNode]);
 
@@ -515,7 +517,7 @@ export default function WalkScene({
     hintRungRef.current = rung;
     const here = posRef.current.node ?? posRef.current.to;
     const path = shortestPath(gRoute, here, targetNode);
-    const next = path?.nodes[1] ? g.node.get(path.nodes[1]) : null;
+    const next = path?.nodes[1] ? hintAt(path.nodes[1]) : null;
     if (rung === 1) {
       speech.say(chooseSide
         ? "'가야 할 곳' 카드를 봐요. 어느 방면이에요?"
@@ -525,7 +527,7 @@ export default function WalkScene({
         // 길 건너편 고르기: 목적지 동그라미가 숨겨져 있으니 '가야 할 곳' 카드의 방면을 보게 함 (학생 검토 2026-12-09)
         if (support?.id === 'da') { cueRef.current = true; setCueOn(true); }
         speech.say(`지도에서 ${targetStop?.toward ?? '같은 방면'} 정류장을 찾아가요.`, { force: true });
-      } else if (next?.hint) speech.say(next.hint, { force: true });
+      } else if (next) speech.say(next, { force: true });
       else speech.say(`주황색 동그라미가 ${goalName}이에요. 인도를 따라가요.`, { force: true });
     } else {
       statsRef.current.revealed = true;
@@ -745,8 +747,8 @@ export default function WalkScene({
             {chooseSide && <small className="walk-scene__toward">{targetStop?.toward}</small>}
           </span>
         </div>
-        {noticeSeen && noticeNode && <p className="walk-scene__notice" role="status"><PicIcon name="horn" /><span>{g.node.get(noticeNode)?.notice}</span></p>}
-        {startNote && !(noticeSeen && noticeNode) && <p className="walk-scene__notice"><PicIcon name="clock" /><span>{startNote}</span></p>}
+        {noticeSeen && noticeNode && <p className="walk-scene__notice is-moved" role="status" aria-label="정류장이 옮겨졌어요"><CardPic img="stop" className="is-not" /><i aria-hidden="true">▸</i><CardPic img="stop" /><b>{targetStop?.name}</b></p>}
+        {startNote && !(noticeSeen && noticeNode) && <p className="walk-scene__notice"><CardPic img="alarm" /><span>{startNote}</span></p>}
         {!crossOn && <div data-spot="walk-signal"><SignalWidget items={nearSignals} showRed={showRedRemain(signalMode)} /></div>}
         {!GROUND && !quietStart && <button
           type="button"

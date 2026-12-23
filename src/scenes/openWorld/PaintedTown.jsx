@@ -28,8 +28,30 @@ export default function PaintedTown({ district, avatar, labels, targetId, startI
   const [ready, setReady] = useState(false);
   const [nearId, setNearId] = useState(null);
   const live = useRef({});
-  const poses = Object.fromEntries(['work', 'walk1', 'walk2', 'back1', 'back2'].map((p) => [p, avatarUrl(avatar, p)]));
+  const poses = Object.fromEntries(['work', 'walk1', 'walk2', 'back1', 'back2', 'side1', 'side2'].map((p) => [p, avatarUrl(avatar, p)]));
   live.current = { paused, targetId, onNear, reduceMotion, poses };
+  // 걷는 그림을 미리 한 장짜리 그림으로 구워 둠 → 걸음마다 바꿔도 느린 태블릿에서 깜박이거나 끊기지 않게
+  const baked = useRef({});
+  const poseKey = poses.work;
+  useEffect(() => {
+    let off = false;
+    baked.current = {};
+    Object.entries(live.current.poses).forEach(([name, url]) => {
+      const pic = new Image();
+      pic.onload = () => {
+        if (off) return;
+        try {
+          const c = document.createElement('canvas');
+          c.width = 360;
+          c.height = 480;
+          c.getContext('2d').drawImage(pic, 0, 0, 360, 480);
+          baked.current[name] = c.toDataURL('image/png');
+        } catch { /* 못 구우면 원래 그림 그대로 */ }
+      };
+      pic.src = url;
+    });
+    return () => { off = true; };
+  }, [poseKey]);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -40,7 +62,7 @@ export default function PaintedTown({ district, avatar, labels, targetId, startI
     let keys = {};
     let near;
     let face = 'work';
-    let lean = 0;
+    let flip = false; // 옆모습은 오른쪽으로 걷는 그림 하나 → 왼쪽은 뒤집음
     let step = 0;
     let shown = '';
     let raf = 0;
@@ -86,12 +108,12 @@ export default function PaintedTown({ district, avatar, labels, targetId, startI
       const me = meRef.current;
       const h = cityHeight(pos.z);
       const bob = calm || !path.length && !step ? 0 : Math.abs(Math.sin(step)) * 2.4;
-      const pose = live.current.poses[face];
+      const pose = baked.current[face] ?? live.current.poses[face];
       if (shown !== pose) { imgRef.current.src = pose; shown = pose; }
       me.style.height = `${h}px`;
       me.style.transform = `translate(${pos.x.toFixed(2)}px, ${pos.z.toFixed(2)}px) translate(-50%, -97%)`;
       me.style.zIndex = Math.round(pos.z);
-      imgRef.current.style.transform = `translateY(${-bob.toFixed(2)}px) rotate(${calm ? 0 : lean}deg)`;
+      imgRef.current.style.transform = `translateY(${-bob.toFixed(2)}px) scaleX(${flip ? -1 : 1})`;
       for (const p of spots) {
         const el = labelRefs.current[p.id];
         if (!el) continue;
@@ -141,9 +163,10 @@ export default function PaintedTown({ district, avatar, labels, targetId, startI
       if (dx || dz) {
         step += dt * 9.5;
         const other = !live.current.reduceMotion && Math.sin(step) < 0; // 두 걸음을 번갈아
-        face = `${dz < 0 && Math.abs(dz) > Math.abs(dx) * .8 ? 'back' : 'walk'}${other ? 2 : 1}`;
-        lean = Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) * 4 : 0; // 옆으로 갈 때는 그쪽으로 살짝 기울임
-      } else if (!path.length) { face = 'work'; lean = 0; step = 0; }
+        const side = Math.abs(dz) <= Math.abs(dx) * 1.2;
+        face = `${side ? 'side' : dz < 0 ? 'back' : 'walk'}${other ? 2 : 1}`;
+        flip = side && dx < 0;
+      } else if (!path.length) { face = 'work'; flip = false; step = 0; }
       if (!path.length && !(mx || mz)) tell(cityNear(district, pos));
       else if (near && cityNear(district, pos) !== near) tell(null);
       draw(dt);

@@ -1,8 +1,9 @@
 # 캐릭터 밑그림(나노바나나) → 색을 갈아끼울 수 있는 층으로 나누기 (2026-12-22)
-#   python scripts/avatar/split_layers.py <밑그림 폴더> public/avatars
+#   python scripts/avatar/split_layers.py <밑그림 폴더> public/avatars [머리,머리…]  (머리마다 30초쯤. 따로 돌리면 한꺼번에 됨)
 # 밑그림: e_portrait_<머리>.jpg (1024x1024), e_poses_<머리>.jpg (1344x756, 왼쪽 출근복·가운데 잠옷·오른쪽 앉기)
 #   배경 = 하늘색(#00D8F0), 머리 = 보라, 윗옷 = 초록 → 이 색을 보고 층을 나눔
-# 결과: <머리>.json = { portrait|work|sleep|seated: { base, skin, top, hair } } (webp, base64). 색 입히기는 src/ui/avatarArt.js
+# 걷는 그림: e_walk_<머리>.jpg (1344x756, 왼쪽부터 앞·뒤·옆 걸음·옆 서기) → back, side1, side2 (2026-12-23. 앞모습은 안 씀)
+# 결과: <머리>.json = { portrait|work|sleep|seated|back|side1|side2: { base, skin, top, hair } } (webp, base64). 색 입히기는 src/ui/avatarPaint.js
 import base64
 import io
 import json
@@ -13,7 +14,7 @@ from PIL import Image, ImageFilter
 from split_layers_util import spread
 
 SRC, OUT = sys.argv[1], sys.argv[2]
-HAIR = ('short', 'part', 'curly', 'bob', 'long', 'pony')
+HAIR = sys.argv[3].split(',') if len(sys.argv) > 3 else ('short', 'part', 'curly', 'bob', 'long', 'pony')
 # 잘라 낼 자리 (x, y, w, h) → 결과 크기
 CUTS = {
     'portrait': ('portrait', (112, 60, 800, 800), (480, 480)),
@@ -124,9 +125,46 @@ def split(im, size):
     return out
 
 
+# 걷는 그림: 앞모습 눈 높이 → 출근복 그림과 키를 맞춤
+WALK_EYE = {'short': 212, 'part': 230, 'curly': 233, 'bob': 236, 'long': 203, 'pony': 236}
+
+
+def walkers(h, feet):
+    """옆에 붙은 네 사람을 하나씩 떼어 출근복 그림과 같은 자리(450x600, 발 높이 feet)에 놓음"""
+    im = Image.open(f'{SRC}/e_walk_{h}.jpg').convert('RGB')
+    c = np.asarray(im, float)
+    r, g, b = c[..., 0], c[..., 1], c[..., 2]
+    fg = (np.minimum(g, b) - r) < 100
+    cols = np.concatenate([[False], fg.sum(0) > 3, [False]])
+    edge = np.flatnonzero(cols[1:] != cols[:-1]).reshape(-1, 2)
+    segs = [(a, z) for a, z in edge if z - a > 40]
+    assert len(segs) == 4, (h, segs)
+    k = 438 / (674 - WALK_EYE[h])
+    green = (g - np.maximum(r, b) > 14) & fg
+    skin = (r - b > 28) & (r > g) & (g > b) & (r > 138) & fg
+    out = {}
+    for name, (a, z) in zip(('back', 'side1', 'side2'), segs[1:]):
+        rows = np.flatnonzero(fg[:, a:z].sum(1) > 3)
+        if name == 'back':
+            hem = np.flatnonzero(green[:, a:z].sum(1) > 40)[-1]  # 바지 가운데 = 뒤집는 축 (다리만 뒤집어 두 걸음을 만듦)
+            legs = (fg & ~skin & ~green)[hem + 36:hem + 46, a:z]  # 손보다 아래
+            xs = np.flatnonzero(legs.sum(0) > 6)
+            cx = a + (xs[0] + xs[-1]) / 2
+        else:  # 얼굴 앞쪽 끝을 맞춤 → 걸음을 바꿔도 머리가 흔들리지 않음
+            xs = np.flatnonzero(skin[:300, a:z].sum(0) > 3)
+            cx = a + xs[-1] - 86 / k
+        a, z = max(0, a - 6), min(1344, z + 6)
+        part = im.crop((a, 0, z, 756))
+        part = part.resize((round(part.width * k), round(756 * k)), Image.LANCZOS)
+        page = Image.new('RGB', (450, 600), (0, 216, 240))
+        page.paste(part, (round(225 - (cx - a) * k), round(feet - (rows[-1] + 1) * k)))
+        out[name] = page
+    return out
+
+
 os.makedirs(OUT, exist_ok=True)
 for h in HAIR:
-    if not all(os.path.exists(f'{SRC}/e_{t}_{h}.jpg') for t in ('portrait', 'poses')):
+    if not all(os.path.exists(f'{SRC}/e_{t}_{h}.jpg') for t in ('portrait', 'poses', 'walk')):
         print('아직 없음:', h)
         continue
     art, sheets = {}, {}
@@ -136,7 +174,11 @@ for h in HAIR:
         if h == 'pony' and pose in ('work', 'sleep'):
             y -= 9  # 묶은 머리 꼭대기가 잘리지 않게 (그릴 때 6만큼 내림: avatarPaint.js의 lift)
         art[pose] = split(im.crop((x, y, x + w, y + hh)), size)
-    print(h, {p: art[p].pop('_skin') for p in art})
+    raw = np.asarray(sheets['poses'], float)[92:, :450]
+    feet = np.flatnonzero((np.minimum(raw[..., 1], raw[..., 2]) - raw[..., 0] < 100).sum(1) > 3)[-1] + 1
+    for pose, page in walkers(h, feet + (9 if h == 'pony' else 0)).items():
+        art[pose] = split(page, (360, 480))
+    print(h, 'feet', feet, {p: art[p].pop('_skin') for p in art})
     with open(f'{OUT}/{h}.json', 'w') as f:
         json.dump(art, f, separators=(',', ':'))
     print('  ', round(os.path.getsize(f'{OUT}/{h}.json') / 1024), 'KB')

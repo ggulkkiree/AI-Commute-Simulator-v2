@@ -146,7 +146,20 @@ SLIDE = {
 EDGE = 407  # 여기까지가 옮기는 부분 (가게 앞 가로등 끝)
 
 
+def fringe(im):
+    """팔복동 철길 옆 나무는 이팝나무(흰 꽃) → 분홍으로 나온 나무도 희게"""
+    c = np.asarray(im, float).copy()
+    p = c[112:212]
+    r, g, b = p[..., 0], p[..., 1], p[..., 2]
+    pink = np.clip((r - g - 3) / 8, 0, 1) * np.clip((b - g + 22) / 10, 0, 1) * (r > 140)
+    white = np.stack([r * .985, r * .98, r * .95], -1)
+    c[112:212] = p * (1 - pink[..., None]) + white * pink[..., None]
+    return Image.fromarray(c.clip(0, 255).astype('uint8'))
+
+
 def slide(name, im):
+    if name == 'industrial':
+        return fringe(im)
     if name not in SLIDE:
         return im
     parts, trees = SLIDE[name]

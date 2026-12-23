@@ -10,8 +10,15 @@ const URL0 = import.meta.env.BASE_URL;
 const PX = 17; // 1초에 지나가는 거리(em)
 const STOP_SEC = 1.4;
 // 풍경: [그림, 폭em, 땅에서 높이em]
-const CITY = [['apartment', 13], ['shop', 13], ['tree', 9], ['store', 14], ['pharmacy', 12], ['tree', 9], ['bank', 14], ['public', 14]];
-const FIELD = [['tree', 10], ['tree', 8], ['park', 15], ['tree', 9], ['tree', 11]];
+const FIELD = [['tree', 10], ['tree', 8], ['fringe', 10], ['park', 15], ['tree', 11]];
+// 정류장 둘레는 그 동네의 전주 풍경 (2026-12-23). 눈에 띄는 것(풍남문·전동성당…)이 정류장에서 가장 가까움
+const HOME = [['pavilion', 16], ['tree', 9], ['hanok', 14], ['apartment', 13], ['tree', 9], ['store', 14]];
+const MARKET = [['gate', 17], ['market', 16], ['tree', 9], ['hanok2', 14], ['shop', 13], ['bank', 14]];
+const HANOK = [['church', 16], ['hanok', 14], ['hanok2', 14], ['tree', 9], ['hanok', 13]];
+const LAKE = [['pavilion', 16], ['tree', 10], ['park', 15], ['hanok2', 14], ['tree', 9]];
+const WORKS = [['factory', 16], ['fringe', 11], ['fringe', 9], ['factory', 14], ['fringe', 11]];
+const TOWN = [['pharmacy', 12], ['tree', 9], ['public', 14], ['store', 14], ['tree', 9]];
+const around = (id) => (/^home-front/.test(id) ? HOME : /^central-market/.test(id) ? MARKET : /^(villa|bakery|village)/.test(id) ? HANOK : /^(byeolbit|blue)/.test(id) ? LAKE : /^industrial/.test(id) ? WORKS : TOWN);
 
 export default function BusRide({ avatar, ride, level = 'na', reduceMotion = false, paused = false, say, onArrive }) {
   const last = ride.stops.length - 1;
@@ -32,17 +39,26 @@ export default function BusRide({ avatar, ride, level = 'na', reduceMotion = fal
       const len = rideSeconds(m) * PX;
       const x0 = at[i];
       const country = m >= 5; // 멀리 가는 구간은 들판과 강
-      const list = country ? FIELD : CITY;
+      const half = Math.min(len / 2, 42);
+      const mid = country ? FIELD : TOWN;
+      const river = x0 + len * .62; // 정류장 옆 풍경(+26)을 가리지 않는 자리
+      const count = new Map();
       let x = x0 + 26; // 정류장 표지판(+14) 다음부터
       for (let k = 0; x < x0 + len - 2; k += 1) {
-        const [pic, w] = list[(k + i * 3) % list.length];
-        if (country && Math.abs(x - (x0 + len / 2)) < 15) { x = x0 + len / 2 + 15; continue; }
+        if (country && Math.abs(x - river) < 15) { x = river + 15; continue; }
+        const part = x < x0 + half ? 'from' : x > x0 + len - half ? 'to' : 'mid';
+        const list = { from: around(ride.stops[i].id), to: around(ride.stops[i + 1].id), mid }[part];
+        const n = count.get(part) ?? (part === 'to' ? 1 : 0); // 풍남문 같은 것은 정류장에 섰을 때 옆에 보이게
+        count.set(part, n + 1);
+        const [pic, w] = list[n % list.length];
         items.push({ key: `${i}-${k}`, pic, w, x });
         x += w + 1.5;
       }
-      if (country) items.push({ key: `river${i}`, river: true, x: x0 + len / 2 });
+      if (country) items.push({ key: `river${i}`, river: true, x: river });
       at.push(x0 + len);
     });
+    let end = at[last] + 26; // 내리는 정류장 뒤쪽 풍경
+    around(ride.stops[last].id).slice(0, 3).forEach(([pic, w], k) => { items.push({ key: `end-${k}`, pic, w, x: end }); end += w + 1.5; });
     return { at, items };
   });
 

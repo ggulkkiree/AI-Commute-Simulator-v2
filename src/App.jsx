@@ -615,7 +615,7 @@ function Shell() {
           reduceMotion={Boolean(active.sensory.reduceMotion) || matchMedia('(prefers-reduced-motion: reduce)').matches}
           paused={paused || cardOpen || gateOpen || settingsOpen}
           onTry={(companyId) => { setHubNotice(null); setOwAt(companyId); setOwTry({ companyId, seed: `${newSeed()}:try` }); go('owTry'); }}
-          onBack={() => { setHubNotice(null); setOwAt(null); go('home'); speech.say('출근 연습 화면이에요.'); }}
+          onBack={() => { setHubNotice(null); setOwAt(null); go('home'); }}
           onDepart={(quest) => { setHubNotice(null); setOwAt(null); startOwDay(quest); }}
           onAcceptOffer={(id) => updateOpenWorld(active.id, (ow) => acceptOffer(ow, id))}
           onDeclineOffer={(id) => updateOpenWorld(active.id, (ow) => declineOffer(ow, id))}

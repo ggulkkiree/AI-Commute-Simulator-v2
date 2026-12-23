@@ -1,7 +1,12 @@
-/* 오픈월드 입장 도장 (M8) */
-.ow-stamps { display: flex; align-items: center; gap: .8em; background: #fff8e8; border: .14em solid #f0c38e; border-radius: 1em; padding: .5em 1em; color: #6b3f00; font-weight: 800; }
-.ow-stamps.is-open { background: #e6f7ec; border-color: #34a853; color: #136b3a; }
-.ow-stamps__row { display: flex; gap: .35em; }
-.ow-stamps__cell { width: 2.2em; height: 2.2em; border-radius: 50%; border: .14em dashed #d6a25a; display: grid; place-items: center; background: #fff; font-size: 1em; }
-.ow-stamps__cell.is-on { border-style: solid; border-color: #e56f00; background: #fff1de; }
-.ow-stamps--compact { font-size: .85em; padding: .35em .8em; }
+/* 오픈월드 입장 도장: 별 칸 → 화살표 → 우리 동네 그림 */
+.ow-stamps { display: flex; align-items: center; gap: .7em; padding: .4em .9em .4em 1em; border: .14em solid #f0c38e; border-radius: 1.4em; background: #fff8e8; color: #6b3f00; font: inherit; cursor: pointer; }
+.ow-stamps.is-open { background: #e6f7ec; border-color: #34a853; }
+.ow-stamps__row { display: flex; gap: .3em; }
+.ow-stamps__cell { box-sizing: border-box; width: 1.75em; height: 1.75em; border-radius: 50%; border: .12em dashed #d6a25a; display: grid; place-items: center; background: #fff; color: #c9a877; font-size: 1.45em; font-weight: 900; line-height: 1; }
+.ow-stamps__cell.is-on { border: .12em solid #e39a00; background: #f2b01e; color: #fff; }
+.ow-stamps__arrow { width: 1.5em; height: 1.5em; color: #ff9d3a; }
+.ow-stamps__town { position: relative; display: block; width: 4.2em; height: 3em; border-radius: .8em; overflow: hidden; }
+.ow-stamps__town img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ow-stamps:not(.is-open) .ow-stamps__town img { filter: saturate(.35) brightness(.72); }
+.ow-stamps__town svg { position: absolute; left: 50%; top: 50%; width: 1.7em; height: 1.7em; translate: -50% -50%; }
+.ow-stamps--compact { padding-block: .3em; }

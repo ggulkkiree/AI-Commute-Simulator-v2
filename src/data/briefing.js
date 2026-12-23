@@ -23,6 +23,17 @@ export const SCENE_PIC = {
   contact: 'phone', clockIn: 'idcard', work: 'work', clockOut: 'bye', homeSide: 'stop',
 };
 
+/** 채점 영역 그림과 짧은 이름 (결과 화면) */
+export const AREA_PIC = {
+  time: ['alarm', '시간'], prep: ['bag', '준비물'], walk: ['walk', '걷기'], board: ['board', '버스 타기'], alight: ['getoff', '내리기'], problem: ['phone', '연락'], work: ['work', '일하기'],
+};
+
+/** 연습 그림 (연습 홈·내가 고르기) */
+export const PRACTICE_PIC = {
+  ORI: 'door', E1: 'plan', E2: 'weather', E3: 'walk', E4: 'stop', E5: 'bell', E6: 'company', E7: 'work', E8: 'phone', INT: 'bus',
+};
+export const PRACTICE_SHORT = { E6: '회사 찾기', E7: '일하기', E8: '돌발 상황' }; // 카드에 다 안 들어가는 이름만
+
 /** 장면 이름 (진행 순서 띠에 씀) */
 export const SCENE_BRIEF_NAME = {
   leaveHome: '집 나서기',

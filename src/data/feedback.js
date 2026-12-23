@@ -49,7 +49,7 @@ export const closing = {
   perfectTop: '아주 잘했어요',         // 마지막 단계 만점
   middle: '조금씩 늘고 있어요',
   errorFree: '실수 없이 해냈어요!',
-  orientation: '연습 방법을 익혔어요!', // 채점 없는 오리엔테이션
+  orientation: '버스 타기, 해냈어요!', // 채점 없는 오리엔테이션
 };
 
 // 결과 보상 표현 프리셋 (rubric.reward.kind) — 선생님 결정은 별·스티커, 성인용으로 도장·배지도 고를 수 있게

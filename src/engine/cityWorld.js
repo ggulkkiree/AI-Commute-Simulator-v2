@@ -59,7 +59,7 @@ export function cityNear(district, pos, radius = 28) {
   }
   return best;
 }
-export const cityHeight = (z) => 92 + ((z - 412) / 126) * 12;
+export const cityHeight = (z) => 112 + ((z - 412) / 126) * 14; // 큰 머리 캐릭터라 얼굴이 잘 보이게 (2026-12-23, 전에는 92)
 
 // ── 버스 ──
 const COMMUTE = ['r200', 'r510', 'r310']; // 회사에 가는 버스만 (함정 버스는 출근 연습에서)

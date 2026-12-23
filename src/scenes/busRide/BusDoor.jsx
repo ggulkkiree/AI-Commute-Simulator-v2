@@ -6,7 +6,7 @@ import './busDoor.css';
 // - mode 'board' = 길에서 앞문을 봄(기사님·계단) / 'alight' = 버스 안에서 뒷문을 봄(열리면 밖이 보임)
 // - children = 단말기·카드(CardTap)나 버튼
 const URL0 = import.meta.env.BASE_URL;
-const DRIVER = { skin: 'medium', hair: 'short', hairColor: 'darkBrown', top: 'sky', glasses: 'none' };
+const DRIVER = { skin: 'medium', hair: 'short', hairColor: 'darkBrown', top: 'sky', glasses: 'thin' };
 const EMPTY = { src: 'images/scenes/v4/stop-empty.webp', x: null };
 /** 동네 그림에서 가게와 보도까지만(찻길은 빼고), x 자리가 가운데 오게 */
 function Street({ view, shift = 0, wide, className }) {
@@ -32,7 +32,17 @@ export default function BusDoor({ mode = 'alight', busType = 'trunk', outside = 
           <span className="bus-door__window is-front"><img src={`${URL0}images/scenes/v4/stop-empty.webp`} alt="" draggable="false" /></span>
           <span className="bus-door__window is-side"><img src={`${URL0}images/scenes/v4/stop-empty.webp`} alt="" draggable="false" /></span>
           <span className="bus-door__seat" />
-          <img className="bus-door__driver" src={avatarUrl(DRIVER, 'portrait')} alt="기사님" draggable="false" />
+          <div className="bus-door__driver">
+            <img src={avatarUrl(DRIVER, 'portrait')} alt="기사님" draggable="false" />
+            {/* 기사 모자 — 귀여운 얼굴이라 모자가 있어야 기사님으로 보임 */}
+            <svg viewBox="0 0 240 240" aria-hidden="true">
+              <path d="M27,88 C16,26 62,-12 120,-12 C178,-12 224,26 213,88 Q120,66 27,88 Z" fill="#35588c" />
+              <path d="M48,34 Q74,2 118,0" fill="none" stroke="#fff" strokeOpacity=".28" strokeWidth="6" strokeLinecap="round" />
+              <path d="M27,82 Q120,58 213,82 L211,102 Q120,80 29,102 Z" fill="#223c63" />
+              <path d="M50,96 Q120,76 190,96 Q180,117 120,113 Q60,117 50,96 Z" fill="#14233b" />
+              <circle cx="120" cy="50" r="11" fill="#f2c14e" /><circle cx="120" cy="50" r="5.5" fill="#fff3cf" />
+            </svg>
+          </div>
           <svg className="bus-door__desk" viewBox="0 0 900 800" preserveAspectRatio="none" aria-hidden="true">
             <ellipse cx="120" cy="528" rx="92" ry="34" fill="none" stroke="#23272e" strokeWidth="17" /><path d="M120 528v70M36 528h168" stroke="#23272e" strokeWidth="13" />
             <path d="M0 560h410q22 0 22 24v150H0z" fill="#4a515c" /><path d="M0 560h410q22 0 22 24v10H0z" fill="#667080" /><rect x="34" y="622" width="150" height="70" rx="10" fill="#3b414b" />

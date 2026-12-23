@@ -1,0 +1,14 @@
+.town-back { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(#ffe7b0, #f3edd8 30%); }
+.town-back img {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover;
+  transform-origin: 0 0;
+  transition: transform .9s cubic-bezier(.4, 0, .2, 1);
+}
+/* 글자가 잘 읽히게 덮는 밝은 막 */
+.town-back i { position: absolute; inset: 0; background: rgba(255, 249, 234, .62); opacity: 0; transition: opacity .6s; }
+.town-back--start img { transform: translateY(14%); -webkit-mask-image: linear-gradient(transparent, #000 14%); mask-image: linear-gradient(transparent, #000 14%); }
+.town-back--select i, .town-back--resume i { opacity: 1; }
+.town-back--home img { transform: translate(-29%, -17%) scale(1.7); }
+.town-back--home i { opacity: 1; background: linear-gradient(90deg, transparent 34%, rgba(255, 249, 234, .5) 60%); }
+/* 밝은 배경 위에서도 '잠시 쉬기'가 보이게 */
+.stage:has(.town-back) .hud__pause { background: rgba(27, 36, 48, .6); color: #fff; }

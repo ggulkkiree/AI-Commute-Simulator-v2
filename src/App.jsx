@@ -11,6 +11,8 @@ import { SpeechProvider, useSpeech } from './ui/useSpeech.jsx';
 import { guardInput } from './ui/inputGuard.js';
 import { AppStateProvider, useAppState } from './storage/useAppState.jsx';
 import StudentSelect from './scenes/StudentSelect.jsx';
+import StartScreen from './scenes/start/StartScreen.jsx';
+import TownBackdrop from './ui/TownBackdrop.jsx';
 import Settings from './teacher/Settings.jsx';
 import TeacherGate from './teacher/TeacherGate.jsx';
 import { useSceneTimer } from './ui/useSceneTimer.js';
@@ -467,6 +469,7 @@ function Shell() {
 
   return (
     <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast} textSize={active?.sensory.textSize}>
+      {['start', 'select', 'resume', 'home'].includes(screen) && <TownBackdrop view={screen} />}
       {inGame && (
         <Hud
           clock={briefClock ?? (inBus ? gameClock : plan && !['result', 'openWorld', 'owResult', 'owInterview', 'owTry'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.wakeUp : null)}
@@ -482,23 +485,14 @@ function Shell() {
       )}
 
       {screen === 'start' && (
-        <main className="title-screen">
-          <p className="title-screen__kicker">햇살시 출근 시뮬레이터</p>
-          <h1 className="title-screen__title">출근 연습을 시작해요</h1>
-          <p className="title-screen__body" style={{ marginBottom: '1.6em' }}>버튼을 누르면 소리가 함께 나와요.</p>
-          <BigButton
-            ariaLabel="시작하기"
-            pressOn="click"
-            disabled={!state}
-            onPress={() => {
-              speech.unlock(); // iOS: 이 동기 핸들러 안에서 음성·오디오 잠금 해제
-              go('select');
-              speech.say('내 이름을 골라요.');
-            }}
-          >
-            시작하기
-          </BigButton>
-        </main>
+        <StartScreen
+          students={state?.students}
+          onStart={() => {
+            speech.unlock(); // iOS: 이 동기 핸들러 안에서 음성·오디오 잠금 해제
+            go('select');
+            speech.say('내 이름을 골라요.');
+          }}
+        />
       )}
 
       {screen === 'select' && (
@@ -511,7 +505,8 @@ function Shell() {
       )}
 
       {screen === 'resume' && resumeCp && (
-        <main className="title-screen">
+        <main className="title-screen title-screen--card">
+          {active && <img className="title-screen__who" src={avatarUrl(active.avatar, 'portrait')} alt="" draggable="false" />}
           <p className="title-screen__kicker">{active?.nickname}</p>
           <h1 className="title-screen__title">이어서 할까요?</h1>
           <p className="title-screen__body" style={{ marginBottom: '1.4em' }}>

@@ -41,6 +41,7 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
   const choices = studentChoice ? targets.filter((t) => t.id !== 'ORI' && readyLevels(t).length > 0) : [];
   const [chooseOpen, setChooseOpen] = useState(false);
   const [pickedId, setPickedId] = useState(null);
+  const choosing = choices.length > 0 && chooseOpen;
   const picked = choices.find((t) => t.id === pickedId) ?? null;
   const [editing, setEditing] = useState(false); // 내 모습 꾸미기 (2026-12-11)
   const { updateStudent } = useAppState();
@@ -49,19 +50,22 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
 
   return (
     <main className="practice-home">
+      {/* 왼쪽: 우리 집 앞에 선 내 캐릭터 (2026-12-23) */}
       <header className="practice-home__me">
-        <button type="button" className="practice-home__face-btn" onClick={() => setEditing(true)} aria-label="내 모습 꾸미기" data-testid="avatar-open">
-          <img src={avatarUrl(student.avatar, 'portrait')} alt="" className="practice-home__face" draggable="false" />
-          <span>꾸미기</span>
-        </button>
-        <div>
+        <p className="practice-home__hello">
           <b>{student.nickname}</b>
           <small>오늘도 출근 연습을 해요</small>
+        </p>
+        <img src={avatarUrl(student.avatar, 'work')} alt="" className="practice-home__who" draggable="false" />
+        <div className="practice-home__me-btns">
+          <BigButton size="sub" variant="ghost" ariaLabel="내 모습 꾸미기" onPress={() => setEditing(true)} data-testid="avatar-open">✨ 꾸미기</BigButton>
+          <BigButton size="sub" variant="ghost" ariaLabel="학생 바꾸기" onPress={onSwitchStudent}>학생 바꾸기</BigButton>
         </div>
-        <BigButton size="sub" variant="ghost" ariaLabel="학생 바꾸기" onPress={onSwitchStudent}>학생 바꾸기</BigButton>
       </header>
 
-      <section className="practice-home__today">
+      <div className="practice-home__panel">
+      {/* 내가 고르기를 열면 고르는 카드만 (스크롤 없이 한눈에) */}
+      {!choosing && <section className="practice-home__today">
         <p className="practice-home__kicker">오늘의 연습</p>
         <BigButton
           ariaLabel={`오늘의 연습 시작: ${target.name} ${target.id === 'ORI' ? '' : `${level}단계`} ${L.easy}`}
@@ -80,25 +84,24 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
         {company && <p className="practice-home__company">🏢 오늘은 <b>{josa(company.name, '으로/로')}</b> 출근해요 <small>· {company.job}</small></p>}
         {!runnable && <p className="practice-home__company">이 연습은 준비 중이에요. 선생님께 말해 주세요.</p>}
         {target.id === 'INT' && <OpenWorldStamps history={history} support={student.level} compact />}
-      </section>
+      </section>}
 
-      <div className="practice-home__actions">
+      {!choosing && <div className="practice-home__actions">
         <BigButton size="sub" variant="ghost" ariaLabel="내 출근 카드 보기" onPress={onCard}>내 카드 보기</BigButton>
-      </div>
+        {owEntry.allowed && onOpenWorld && (
+          <button type="button" className="practice-home__ow" onClick={onOpenWorld} aria-label="오픈월드 가기" data-testid="ow-open">
+            🌏 오픈월드 가기
+          </button>
+        )}
+      </div>}
 
-      {owEntry.allowed && onOpenWorld && (
-        <button type="button" className="practice-home__ow" onClick={onOpenWorld} aria-label="오픈월드 가기" data-testid="ow-open">
-          🌏 오픈월드 가기
-        </button>
-      )}
-
-      {choices.length > 0 && !chooseOpen && (
+      {choices.length > 0 && !choosing && (
         <button type="button" className="practice-home__open" onClick={() => setChooseOpen(true)} aria-label="내가 고르기 열기" data-testid="choose-open">
           ✋ 내가 고르기
         </button>
       )}
-      {choices.length > 0 && chooseOpen && (
-        <section className="practice-home__choose" aria-label="내가 고르기" ref={(el) => el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })}>
+      {choosing && (
+        <section className="practice-home__choose" aria-label="내가 고르기">
           <p className="practice-home__kicker">
             {picked ? `${picked.icon} ${picked.name} · 몇 단계를 할까요?` : '어떤 연습을 할까요?'}
           </p>
@@ -127,6 +130,7 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
         </section>
       )}
       {devButtons}
+      </div>
       {editing && (
         <AvatarEditor
           value={student.avatar}

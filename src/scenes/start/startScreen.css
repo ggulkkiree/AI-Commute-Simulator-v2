@@ -1,0 +1,37 @@
+/* 시그니처 첫 화면: 처음 1초는 햇살색 화면에 로고만, 그다음 동네가 나타남 */
+.start-sig { position: absolute; inset: 0; overflow: hidden; }
+.start-sig__veil {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, #fff1c4, #ffd45c 62%, #ffc23a);
+  opacity: 0;
+  animation: sig-veil 1.7s ease-in-out backwards;
+}
+@keyframes sig-veil { 0%, 62% { opacity: 1; } 100% { opacity: 0; } }
+/* 로고 뒤에서 은은하게 비치는 해 */
+.start-sig__sun {
+  position: absolute; left: 50%; top: 20%; width: 46em; height: 30em; translate: -50% -50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 246, 209, .9) 0 30%, rgba(255, 226, 140, .5) 60%, rgba(255, 226, 140, 0));
+  animation: sig-sun 1.9s ease-out backwards;
+}
+@keyframes sig-sun { from { opacity: 0; transform: translateY(40%) scale(.6); } }
+.start-sig__logo {
+  position: absolute; left: 50%; top: 5%; width: 45em; margin: 0; translate: -50% 0; font-size: 1em;
+  animation: sig-logo 1.7s cubic-bezier(.5, 0, .2, 1) backwards;
+}
+@keyframes sig-logo { 0%, 62% { transform: translateY(62%) scale(1.12); } }
+.start-sig__people { position: absolute; left: 4%; right: 4%; top: 41%; height: 37%; display: flex; justify-content: center; gap: .4em; }
+.start-sig__people img {
+  height: 100%; aspect-ratio: 3 / 4; min-width: 0; object-fit: contain; object-position: bottom;
+  animation: sig-hop .6s cubic-bezier(.3, 1.5, .5, 1) backwards;
+  animation-delay: calc(1.45s + var(--i) * .1s);
+}
+@keyframes sig-hop { from { opacity: 0; transform: translateY(26%) scale(.85); } 50% { opacity: 1; } }
+.start-sig__go { position: absolute; left: 0; right: 0; bottom: 2%; display: flex; flex-direction: column; align-items: center; gap: .7em; animation: sig-in .5s 1.5s ease-out backwards; }
+@keyframes sig-in { from { opacity: 0; } }
+.start-sig__go .big-btn { min-width: 13em; border-radius: 2.4em; border: .16em solid #fff; }
+.start-sig__go p {
+  margin: 0; padding: .25em 1em; border-radius: 999px; background: rgba(255, 253, 248, .92); color: var(--ink);
+  font-size: calc(1em * var(--text-scale, 1)); font-weight: 700;
+}
+/* 기기의 '동작 줄이기': 처음부터 다 나온 모습 */
+@media (prefers-reduced-motion: reduce) { .start-sig *, .start-sig__logo .logo__pop { animation: none !important; } }

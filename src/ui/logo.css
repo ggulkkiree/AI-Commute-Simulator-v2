@@ -1,0 +1,15 @@
+.logo { display: block; width: 100%; height: auto; overflow: visible; }
+.logo path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.logo__shade { stroke: #5b3412; }
+.logo__edge { stroke: #fff; }
+.logo__face.logo__sun { stroke: #f47a00; }
+.logo__face.logo__leaf { stroke: #2f9a4e; }
+.logo__face.logo__sky { stroke: #1f6fc9; }
+/* 글자가 하나씩 톡톡 나타남 (한 번만) */
+.logo__pop {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  animation: logo-pop .5s cubic-bezier(.3, 1.6, .5, 1) backwards;
+  animation-delay: calc(.15s + var(--i) * .07s);
+}
+@keyframes logo-pop { from { opacity: 0; transform: translateY(30%) scale(.5); } 60% { opacity: 1; } }

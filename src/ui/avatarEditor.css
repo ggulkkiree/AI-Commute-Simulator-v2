@@ -5,29 +5,32 @@
   z-index: 60;
   display: flex;
   gap: 1.6em;
-  padding: 1.4em 2em 0;
-  background: radial-gradient(circle at 30% 40%, #2b3346, var(--night, #141a26));
-  color: #fff;
+  padding: 1.4em 2em .7em;
+  background: linear-gradient(#fff3d3, #fdf6e6 45%, #e6f1e2);
+  color: var(--ink, #1d2433);
 }
 .avatar-edit--teacher { inset: 0; z-index: 66; padding-bottom: 1.4em; } /* 선생님 설정(62)·편집기(64) 위 */
+.stage:has(.avatar-edit:not(.avatar-edit--teacher)) .subtitle::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #e6f1e2; } /* 자막 자리도 같은 밝은 색 */
 .avatar-edit__left { flex: 0 0 19em; display: flex; flex-direction: column; align-items: stretch; gap: .8em; min-height: 0; }
 .avatar-edit__title { margin: 0; font-size: 1.9em; text-align: center; }
 .avatar-edit__preview {
   flex: 1; min-height: 0;
   position: relative;
   border-radius: 1.4em;
-  background: linear-gradient(180deg, #fffdf8, #e8f1f8);
-  box-shadow: 0 .5em 1.2em rgba(0, 0, 0, .25);
+  background: linear-gradient(180deg, #fffefb, #dcecf7);
+  border: .25em solid #fff;
+  box-shadow: 0 .5em 1.2em rgba(91, 52, 18, .18);
 }
 .avatar-edit__preview img { position: absolute; inset: 3%; width: 94%; height: 94%; object-fit: contain; }
 .avatar-edit__buttons { display: flex; flex-direction: column; gap: .5em; }
 .avatar-edit__parts { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.3em; padding-bottom: .4em; }
 .avatar-edit__part { margin: 0; padding: 0; border: 0; display: flex; align-items: center; gap: 1em; }
-.avatar-edit__part legend { float: left; width: 5.2em; padding: 0; font-size: 1.2em; font-weight: 800; color: #ffd8a8; }
+.avatar-edit__part legend { float: left; width: 5.2em; padding: 0; font-size: 1.2em; font-weight: 800; color: #8a3f00; }
 .avatar-edit__options { display: flex; flex-wrap: nowrap; gap: .8em; }
 .avatar-edit__opt {
   position: relative;
-  border: .2em solid rgba(255, 255, 255, .35);
+  border: .2em solid #fff;
+  box-shadow: 0 .15em .5em rgba(91, 52, 18, .28);
   cursor: pointer;
   font: inherit;
 }
@@ -42,13 +45,13 @@
 }
 .avatar-edit__opt.is-face img { width: 4.4em; height: 4.4em; object-fit: cover; object-position: top; border-radius: 50%; }
 .avatar-edit__opt.is-face span { font-size: .8em; font-weight: 700; white-space: nowrap; }
-.avatar-edit__opt.is-on { border-color: #ff9d3c; box-shadow: 0 0 0 .25em rgba(255, 157, 60, .45); }
+.avatar-edit__opt.is-on { border-color: #d96400; box-shadow: 0 0 0 .25em rgba(255, 157, 60, .55); }
 .avatar-edit__opt.is-on::after {
   content: '✓';
   position: absolute; right: -.45em; top: -.45em;
   width: 1.5em; height: 1.5em; border-radius: 50%;
   display: grid; place-items: center;
-  background: #ff9d3c; color: #fff; font-weight: 900; font-size: .9em;
+  background: #bf5400; color: #fff; font-weight: 900; font-size: .9em;
 }
 .avatar-edit__opt:active { transform: translateY(.12em); }
-.avatar-edit__opt:focus-visible { outline: .2em solid #fff; outline-offset: .15em; }
+.avatar-edit__opt:focus-visible { outline: .2em solid #1a4fd6; outline-offset: .15em; }

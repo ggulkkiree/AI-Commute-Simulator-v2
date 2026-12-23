@@ -177,7 +177,7 @@ export default function BusRideScene({ world, run, level, timing, paused, avatar
   const canBell = s.phase === 'riding' && !s.bell && !paused;
   return (
     <section ref={rootRef} className={`bus-ride bus-ride--${s.phase}`} aria-label="버스 안">
-      {inCabin ? <BusCabin viewRef={cabinRef} moving={s.phase === 'riding' && !paused} /> : <BusDoor mode="alight" outside={outsideOf(s.atStopId)} />}
+      {inCabin ? <BusCabin viewRef={cabinRef} moving={s.phase === 'riding' && !paused} /> : <BusDoor mode="alight" near={s.phase === 'alightingCard'} outside={outsideOf(s.atStopId)} />}
 
       {/* 버스 안 전광판 */}
       <div className="bus-ride__board" aria-live="polite" data-spot="ride-led">

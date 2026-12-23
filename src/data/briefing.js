@@ -9,7 +9,8 @@ const BG = {
   morning: '/images/scenes/morning-prep-clean-v1.png',
   map: '/images/scenes/destination-map-clean-v1.png',
   stop: '/images/scenes/v4/stop-empty.webp',
-  ride: '/images/scenes/bus-ride-clean-v1.png',
+  ride: '/images/scenes/v4/bus-inside.webp',
+  hall: '/images/scenes/v4/home-hall.webp',
   info: '/images/scenes/commute-info-clean-v2.svg',
   work: '/images/scenes/commute-start-clean-v2.svg',
   town: '/town/haessal-dong.webp',
@@ -62,7 +63,7 @@ function briefBase(step, ctx) {
   const t = (m) => (Number.isFinite(m) ? formatClock(m) : null);
   switch (step?.scene) {
     case 'leaveHome':
-      return { icon: '🚪', name: '집 나서기', lead: '집에서 나가는 연습을 해요.', bg: BG.town, todo: ['교통카드를 챙겨요.', '문을 열고 나가요.'] };
+      return { icon: '🚪', name: '집 나서기', lead: '집에서 나가는 연습을 해요.', bg: BG.hall, todo: ['교통카드를 챙겨요.', '문을 열고 나가요.'] };
     case 'card':
       return { icon: '🗂️', name: '출근 계획 세우기', lead: '출근 계획을 세우는 연습을 해요.', bg: BG.info, todo: [
         t(plan?.startTime) ? `오늘은 ${t(plan.startTime)}까지 출근해요.` : '오늘 출근 시간을 확인해요.',

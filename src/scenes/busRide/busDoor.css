@@ -1,41 +1,30 @@
-/* 버스 문 앞: 타는 앞문(길에서 봄) / 내리는 뒷문(안에서 봄) */
+/* 버스 문 앞: 타는 앞문(길에서 봄) / 내리는 뒷문(안에서 봄). 자리 숫자는 scripts/avatar/compose_scenes.py가 알려 준 그림 속 자리 */
 .bus-door { position: absolute; inset: 0; overflow: hidden; background: #c9ccd0; animation: bus-door-in .35s ease-out; }
 @keyframes bus-door-in { from { opacity: 0; } }
-.bus-door svg, .bus-door img { user-select: none; pointer-events: none; }
-.bus-door__body, .bus-door__front, .bus-door__gap > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.bus-door__gap { position: absolute; overflow: hidden; background: #cfe6f2; }
-.bus-door--alight .bus-door__gap { left: 18.1%; top: 13.5%; width: 35.1%; height: 75.5%; }
-.bus-door--board .bus-door__gap { left: 20.6%; top: 8.2%; width: 56.3%; height: 81.4%; }
+.bus-door img { user-select: none; pointer-events: none; }
+.bus-door__view { position: absolute; inset: 0; transform-origin: 35.1% 40%; transition: transform .7s ease-in-out; }
+.bus-door.is-near .bus-door__view { transform: scale(1.7); }
+.bus-door__art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bus-door--board .bus-door__view { background: var(--bus); } /* 버스 옆면은 노선 색이 비침 */
+.bus-door__gap { position: absolute; overflow: hidden; }
+.bus-door--board .bus-door__gap { left: 20.6%; top: 0; width: 75%; height: 93%; }
+.bus-door--alight .bus-door__gap { left: 42%; top: 16%; width: 28.5%; height: 75.4%; background: #cfe6f2; }
 .bus-door__out { position: absolute; bottom: -44%; max-width: none; }
 .bus-door__out.is-plain { inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 3% 50%; } /* 문은 늘 보도 쪽으로 */
 
-/* 문짝: 닫힘 → 양옆으로 열림 */
-.bus-door__leaf { position: absolute; top: 0; bottom: 0; width: 50.2%; border: .9em solid #353b45; background: linear-gradient(115deg, rgba(190, 220, 232, .5) 38%, rgba(235, 247, 252, .75) 39% 47%, rgba(190, 220, 232, .5) 48%); transition: transform 1s cubic-bezier(.45, .05, .3, 1); }
-.bus-door__leaf::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 27%; background: #59616d; border-top: .5em solid #353b45; }
+/* 문짝: 닫힘 → 양옆으로 열림 (다 열리면 그림 속 접힌 문이 보임) */
+.bus-door__leaf { position: absolute; top: 0; bottom: 0; width: 50.2%; border: .8em solid #2b3038; background: linear-gradient(115deg, rgba(190, 220, 232, .55) 38%, rgba(235, 247, 252, .8) 39% 47%, rgba(190, 220, 232, .55) 48%); transition: transform 1s cubic-bezier(.45, .05, .3, 1); }
+.bus-door__leaf::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 24%; background: #59616d; border-top: .5em solid #2b3038; }
 .bus-door__leaf.is-l { left: 0; }
 .bus-door__leaf.is-r { right: 0; }
-.bus-door.is-open .bus-door__leaf.is-l { transform: translateX(-93%); }
-.bus-door.is-open .bus-door__leaf.is-r { transform: translateX(93%); }
-.bus-door--board.is-open .bus-door__leaf.is-l { transform: translateX(-96%); }
-.bus-door--board.is-open .bus-door__leaf.is-r { transform: translateX(96%); }
-.stage--reduce-motion .bus-door__leaf { transition: none; }
+.bus-door.is-open .bus-door__leaf.is-l { transform: translateX(-94%); }
+.bus-door.is-open .bus-door__leaf.is-r { transform: translateX(94%); }
+.bus-door--board.is-open .bus-door__leaf.is-l { transform: translateX(-101%); }
+.bus-door--board.is-open .bus-door__leaf.is-r { transform: translateX(101%); }
+.stage--reduce-motion .bus-door__leaf, .stage--reduce-motion .bus-door__view { transition: none; }
 
-.bus-door__window { position: absolute; overflow: hidden; border: .6em solid #23272e; border-radius: 1.3em; background: #cfe6f2; }
-.bus-door__window img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
-.bus-door__window .bus-door__far:not(.is-plain) { height: auto; top: -8%; max-width: none; }
-.bus-door__window.is-left { left: -3%; top: 17%; width: 16.5%; height: 38%; }
-.bus-door__window.is-left img { object-position: 20% 40%; }
-.bus-door__window.is-right { left: 63.5%; top: 17%; width: 40%; height: 38%; }
-.bus-door__window.is-right img { object-position: 90% 40%; }
-.bus-door__window.is-front { left: -12%; top: 16%; width: 30%; height: 48%; }
-.bus-door__window.is-side { left: 25%; top: 16%; width: 80%; height: 34%; }
-.bus-door__window.is-side img { object-position: 80% 45%; }
-.bus-door__seat { position: absolute; left: 23%; top: 33%; width: 24%; height: 40%; border-radius: 1.6em 1.6em 0 0; background: #353b45; }
-.bus-door__driver { position: absolute; left: 15.5%; top: 31.5%; width: 15.4em; }
-.bus-door__driver img, .bus-door__driver svg { display: block; width: 100%; }
-.bus-door__driver svg { position: absolute; inset: 0; overflow: visible; }
-.bus-door__desk { position: absolute; inset: 0; width: 100%; height: 100%; }
-.bus-door__sign { position: absolute; padding: .25em 1em; border-radius: .5em; background: #1f8a5b; color: #fff; font-size: calc(1.15em * var(--text-scale, 1)); white-space: nowrap; }
-.bus-door--alight .bus-door__sign { left: 35.6%; top: 14.6%; translate: -50% 0; }
-.bus-door--board .bus-door__sign { left: 87%; top: 59.5%; }
-@media (prefers-reduced-motion: reduce) { .bus-door__leaf { transition: none; } .bus-door { animation: none; } }
+.bus-door__sign { position: absolute; top: 5.5%; translate: -50% 0; padding: .25em 1em; border-radius: .5em; background: #1f8a5b; color: #fff; font-size: calc(1.15em * var(--text-scale, 1)); white-space: nowrap; }
+.bus-door--alight .bus-door__sign { left: 56.2%; top: 18%; }
+.bus-door--board .bus-door__sign { left: 47%; }
+.bus-door.is-near .bus-door__sign { display: none; }
+@media (prefers-reduced-motion: reduce) { .bus-door__leaf, .bus-door__view { transition: none; } .bus-door { animation: none; } }

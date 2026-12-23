@@ -5,13 +5,14 @@ import { targetsOf } from '../../engine/practice.js';
 import BigButton from '../../ui/BigButton.jsx';
 import OpenWorldStamps from '../../ui/OpenWorldStamps.jsx';
 import { useSpeech } from '../../ui/useSpeech.jsx';
+import { avatarUrl } from '../../ui/avatarArt.js';
 import './result.css';
 
 // 학생 결과 화면 (M5 계획·결과 검토): 영역별 별(보상 표현은 데이터로: 별·출근 도장·배지), 잘한 점·다음에 볼 점
 // - 화면 제목과 음성이 같은 문장 (다시 듣기는 상단 바)
 // - 출근한 회사 이름으로 '출근 이야기'를 마무리
 // - 숫자 점수는 보여 주지 않음 (선생님 화면에서 봄)
-export default function ResultScreen({ record, history = [], onAgain, onHome }) {
+export default function ResultScreen({ record, history = [], avatar, onAgain, onHome }) {
   const speech = useSpeech();
   const reward = rewardPresets[world.rubric.reward?.kind] ?? rewardPresets.stars;
   const max = world.rubric.reward?.max ?? 3;
@@ -29,6 +30,8 @@ export default function ResultScreen({ record, history = [], onAgain, onHome }) 
 
   return (
     <main className="result" data-testid="result-screen">
+      {avatar && <img className="result__me" src={avatarUrl(avatar, 'work')} alt="" draggable="false" />}
+      <div className="result__card">
       <p className="result__kicker">
         {target?.icon} {target?.name}{record.targetId === 'ORI' ? '' : ` · ${record.level}단계`}
         {company && record.targetId !== 'ORI' ? ` · 🏢 ${company.name}` : ''}
@@ -67,6 +70,7 @@ export default function ResultScreen({ record, history = [], onAgain, onHome }) 
       <div className="result__actions">
         <BigButton variant="ghost" ariaLabel="한 번 더 하기" onPress={onAgain}>한 번 더</BigButton>
         <BigButton ariaLabel="홈으로" onPress={onHome}>홈으로</BigButton>
+      </div>
       </div>
     </main>
   );

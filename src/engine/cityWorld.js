@@ -10,7 +10,7 @@ export const CITY_SIZE = { w: 1344, h: 756 };
 export const BUS_STOP = 'bus-stop'; // 정류장 자리의 id
 
 /** 일터: x,z = 문 앞, tag = 이름표 자리, npc = 맞아 주는 직원 자리, look = 직원 모습(피부·머리·머리색·옷·안경), stop = 내리는 정류장 */
-const place = (id, icon, name, x, tagZ, stop, npcX, look, z = 412) => ({ id, icon, name, x, z, tag: [x, tagZ], stop, npc: npcX ? [npcX, z - 2] : null, look });
+const place = (id, icon, name, x, tagZ, stop, npcX, look, z = 412) => ({ id, icon, name, x, z, tag: [x, tagZ - 34], stop, npc: npcX ? [npcX, z - 2] : null, look });
 const STOP_AT = { x: 1010, z: 516 };
 
 export const DISTRICTS = [
@@ -59,7 +59,7 @@ export function cityNear(district, pos, radius = 28) {
   }
   return best;
 }
-export const cityHeight = (z) => 112 + ((z - 412) / 126) * 14; // 큰 머리 캐릭터라 얼굴이 잘 보이게 (2026-12-23, 전에는 92)
+export const cityHeight = (z) => 146 + ((z - 412) / 126) * 18; // 얼굴이 잘 보이게 크게 (2026-12-24)
 
 // ── 버스 ──
 const COMMUTE = ['r200', 'r510', 'r310']; // 회사에 가는 버스만 (함정 버스는 출근 연습에서)

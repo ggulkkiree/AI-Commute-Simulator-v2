@@ -54,8 +54,8 @@
 .bus-ride__wait { max-width: 90%; }
 .bus-ride__bell { height: auto; min-height: 9.5em; padding-block: .6em; }
 /* 문이 열리면(뒷문 앞): 전광판은 문 오른쪽으로, 버튼은 단말기 아래로 */
-.bus-ride--doorsOpen .bus-ride__board { left: 56%; width: 33%; top: 20%; transform: none; box-sizing: border-box; }
+.bus-ride--doorsOpen .bus-ride__board { left: 71.5%; width: 27%; top: 20%; transform: none; box-sizing: border-box; }
 .bus-ride--alightingCard .bus-ride__board { display: none; }
-.bus-ride--doorsOpen .bus-ride__controls { left: 56%; right: 2%; bottom: 22%; }
+.bus-ride--doorsOpen .bus-ride__controls { left: 71.5%; right: 1.5%; bottom: 22%; }
 .bus-ride--doorsOpen .bus-ride__buttons { flex-direction: column; align-items: center; gap: 1em; }
 .bus-ride--alightingCard .bus-ride__card-hint, .bus-ride--alightingCard .bus-ride__stoplamp { display: none; }

@@ -239,6 +239,6 @@
 .ow-ride__bell.is-call { outline: .3em solid #ffd166; }
 .ow-ride__bell.is-call:not(.is-calm) { animation: ow-bell .7s ease-in-out infinite alternate; }
 @keyframes ow-bell { to { transform: scale(1.06); } }
-.ow-ride__done { position: absolute; left: 64%; top: 60%; margin: 0; padding: .6em 1.2em; border-radius: 1.2em; background: #1f8a5b; color: #fff; font-size: 2em; font-weight: 900; }
+.ow-ride__done { position: absolute; left: 72%; top: 60%; margin: 0; padding: .6em 1.2em; border-radius: 1.2em; background: #1f8a5b; color: #fff; font-size: 2em; font-weight: 900; }
 .ow-city__stop button:focus-visible, .ow-map__close:focus-visible, .ow-ride__bell:focus-visible { outline: .25em solid #2f7de1; outline-offset: .1em; }
 @media (prefers-reduced-motion: reduce) { .ow-ride__bell { animation: none !important; } }

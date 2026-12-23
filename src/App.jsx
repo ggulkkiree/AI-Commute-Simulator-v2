@@ -421,6 +421,8 @@ function Shell() {
     const rp = brief.r.plan; const late = brief.r.lateStartMin ?? 0;
     if (st?.scene === 'walk') return st.params?.from === 'alight' ? (lastRideClock ?? rp.startTime - rp.arrivalBuffer - (runCompany?.walkMinutes?.stopToCompany ?? 3)) : rp.leaveHome + late;
     if (st?.scene === 'busStop' && !st.params?.home) return rp.atStop + late;
+    if (st?.scene === 'leaveHome') return rp.leaveHome + late;
+    if (st?.scene === 'busRide') return boardClock ?? rp.busArrival;
     return null;
   })();
 
@@ -469,7 +471,7 @@ function Shell() {
 
   return (
     <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast} textSize={active?.sensory.textSize}>
-      {['start', 'select', 'resume', 'home'].includes(screen) && <TownBackdrop view={screen} />}
+      {['start', 'select', 'resume', 'home', 'result'].includes(screen) && <TownBackdrop view={screen} />}
       {inGame && (
         <Hud
           clock={briefClock ?? (inBus ? gameClock : plan && !['result', 'openWorld', 'owResult', 'owInterview', 'owTry'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.wakeUp : null)}
@@ -622,6 +624,7 @@ function Shell() {
       {screen === 'result' && lastResult && active && (
         <ResultScreen
           record={lastResult.record}
+          avatar={active.avatar}
           history={state.records.filter((r) => r.studentId === active?.id)}
           onAgain={() => startPractice(lastResult.assignment, null)}
           onHome={() => go('home')}
@@ -857,7 +860,7 @@ function Shell() {
         const alight = world.stops.find((x) => x.id === c.alightStopId)?.name;
         return (
           <CutScene
-            bg="/images/scenes/bus-ride-clean-v1.png"
+            bg="/images/scenes/v4/bus-inside.webp"
             bgPosition="center"
             character={avatarUrl(active.avatar, 'seated')}
             characterStyle={{ left: '12%', height: '80%' }}

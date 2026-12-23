@@ -176,7 +176,7 @@ export default function BusStopScene({ world, run, level, timing, paused, avatar
     const missedBus = bus;
     return (
       <CutScene
-        bg={wrong ? '/images/scenes/bus-ride-clean-v1.png' : '/images/scenes/v4/stop-empty.webp'}
+        bg={wrong ? '/images/scenes/v4/bus-inside.webp' : '/images/scenes/v4/stop-empty.webp'}
         bgPosition={wrong ? 'center' : '8% 60%'}
         character={avatarUrl(avatar, wrong ? 'seated' : 'work')}
         characterStyle={wrong ? { left: '12%', height: '80%' } : undefined}

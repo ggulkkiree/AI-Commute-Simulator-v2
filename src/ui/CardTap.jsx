@@ -9,7 +9,7 @@ import './cardTap.css';
 // - onBeep(문장)·onMiss(문장): 소리·자막은 부르는 쪽에서 / onDone(): 찍힌 뒤 0.9초 뒤
 export const CARD_TEXT = {
   board: { where: '앞문 · 타는 곳', ok: '승차 완료', beep: '삑, 감사합니다.' },
-  alight: { where: '뒷문 · 내리는 곳', ok: '하차 완료 · 문으로 내려요', beep: '삑, 하차입니다.' },
+  alight: { where: '뒷문 · 내리는 곳', ok: '하차 완료', beep: '삑, 하차입니다.' },
 };
 
 const overlaps = (a, b, slop = 16) => a.left < b.right + slop && a.right > b.left - slop && a.top < b.bottom + slop && a.bottom > b.top - slop;
@@ -58,7 +58,7 @@ export default function CardTap({ mode = 'board', tapMode = false, spot, onBeep,
     <div className={`card-tap card-tap--${mode}`} data-spot={spot} role="dialog" aria-label={`교통카드 찍기 (${text.where})`}>
       <p className="card-tap__where">{text.where}</p>
       <div ref={terminalRef} className={`card-tap__terminal ${done ? 'is-ok' : ''} ${drag ? 'is-target' : ''}`}>
-        {done ? <><b>{text.ok}</b><span>{text.beep.replace('.', '')}</span></> : <><b>카드를 대 주세요</b><span>여기에 카드를 대요</span></>}
+        {done ? <><b>{text.ok}</b><span>{text.beep.replace('.', '')}</span></> : <><b>카드를 대 주세요</b></>}
       </div>
       {!done && (
         <div className="card-tap__controls">

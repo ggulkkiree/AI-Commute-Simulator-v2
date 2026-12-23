@@ -2,34 +2,28 @@
 .leave-home { position: absolute; inset: 0; overflow: hidden; background: #f3e6d0; }
 .leave-home img, .leave-home svg { user-select: none; pointer-events: none; }
 .leave-home__room { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* 거울 속 나 */
-.leave-home__mirror { position: absolute; left: 74%; top: 17.1%; width: 16.25%; height: 54.2%; overflow: hidden; border-radius: 6.5em; background: linear-gradient(#e9f4f6, #d3e4e8); }
-.leave-home__mirror img { position: absolute; left: 50%; top: 14%; height: 92%; translate: -50% 0; }
-.leave-home__mirror::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255, 255, 255, .5) 12%, transparent 13% 20%, rgba(255, 255, 255, .28) 21% 27%, transparent 28%); }
-/* 문과 바깥 */
-.leave-home__frame { position: absolute; left: 37.5%; top: 11%; width: 25%; height: 73.2%; border: .9em solid #8b7a66; border-bottom: 0; border-radius: .5em .5em 0 0; overflow: hidden; background: #cfe6f2; perspective: 60em; }
+.leave-home__clock { position: absolute; left: 6%; top: 15%; width: 10em; height: 10em; }
+/* 거울 속 나 (그림 속 거울 유리 자리) */
+.leave-home__mirror { position: absolute; left: 84.7%; top: 7.2%; width: 10.5%; height: 83.4%; overflow: hidden; border-radius: 50%; }
+.leave-home__mirror img { position: absolute; left: 50%; top: 27%; height: 62%; max-width: none; translate: -50% 0; scale: .92 1; }
+.leave-home__mirror::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255, 255, 255, .4) 22%, transparent 23% 30%, rgba(255, 255, 255, .22) 31% 36%, transparent 37%); }
+/* 문과 바깥 (문짝은 그림에서 떼어 낸 것) */
+.leave-home__frame { position: absolute; left: 45.27%; top: 14.58%; width: 24.77%; height: 73.96%; overflow: hidden; background: #cfe6f2; perspective: 60em; }
 .leave-home__street { position: absolute; bottom: -45.5%; left: -89%; width: 432%; max-width: none; transition: transform 2.2s ease-in; transform-origin: 28% 62%; }
 .is-open .leave-home__street { transform: scale(1.22); }
-.leave-home__door {
-  position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; cursor: pointer; font: inherit;
-  background: linear-gradient(100deg, #7b8a92, #93a3aa 45%, #7d8c94); transform-origin: 0 50%; transition: transform 1.1s cubic-bezier(.5, .05, .3, 1);
-  box-shadow: inset 0 0 0 .5em #6c7a82, inset 0 0 0 .75em #a7b5bb;
-}
-.leave-home__door::before { content: ''; position: absolute; left: 14%; right: 26%; top: 8%; bottom: 8%; border: .28em solid #6c7a82; border-radius: .4em; opacity: .7; }
-.leave-home__lock { position: absolute; right: 6%; top: 42%; width: 2.6em; height: 5.6em; border-radius: .6em; background: linear-gradient(#2b323b, #161b22); box-shadow: 0 .15em .4em rgba(0, 0, 0, .4); }
-.leave-home__lock::after { content: ''; position: absolute; left: 32%; top: 14%; width: .9em; height: .9em; border-radius: 50%; background: #4fd8ff; box-shadow: 0 0 .7em #4fd8ff; }
-.leave-home__lever { position: absolute; right: 7%; top: 60%; width: 4.4em; height: 1em; border-radius: 1em; background: linear-gradient(#f0f3f5, #aeb8bf); box-shadow: 0 .25em .4em rgba(0, 0, 0, .35); }
-.leave-home__grip { position: absolute; right: 1%; top: 37%; width: 52%; height: 33%; }
+.leave-home__door { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; cursor: pointer; font: inherit; background: none; transform-origin: 0 50%; transition: transform 1.1s cubic-bezier(.5, .05, .3, 1); }
+.leave-home__door img { display: block; width: 100%; height: 100%; }
+.leave-home__grip { position: absolute; left: 46%; top: 32%; width: 38%; height: 28%; }
 .is-open .leave-home__door { transform: rotateY(-86deg); }
 .leave-home__door:focus-visible, .leave-home__card:focus-visible { outline: .3em solid #2f7de1; outline-offset: -.3em; }
 /* 신발장 위 교통카드 */
 .leave-home__card {
-  position: absolute; left: 17%; top: 37%; width: 9.4em; height: 5.9em; padding: .6em .8em; border: .12em solid rgba(255, 255, 255, .6); border-radius: .7em; cursor: pointer;
+  position: absolute; left: 8%; top: 52%; width: 9.4em; height: 5.9em; padding: .6em .8em; border: .12em solid rgba(255, 255, 255, .6); border-radius: .7em; cursor: pointer;
   display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; font: inherit; font-weight: 800; color: #fff;
   background: linear-gradient(135deg, #5b8cf5, #2a4fb3 70%); box-shadow: 0 .4em .9em rgba(40, 30, 20, .4); transition: transform .8s ease, opacity .8s ease;
 }
 .leave-home__card.is-taken { transform: translate(44em, 9em) scale(.35) rotate(14deg); opacity: 0; }
-.leave-home__got { position: absolute; left: 17%; top: 40%; margin: 0; padding: .4em 1em; border-radius: 1em; background: #1f8a5b; color: #fff; font-weight: 800; font-size: calc(1.15em * var(--text-scale, 1)); }
+.leave-home__got { position: absolute; left: 5%; top: 70%; margin: 0; padding: .4em 1em; border-radius: 1em; background: #1f8a5b; color: #fff; font-weight: 800; font-size: calc(1.15em * var(--text-scale, 1)); }
 .stage--reduce-motion .leave-home__street, .stage--reduce-motion .leave-home__door, .stage--reduce-motion .leave-home__card { transition: none; }
 .stage--reduce-motion .is-open .leave-home__street { transform: none; }
 @media (prefers-reduced-motion: reduce) { .leave-home__street, .leave-home__door, .leave-home__card { transition: none; } }

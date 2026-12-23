@@ -1,27 +1,26 @@
-/* 교통카드 찍기: 버스 문 앞 장면(BusDoor) 위에 놓인 단말기 + 손에 든 카드 (2026-12-23) */
-.card-tap {
-  position: absolute; top: 17%; width: 38%; max-height: 68%; padding: .6em; z-index: 40;
-  display: flex; flex-direction: column; align-items: center;
-  color: #fff; text-align: center; word-break: keep-all; overflow-wrap: anywhere;
-}
-.card-tap--board { left: 47%; }
-.card-tap--alight { left: 55%; }
+/* 교통카드 찍기: 그림 속 단말기 화면 자리에 글이 뜨고, 옆에 손에 든 카드 (2026-12-24) */
+.card-tap { position: absolute; top: 22%; width: 41%; height: 62%; z-index: 40; color: #fff; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.card-tap--board { left: 42%; }
+.card-tap--alight { left: 27%; }
 .card-tap__where { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-/* 단말기 */
+/* 단말기 화면 */
 .card-tap__terminal {
-  position: relative; display: flex; flex-direction: column; gap: .15em; align-items: center; justify-content: center;
-  width: 15em; min-height: 9.6em; padding: .8em .7em 1.6em; border: .55em solid #474f5b; border-radius: 1.6em;
-  background: linear-gradient(160deg, #1a2430, #0d141c 60%); font-size: 1.15em;
-  box-shadow: inset 0 0 0 .12em #0a0e13, 0 .5em 0 #2c323b, 0 1em 1.8em rgba(10, 16, 26, .45);
+  position: absolute; box-sizing: border-box; display: flex; flex-direction: column; gap: .3em; align-items: center; justify-content: center;
+  --k: min(var(--text-scale, 1), 1.18); /* 화면 밖으로 글이 넘치지 않게 */
+  padding: .3em .1em; border-radius: .5em; background: linear-gradient(160deg, #15324a, #0d1b2a 70%); box-shadow: inset 0 0 1.4em rgba(120, 210, 255, .35);
 }
-.card-tap__terminal::after { content: ''; position: absolute; bottom: .55em; width: 3.2em; height: .5em; border-radius: 1em; background: #ff9f2e; box-shadow: 0 0 .7em #ff9f2e; }
-.card-tap__terminal b { font-size: calc(1.4em * var(--text-scale, 1)); color: #8fe3ff; }
-.card-tap__terminal > span { color: #c9d6e2; }
-.card-tap__terminal.is-target { border-color: #8fb0ff; }
+.card-tap--board .card-tap__terminal { left: 60.7%; top: 12.9%; width: 27.8%; height: 47.6%; }
+.card-tap--alight .card-tap__terminal { left: 6.8%; top: 7.1%; width: 25.4%; height: 45.3%; }
+.card-tap__terminal::after { content: ''; width: 3.2em; height: .5em; margin-top: .4em; border-radius: 1em; background: #ff9f2e; box-shadow: 0 0 .7em #ff9f2e; }
+.card-tap__terminal b { font-size: calc(1.5em * var(--k)); line-height: 1.3; color: #8fe3ff; }
+.card-tap__terminal > span { color: #d8f5e6; }
+.card-tap__terminal.is-target { box-shadow: 0 0 0 .3em #8fb0ff, 0 0 1.6em #8fb0ff; }
 .card-tap__terminal.is-ok { background: linear-gradient(160deg, #147a4e, #0c5736 60%); }
 .card-tap__terminal.is-ok b { color: #fff; }
 .card-tap__terminal.is-ok::after { background: #5dffa8; box-shadow: 0 0 1em #5dffa8; }
-.card-tap__controls { display: flex; flex-wrap: wrap; gap: 1.2em; align-items: center; justify-content: center; margin-top: 1.5em; }
+.card-tap__controls { position: absolute; top: 22%; width: 56%; display: flex; flex-direction: column; gap: 1.2em; align-items: center; }
+.card-tap--board .card-tap__controls { left: 0; }
+.card-tap--alight .card-tap__controls { right: 0; }
 .card-tap__card {
   width: 9.4em; height: 5.9em; border-radius: .7em;
   background: linear-gradient(135deg, #5b8cf5, #2a4fb3 70%); color: #fff;
@@ -30,5 +29,6 @@
   touch-action: none; cursor: grab; position: relative; z-index: 2;
 }
 .card-tap__chip { position: absolute; left: .8em; top: .8em; width: 1.6em; height: 1.2em; border-radius: .25em; background: #f2d27a; }
-.card-tap__how { margin: .8em 0 0; padding: .35em 1em; border-radius: 1em; background: rgba(22, 29, 40, .88); color: #fff; font-weight: 700; font-size: calc(1.05em * var(--text-scale, 1)); }
-.card-tap__terminal > span, .card-tap__card > span:last-child { font-size: calc(1em * var(--text-scale, 1)); }
+.card-tap__how { position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: max-content; max-width: 100%; box-sizing: border-box; margin: 0; padding: .35em 1em; border-radius: 1em; background: rgba(22, 29, 40, .88); color: #fff; font-weight: 700; font-size: calc(1.05em * var(--text-scale, 1)); }
+.card-tap__terminal > span { font-size: calc(1em * var(--k)); }
+.card-tap__card > span:last-child { font-size: calc(1em * var(--text-scale, 1)); }

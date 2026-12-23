@@ -206,7 +206,7 @@
 /* ---------- 도시: 동네 사이를 버스로 (2026-12-22) ---------- */
 .ow-town__label.is-stop { border-color: #2f6fdb; background: #e9f1ff; }
 .ow-town__label.is-stop.is-target { border-color: #ff8a1f; background: #ffe2bd; }
-.ow-city__here { position: absolute; left: 1em; top: 9.6em; z-index: 3; margin: 0; padding: .35em 1em; border-radius: 1.4em; background: rgba(27, 36, 48, .82); color: #fff; font-weight: 800; }
+.ow-city__here { position: absolute; right: 10.4em; top: 10.5em; z-index: 3; margin: 0; padding: .35em 1em; border-radius: 1.4em; background: rgba(27, 36, 48, .82); color: #fff; font-weight: 800; }
 .ow-city__stop { min-width: 19em; }
 .ow-city__stop button { display: flex; align-items: center; gap: .6em; border-color: #2f6fdb; color: #1b2430; }
 .ow-city__stop button i { min-width: 2.7em; padding: .1em .4em; border-radius: .5em; background: #2f6fdb; color: #fff; font-style: normal; text-align: center; }

@@ -54,7 +54,8 @@ function TapNode({ n, onPress, next = false }) {
 //   onTapNode(nodeId)
 //   blocked      막힌 길 id (공사)
 // 건물·나무 그림 (2026-12-22, 나노바나나 → scripts/avatar/cut_map_art.py): [가로, 세로]
-const ART = { apartment: [246, 302], shop: [257, 236], store: [281, 217], pharmacy: [238, 209], public: [285, 230], bank: [280, 257], park: [282, 236] };
+const ART = { apartment: [246, 302], shop: [257, 236], store: [281, 217], pharmacy: [238, 209], public: [285, 230], bank: [280, 257], park: [282, 236],
+  bakery: [287, 215], cafe: [289, 229], library: [300, 238], community: [303, 203], villa: [279, 269] }; // 버스 안 '내릴 곳' 그림과 같은 건물 (지도 자료의 art)
 const URL0 = import.meta.env?.BASE_URL ?? '/';
 const artUrl = (k) => `${URL0}town/map/${k}.webp`;
 const isH = (r) => r.w > r.h;
@@ -279,7 +280,7 @@ export default function MapView({ map, stops = [], signalState = {}, character =
         // Reserve sign lines at the largest text size, keeping each label inside its building.
         const { lines, squeeze } = signLines(b.name, b.w);
         const signY = signBox(b).y;
-        const kind = ART[b.kind] ? b.kind : 'shop';
+        const kind = [b.art, b.kind].find((k) => ART[k]) ?? 'shop';
         const [aw, ah] = ART[kind];
         // 그림은 간판 바로 위에. 뒷길 인도를 가리지 않게 터 위로는 조금만 나감
         const room = signY + 10 - (b.y - 26);

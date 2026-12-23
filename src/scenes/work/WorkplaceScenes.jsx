@@ -210,12 +210,12 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
               const id = s.placed[sl.id]; const plan = s.target.steps[i];
               const open = s.target.recipeCardOpen || s.target.alwaysShowHint;
               const it = s.items.find((x) => x.id === (id ?? plan));
-              return <li key={sl.id} className={`${id ? 'is-done' : ''} ${!id && i === (s.target.stepIndex ?? 0) ? 'is-now' : ''} ${hint?.slotId === sl.id ? 'is-glow' : ''}`} aria-label={id || open ? it?.label : `${i + 1}번째`}>{id || open ? <CardPic {...WORK_PIC(it?.label, it?.icon)} /> : <span className="plan__hole">{i + 1}</span>}{id && <i aria-hidden="true">✓</i>}</li>;
+              return <li key={sl.id} className={`${id ? 'is-done' : ''} ${!id && i === (s.target.stepIndex ?? 0) ? 'is-now' : ''} ${hint?.slotId === sl.id ? 'is-glow' : ''}`} aria-label={id || open ? it?.label : `${i + 1}번째`}>{id || open ? <CardPic {...WORK_PIC(it?.label, it?.icon, true)} /> : <span className="plan__hole">{i + 1}</span>}{id && <i aria-hidden="true">✓</i>}</li>;
             })}</ol>
           </section>
           <section key={`${s.round}`} className="shelf shelf--low" aria-label="다음 고르기">{s.items.map((it) => {
             const used = Object.values(s.placed).includes(it.id);
-            return <ItemTile key={it.id} name={it.label} on={used} disabled={used} no={bad.id === it.id ? bad.n : 0} glow={hint?.stepId === it.id} onClick={() => act({ type: 'pressStep', stepId: it.id })}><CardPic {...WORK_PIC(it.label, it.icon)} /></ItemTile>;
+            return <ItemTile key={it.id} name={it.label} on={used} disabled={used} no={bad.id === it.id ? bad.n : 0} glow={hint?.stepId === it.id} onClick={() => act({ type: 'pressStep', stepId: it.id })}><CardPic {...WORK_PIC(it.label, it.icon, true)} /></ItemTile>;
           })}</section>
         </>
       )}

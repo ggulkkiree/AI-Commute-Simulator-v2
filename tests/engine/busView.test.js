@@ -1,9 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { buildTrack, project, visible, nextSpeed, stopDistance, outsideOf, sceneryOf, CAM, CRUISE, STOP_AHEAD, SEE } from '../../src/engine/busView.js';
+import { buildTrack, project, visible, nextSpeed, stopDistance, outsideOf, sceneryOf, markOf, TOWN, FIELD, CAM, CRUISE, STOP_AHEAD, SEE } from '../../src/engine/busView.js';
+import { world } from '../../src/data/index.js';
 
 const stops = [{ id: 'home-front-a', name: '집' }, { id: 'market-x', name: '가운데' }, { id: 'industrial', name: '끝' }];
+
+test('정류장마다 알아보는 건물이 하나씩 다르고, 창밖 맨 앞 건물과 같음', () => {
+  const drawn = (n) => existsSync(new URL(`../../public/town/map/${n}.webp`, import.meta.url));
+  const marks = new Map();
+  for (const s of world.stops) {
+    assert.equal(sceneryOf(s.id)[0], markOf(s.id), s.id);
+    assert.ok(sceneryOf(s.id).every(drawn), s.id);
+    assert.equal(marks.get(s.name) ?? markOf(s.id), markOf(s.id), s.name); // 길 건너편도 같은 그림
+    marks.set(s.name, markOf(s.id));
+  }
+  assert.equal(new Set(marks.values()).size, marks.size, [...marks].join(' / '));
+  const plain = (n) => ![...marks.values()].includes(n); // 알아보는 건물은 다른 곳 풍경에 나오지 않음
+  for (const s of world.stops) assert.ok(sceneryOf(s.id).slice(1).every((n) => plain(n) || n === markOf(s.id)), s.id);
+  assert.ok([...TOWN, ...FIELD].filter(Boolean).every((n) => drawn(n) && plain(n)));
+});
 
 test('버스 창밖: 정류장마다 표지판이 버스 바로 앞에 서고, 내릴 곳은 하나뿐', () => {
   const { at, items } = buildTrack(stops, [120, 300], (i) => i === 1);

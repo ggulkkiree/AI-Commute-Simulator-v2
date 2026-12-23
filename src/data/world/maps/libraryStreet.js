@@ -88,7 +88,7 @@ export const libraryStreet = {
 
   buildings: [
     { id: 'b-park', name: '푸른숲공원', kind: 'park', x: 56, y: 26, w: 310, h: 118 },
-    { id: 'b-library', name: '푸른 도서관', kind: 'public', x: 610, y: 26, w: 300, h: 118, company: true },
+    { id: 'b-library', name: '푸른 도서관', kind: 'public', art: 'library', x: 610, y: 26, w: 300, h: 118, company: true },
     { id: 'b-apt', name: '책마루아파트', kind: 'apartment', x: 1188, y: 26, w: 340, h: 118 },
     { id: 'b-pharmacy', name: '푸른약국', kind: 'pharmacy', x: 196, y: 344, w: 174, h: 116 },
     { id: 'b-bookshop', name: '푸른서점', kind: 'shop', x: 590, y: 344, w: 176, h: 116 },

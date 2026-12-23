@@ -17,7 +17,6 @@ import Plates, { MyNumber } from '../../ui/Plates.jsx';
 import BusDoor from '../busRide/BusDoor.jsx';
 import { LOW_BALANCE_CHOICES, evaluateLowBalanceChoice, evaluateRainChoice, getRainChoices } from '../../engine/incidents.js';
 import { CardPic } from '../../ui/Haebot.jsx';
-import { Money } from '../openWorld/OwKit.jsx';
 import { WeatherArt } from '../home/RoomKit.jsx';
 import './busStop.css';
 
@@ -42,9 +41,9 @@ const FOLK = [
   [212, 226, 27, '#33261f', '#c99a7a', '#5d6b86'], [288, 214, 27, '#574036', '#d0a383', '#8a5b52'], [366, 222, 28, '#2b2624', '#c4967a', '#5b7a68'], [450, 214, 27, '#6b5a4d', '#d0a383', '#6d6480'], [530, 222, 28, '#2f2723', '#c99a7a', '#8a7650'], [606, 214, 27, '#4a3830', '#cfa081', '#54708a'], [674, 228, 26, '#33261f', '#c4967a', '#7b5a6a'],
   [250, 278, 33, '#2b2624', '#d6a98a', '#74613f'], [334, 270, 33, '#4d3a30', '#cda081', '#4d6480'], [416, 280, 34, '#33261f', '#d8ab8c', '#7d4f4a'], [500, 270, 33, '#2f2723', '#cda081', '#4f7263'], [584, 280, 34, '#5a463b', '#d6a98a', '#665d7c'], [656, 274, 32, '#2b2624', '#cda081', '#806b45'],
 ];
-function Crowd({ view = '0 0 784 674' }) {
+function Crowd() {
   return (
-    <svg className="bus-stop__crowd" viewBox={view} role="img" aria-label="사람이 가득 찬 버스 안">
+    <svg className="bus-stop__crowd" viewBox="0 0 784 674" role="img" aria-label="사람이 가득 찬 버스 안">
       <clipPath id="bus-glass"><path d="M172 142q268-14 536-2 9 122 14 236-12 10-30 11-250 10-512-4-14-1-16-14-6-118 8-227z" /></clipPath>
       <g clipPath="url(#bus-glass)">
         <rect x="150" y="120" width="590" height="280" fill="#3d4a5c" />
@@ -63,8 +62,8 @@ function Crowd({ view = '0 0 784 674' }) {
     </svg>
   );
 }
-const LOW_PIC = { getOffCharge: { node: <span className="bus-stop__charge"><Money bills={1} /><CardPic item="transit-card" /></span>, label: '충전하기' }, cash: { node: <Money bills={1} coins={1} />, label: '현금 내기' }, sneak: { img: 'aisle', label: '그냥 타기' } };
-const RAIN_PIC = { openUmbrella: { item: 'umbrella', label: '우산 쓰기' }, waitUnderShelter: { img: 'stop', label: '지붕 아래' }, walkInRain: { img: 'walk', label: '걸어가기' }, goHome: { img: 'home', label: '집에 가기' } };
+const LOW_PIC = { getOffCharge: { img: 'charge', label: '충전하기' }, cash: { img: 'cash', label: '현금 내기' }, sneak: { img: 'sneak', label: '그냥 타기' } };
+const RAIN_PIC = { openUmbrella: { img: 'openumbrella', label: '우산 쓰기' }, waitUnderShelter: { img: 'shelter', label: '지붕 아래' }, walkInRain: { img: 'wet', label: '걸어가기' }, goHome: { img: 'backhome', label: '집에 가기' } };
 // 돌발 사건에서 틀렸을 때 안내 (탓하지 않는 말투)
 const INCIDENT_MSG = {
   lowBalance_sneak: '돈을 안 내고 타면 안 돼요. 다른 방법을 골라 봐요.',
@@ -328,8 +327,8 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
       {raining && <div className="bus-stop__rain" aria-hidden="true" />}
       {s.phase === 'crowdedFull' && (
         <>
-          <p className="bus-stop__alert"><span className="card-pic"><Crowd view="190 150 250 250" /></span><b>사람이 가득 찼어요</b></p>
-          <TurnCards label="만원 버스" cards={[{ id: 'next', img: 'queue', label: '다음 버스', aria: '다음 버스 기다리기', mark: 'wait' }]} onPick={() => dispatch({ type: 'crowdedOk' })} />
+          <p className="bus-stop__alert"><CardPic img="full" /><b>사람이 가득 찼어요</b></p>
+          <TurnCards label="만원 버스" cards={[{ id: 'next', img: 'nextbus', label: '다음 버스', aria: '다음 버스 기다리기', mark: 'wait' }]} onPick={() => dispatch({ type: 'crowdedOk' })} />
         </>
       )}
       {s.phase === 'lowBalance' && (

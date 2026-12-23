@@ -11,16 +11,20 @@ export const STOP_AHEAD = 7; // 버스가 서면 정류장 표지판은 이만�
 export const MARK_AHEAD = 15.5; // 그때 큰 창에 꽉 차게 보이는 건물 자리
 export const SEE = 130; // 보이는 거리
 
-// 정류장 둘레 풍경: 첫 번째가 그 동네에서 눈에 띄는 것 (전주 풍경, 2026-12-23)
-const HOME = ['pavilion', 'hanok', 'apartment', 'store', 'apartment'];
-const MARKET = ['gate', 'market', 'hanok2', 'shop', 'bank', 'market'];
-const HANOK = ['church', 'hanok', 'hanok2', 'hanok', 'hanok2'];
-const BAKERY = ['shop', 'church', 'hanok2', 'hanok', 'hanok2'];
-const LAKE = ['pavilion', 'park', 'hanok2', 'public', 'hanok'];
-const WORKS = ['factory', 'fringe', 'fringe', 'factory', 'fringe'];
-export const TOWN = ['pharmacy', 'public', 'store', 'hanok', 'shop'];
-export const FIELD = ['fringe', 'park', null, 'fringe', null]; // null = 빈 들판
-export function sceneryOf(stopId = '') {
+/** 정류장을 알아보는 그림: 글을 못 읽어도 '내릴 곳'과 '이번 정류장', 창밖의 건물을 짝 맞출 수 있게 (2026-12-24) */
+const MARKS = [[/^home-front/, 'apartment'], [/^central-market/, 'gate'], [/^village/, 'hanok2'], [/^villa/, 'villa'], [/^bakery/, 'bakery'], [/^blue-library/, 'library'], [/^byeolbit-park/, 'park'], [/^byeolbit-station/, 'station'], [/^byeolbit/, 'cafe'], [/^haessal-park/, 'pavilion'], [/^metro/, 'public'], [/^industrial/, 'factory'], [/^pharmacy/, 'pharmacy'], [/^community/, 'community'], [/^city/, 'cityhall']];
+export const markOf = (stopId = '') => MARKS.find(([re]) => re.test(stopId ?? ''))?.[1] ?? 'shop';
+
+// 정류장 둘레 풍경: 알아보는 그림은 그 정류장에만 나오게, 여기에는 어디에나 있는 건물만 (전주 풍경, 2026-12-23)
+const HOME = ['hanok', 'store', 'church', 'shop'];
+const MARKET = ['market', 'shop', 'bank', 'hanok', 'market'];
+const HANOK = ['church', 'hanok', 'laundry', 'hanok'];
+const BAKERY = ['hanok', 'church', 'hanok', 'store'];
+const LAKE = ['hanok', 'store', 'church', 'hanok'];
+const WORKS = ['fringe', 'fringe', 'factory', 'fringe'];
+export const TOWN = ['store', 'bank', 'hanok', 'shop', 'laundry'];
+export const FIELD = ['fringe', 'hanok', null, 'fringe', null]; // null = 빈 들판
+function around(stopId) {
   if (/^home-front/.test(stopId)) return HOME;
   if (/^central-market/.test(stopId)) return MARKET;
   if (/^bakery/.test(stopId)) return BAKERY;
@@ -29,10 +33,8 @@ export function sceneryOf(stopId = '') {
   if (/^industrial/.test(stopId)) return WORKS;
   return TOWN;
 }
-
-/** 정류장을 알아보는 그림: 글을 못 읽어도 '내릴 곳'과 '이번 정류장'의 그림을 짝 맞출 수 있게 (2026-12-24) */
-const MARKS = [[/^home-front/, 'apartment'], [/^central-market/, 'gate'], [/^villa/, 'hanok'], [/^bakery/, 'shop'], [/^village/, 'hanok2'], [/^blue-library/, 'pavilion'], [/^byeolbit-park/, 'park'], [/^byeolbit/, 'store'], [/^industrial/, 'factory'], [/^pharmacy/, 'pharmacy'], [/^(community|city)/, 'public']];
-export const markOf = (stopId = '') => MARKS.find(([re]) => re.test(stopId ?? ''))?.[1] ?? 'shop';
+/** 그 정류장의 풍경: 맨 앞이 알아보는 건물 */
+export const sceneryOf = (stopId = '') => [markOf(stopId), ...around(stopId ?? '')];
 
 const WIDE = 10; // 건물 한 채 폭
 const GAP = 1.4;

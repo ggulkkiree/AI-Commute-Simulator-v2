@@ -1,3 +1,5 @@
+import { PicMark } from '../../ui/PicIcon.jsx';
+
 // 일감 그림 (벡터): 번호 스티커가 붙은 책, 동네 스티커가 붙은 상자. 글씨를 못 읽어도 색과 표시로 같은 것을 찾을 수 있게
 
 /** 책: 표지 색 + 번호 스티커 */
@@ -16,7 +18,7 @@ export function BookArt({ color, num }) {
   );
 }
 
-/** 택배 상자: 동네 색 스티커(표시 + 이름). damaged = 찌그러지고 찢어진 상자 */
+/** 택배 상자: 동네 색 스티커(표시 그림 PicIcon 이름 + 동네 이름). damaged = 찌그러지고 찢어진 상자 */
 export function BoxArt({ color, mark, name, damaged = false }) {
   return (
     <span className="card-pic is-art">
@@ -30,7 +32,7 @@ export function BoxArt({ color, mark, name, damaged = false }) {
         </g>
         <g transform={damaged ? 'translate(4 2)' : undefined}>
           <rect x="31" y="59" width="72" height="38" rx="7" fill={color} stroke="#fffef8" strokeWidth="3" />
-          <text x="46" y="85" textAnchor="middle" fontSize="17">{mark}</text><text x="79" y="85" textAnchor="middle" fontSize="18" fontWeight="900" fill="#fff" stroke="#1d2433" strokeWidth="3" paintOrder="stroke">{name}</text>
+          {mark && <PicMark name={mark} x={46} y={79} size={18} />}<text x="79" y="85" textAnchor="middle" fontSize="18" fontWeight="900" fill="#fff" stroke="#1d2433" strokeWidth="3" paintOrder="stroke">{name}</text>
         </g>
       </svg>
     </span>

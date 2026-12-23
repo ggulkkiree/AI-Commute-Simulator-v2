@@ -118,3 +118,11 @@ test('벨은 한 구간에 한 번만, 엉뚱한 순서 액션은 무시', () =>
   assert.equal(R(s0, { type: 'stopped' }), s0);
   assert.equal(R(s0, { type: 'cardTapped' }), s0);
 });
+
+test('요약: 도움 사다리 끝(정답 반짝임)까지 갔는지 남김', () => {
+  const s = start();
+  assert.equal(busRideSummary(s).revealed, false);
+  assert.equal(busRideSummary(play(s, { type: 'hint', auto: true, rung: 2 })).revealed, false);
+  assert.equal(busRideSummary(play(s, { type: 'hint', auto: true, rung: 3 })).revealed, true);
+  assert.equal(busRideSummary(play(s, { type: 'hint', rung: 3 })).revealed, true);
+});

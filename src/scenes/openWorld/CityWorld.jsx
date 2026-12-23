@@ -22,7 +22,7 @@ export default function CityWorld({ avatar, level, places, targetId, startId, re
   const goalName = places.find((p) => p.id === targetId)?.name ?? '';
   const options = rideOptions(at, targetId);
   const labels = spotsOf(here).filter((p) => p.id !== BUS_STOP || near !== BUS_STOP).map( // 정류장에 서 있으면 이름표 대신 버스 고르기 (얼굴을 안 가리게)
-(p) => (p.id === BUS_STOP ? { ...p, note: away ? `${goal.name} 가기` : null } : { ...p, ...places.find((x) => x.id === p.id), note: p.id === targetId ? '오늘 갈 곳' : null }));
+(p) => (p.id === BUS_STOP ? { ...p, note: away && level !== 'ga' ? `${goal.name} 가기` : null } : { ...p, ...places.find((x) => x.id === p.id), note: p.id === targetId ? '오늘 갈 곳' : null }));
 
   const landed = useRef(false); // 방금 버스에서 내림: 갈 곳이 이 동네면 버스 고르기를 바로 또 띄우지 않음
   const arrive = (id) => {
@@ -31,7 +31,7 @@ export default function CityWorld({ avatar, level, places, targetId, startId, re
     if (justOff) { live.current.onNear?.(null); return; }
     setNear(id);
     live.current.onNear?.(id === BUS_STOP ? null : id);
-    if (id === BUS_STOP) live.current.say?.(away ? `버스 정류장이에요. 오늘 갈 곳은 ${goal.name}에 있어요. 어디로 갈까요?` : '버스 정류장이에요. 어디로 갈까요?', { force: true });
+    if (id === BUS_STOP) live.current.say?.(away && level !== 'ga' ? `버스 정류장이에요. 오늘 갈 곳은 ${goal.name}에 있어요. 어디로 갈까요?` : '버스 정류장이에요. 어디로 갈까요?', { force: true });
   };
   const board = (o) => { live.current.onNear?.(null); setNear(null); setMap(false); setRide(o.ride); };
   const getOff = () => { landed.current = true; setAt(ride.to); setFrom(BUS_STOP); setRide(null); };
@@ -49,14 +49,14 @@ export default function CityWorld({ avatar, level, places, targetId, startId, re
       <PaintedTown key={at} district={here} avatar={avatar} labels={labels} targetId={away ? BUS_STOP : targetId} startId={from}
         reduceMotion={reduceMotion} paused={paused || map} onNear={arrive} onFail={onFail} />
       <p className="ow-city__here" data-testid="ow-here">{here.name}</p>
-      <button type="button" className="ow-town__zoom" data-testid="ow-city-map" onClick={() => setMap(true)}><Icon name="map" />버스 지도</button>
+      <button type="button" className="ow-town__zoom" data-testid="ow-city-map" onClick={() => { setMap(true); live.current.say?.('버스 지도예요. 갈 곳까지 어떤 색 길이 있는지 봐요.', { force: true }); }}><Icon name="map" />버스 지도</button>
       {near === BUS_STOP && !map && (
         <aside className="ow-place-card ow-city__stop" aria-label="버스 타고 가기" data-testid="ow-stop-card">
           <b>어디로 갈까요?</b>
           {options.map((o) => (
             <button key={o.district.id} type="button" className={o.isTarget && level !== 'ga' ? 'is-main' : ''} data-testid={`ow-ride-${o.district.id}`}
-              aria-label={`${o.ride.number}번 버스, ${o.district.name}, ${o.ride.total}분${o.isTarget ? (o.transfer ? ', 여기서 갈아타요' : ', 오늘 갈 곳') : ''}`} onClick={() => board(o)}>
-              <i>{o.ride.number}</i><span className="ow-city__pics">{o.district.places.slice(0, 3).map((p) => <CardPic key={p.id} img={`place-${p.id}`} />)}</span><b>{o.district.name}</b><small>{o.isTarget ? (o.transfer ? '갈아타기' : '오늘 갈 곳') : `${o.ride.total}분`}</small>
+              aria-label={`${o.ride.number}번 버스, ${o.district.name}, ${o.ride.total}분${o.isTarget && level !== 'ga' ? (o.transfer ? ', 여기서 갈아타요' : ', 오늘 갈 곳') : ''}`} onClick={() => board(o)}>
+              <i style={{ background: LINES.find((l) => l.n === String(o.ride.number))?.color }}>{o.ride.number}</i><span className="ow-city__pics">{o.district.places.slice(0, 3).map((p) => <CardPic key={p.id} img={`place-${p.id}`} />)}</span><b>{o.district.name}</b><small>{o.isTarget && level !== 'ga' && <em>{o.transfer ? '갈아타기' : '오늘 갈 곳'}</em>}{o.ride.total}분</small>
             </button>
           ))}
         </aside>

@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 export const LEAVE_MS = 420;
 export const DEMO_MS = 1900;
 export const GAP_MS = 750;
+const REPEAT_MS = 14000; // 손이 답을 가리키는데도 가만히 있을 때 같은 말을 다시
+const REPEAT_MAX = 4;
 const MIN_SAY_MS = 1100;
 const maxSayMs = (text) => 4200 + String(text ?? '').length * 190;
 
@@ -45,6 +47,18 @@ export function useGuide({ step, message, level, speech, frozen = false }) {
     if (frozen || !['gap', 'leave', 'demo'].includes(phase)) return undefined;
     const t = setTimeout(() => to(phase === 'gap' ? 'bot' : phase === 'leave' && step?.demo ? 'demo' : 'turn'), phase === 'gap' ? (step?.rung ? 200 : GAP_MS) : phase === 'leave' ? LEAVE_MS : DEMO_MS);
     return () => clearTimeout(t);
+  }, [key, phase, frozen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { // 마지막 칸(손이 가리킴)에서도 가만히 있으면 말만 가끔 다시 들려줌. 화면을 누르면 처음부터 다시 셈 (재촉하지 않게 네 번까지)
+    if (phase !== 'turn' || frozen || !step?.point || !message) return undefined;
+    let n = 0; let t;
+    const again = () => {
+      clearTimeout(t);
+      if (n < REPEAT_MAX) t = setTimeout(() => { n += 1; if (!speaking.current) talk(message); again(); }, REPEAT_MS);
+    };
+    again();
+    window.addEventListener('pointerdown', again, true);
+    return () => { clearTimeout(t); window.removeEventListener('pointerdown', again, true); };
   }, [key, phase, frozen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const wrong = step?.wrong ?? 0;

@@ -30,7 +30,7 @@ export function lateFromIncidents(incidents = []) {
 
 const ASK = { who: '누구에게 보내요?', reason: '왜 늦어요?', eta: '언제 도착해요?' };
 // 엔진의 말 조각 → 그림 (글자를 못 읽어도 고를 수 있게)
-const WHY = [[/늦잠/, '늦잠', { item: 'pillow' }], [/충전|잔액/, '카드 충전', { item: 'transit-card' }], [/만원/, '만원 버스', { img: 'queue' }], [/공사/, '길 공사', { emoji: '🚧' }], [/정류장/, '정류장 이동', { img: 'stop' }], [/버스 시간|전광판/, '버스 시간', { emoji: '🕒' }], [/비/, '비', { img: 'weather' }], [/버스/, '버스 늦음', { img: 'late' }]];
+const WHY = [[/늦잠/, '늦잠', { item: 'pillow' }], [/충전|잔액/, '카드 충전', { item: 'transit-card' }], [/만원/, '만원 버스', { img: 'queue' }], [/공사/, '길 공사', { icon: 'work' }], [/정류장/, '정류장 이동', { img: 'stop' }], [/버스 시간|전광판/, '버스 시간', { icon: 'clock' }], [/비/, '비', { img: 'weather' }], [/버스/, '버스 늦음', { img: 'late' }]];
 const whyOf = (label) => WHY.find(([re]) => re.test(label)) ?? WHY[7];
 const whyPic = (label) => whyOf(label)[2];
 const shortOf = (slot, label, co = '') => (slot === 'who' ? label.replace(co, '').replace('미래상사', '').trim() : slot === 'reason' ? whyOf(label)[1] : slot === 'eta' ? label.replace('쯤 늦게', ' 늦게') : label);
@@ -66,7 +66,8 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 늦지 않은 날의 정답은 '연락 안 해도 돼요' — 엔진의 정답 보여 주기는 연락처를 가리키므로 화면에서 바로잡음 (M8 결과 검토 1-5)
   const revealSkip = !s.needsContact && s.phase === 'pickContact' && s.revealedTarget != null;
-  const msg = revealSkip ? '반짝이는 그림을 눌러요.' : (s.activeHint?.message ?? s.feedback?.message);
+  const noNeed = !s.needsContact && s.phase === 'pickContact' && s.activeHint; // 안 늦는 날에는 연락할 사람을 찾으라고 하지 않음
+  const msg = revealSkip ? '반짝이는 그림을 눌러요.' : noNeed ? (level === 'ga' && s.hints <= 1 ? '시계를 봐요. 늦을까요?' : '안 늦어요. 연락해야 할까요?') : (s.activeHint?.message ?? s.feedback?.message);
   useEffect(() => { if (msg) sayNow(msg); }, [msg, s.wrongTarget, s.wrongReason, s.wrongEta, s.hints]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // 답장도 읽어 줌
     if (!s.replyMessage) return undefined;
@@ -78,7 +79,12 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
   useEffect(() => {
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
-    dispatch({ type: s.hints >= 2 ? 'REVEAL' : 'REQUEST_HINT', target: s.phase === 'compose' && ask ? ask : undefined }); // 지금 묻는 것에 맞는 도움
+    // 지금 묻는 것에 맞는 도움. 이미 맞게 고른 칸이면 아직 안 된 칸을, 다 됐으면 '보내기'를 (빨리 여러 번 눌러도 같은 것만 되풀이하지 않게)
+    const left = composing ? ['who', 'reason', 'eta'].filter((k) => s.slots[k] !== s.answer[k]) : null;
+    if (left && !left.length) { setAsk(null); sayNow("'보내기'를 눌러요."); return; }
+    const target = left ? (left.includes(ask) ? ask : left[0]) : undefined;
+    if (target && target !== ask) setAsk(target);
+    dispatch({ type: s.hints >= 2 ? 'REVEAL' : 'REQUEST_HINT', target });
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   const finished = useRef(false);
   useEffect(() => {
@@ -104,7 +110,7 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
   }, [tries, composing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // 도움으로 하나 채워졌으면 → 남은 빈칸을 물음 (다 찼으면 보내기)
     if (!composing || !s.revealedTarget) return undefined;
-    const t = setTimeout(() => setAsk(['who', 'reason', 'eta'].find((k) => s.slots[k] == null) ?? null), 1100);
+    const t = setTimeout(() => setAsk(['who', 'reason', 'eta'].find((k) => s.slots[k] !== s.answer[k]) ?? null), 1100);
     return () => clearTimeout(t);
   }, [s.revealed]); // eslint-disable-line react-hooks/exhaustive-deps
   const seenTries = useRef(0);
@@ -165,7 +171,7 @@ export function ContactScene({ company, person, incidents, clockLate = null, lev
             cards={s.choices[ask].map((c) => ({ id: c.id, ...partPic[ask](c.label), label: shortOf(ask, c.label, company?.name), say: c.label }))} />
         </>
       )}
-      {composing && !ask && <div className="room__go is-side"><BigButton ariaLabel="보내기" disabled={!full} reveal={s.revealedTarget != null && full} onPress={() => dispatch({ type: 'SEND' })}>보내기</BigButton></div>}
+      {composing && !ask && <div className="room__go is-side"><BigButton ariaLabel="보내기" disabled={!full} reveal={s.revealedTarget != null && ['who', 'reason', 'eta'].every((k) => s.slots[k] === s.answer[k])} onPress={() => dispatch({ type: 'SEND' })}>보내기</BigButton></div>}
       {s.phase === 'compose' && s.mode === 'sentence' && (
         <section className="say-list is-side" aria-label="보낼 문장 고르기">
           {s.sentenceChoices.map((c) => {

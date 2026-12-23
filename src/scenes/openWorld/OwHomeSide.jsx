@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import BigButton from '../../ui/BigButton.jsx';
 import { josa } from '../../engine/korean.js';
 import { createRng } from '../../engine/random.js';
@@ -44,8 +44,11 @@ export default function OwHomeSide({ world, run, level, say, hintSignal = 0, onF
   // 설명 틀: ① 여기 ② 할 일 ③ 누를 것
   const ask = `집에 갈 시간이에요. 집 가는 정류장을 찾아요. 표지판에서 ${josa(homeName, '을/를')} 찾아요. 그 표지판을 눌러요.`;
   useEffect(() => { say?.(ask, { force: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const lastHint = useRef(hintSignal);
   useEffect(() => {
-    if (hintSignal > 0) say?.(`표지판 아래 정류장 이름을 봐요. ${josa(homeName, '이/가')} 있는 표지판을 눌러요.`, { force: true });
+    if (hintSignal === lastHint.current) return;
+    lastHint.current = hintSignal;
+    say?.(`표지판 아래 정류장 이름을 봐요. ${josa(homeName, '이/가')} 있는 표지판을 눌러요.`, { force: true });
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function pick(side) {

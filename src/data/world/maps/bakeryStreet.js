@@ -90,12 +90,12 @@ export const bakeryStreet = {
     { id: 'b-center', name: '향기동 주민센터', kind: 'public', x: 60, y: 18, w: 340, h: 100 },
     { id: 'b-park', name: '밀밭어린이공원', kind: 'park', x: 640, y: 18, w: 340, h: 100 },
     { id: 'b-mart', name: '햇살슈퍼', kind: 'store', x: 1214, y: 18, w: 260, h: 100 },
-    { id: 'b-bakery-trap', name: '햇살 베이커리 카페', kind: 'shop', x: 180, y: 330, w: 220, h: 116, trap: true },
+    { id: 'b-bakery-trap', name: '햇살 베이커리 카페', kind: 'shop', x: 178, y: 290, w: 224, h: 116, trap: true },
     { id: 'b-bakery', name: '햇살 베이커리', kind: 'shop', x: 626, y: 306, w: 196, h: 118, company: true },
     { id: 'b-pharmacy', name: '향기약국', kind: 'pharmacy', x: 846, y: 344, w: 152, h: 110 },
     { id: 'b-villa', name: '고소빌라', kind: 'apartment', x: 1214, y: 306, w: 320, h: 130 },
     { id: 'b-store', name: '중앙편의점', kind: 'store', x: 626, y: 690, w: 200, h: 112 },
-    { id: 'b-bank', name: '우리은행', kind: 'bank', x: 1214, y: 690, w: 240, h: 116 },
+    { id: 'b-bank', name: '햇살은행', kind: 'bank', x: 1214, y: 690, w: 240, h: 116 },
   ],
 
   trees: [

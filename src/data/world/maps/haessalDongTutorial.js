@@ -74,9 +74,9 @@ export const haessalDongTutorial = {
 
   // 건물 (사각형 + 간판). kind는 지붕 색
   buildings: [
-    { id: 'b-apt', name: '햇살아파트', kind: 'apartment', x: 900, y: 40, w: 280, h: 300, home: true },
+    { id: 'b-apt', name: '햇살아파트', kind: 'apartment', x: 900, y: 40, w: 260, h: 300, home: true },
     { id: 'b-stationery', name: '햇살문구', kind: 'shop', x: 1390, y: 220, w: 170, h: 100 },
-    { id: 'b-store', name: '햇살편의점', kind: 'store', x: 1180, y: 625, w: 200, h: 100 },
+    { id: 'b-store', name: '햇살편의점', kind: 'store', x: 1180, y: 702, w: 200, h: 104 },
     { id: 'b-pharmacy', name: '햇살약국', kind: 'pharmacy', x: 940, y: 625, w: 160, h: 100 },
     { id: 'b-flower', name: '꽃집', kind: 'shop', x: 420, y: 250, w: 200, h: 100 },
     { id: 'b-post', name: '햇살동 우체국', kind: 'public', x: 380, y: 625, w: 240, h: 110 },

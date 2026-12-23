@@ -247,3 +247,12 @@ test('나·다 출근 카드: 같은 시각 고르기(matchMode), 가는 계산 
   }
   assert.equal(initCard({ plan: PLAN, method: 'A', level: 'ga', seed: 3 }).matchMode, false);
 });
+
+test('내 카드의 시각 = 계획 카드·알람의 정답 시각 (5분 단위로 어긋나지 않게)', async () => {
+  const { cardTimes, initCard: card } = await import('../../src/engine/homeE1.js');
+  for (const [leaveHome, prep] of [[502, 30], [499, 35], [480, 47], [517, 40]]) {
+    const plan = { ...PLAN, leaveHome, routineMinutes: prep, wakeUp: leaveHome - prep };
+    const s = card({ plan, level: 'na', seed: 3 });
+    assert.deepEqual(cardTimes(plan), { leave: s.leaveHome, wake: s.correctWake });
+  }
+});

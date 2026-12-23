@@ -91,13 +91,13 @@ export default function TodayPractice({ student, records = [], onAssign, onNextS
       )}
 
       <div className="today__row">
-        <label className="today__company">
+        {target.id !== 'ORI' && <label className="today__company">
           회사
           <select value={a.companyId} onChange={(e) => set({ companyId: e.target.value })} aria-label="회사 고르기">
             <option value="random">랜덤 (매번 바뀜)</option>
             {world.companyPool.map((id) => <option key={id} value={id}>{companyName(id)}</option>)}
           </select>
-        </label>
+        </label>}
         {target.id === 'INT' && (
           <label className="today__check">
             <input type="checkbox" checked={a.cbm} onChange={(e) => set({ cbm: e.target.checked })} />

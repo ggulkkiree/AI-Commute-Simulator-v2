@@ -67,6 +67,7 @@ export function resolvePractice(world, assignment, seed) {
   const pool = world.companyPool ?? [stage.companyId];
   let companyId = stage.companyId;
   // 선생님이 회사를 정했으면 그 회사 (출근 가능한 회사일 때만), 레벨이 랜덤이면 시드로
+  if (stage.guided) return { stage, companyId }; // 처음 배우기: 해봇의 말이 정해진 회사에 맞춰져 있어 늘 그 회사
   if (assignment.companyId && assignment.companyId !== 'random' && pool.includes(assignment.companyId)) companyId = assignment.companyId;
   // 배정이 'random'이어도 레벨에 고정된 회사는 그대로 (M5 결과 검토)
   else if (stage.companyId === 'random') companyId = pick(createRng(`${seed}:company`), pool);

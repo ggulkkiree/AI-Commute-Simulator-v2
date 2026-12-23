@@ -1,0 +1,18 @@
+/* '내 카드': 오늘 갈 길 그림 줄 (글은 한 낱말, 누르면 읽어 줌) */
+.modal__card:has(.mycard) { padding: 1.3em 2em 1.4em; }
+.modal__card:has(.mycard) .modal__close { margin-top: .9em; }
+.mycard__title { margin: 0 0 .4em; text-align: center; font-size: calc(1.7em * min(1.15, var(--text-scale, 1))); font-weight: 900; line-height: 1.3; color: #1d2433; }
+.mycard { display: flex; justify-content: center; gap: 1.5em; margin: 0; padding: 0; list-style: none; }
+.mycard li { position: relative; flex: 0 1 10.4em; min-width: 0; }
+.mycard li + li::before { content: ''; position: absolute; left: -1.25em; top: 4.6em; border: .55em solid transparent; border-left: .85em solid #e6a13a; border-right: 0; }
+.mycard button { display: block; width: 100%; padding: .5em .45em .6em; border: 0; border-radius: 1.4em; background: #fff8e6; box-shadow: inset 0 0 0 .16em #f1d9a8; color: #1d2433; font: inherit; text-align: center; cursor: pointer; }
+.mycard button:active { transform: translateY(.12em); }
+.mycard button:focus-visible { outline: .28em solid #2f7de1; outline-offset: .12em; }
+.mycard .card-pic { border-radius: 1em; }
+.mycard .card-pic.is-mark { background: linear-gradient(#cfe9f7, #e8f5dc); }
+.mycard .card-pic.is-mark img { box-sizing: border-box; padding: 9%; object-fit: contain; }
+.mycard__clock { position: relative; display: block; }
+.mycard__clock .card-pic { position: absolute; right: -.1em; bottom: -.1em; width: 42%; border-radius: 50%; box-shadow: 0 0 0 .2em #fff8e6; }
+.mycard b { display: block; margin-top: .35em; font-size: calc(1.35em * min(1.25, var(--text-scale, 1))); font-weight: 900; line-height: 1.2; word-break: keep-all; }
+.mycard span:not(.card-pic, .mycard__clock) { display: block; margin-top: .1em; font-size: calc(1.05em * min(1.25, var(--text-scale, 1))); font-weight: 800; line-height: 1.25; color: #5b6476; }
+.mycard b.is-long { font-size: calc(1.18em * min(1.25, var(--text-scale, 1))); } /* 긴 이름이 낱말 가운데서 끊기지 않게 */

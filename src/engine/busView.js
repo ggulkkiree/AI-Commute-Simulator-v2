@@ -15,6 +15,7 @@ export const SEE = 130; // 보이는 거리
 const HOME = ['pavilion', 'hanok', 'apartment', 'store', 'apartment'];
 const MARKET = ['gate', 'market', 'hanok2', 'shop', 'bank', 'market'];
 const HANOK = ['church', 'hanok', 'hanok2', 'hanok', 'hanok2'];
+const BAKERY = ['shop', 'church', 'hanok2', 'hanok', 'hanok2'];
 const LAKE = ['pavilion', 'park', 'hanok2', 'public', 'hanok'];
 const WORKS = ['factory', 'fringe', 'fringe', 'factory', 'fringe'];
 export const TOWN = ['pharmacy', 'public', 'store', 'hanok', 'shop'];
@@ -22,14 +23,15 @@ export const FIELD = ['fringe', 'park', null, 'fringe', null]; // null = 빈 들
 export function sceneryOf(stopId = '') {
   if (/^home-front/.test(stopId)) return HOME;
   if (/^central-market/.test(stopId)) return MARKET;
-  if (/^(villa|bakery|village)/.test(stopId)) return HANOK;
+  if (/^bakery/.test(stopId)) return BAKERY;
+  if (/^(villa|village)/.test(stopId)) return HANOK;
   if (/^(byeolbit|blue)/.test(stopId)) return LAKE;
   if (/^industrial/.test(stopId)) return WORKS;
   return TOWN;
 }
 
 /** 정류장을 알아보는 그림: 글을 못 읽어도 '내릴 곳'과 '이번 정류장'의 그림을 짝 맞출 수 있게 (2026-12-24) */
-const MARKS = [[/^home-front/, 'apartment'], [/^central-market/, 'gate'], [/^villa/, 'hanok'], [/^bakery/, 'church'], [/^village/, 'hanok2'], [/^blue-library/, 'pavilion'], [/^byeolbit-park/, 'park'], [/^byeolbit/, 'store'], [/^industrial/, 'factory'], [/^pharmacy/, 'pharmacy'], [/^(community|city)/, 'public']];
+const MARKS = [[/^home-front/, 'apartment'], [/^central-market/, 'gate'], [/^villa/, 'hanok'], [/^bakery/, 'shop'], [/^village/, 'hanok2'], [/^blue-library/, 'pavilion'], [/^byeolbit-park/, 'park'], [/^byeolbit/, 'store'], [/^industrial/, 'factory'], [/^pharmacy/, 'pharmacy'], [/^(community|city)/, 'public']];
 export const markOf = (stopId = '') => MARKS.find(([re]) => re.test(stopId ?? ''))?.[1] ?? 'shop';
 
 const WIDE = 10; // 건물 한 채 폭
@@ -109,7 +111,7 @@ export const stopDistance = (v, stopSec = 1.8) => (v * v * stopSec) / (2 * CRUIS
 
 /** 그 정류장에서 문이 열리면 보이는 밖: 동네 그림과 그 앞에 설 가게 자리(그림 속 x). 모르는 곳은 빈 정류장 거리 */
 const OUTSIDE = {
-  'home-front': ['haessal-dong', 428], 'central-market': ['central-market', 663], 'villa-front': ['bakery-street', 193], 'bakery-front': ['bakery-street', 695],
+  'home-front': ['haessal-dong', 125], 'central-market': ['central-market', 663], 'villa-front': ['bakery-street', 193], 'bakery-front': ['bakery-street', 695],
   'blue-library': ['byeolbit-dong', 240], 'byeolbit-park': ['byeolbit-dong', 660], 'byeolbit-station': ['byeolbit-dong', 1070], industrial: ['industrial', 690],
 };
 export function outsideOf(stopId = '') {

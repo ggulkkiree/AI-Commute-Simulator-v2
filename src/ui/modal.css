@@ -14,11 +14,9 @@
   background: var(--paper);
   box-shadow: 0 1.5em 3em rgba(0, 0, 0, .35);
 }
-.modal__close { width: 100%; margin-top: 1.2em; }
+.modal__close { display: block; width: auto; min-width: 15em; margin: 1.2em auto 0; }
 
-.modal { bottom: 13%; }
+.modal { padding: 6.2em 0 5.85em; } /* 위 단추 줄·아래 자막 자리는 비움 */
 .modal__card { max-height: 96%; word-break: keep-all; overflow-wrap: anywhere; }
 .modal__card > p { font-size: calc(1em * var(--text-scale, 1)); }
 .modal__title { font-size: calc(2em * var(--text-scale, 1)); }
-.modal__trip { font-size: calc(1.4em * var(--text-scale, 1)); }
-.modal__plan { font-size: calc(1.2em * var(--text-scale, 1)); }

@@ -33,7 +33,7 @@
 .owp__fact > .card-pic { border-radius: 1em; }
 .owp__fact > b { display: block; margin-top: .3em; font-size: calc(1.4em * var(--text-scale, 1)); font-weight: 900; line-height: 1.2; }
 .owp__fact:active { transform: translateY(.12em); }
-.owp__fact.is-pm { background: #ffe3cf; box-shadow: inset 0 0 0 .2em #ff8a3a; }
+.owp__fact.is-pm { background: #fff0e2; }
 .owp__fact.is-bad { background: #ffe9e6; box-shadow: inset 0 0 0 .2em #e5695f; }
 .owp--quest .owp__fact { width: 14.5em; }
 .is-side .owp__row { gap: .7em; width: 100%; }
@@ -124,7 +124,7 @@
 .owp__news button > .ow-icon { width: 2.2em; }
 .owp__news .owp__stars i { font-size: 1.3em; }
 .owp__news b { font-size: calc(1.2em * var(--text-scale, 1)); font-weight: 900; line-height: 1.2; }
-.owp__warn { display: flex; align-items: center; gap: .7em; padding: .35em 1.2em .35em .6em !important; border-radius: 2em; background: #ffe1dc; }
+.owp__warn { display: flex; align-items: center; gap: .7em; padding: .45em 1.4em .45em 1em !important; border: 0; border-radius: 2em; background: #fff0e2; color: inherit; font: inherit; }
 .owp__warn > .ow-icon { width: 2.6em; }
 .owp__warn b { font-size: calc(1.25em * var(--text-scale, 1)); font-weight: 900; }
 .owp__sum { align-items: center; gap: .6em; }
@@ -228,3 +228,11 @@
 .owp__find { display: flex; align-items: center; gap: .6em; padding: .25em 1.2em .25em .4em !important; border-radius: 2em; background: #fff0c9; font-size: calc(1.3em * var(--text-scale, 1)); font-weight: 900; }
 .owp__find img { width: 2.4em; height: 2.2em; object-fit: contain; }
 @media (prefers-reduced-motion: reduce) { .owp__panel, .owp__me, .ow-hub__pic.is-call, .owp__answer.is-reveal, .owp__speak .card-pic { animation: none !important; } }
+/* 들어 보기 단추: 질문·대답 옆 (2026-12-24 화면 검사 2) */
+.owp__say { display: flex; align-items: center; justify-content: center; gap: .6em; }
+.owp__say .owp__listen, .owp__speak .owp__listen { position: static; translate: none; flex: none; width: 2.6em; height: 2.6em; font-size: 1em; }
+.owp__say .owp__listen { width: 1.9em; height: 1.9em; padding: .38em; }
+.owp__answers li:has(.owp__answer.is-off) .owp__listen { opacity: .3; }
+.owp__ring b small { font-size: .55em; }
+.ow-city__stop button small em { display: block; color: #8a3f00; font-style: normal; line-height: 1.15; }
+.ow-hub .ow-city__stop button small { text-align: right; line-height: 1.15; }

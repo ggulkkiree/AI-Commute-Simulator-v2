@@ -109,3 +109,19 @@ test('이어하기: 저장·불러오기·데이터 버전이 다르면 버림·
   s = clearCheckpoint(s, 's01');
   assert.equal(loadCheckpoint(s, 's01', dataVersionOf(world)), null);
 });
+
+test('정류장 임시 이동: 오는 버스가 모두 옮긴 정류장에도 선다 (안 서는 버스가 끼면 정류장 화면이 멈췄음, 2026-12-24)', () => {
+  const move = world.incidents.find((x) => x.effects?.some((e) => e.type === 'relocateStop'));
+  const { stopId, toStopId } = move.effects.find((e) => e.type === 'relocateStop');
+  let seen = 0;
+  for (const stageId of ['INT-L2', 'INT-L3']) for (const companyId of world.companyPool) for (let k = 0; k < 60; k += 1) {
+    const run = buildRun(world, { stageId, student, seed: `move-${k}`, companyId });
+    if (!run.incidents.includes(move.id) || world.companies.find((c) => c.id === companyId).boardStopId !== stopId) continue;
+    seen += 1;
+    for (const b of run.busQueue) {
+      const ids = world.routes.find((r) => r.id === b.routeId).directions[b.direction].stopIds;
+      assert.ok(ids.includes(toStopId), `${stageId} ${companyId} ${b.number}번이 옮긴 정류장에 안 섬`);
+    }
+  }
+  assert.ok(seen > 5, `임시 이동 판 ${seen}개`);
+});

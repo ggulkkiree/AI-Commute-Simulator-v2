@@ -61,8 +61,11 @@ export function buildRun(world, { stageId, student, seed, level = student?.level
   // 4) 정류장에 오는 버스 순서 (RunSpec이 이 판의 진실: 장면·도착 안내 전광판은 이것만 본다)
   const busStopStep = stage.sequence.find((x) => x.scene === 'busStop');
   const count = Math.max(2, (busStopStep?.params?.busCount ?? 3) + (support.busCountDelta ?? 0));
+  // 정류장 임시 이동: 옮긴 정류장에도 서는 버스만
+  const moved = world.incidents.filter((x) => incidents.includes(x.id)).flatMap((x) => x.effects ?? []).find((e) => e.type === 'relocateStop' && e.stopId === company.boardStopId);
+  const stopsHere = (id) => boardingDirection(routeById.get(id), company.boardStopId) && (!moved || boardingDirection(routeById.get(id), moved.toStopId) === boardingDirection(routeById.get(id), company.boardStopId));
   const distractorIds = shuffle(rng, world.busPools[stage.random.busPool] ?? [])
-    .filter((id) => id !== company.routeId && routeById.has(id) && boardingDirection(routeById.get(id), company.boardStopId));
+    .filter((id) => id !== company.routeId && routeById.has(id) && stopsHere(id));
   const picked = [];
   for (let i = 0; picked.length < count - 1 && distractorIds.length; i++) picked.push(distractorIds[i % distractorIds.length]);
   // 회사 버스 앞에 올 수 있는 버스는 정류장 도착(atStop)~회사 버스 사이(최소 1분 간격)뿐

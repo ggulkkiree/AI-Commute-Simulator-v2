@@ -209,7 +209,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
                   onClick={() => { setOfferId(o.id); setView('offer'); }}>
                   <PlacePic id={o.companyId} /><b>{placeName(o.companyId, '')}</b>
                   <span><TimePic time={o.startTime} />{timeWords(o.startTime)}</span>
-                  <span><Money bills={0} coins={more > 0 ? 3 : 2} />{won(o.wage)}{more > 0 && <Icon name="up" />}</span>
+                  <span><Money bills={1} coins={more > 0 ? 3 : 2} />{won(o.wage)}{more > 0 && <Icon name="up" />}</span>
                 </button>
               </li>
             );
@@ -256,7 +256,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
           <Fact pic={<TimePic time={offer.startTime} />} label={timeWords(offer.startTime)} tone={pm ? 'pm' : ''} say={say} text={`날마다 ${timeWords(offer.startTime)}까지 가요.`} />
           <Fact pic={<TimePic time={0} wedge={20} />} label="4시간" say={say} text="하루에 4시간 일해요." />
           <Fact pic={<Money bills={1} coins={2} />} label={won(offer.wage)} say={say} text={`한 시간에 ${offer.wage}원 받아요.`} />
-          <Fact pic={<span className="card-pic is-icon"><Icon name="calendar" /></span>} label="5일마다" say={say} text="5일 일하면 돈을 받아요." />
+          <Fact pic={<IconPic name="payday" />} label="5일마다" say={say} text="5일 일하면 돈을 받아요." />
         </div>
       </OwPage>
     );
@@ -384,7 +384,7 @@ export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trust
       ? (quest.kind === 'work' ? `늦은 만큼 일한 시간이 줄었어요. 오늘 일한 시간: ${result.workedHours}시간` : '다음에는 조금 더 일찍 나와요.')
       : '약속 시간을 잘 지켰어요.';
   const dTrust = trustAfter - trustBefore;
-  const warnText = warning ? `지각 경고가 ${warning.strikes}번이에요. 한 번 더 늦으면 일을 그만두게 돼요.` : '';
+  const warnText = warning ? `지각 경고가 ${warning.strikes}번이에요. 한 번 더 늦으면 일을 그만두게 돼요. 내일은 일찍 나가요.` : '';
   const dayQuests = payday ? [] : questsDone; // 주급날 끝난 퀘스트는 주급 카드에서
   // 퇴근길 (OW8): 탓하지 않고 무엇을 다음에 볼지
   const home = result.home ?? null;
@@ -416,13 +416,13 @@ export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trust
         <Fact pic={<TimePic time={result.arrival} />} label={hm(result.arrival)} mark={result.status === 'onTime' ? 'ok' : 'bad'} say={say} text={`${head}. 약속은 ${quest.timeText}까지예요.`} />
         {t && <Fact pic={<PlacePic id={t.companyId} />} label={t.name} sub={stars && <Stars n={stars} />} say={say} text={`${t.name} 일을 배웠어요.${stars ? ` 별 ${stars}개예요.` : ''}`} />}
         {quest.kind === 'work' && <Fact pic={<PlacePic id={quest.placeId} />} label={`${result.workedHours}시간`} sub={stars && <Stars n={stars} />} say={say} text={`오늘 ${result.workedHours}시간 일했어요.${stars ? ` 별 ${stars}개예요.` : ''}`} />}
-        {home && <Fact pic={<PlacePic id="home" />} label="집에 오기" mark={home.ok ? 'ok' : 'bad'} say={say} text={`${homeText}.`} data-testid="ow-result-home" />}
-        {quest.kind === 'work' && cardBalance != null && <Fact pic={<CardPic img="card" />} label={won(cardBalance)} mark={low ? 'bad' : null} tone={low ? 'bad' : ''} say={say} text={`교통카드에 ${cardBalance}원 남았어요.${low ? ' 충전해요.' : ''}`} />}
+        {home && <Fact pic={<PlacePic id="home" />} label="집에 오기" mark={home.ok ? 'ok' : null} say={say} text={`${homeText}.`} data-testid="ow-result-home" />}
+        {quest.kind === 'work' && cardBalance != null && <Fact pic={<CardPic img="card" />} label={won(cardBalance)} tone={low ? 'bad' : ''} say={say} text={`교통카드에 ${cardBalance}원 남았어요.${low ? ' 충전해요.' : ''}`} />}
         <Fact pic={<span className={`card-pic is-icon is-heart ${dTrust < 0 ? 'is-down' : ''}`}><Icon name="heart" /></span>} label={dTrust > 0 ? '올랐어요' : dTrust < 0 ? '내려갔어요' : '그대로'} sub={<Hearts value={trustAfter} />} say={say}
           text={dTrust > 0 ? '약속을 지켜서 신뢰도가 올랐어요.' : dTrust < 0 ? '늦어서 신뢰도가 내려갔어요.' : '신뢰도는 그대로예요.'} />
       </div>
       {news.length > 0 && <ul className="owp__news" aria-label="새 소식">{news}</ul>}
-      {warning && <p className="owp__warn" role="alert" data-testid="ow-result-warn"><Icon name="warn" /><Dots n={warning.strikes} max={WORK_RULES.fireAt} /><b>한 번 더 늦으면 일을 그만둬요</b></p>}
+      {warning && <button type="button" className="owp__warn" aria-label={warnText} data-testid="ow-result-warn" onClick={() => say?.(warnText, { force: true })}><Dots n={warning.strikes} max={WORK_RULES.fireAt} /><b>내일은 일찍 나가요</b></button>}
     </OwPage>
   );
 }

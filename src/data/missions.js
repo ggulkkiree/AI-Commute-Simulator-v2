@@ -3,6 +3,7 @@ import { josa } from '../engine/korean.js';
 // '지금 할 일' 목록 (선생님 요청 2026-12-08: 시뮬레이션 게임처럼 설명 → 실행 → 설명 → 실행)
 // 움직임이 있는 장면(걷기·정류장·버스 안)은 할 일을 순서대로 보여 주고, 학생이 해내면(장면 이벤트) ✓ 하고 다음 할 일을 띄운다.
 // 정답은 말하지 않는다: '내 버스면 타요, 아니면 보내요'처럼 할 일만 (어느 버스가 맞는지는 학생이 판단)
+// redo: 이 이벤트가 오면 이 단계로 되돌아감 (다른 버스를 탔다가 돌아온 때)
 // done: 이 단계를 끝내는 장면 이벤트들. 뒤 단계의 이벤트가 먼저 오면 앞 단계도 함께 끝난 것으로 본다(예: 횡단보도가 없는 길)
 
 // 할 일마다 그림(images/cards)과 한 낱말 — 시작 그림과 왼쪽 타임라인에 씀. 글을 못 읽어도 그림으로 따라가게 (선생님 2026-12-24)
@@ -49,7 +50,7 @@ function listOf(step, ctx) {
       return [
         // (첫 버스는 장면 시작과 함께 다가오므로 '기다리기'는 따로 두지 않음)
         { id: 'look', text: plan?.busNumber ? `오는 버스 앞 번호 보기 (내 버스: ${plan.busNumber}번)` : '오는 버스 앞 번호 보기', done: ['busStop:dwelling'] },
-        { id: 'choose', text: "내 버스면 '타요', 아니면 '보내요'", done: ['busStop:boarding'] },
+        { id: 'choose', text: "내 버스면 '타요', 아니면 '보내요'", done: ['busStop:boarding'], redo: ['busStop:wrongBus', 'busStop:missed'] },
         { id: 'card', text: '교통카드 찍기', done: ['busStop:boarded'] },
       ];
     case 'busRide':
@@ -150,9 +151,11 @@ export function missionAdvanceState(missions, index, s, s0) {
   return index;
 }
 
-/** 이벤트가 오면 지금 단계(index)를 앞으로 — 같은 단계나 뒤 단계의 이벤트만 반영 (앞 단계 이벤트가 다시 와도 되돌아가지 않음) */
+/** 이벤트가 오면 지금 단계(index)를 앞으로 — 같은 단계나 뒤 단계의 이벤트만 반영 (앞 단계 이벤트가 다시 와도 되돌아가지 않음. redo만 되돌림) */
 export function missionAdvance(missions, index, ev) {
   if (!missions) return index;
+  const back = missions.findIndex((m) => m.redo?.includes(ev));
+  if (back >= 0) return Math.min(back, index);
   for (let k = missions.length - 1; k >= index; k -= 1) {
     if (missions[k].done?.includes(ev)) return k + 1;
   }

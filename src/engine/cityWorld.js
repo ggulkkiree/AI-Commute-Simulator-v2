@@ -15,7 +15,7 @@ const STOP_AT = { x: 1010, z: 516 };
 
 export const DISTRICTS = [
   { id: 'haessal-dong', icon: '🏠', name: '우리 동네', stop: 'home-front', map: [16, 56], places: [
-    place('home', '🏠', '우리 집', 428, 262, 'home-front'),
+    place('home', '🏠', '우리 집', 125, 226, 'home-front'), // 햇살아파트 = 걷기 지도의 집, 집 앞 정류장 그림과 같은 건물
   ] },
   { id: 'central-market', icon: '🏪', name: '중앙시장', stop: 'central-market', map: [44, 50], places: [
     place('job-center', '🏫', '햇살 취업센터', 145, 250, 'central-market', 207, ['fair', 'bob', 'black', 'beige', 'thin']),

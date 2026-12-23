@@ -5,7 +5,7 @@ import { useSpeech } from './useSpeech.jsx';
 import './turnCards.css';
 
 // 내 차례: 큰 그림 카드 2~5장에서 하나를 고름 (선생님 2026-12-24: '글씨 대신 플레이로, 학생의 선택을 많이, 턴제 느낌으로')
-// - cards: [{ id, img | item | num | emoji | node, label, aria, spot, mark, tone, say }] — 글은 한두 낱말, 그림만 봐도 고를 수 있게
+// - cards: [{ id, img | item | num | icon | emoji | node, label, aria, spot, mark, tone, say }] — 글은 한두 낱말, 그림만 봐도 고를 수 있게
 //   say: 카드마다 작은 스피커가 붙어 고르지 않고 먼저 들어 볼 수 있음 (인사말처럼 말로 고르는 것)
 //   mark: 'wait' 손바닥(기다려요) · 'go' 화살표(가요) — 그림이 비슷할 때 붙이는 큰 표시, tone: 'red' | 'green' 이면 그 색
 // - onPick(id)가 false를 돌려주면 '아니에요' (카드가 한 번 흔들리고 그대로 — 잃는 것은 없음)
@@ -45,7 +45,7 @@ export default function TurnCards({ cards, onPick, glow = null, label = '골라�
           className={`turn__card ${glow === c.id ? 'is-glow' : ''} ${no?.id === c.id ? 'is-no' : ''} ${picked === c.id ? 'is-picked' : ''} ${picked && picked !== c.id ? 'is-off' : ''}`}
           style={{ '--i': i }} onClick={() => pick(c.id)}
         >
-          {c.node ?? <CardPic img={c.img} item={c.item} num={c.num} emoji={c.emoji} />}
+          {c.node ?? <CardPic img={c.img} item={c.item} num={c.num} icon={c.icon} emoji={c.emoji} />}
           {c.mark && <i className={`turn__mark ${c.tone ? `is-${c.tone}` : ''}`} aria-hidden="true"><svg viewBox="0 0 48 48">{MARKS[c.mark]}</svg></i>}
           {c.label && <b>{c.label}</b>}
         </button>;

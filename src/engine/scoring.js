@@ -6,7 +6,7 @@
 // 장면 점수 (루브릭 0~3):
 //   critical → 0 / revealed 또는 task 또는 도움 2번 이상 → 1 / 도움 1번 → 2 / 그 밖(allowed만) → 3
 // 무오류(errorFree) = 채점된 장면이 1개 이상 + critical·task 0 + 채점 장면의 도움 0 (allowed는 괜찮음)
-export const SCORING_VERSION = 3; // 3: 여러 라운드는 라운드 평균
+export const SCORING_VERSION = 4; // 3: 여러 라운드는 라운드 평균 / 4: 버스 안에서 저절로 나온 도움도 도움으로 셈
 
 const E = (grade, code, n = 1) => ({ grade, code, n });
 
@@ -56,7 +56,8 @@ export function fromBusRide(s) {
   const uncorrected = (s.wrongBells ?? 0) - (s.selfCorrected ?? 0);
   if (uncorrected > 0 && s.status === 'arrived') errors.push(E('task', 'wrongBell', uncorrected));
   if (s.selfCorrected > 0) errors.push(E('allowed', 'bellSelfCorrected', s.selfCorrected));
-  return { errors, help: { hints: s.hints ?? 0, revealed: 0, reasons: s.hints ? ['checkStop'] : [] } };
+  const hints = (s.hints ?? 0) + (s.autoPrompts ?? 0); // 저절로 나온 도움도 도움으로 셈 (정류장과 같게)
+  return { errors, help: { hints, revealed: s.revealed ? 1 : 0, reasons: hints || s.revealed ? ['checkStop'] : [] } };
 }
 
 // 집 준비 장면(E1·E2) 채점 어댑터는 엔진 파일에서 (Antigravity 작성, 같은 결과 형식)

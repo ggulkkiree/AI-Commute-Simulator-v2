@@ -60,7 +60,6 @@
 .bus-stop__bit-row { margin: .25em 0; display: flex; align-items: center; gap: .5em; }
 .bus-stop__bit-dest { flex: 1; color: #e7edf3; font-size: calc(1em * var(--text-scale, 1)); }
 .bus-stop__bit-eta { color: #ffd36b; white-space: nowrap; font-size: calc(1em * var(--text-scale, 1)); }
-.bus-stop__bit-away { display: none; } /* 글씨 줄이기 (선생님 2026-12-24): 남은 분만 */
 .bus-stop__bit-dest { white-space: nowrap; }
 
 /* 내 버스 번호판 (표지판 오른쪽) */
@@ -83,8 +82,24 @@
 
 
 .bus-stop__confirm .plates { margin: 1em 0 1.3em; }
-/* 돌발 사건 (M8) */
-.bus-stop__choices { display: flex; flex-direction: column; gap: .5em; margin-top: .6em; }
+/* 돌발 사건 (M8 → 2026-12-24 그림 카드로) */
+.bus-stop__alert { position: absolute; left: 50%; top: 17%; translate: -50% 0; z-index: 31; display: flex; align-items: center; gap: .7em; margin: 0; padding: .5em 1.6em .5em .6em; border-radius: 3em; background: #fffdf8; box-shadow: 0 .5em 1.6em rgba(20, 24, 34, .4); color: #1d2433; white-space: nowrap; }
+.bus-stop__alert .wx { width: 4.6em; flex: none; }
+.bus-stop__alert .card-pic { width: 4.6em; flex: none; border-radius: 50%; }
+.bus-stop__alert b { font-size: calc(1.8em * var(--text-scale, 1)); font-weight: 900; }
+.bus-stop__alert.is-bad { box-shadow: 0 0 0 .25em #e5484d, 0 .5em 1.6em rgba(20, 24, 34, .4); }
+.bus-stop__sign, .bus-stop__bit { z-index: 4; }
+:is(.bus-stop--boardingCard, .bus-stop--lowBalance, .bus-stop--boarded) :is(.bus-stop__sign, .bus-stop__bit, .bus-stop__rain) { display: none; }
+.bus-stop__confirm { z-index: 32; }
+.bus-stop__rain { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; background: linear-gradient(rgba(58, 76, 102, .42), rgba(70, 90, 115, .16)); }
+.bus-stop__rain::before, .bus-stop__rain::after { content: ''; position: absolute; inset: -14em -4em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='200'%3E%3Cg stroke='%23eef6ff' stroke-width='2.500' stroke-linecap='round' opacity='.75'%3E%3Cpath d='M30 10l-8 38M92 58l-8 38M142 18l-8 38M56 122l-8 38M122 146l-8 38'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 10em 12.500em; animation: stop-rain .55s linear infinite; }
+.bus-stop__rain::after { background-size: 6.400em 8em; opacity: .55; animation: stop-rain-far .6s linear infinite; }
+@keyframes stop-rain { to { transform: translate(-2.600em, 12.500em); } }
+@keyframes stop-rain-far { to { transform: translate(-1.700em, 8em); } }
+.stage--reduce-motion .bus-stop__rain::before, .stage--reduce-motion .bus-stop__rain::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .bus-stop__rain::before, .bus-stop__rain::after { animation: none; } }
+.bus-stop__confirm .big-btn__label { display: flex; align-items: center; gap: .5em; }
+.bus-stop__confirm .big-btn .card-pic { width: 3.4em; border-radius: .7em; }
 .bus-stop__bit-delay { color: #e5484d; font-weight: 900; }
 
 .bus-stop__sign, .bus-stop__bit, .bus-stop__confirm { word-break: keep-all; overflow-wrap: anywhere; }
@@ -93,3 +108,7 @@
 .bus-stop__bit-eta { white-space: normal; }
 .bus-stop__confirm { top: 49%; max-height: 70%; overflow-y: auto; width: 52%; }
 .bus-stop__sign .route-badge, .bus-stop__bit .route-badge { font-size: calc(1em * var(--text-scale, 1)); }
+.bus-stop__crowd { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bus-stop__alert .bus-stop__crowd { position: static; display: block; }
+.bus-stop__charge { position: relative; display: block; }
+.bus-stop__charge > .card-pic:last-child { position: absolute; left: -2%; bottom: -3%; width: 58%; border-radius: .8em; box-shadow: 0 .2em .6em rgba(20, 24, 34, .35); }

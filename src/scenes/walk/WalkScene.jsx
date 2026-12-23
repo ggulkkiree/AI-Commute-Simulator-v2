@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView from './MapView.jsx';
+import PicIcon from '../../ui/PicIcon.jsx';
 // 3D 걷기 지도 시험 (선생님 요청 2026-12-11): 주소에 ?walk3d 가 있을 때만. three.js는 그때만 불러옴
 const MapView3D = lazy(() => import('./MapView3D.jsx'));
 const WALK_PARAM = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('walk3d') : null;
@@ -24,6 +25,7 @@ import SignalWidget from './SignalWidget.jsx';
 import CrossingView from './CrossingView.jsx';
 import CamMap from './CamMap.jsx';
 import { WALK_VIEW } from '../../data/walkView.js';
+import { placeOf } from '../../data/briefing.js';
 import { preload } from '../../ui/preload.js';
 import CarLayer from './CarLayer.jsx';
 import { planTraffic, decideCross } from '../../engine/street.js';
@@ -498,8 +500,10 @@ export default function WalkScene({
   //   1칸 볼 곳 → 2칸 구체적으로(다음 길·방면) → 3칸 정답(발자국 길 / 맞는 정류장 색 표시)
   const hintRungRef = useRef(0);
   const [hintReveal, setHintReveal] = useState(false);
+  const lastHint = useRef(hintSignal); // 앞 장면(또는 앞 학생)이 누른 힌트는 세지 않음
   useEffect(() => {
-    if (!hintSignal) return;
+    if (hintSignal === lastHint.current) return;
+    lastHint.current = hintSignal;
     statsRef.current.hintsUsed += 1;
     if (crossingRef.current) { // 횡단보도 앞: 볼 곳 → 무엇을 할지
       crossRungRef.current += 1;
@@ -734,15 +738,15 @@ export default function WalkScene({
       </div>
       <aside className="walk-scene__side">
         <div className="walk-scene__goal" aria-live="polite" data-spot="walk-goal" style={chooseSide && support?.id === 'da' && cueOn ? { borderColor: MATCH, borderWidth: '.3em' } : undefined}>
-          <img className="walk-scene__goal-pic" src={`${URL0}images/cards/${companyGoal ? 'company' : 'stop'}.webp`} alt="" draggable="false" />
+          <img className="walk-scene__goal-pic" src={`${URL0}images/cards/${companyGoal ? placeOf(companyGoal.id) : 'stop'}.webp`} alt="" draggable="false" />
           <span>
             <small>가야 할 곳</small>
             <b>{companyGoal ? companyGoal.name : targetStop?.name}</b>
             {chooseSide && <small className="walk-scene__toward">{targetStop?.toward}</small>}
           </span>
         </div>
-        {noticeSeen && noticeNode && <p className="walk-scene__notice" role="status">📢 {g.node.get(noticeNode)?.notice}</p>}
-        {startNote && !(noticeSeen && noticeNode) && <p className="walk-scene__notice">⏰ {startNote}</p>}
+        {noticeSeen && noticeNode && <p className="walk-scene__notice" role="status"><PicIcon name="horn" /><span>{g.node.get(noticeNode)?.notice}</span></p>}
+        {startNote && !(noticeSeen && noticeNode) && <p className="walk-scene__notice"><PicIcon name="clock" /><span>{startNote}</span></p>}
         {!crossOn && <div data-spot="walk-signal"><SignalWidget items={nearSignals} showRed={showRedRemain(signalMode)} /></div>}
         {!GROUND && !quietStart && <button
           type="button"
@@ -756,7 +760,7 @@ export default function WalkScene({
           }}
           aria-label={mode === 'tap' ? '지금은 누르며 걷기. 끌며 걷기로 바꾸기' : '지금은 끌며 걷기. 누르며 걷기로 바꾸기'}
         >
-          <span>{mode === 'tap' ? '👆 끌어서 걷기' : '⭕ 눌러서 걷기'}</span>
+          <PicIcon name={mode === 'tap' ? 'drag' : 'press'} /><span>{mode === 'tap' ? '끌어서 걷기' : '눌러서 걷기'}</span>
         </button>}
       </aside>
       {crossing && (

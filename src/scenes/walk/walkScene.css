@@ -69,6 +69,10 @@
 .walk-scene__compare-card.is-target { border-color: #1a4fd6; }
 .walk-scene__compare-card.is-target span { color: #1a4fd6; }
 .walk-scene__compare-vs { font-size: 2em; font-weight: 900; color: #d6262b; }
+.walk-scene__notice { display: flex; align-items: center; gap: .5em; }
+.walk-scene__notice .pic-icon { flex: none; width: 2.2em; }
+.walk-scene__mode { display: flex; align-items: center; justify-content: center; gap: .45em; }
+.walk-scene__mode .pic-icon { flex: none; width: 2em; }
 .walk-scene__mode small { font-size: .75em; font-weight: 700; opacity: .75; }
 /* 정류장 임시 이동 안내문 (M8) */
 .walk-scene__notice { margin: 0; padding: .55em .7em; border-radius: .7em; background: #fff6d6; border: .15em solid #e2b100; color: #5a4300; font-size: calc(.85em * var(--text-scale, 1)); font-weight: 700; line-height: 1.35; }

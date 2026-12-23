@@ -26,6 +26,8 @@
 .bus-door--board.is-open .bus-door__leaf.is-r { transform: translateX(101%); }
 .stage--reduce-motion .bus-door__leaf, .stage--reduce-motion .bus-door__view { transition: none; }
 
+/* 카드가 안 될 때: 단말기 화면에 빨간 X */
+.bus-door__deny { position: absolute; left: 43.7%; top: 38%; width: 2.2em; height: 2.2em; translate: -50% -50%; border-radius: 50%; border: .22em solid #fff; background: linear-gradient(45deg, transparent 43%, #fff 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, #fff 43% 57%, transparent 57%), #e0352b; box-shadow: 0 0 1em rgba(224, 53, 43, .8); }
 .bus-door__sign { position: absolute; top: 5.5%; translate: -50% 0; padding: .25em 1em; border-radius: .5em; background: #1f8a5b; color: #fff; font-size: calc(1.3em * var(--text-scale, 1)); white-space: nowrap; }
 .bus-door--alight .bus-door__sign { left: 56.2%; top: 18%; }
 .bus-door--board .bus-door__sign { left: 47%; }

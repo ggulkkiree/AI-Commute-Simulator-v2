@@ -141,6 +141,7 @@ export function busRideSummary(s) {
     forced: s.events.find((e) => e.type === 'forcedStop')?.reason ?? null,
     hints: s.hints,
     autoPrompts: s.events.filter((e) => e.type === 'prompt').length,
+    revealed: s.events.some((e) => (e.type === 'hint' || e.type === 'prompt') && (e.rung ?? 0) >= 3), // 정답을 반짝여 준 적이 있나
     place: s.events.find((e) => e.type === 'placed')?.place ?? null,
     unsafe: s.events.filter((e) => e.type === 'unsafe').length,
     clock: s.clock,

@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { haessalDong } from '../../src/data/world/maps/haessalDong.js';
 import { haessalDongTutorial } from '../../src/data/world/maps/haessalDongTutorial.js';
+import { bakeryStreet } from '../../src/data/world/maps/bakeryStreet.js';
+import { libraryStreet } from '../../src/data/world/maps/libraryStreet.js';
+import { signBox, stopLabelBox } from '../../src/engine/signLines.js';
 import { world } from '../../src/data/index.js';
 import { validateMap, buildGraph, shortestPath, minutesPerUnit } from '../../src/engine/mapGraph.js';
 
@@ -89,5 +92,20 @@ test('회사 동네 지도(E6): 무결성, 교차로 4개 이상, 내린 정류�
     assert.ok(m.buildings.some((b) => b.trap) && m.buildings.some((b) => b.company), m.id);
     // 정류장 데이터의 지도 연결과 같은 지도 id
     for (const sid of Object.keys(m.places.stops)) assert.equal(world.stops.find((s) => s.id === sid).map.mapId, m.id);
+  }
+});
+
+test('지도: 정류장 이름표가 건물 이름을 가리지 않는다 (비슷한 이름의 가게를 글자로 가릴 수 있어야 함)', () => {
+  for (const map of [haessalDong, haessalDongTutorial, bakeryStreet, libraryStreet]) {
+    const main = map.roads.find((r) => r.towardWest || r.towardEast) ?? map.roads.find((r) => r.w > r.h);
+    for (const [stopId, nodeId] of Object.entries(map.places.stops)) {
+      const n = map.nodes.find((x) => x.id === nodeId);
+      const tag = stopLabelBox(n, n.y < main.y, true);
+      for (const b of map.buildings) {
+        const s = signBox(b);
+        const hit = tag.x < s.x + s.w && s.x < tag.x + tag.w && tag.y < s.y + s.h && s.y < tag.y + tag.h;
+        assert.ok(!hit, `${map.name}: ${stopId} 이름표가 '${b.name}'을(를) 가림`);
+      }
+    }
   }
 });

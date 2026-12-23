@@ -55,3 +55,12 @@ test('정답을 말하지 않는다 (정류장 할 일에 타야 할지 보낼�
   const texts = missionsOf({ scene: 'busStop' }, ctx).map((m) => m.text).join(' ');
   assert.match(texts, /내 버스면 '타요', 아니면 '보내요'/);
 });
+
+test('정류장: 다른 버스를 타거나 내 버스를 놓치면 "타기"로 되돌아감 (카드까지 간 것처럼 보이지 않게)', () => {
+  const list = missionsOf({ scene: 'busStop' }, { plan: { busNumber: '200' } });
+  const choose = list.findIndex((m) => m.id === 'choose');
+  const boarding = missionAdvance(list, 0, 'busStop:boarding');
+  assert.equal(boarding, choose + 1);
+  assert.equal(missionAdvance(list, boarding, 'busStop:wrongBus'), choose);
+  assert.equal(missionAdvance(list, 0, 'busStop:missed'), 0, '아직 앞 단계면 앞으로 보내지 않음');
+});

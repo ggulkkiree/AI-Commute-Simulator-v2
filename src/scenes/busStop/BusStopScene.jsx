@@ -3,7 +3,7 @@ import { tripCompany } from '../../engine/homeTrip.js';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { initBusStop, busStopReducer, currentBus, upcomingBuses, busStopSummary, isBusStopSavePoint, restoreBusStop } from '../../engine/sceneMachines/busStop.js';
 import { queueAfterMiss } from '../../engine/runBuilder.js';
-import { makeIndex, routesAtStop, formatArsId, towardLabel, stopsAwayFor } from '../../engine/routes.js';
+import { makeIndex, routesAtStop, formatArsId, towardLabel } from '../../engine/routes.js';
 import { useSceneTimer } from '../../ui/useSceneTimer.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import TimerGauge from '../../ui/TimerGauge.jsx';
@@ -15,7 +15,10 @@ import CardTap from '../../ui/CardTap.jsx';
 import TurnCards from '../../ui/TurnCards.jsx';
 import Plates, { MyNumber } from '../../ui/Plates.jsx';
 import BusDoor from '../busRide/BusDoor.jsx';
-import { LOW_BALANCE_CHOICES, getRainChoices } from '../../engine/incidents.js';
+import { LOW_BALANCE_CHOICES, evaluateLowBalanceChoice, evaluateRainChoice, getRainChoices } from '../../engine/incidents.js';
+import { CardPic } from '../../ui/Haebot.jsx';
+import { Money } from '../openWorld/OwKit.jsx';
+import { WeatherArt } from '../home/RoomKit.jsx';
 import './busStop.css';
 
 // 정류장 장면 (기획서 9장 절충안: 판단하는 순간은 1인칭, 결과는 캐릭터 컷)
@@ -33,6 +36,35 @@ const CHOICE_CARDS = [
   { id: 'board', img: 'board', label: '타요', aria: '이 버스 타기', spot: 'btn-board' },
   { id: 'pass', img: 'leave', label: '보내요', aria: '이 버스 보내기', spot: 'btn-pass' },
 ];
+// 돌발 사건 고르기 그림 (긴 설명은 스피커로)
+/** 만원 버스: 앞 유리 너머로 서 있는 사람들 (버스 그림 784×674의 앞 유리 자리) */
+const FOLK = [
+  [212, 226, 27, '#33261f', '#c99a7a', '#5d6b86'], [288, 214, 27, '#574036', '#d0a383', '#8a5b52'], [366, 222, 28, '#2b2624', '#c4967a', '#5b7a68'], [450, 214, 27, '#6b5a4d', '#d0a383', '#6d6480'], [530, 222, 28, '#2f2723', '#c99a7a', '#8a7650'], [606, 214, 27, '#4a3830', '#cfa081', '#54708a'], [674, 228, 26, '#33261f', '#c4967a', '#7b5a6a'],
+  [250, 278, 33, '#2b2624', '#d6a98a', '#74613f'], [334, 270, 33, '#4d3a30', '#cda081', '#4d6480'], [416, 280, 34, '#33261f', '#d8ab8c', '#7d4f4a'], [500, 270, 33, '#2f2723', '#cda081', '#4f7263'], [584, 280, 34, '#5a463b', '#d6a98a', '#665d7c'], [656, 274, 32, '#2b2624', '#cda081', '#806b45'],
+];
+function Crowd({ view = '0 0 784 674' }) {
+  return (
+    <svg className="bus-stop__crowd" viewBox={view} role="img" aria-label="사람이 가득 찬 버스 안">
+      <clipPath id="bus-glass"><path d="M172 142q268-14 536-2 9 122 14 236-12 10-30 11-250 10-512-4-14-1-16-14-6-118 8-227z" /></clipPath>
+      <g clipPath="url(#bus-glass)">
+        <rect x="150" y="120" width="590" height="280" fill="#3d4a5c" />
+        {FOLK.map(([x, y, r, hair, skin, wear], i) => (
+          <g key={i}>
+            <path d={`M${x - r * 1.7} ${y + r * 4.6}q0-${r * 3.3} ${r * 1.7}-${r * 3.3}t${r * 1.7} ${r * 3.3}z`} fill={wear} />
+            <circle cx={x} cy={y - r * .16} r={r * 1.08} fill={hair} />
+            <ellipse cx={x} cy={y + r * .22} rx={r * .78} ry={r * .84} fill={skin} />
+            <path d={`M${x - r * .86} ${y - r * .02}q${r * .5}-${r * .72} ${r * 1.72}-${r * .2}q-${r * .1}-${r * .72}-${r * .86}-${r * .74}t-${r * .86} ${r * .94}z`} fill={hair} />
+            <g fill="#3a2c26"><circle cx={x - r * .3} cy={y + r * .26} r={r * .085} /><circle cx={x + r * .3} cy={y + r * .26} r={r * .085} /></g>
+          </g>
+        ))}
+        <rect x="150" y="120" width="590" height="280" fill="rgba(28, 38, 54, .3)" />
+        <path d="M210 120h90L190 400H90zM520 120h46L450 400h-46z" fill="rgba(255, 255, 255, .1)" />
+      </g>
+    </svg>
+  );
+}
+const LOW_PIC = { getOffCharge: { node: <span className="bus-stop__charge"><Money bills={1} /><CardPic item="transit-card" /></span>, label: '충전하기' }, cash: { node: <Money bills={1} coins={1} />, label: '현금 내기' }, sneak: { img: 'aisle', label: '그냥 타기' } };
+const RAIN_PIC = { openUmbrella: { item: 'umbrella', label: '우산 쓰기' }, waitUnderShelter: { img: 'stop', label: '지붕 아래' }, walkInRain: { img: 'walk', label: '걸어가기' }, goHome: { img: 'home', label: '집에 가기' } };
 // 돌발 사건에서 틀렸을 때 안내 (탓하지 않는 말투)
 const INCIDENT_MSG = {
   lowBalance_sneak: '돈을 안 내고 타면 안 돼요. 다른 방법을 골라 봐요.',
@@ -76,6 +108,8 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
     if (s.phase === 'departing') emit('busStop:passed');
     if (s.phase === 'boardingCard') emit('busStop:boarding');
     if (s.phase === 'boarded') emit('busStop:boarded');
+    if (s.phase === 'wrongBus') emit('busStop:wrongBus');
+    if (s.phase === 'missed') emit('busStop:missed');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.phase, s.index, s.restarts]);
 
@@ -202,6 +236,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
   };
   const companyRoute = world.routes.find((r) => r.id === company.routeId);
   const showCards = s.phase === 'dwelling' && !paused;
+  const raining = s.phase === 'rainStart' || Boolean(s.rain?.choice) || (run.weatherId === 'rain' && !guided);
   const rung = s.hintRung ?? 0; // 도움 사다리 칸 (0 스스로 / 1 번호 보기 / 2 비교 / 3 정답)
   const emphasize = (support.emphasize || rung >= 1) && !guided && (s.phase === 'dwelling' || s.phase === 'confirming');
   const showMine = (guided ? known && level !== 'ga' : support.compareCard || rung >= 2) && ['approaching', 'dwelling', 'departing'].includes(s.phase);
@@ -236,6 +271,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
         <img className="bus-stop__bg" src="/images/scenes/v4/stop-empty.webp" alt="" draggable="false" />
         {bus && <div className="bus-stop__bus">
         <img src={`/images/scenes/v4/bus-${bus.busType}.webp`} alt="정류장으로 들어오는 버스" draggable="false" />
+        {s.phase === 'crowdedFull' && <Crowd />}
         <div data-spot="bus-led" className={`bus-stop__led ${emphasize ? 'is-emphasized' : ''}`} aria-live="polite" aria-label={bus ? `버스 전광판: ${bus.number}번, ${bus.headsign}` : ''}>
           <span className="bus-stop__led-num">{bus?.number}</span>
           <span className="bus-stop__led-dest">{bus?.headsign}</span>
@@ -262,10 +298,6 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
             <span className="bus-stop__bit-eta">
               {b.delayed ? <b className="bus-stop__bit-delay">지연 </b> : null}
               {b.etaMinutes <= 1 ? '곧 도착' : `${b.etaMinutes}분 후`}
-              {b.etaMinutes > 1 && (() => {
-                const n = stopsAwayFor(idx, b.routeId, b.direction, stop.id, b.etaMinutes);
-                return n > 0 ? <small className="bus-stop__bit-away"> ({n}정거장 전)</small> : null;
-              })()}
             </span>
           </p>
         ))}
@@ -286,48 +318,38 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
           <p className="bus-stop__confirm-title">{s.confirmFor ? '정말 탈까요?' : '정말 보낼까요?'}</p>
           <Plates mine={companyRoute.number} other={bus?.number} />
           <div className="bus-stop__buttons" data-spot="bus-choice">
-            <BigButton variant="ghost" ariaLabel="다시 볼래요" onPress={() => dispatch({ type: 'confirmAnswer', keep: false })}>다시 볼래요</BigButton>
-            <BigButton ariaLabel={s.confirmFor ? '네, 타요' : '네, 보내요'} onPress={() => dispatch({ type: 'confirmAnswer', keep: true })}>{s.confirmFor ? '네, 타요' : '네, 보내요'}</BigButton>
+            <BigButton variant="ghost" ariaLabel="다시 볼래요" onPress={() => dispatch({ type: 'confirmAnswer', keep: false })}><CardPic img="number" />다시 봐요</BigButton>
+            <BigButton variant="ghost" ariaLabel={s.confirmFor ? '네, 타요' : '네, 보내요'} onPress={() => dispatch({ type: 'confirmAnswer', keep: true })}><CardPic img={s.confirmFor ? 'board' : 'leave'} />{s.confirmFor ? '타요' : '보내요'}</BigButton>
           </div>
         </div>
       )}
 
-      {/* 돌발 사건 (M8, 엔진: incidents.js·busStop.js — Antigravity) */}
+      {/* 돌발 사건 (M8, 엔진: incidents.js·busStop.js — Antigravity): 그림 카드로 고름, 스피커로 먼저 들어 볼 수 있음 */}
+      {raining && <div className="bus-stop__rain" aria-hidden="true" />}
       {s.phase === 'crowdedFull' && (
-        <div className="bus-stop__confirm" role="dialog" aria-label="만원 버스">
-          <p className="bus-stop__confirm-title">😣 사람이 너무 많아 못 타요</p>
-          <p className="bus-stop__confirm-body">다음 {companyRoute.number}번 버스를 기다려요.</p>
-          <div className="bus-stop__buttons" data-spot="bus-choice">
-            <BigButton ariaLabel="다음 버스 기다리기" onPress={() => dispatch({ type: 'crowdedOk' })}>다음 버스 기다리기</BigButton>
-          </div>
-        </div>
+        <>
+          <p className="bus-stop__alert"><span className="card-pic"><Crowd view="190 150 250 250" /></span><b>사람이 가득 찼어요</b></p>
+          <TurnCards label="만원 버스" cards={[{ id: 'next', img: 'queue', label: '다음 버스', aria: '다음 버스 기다리기', mark: 'wait' }]} onPick={() => dispatch({ type: 'crowdedOk' })} />
+        </>
       )}
       {s.phase === 'lowBalance' && (
-        <div className="bus-stop__confirm" role="dialog" aria-label="잔액 부족">
-          <p className="bus-stop__confirm-title">💳 삐삐- “잔액이 부족합니다”</p>
-          <p className="bus-stop__confirm-body">{s.lowBalance?.choice && !s.lowBalance.ok ? INCIDENT_MSG[`lowBalance_${s.lowBalance.choice}`] : '교통카드에 돈이 모자라요. 어떻게 할까요?'}</p>
-          <div className="bus-stop__choices">
-            {LOW_BALANCE_CHOICES.map((c) => (
-              <BigButton key={c.id} variant="ghost" ariaLabel={c.label} reveal={(s.lowBalance?.wrongTries ?? 0) >= 2 && c.id === 'getOffCharge'}
-                onPress={() => { dispatch({ type: 'lowBalanceChoice', choice: c.id }); }}>{c.label}</BigButton>
-            ))}
-          </div>
-        </div>
+        <>
+          <p className="bus-stop__alert is-bad"><CardPic item="transit-card" /><b>돈이 모자라요</b></p>
+          <TurnCards label="잔액 부족" glow={(s.lowBalance?.wrongTries ?? 0) >= 2 ? 'getOffCharge' : null}
+            cards={LOW_BALANCE_CHOICES.map((c) => ({ id: c.id, ...LOW_PIC[c.id], aria: c.label, say: c.label }))}
+            onPick={(id) => { dispatch({ type: 'lowBalanceChoice', choice: id }); return evaluateLowBalanceChoice(id).ok; }} />
+        </>
       )}
       {s.phase === 'rainStart' && (
-        <div className="bus-stop__confirm" role="dialog" aria-label="갑자기 비">
-          <p className="bus-stop__confirm-title">🌧️ 갑자기 비가 와요!</p>
-          <p className="bus-stop__confirm-body">{s.rain?.choice && !s.rain.ok ? INCIDENT_MSG[`rain_${s.rain.choice}`] : '버스를 기다리는데 비가 내려요. 어떻게 할까요?'}</p>
-          <div className="bus-stop__choices">
-            {getRainChoices(s.hasUmbrella).map((c) => (
-              <BigButton key={c.id} variant="ghost" ariaLabel={c.label} reveal={(s.rain?.wrongTries ?? 0) >= 2 && c.id === (s.hasUmbrella ? 'openUmbrella' : 'waitUnderShelter')}
-                onPress={() => { dispatch({ type: 'rainChoice', choice: c.id }); }}>{c.label}</BigButton>
-            ))}
-          </div>
-        </div>
+        <>
+          <p className="bus-stop__alert"><WeatherArt id="rain" /><b>비가 와요</b></p>
+          <TurnCards label="갑자기 비" glow={(s.rain?.wrongTries ?? 0) >= 2 ? (s.hasUmbrella ? 'openUmbrella' : 'waitUnderShelter') : null}
+            cards={getRainChoices(s.hasUmbrella).map((c) => ({ id: c.id, ...RAIN_PIC[c.id], aria: c.label, say: c.label }))}
+            onPick={(id) => { dispatch({ type: 'rainChoice', choice: id }); return evaluateRainChoice(id, s.hasUmbrella).ok; }} />
+        </>
       )}
 
-      {['boardingCard', 'lowBalance', 'boarded'].includes(s.phase) && <BusDoor mode="board" busType={bus?.busType} near={reader >= 1} />}
+      {['boardingCard', 'lowBalance', 'boarded'].includes(s.phase) && <BusDoor mode="board" busType={bus?.busType} near={reader >= 1} deny={s.phase === 'lowBalance'} />}
       {s.phase === 'boardingCard' && reader === 2 && (
         <CardTap
           mode="board"

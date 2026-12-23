@@ -81,3 +81,8 @@ test('사건 풀을 정한 레벨은 그 사건만 나온다', () => {
     assert.ok(['bit-broken', 'crowded-bus'].includes(r.incidents[0]));
   }
 });
+
+test('처음 배우기: 선생님이 회사를 골라 두었어도 늘 정해진 회사 (해봇의 말과 어긋나지 않게)', () => {
+  const fixed = world.stages.find((s) => s.id === 'ORI').companyId;
+  for (const companyId of ['random', ...world.companyPool]) assert.equal(resolvePractice(world, { targetId: 'ORI', level: 1, companyId }, 's').companyId, fixed);
+});

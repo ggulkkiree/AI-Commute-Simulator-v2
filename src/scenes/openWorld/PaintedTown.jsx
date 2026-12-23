@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AVATAR_PART_IDS } from '../../engine/avatar.js';
 import { avatarUrl } from '../../ui/avatarArt.js';
+import PicIcon from '../../ui/PicIcon.jsx';
 import { BUS_STOP, CITY_FRONT, CITY_SIZE, cityHeight, cityNear, cityPath, citySlide, spotsOf } from '../../engine/cityWorld.js';
 
 // 오픈월드 동네 한 곳 (2026-12-22): 그림 위를 내 캐릭터가 걸어 다니며 일터나 버스 정류장에 찾아감. 동네를 오가는 것은 CityWorld.jsx
@@ -202,7 +203,7 @@ export default function PaintedTown({ district, avatar, labels, targetId, startI
         {spots.filter((p) => p.npc).map((p) => (
           <div key={p.id} className={`ow-paint__who ${nearId === p.id ? 'is-hello' : ''}`} style={{ height: cityHeight(p.npc[1]) * .97, transform: `translate(${p.npc[0]}px, ${p.npc[1]}px) translate(-50%, -97%)`, zIndex: p.npc[1] }} aria-hidden="true">
             <img src={avatarUrl(Object.fromEntries(AVATAR_PART_IDS.map((k, i) => [k, p.look[i]])), 'work')} alt="" draggable="false" />
-            <span className="ow-paint__hi">👋</span>
+            <span className="ow-paint__hi"><PicIcon name="hand" /></span>
           </div>
         ))}
         {target && nearId !== targetId && <span className="ow-paint__arrow" style={{ left: target.x, top: target.z - 16 }} aria-hidden="true" />}

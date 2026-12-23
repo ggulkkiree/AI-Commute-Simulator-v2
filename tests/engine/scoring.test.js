@@ -133,3 +133,10 @@ test('여러 라운드: 라운드 안은 최저점, 라운드끼리는 평균 �
   assert.deepEqual(r.roundScores.map((x) => x.errorFree), [false, true, true]);
   assert.equal(r.errorFree, false);               // 판 전체 무오류는 모든 라운드가 무오류일 때만
 });
+
+test('버스 안: 저절로 나온 도움도 도움으로 셈 (정류장과 같게), 정답을 반짝여 줬으면 1점', () => {
+  assert.equal(sceneScore(fromBusRide(rideOk)), 3);
+  assert.equal(sceneScore(fromBusRide({ ...rideOk, autoPrompts: 1 })), 2);
+  assert.equal(sceneScore(fromBusRide({ ...rideOk, autoPrompts: 1, revealed: true })), 1);
+  assert.equal(scoreRun([{ scene: 'busRide', rubricArea: 'alight', summary: { ...rideOk, autoPrompts: 1 } }]).errorFree, false);
+});

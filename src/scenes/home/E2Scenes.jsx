@@ -24,7 +24,7 @@ const nameOf = (id) => ROUTINE[id]?.name ?? id;
 const DO_MS = 1700;
 const fbKey = (s) => `${s.wrongAttempts}:${s.asks}`;
 
-const STRATEGY = { rush: { img: 'late', label: '빨리 준비해요' }, normal: { emoji: '🐢', label: '천천히 해요' }, notify: { img: 'phone', label: '회사에 알려요' }, ignore: { img: 'walk', label: '그냥 가요' }, absent: { img: 'home', label: '안 가요' } };
+const STRATEGY = { rush: { img: 'late', label: '빨리 준비해요' }, normal: { img: 'mug', label: '천천히 해요' }, notify: { img: 'phone', label: '회사에 알려요' }, ignore: { img: 'walk', label: '그냥 가요' }, absent: { img: 'home', label: '안 가요' } };
 
 /** 아침: 알람 끄고 일어나기 → 준비를 하나씩 / 늦잠 날: 줄일 준비 고르기 또는 회사에 연락 */
 export function MorningScene({ plan, routine, company, level, overslept, seed, hintSignal, onFinish, onSceneState }) {

@@ -13,14 +13,15 @@ import { useAppState } from '../../storage/useAppState.jsx';
 import { Room, useSceneShell, ItemTile, itemLabel } from '../home/RoomKit.jsx';
 import { TIDY_PIC, WORK_PIC, breadPic } from '../../data/workPics.js';
 import { BookArt, BoxArt } from './WorkArt.jsx';
+import PicIcon from '../../ui/PicIcon.jsx';
 import './work.css';
 
 // E7 출근해서 일하기 (M8 → 2026-12-24 그림으로 다시): 출근(사원증·준비물·인사) → 일하기(회사별 직무) → 퇴근(정리·사원증·인사)
 // 엔진: engine/workplace.js·workTasks.js (Antigravity 작성). 모든 조작은 '누르기'(끌기 없음 — 태블릿·다 수준 공통)
 
 const GREET = {
-  'in-polite': { img: 'greet', label: '안녕하세요' }, 'in-leave': { img: 'bye', label: '먼저 갈게요' }, 'in-casual': { emoji: '🙋', label: '나 왔어!' }, 'in-ignore': { img: 'work', label: '그냥 일해요' },
-  'out-polite': { img: 'bye', label: '내일 뵙겠습니다' }, 'out-morning': { img: 'greet', label: '안녕하세요' }, 'out-casual': { emoji: '🙋', label: '나 먼저 갈게' }, 'out-silent': { img: 'door', label: '그냥 나가요' },
+  'in-polite': { img: 'greet', label: '안녕하세요' }, 'in-leave': { img: 'bye', label: '먼저 갈게요' }, 'in-casual': { icon: 'hand', label: '나 왔어!' }, 'in-ignore': { img: 'work', label: '그냥 일해요' },
+  'out-polite': { img: 'bye', label: '내일 뵙겠습니다' }, 'out-morning': { img: 'greet', label: '안녕하세요' }, 'out-casual': { icon: 'hand', label: '나 먼저 갈게' }, 'out-silent': { img: 'door', label: '그냥 나가요' },
 };
 /** 회사 앞: 나와 담당자가 마주 섬 */
 function Meet({ person, avatar, talk }) {
@@ -104,7 +105,7 @@ const WORK_MSG = {
 };
 const SHELF_COLOR = { red: '#e5484d', blue: '#3e63dd', green: '#30a46c' };
 const REGION_COLOR = { sunshine: '#f2a516', byeolbit: '#7b61d1', jungang: '#1f8f77' };
-const REGION_MARK = { sunshine: '☀️', byeolbit: '⭐', jungang: '🏙️' };
+const REGION_MARK = { sunshine: 'sun', byeolbit: 'star', jungang: 'city' }; // PicIcon 이름
 
 // 일하기 힌트 도움 사다리의 말 (1 볼 곳 → 2 구체적으로 → 3 정답 자리)
 function hintLine(s, ev) {
@@ -174,7 +175,7 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
       : <BoxArt color={REGION_COLOR[it.region]} mark={REGION_MARK[it.region]} name={it.regionLabel} damaged={it.damaged} />);
   const bin = (sl) => (s.kind === 'sortByType' ? WORK_PIC(sl.label, sl.icon)
     : s.kind === 'sortByLabel' ? { node: <span className="card-pic is-shelf" style={{ '--c': sl.color ? SHELF_COLOR[sl.color] : '#7d8798' }}><i /><i /><i />{sl.range && <b>{sl.range[0]}<br />~{sl.range[1]}</b>}</span> }
-      : sl.isReject ? { node: <span className="card-pic is-bin is-reject"><b>!</b></span> } : { node: <span className="card-pic is-bin" style={{ '--c': REGION_COLOR[sl.id] ?? '#5a86c4' }}><b>{REGION_MARK[sl.id] ?? '✓'}</b></span> });
+      : sl.isReject ? { node: <span className="card-pic is-bin is-reject"><b>!</b></span> } : { node: <span className="card-pic is-bin" style={{ '--c': REGION_COLOR[sl.id] ?? '#5a86c4' }}>{REGION_MARK[sl.id] ? <PicIcon name={REGION_MARK[sl.id]} /> : <b>✓</b>}</span> });
   const binName = (sl) => (s.kind === 'sortByLabel' ? (sl.color ? sl.label.split(' ')[0] : '책장') : sl.isReject ? '확인' : sl.label);
 
   return (

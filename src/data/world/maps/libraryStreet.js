@@ -93,7 +93,7 @@ export const libraryStreet = {
     { id: 'b-pharmacy', name: '푸른약국', kind: 'pharmacy', x: 196, y: 344, w: 174, h: 116 },
     { id: 'b-bookshop', name: '푸른서점', kind: 'shop', x: 590, y: 344, w: 176, h: 116 },
     { id: 'b-cafe', name: '북카페', kind: 'shop', x: 790, y: 344, w: 162, h: 116 },
-    { id: 'b-library-trap', name: '푸른 작은도서관', kind: 'public', x: 1188, y: 344, w: 240, h: 116, trap: true },
+    { id: 'b-library-trap', name: '푸른 작은도서관', kind: 'public', x: 1180, y: 318, w: 300, h: 106, trap: true },
     { id: 'b-bank', name: '푸른은행', kind: 'bank', x: 130, y: 710, w: 230, h: 116 },
     { id: 'b-store', name: '푸른편의점', kind: 'store', x: 590, y: 710, w: 190, h: 112 },
   ],

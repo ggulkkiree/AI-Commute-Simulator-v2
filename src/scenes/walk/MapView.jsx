@@ -1,3 +1,4 @@
+import { signBox, signLines, stopLabelBox } from '../../engine/signLines.js';
 import { useMemo, useState } from 'react';
 import './mapView.css';
 
@@ -57,6 +58,32 @@ const ART = { apartment: [246, 302], shop: [257, 236], store: [281, 217], pharma
 const URL0 = import.meta.env?.BASE_URL ?? '/';
 const artUrl = (k) => `${URL0}town/map/${k}.webp`;
 const isH = (r) => r.w > r.h;
+
+/** 공사로 막힌 횡단보도: 줄무늬 가림막 + 고깔 (글을 못 읽어도 막힌 길인 줄 알게) */
+const STRIPE = [-62, -34, -6, 22, 50];
+function RoadWork({ x, y }) {
+  const cone = (cx) => (
+    <g key={cx} transform={`translate(${cx}, 26)`}>
+      <path d="M-15 14h30v6h-30z" fill="#c94f12" /><path d="M-9 14L-3-16h6L9 14z" fill="#f2701d" /><path d="M-6.500 1h13l1.500 7h-16z" fill="#fff" />
+    </g>
+  );
+  return (
+    <g transform={`translate(${x}, ${y})`} className="map-view__work">
+      <ellipse cx="0" cy="44" rx="78" ry="10" fill="rgba(30,34,44,.35)" />
+      <path d="M-50-26v66M50-26v66" stroke="#59616e" strokeWidth="8" strokeLinecap="round" />
+      {[-34, -4].map((by) => (
+        <g key={by} transform={`translate(0, ${by})`}>
+          <clipPath id={`rw${by}`}><rect x="-68" y="0" width="136" height="22" rx="5" /></clipPath>
+          <rect x="-68" y="0" width="136" height="22" rx="5" fill="#fff" />
+          <g clipPath={`url(#rw${by})`}>{STRIPE.map((sx) => <path key={sx} d={`M${sx} 22l12-22h14l-12 22z`} fill="#f2701d" />)}</g>
+          <rect x="-68" y="0" width="136" height="22" rx="5" fill="none" stroke="#8a4a16" strokeWidth="2.500" />
+        </g>
+      ))}
+      {cone(-88)}{cone(88)}
+      <circle cx="-50" cy="-44" r="8" fill="#ffcf3f" stroke="#a86b00" strokeWidth="2" /><circle cx="50" cy="-44" r="8" fill="#ffcf3f" stroke="#a86b00" strokeWidth="2" />
+    </g>
+  );
+}
 
 // 가로·세로 도로가 겹치는 교차로 사각형
 function intersectionsOf(roads) {
@@ -224,7 +251,7 @@ export default function MapView({ map, stops = [], signalState = {}, character =
         return (
           <g key={e.id} className={blockedSet.has(e.id) ? 'is-blocked' : ''}>
             {stripes}
-            {blockedSet.has(e.id) && <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2} className="map-view__blocked" textAnchor="middle">공사 중</text>}
+            {blockedSet.has(e.id) && <RoadWork x={(a.x + b.x) / 2} y={(a.y + b.y) / 2} />}
           </g>
         );
       })}
@@ -249,10 +276,8 @@ export default function MapView({ map, stops = [], signalState = {}, character =
       {/* 건물: 터 → 그림자 → 건물 그림 → 간판 (뒤쪽 건물부터 그려 앞 건물이 위에 옴) */}
       {[...map.buildings].sort((p, q) => p.y + p.h - (q.y + q.h)).map((b) => {
         // Reserve sign lines at the largest text size, keeping each label inside its building.
-        const chars = Array.from(b.name);
-        const perLine = Math.max(1, Math.floor((b.w - 28) / (20 * 1.4)));
-        const lines = Array.from({ length: Math.ceil(chars.length / perLine) }, (_, i) => chars.slice(i * perLine, (i + 1) * perLine).join(''));
-        const signY = b.y + b.h - 8 - (lines.length * 30 + 8);
+        const { lines, squeeze } = signLines(b.name, b.w);
+        const signY = signBox(b).y;
         const kind = ART[b.kind] ? b.kind : 'shop';
         const [aw, ah] = ART[kind];
         // 그림은 간판 바로 위에. 뒷길 인도를 가리지 않게 터 위로는 조금만 나감
@@ -274,7 +299,7 @@ export default function MapView({ map, stops = [], signalState = {}, character =
           })}
           {kind !== 'park' && b.w > w + 110 && [b.x + 30, b.x + b.w - 30].map((tx) => <image key={tx} href={artUrl('tree')} x={tx - 24} y={signY - 58} width="48" height="65" />)}
           {!wide && <rect x={b.x + 10} y={signY} width={b.w - 20} height={lines.length * 30 + 8} rx="12" fill="#ffffff" stroke="#3b4458" strokeWidth="2" />}
-          {!wide && <text y={signY + 27} className="map-view__sign" textAnchor="middle">
+          {!wide && <text y={signY + 27} className="map-view__sign" textAnchor="middle" style={squeeze < 1 ? { fontSize: `calc(20px * var(--text-scale, 1) * ${squeeze.toFixed(2)})` } : undefined}>
             {lines.map((line, i) => <tspan key={i} x={b.x + b.w / 2} dy={i ? 30 : 0}>{line}</tspan>)}
           </text>}
         </g>
@@ -300,6 +325,7 @@ export default function MapView({ map, stops = [], signalState = {}, character =
         const road = mainRoad;
         const north = road ? n.y < road.y : n.y < 480;
         const shelterY = north ? n.y + 6 : n.y - 22;
+        const tag = stopLabelBox({ x: 0, y: 0 }, north, stopStyle[stopId]?.big);
         return (
           <g key={stopId}>
             <rect x={n.x - 50} y={shelterY} width="100" height="16" rx="4" fill="#2b5fd9" stroke="#fff" strokeWidth="2" />
@@ -307,8 +333,8 @@ export default function MapView({ map, stops = [], signalState = {}, character =
               <circle r="31" fill="#fff" stroke="#1a4fd6" strokeWidth="6" />
               <clipPath id={`stop-${stopId}`}><circle r="27" /></clipPath>
               <image href={`${URL0}images/cards/stop.webp`} x="-29" y="-29" width="58" height="58" clipPath={`url(#stop-${stopId})`} />
-              {(!goal || goalStop === stopId) && <g transform={`translate(0, ${north ? -66 : 64})`}>
-                <rect x="-96" y="-24" width="192" height={stopStyle[stopId]?.big ? 62 : 52} rx="8" fill="#fff" stroke={stopStyle[stopId]?.color ?? '#1a4fd6'} strokeWidth={stopStyle[stopId]?.color ? 6 : 3} />
+              {(!goal || goalStop === stopId) && <g transform={`translate(0, ${tag.y + 24})`}>
+                <rect x={tag.x} y="-24" width={tag.w} height={tag.h} rx="8" fill="#fff" stroke={stopStyle[stopId]?.color ?? '#1a4fd6'} strokeWidth={stopStyle[stopId]?.color ? 6 : 3} />
                 {stopStyle[stopId]?.color && <circle cx="-80" cy="2" r="10" fill={stopStyle[stopId].color} />}
                 <text y="-3" textAnchor="middle" className="map-view__stop-name">{stop?.name ?? stopId}</text>
                 <text y={stopStyle[stopId]?.big ? 25 : 19} textAnchor="middle" className={`map-view__stop-toward ${stopStyle[stopId]?.big ? 'is-big' : ''}`}>{stop?.toward}</text>

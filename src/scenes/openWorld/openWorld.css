@@ -190,7 +190,7 @@
 .ow-paint__who { position: absolute; left: 0; top: 0; aspect-ratio: 3 / 4; pointer-events: none; }
 .ow-paint__who img { display: block; width: 100%; height: 100%; }
 .ow-paint__tag { position: absolute; left: 50%; top: -13px; translate: -50% 0; padding: 0 7px; border: 2px solid #fff; border-radius: 9px; background: #e56f00; color: #fff; font-size: 11px; line-height: 15px; font-weight: 900; }
-.ow-paint__hi { position: absolute; right: -4px; top: -10px; font-size: 17px; opacity: 0; transform-origin: 30% 90%; transition: opacity .2s; }
+.ow-paint__hi { position: absolute; right: -6px; top: -12px; width: 22px; opacity: 0; transform-origin: 30% 90%; transition: opacity .2s; }
 .ow-paint__who.is-hello .ow-paint__hi { opacity: 1; animation: ow-hi .7s ease-in-out 4 alternate; }
 @keyframes ow-hi { from { transform: rotate(-14deg); } to { transform: rotate(18deg); } }
 .ow-paint__arrow { position: absolute; z-index: 900; width: 24px; height: 24px; margin: -30px 0 0 -12px; background: #ff8a1f; border: 3px solid #fff; border-radius: 50% 50% 50% 6px; rotate: -45deg;

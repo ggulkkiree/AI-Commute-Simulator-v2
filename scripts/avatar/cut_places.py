@@ -8,7 +8,7 @@ from PIL import Image
 
 # id: (동네, 왼쪽, 위, 한 변) — 1344×756 기준
 PLACES = {
-    'home': ('haessal-dong', 290, 128, 280),
+    'home': ('haessal-dong', 14, 138, 260),
     'job-center': ('central-market', 14, 112, 276),
     'haessal-mart': ('central-market', 520, 120, 284),
     'pogeun-laundry': ('bakery-street', 28, 146, 262),

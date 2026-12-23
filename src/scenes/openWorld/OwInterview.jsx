@@ -6,15 +6,10 @@ import { JOB_TYPES } from '../../data/openWorld.js';
 import { timeWords } from '../../engine/openWorld.js';
 import { createOralInterview, interviewReducer, interviewSummary, workAccuracy, SAMPLE_PASS, REPEAT_WAIT_SEC } from '../../engine/interview.js';
 import { personUrl } from '../../ui/personPic.js';
-import { OwPage, PlacePic, TimePic, Stars, accStars, Icon, IconPic } from './OwKit.jsx';
+import { OwPage, PlacePic, TimePic, Stars, accStars, Icon, IconPic, Listen } from './OwKit.jsx';
 import './openWorld.css';
 
 const Boss = ({ company }) => <img className="owp__boss" src={personUrl(company?.contactPersonId, 'work')} alt="" draggable="false" />;
-const Listen = ({ text, say, label }) => (
-  <button type="button" className="owp__listen" aria-label={label} onClick={() => say?.(text, { force: true })}>
-    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 18h8L27 8v32L15 30H7z" fill="currentColor" /><path d="M33 17a10 10 0 0 1 0 14M38 11a18 18 0 0 1 0 26" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg>
-  </button>
-);
 const addMin = (t, m) => { const [h, mm] = t.split(':').map(Number); return (((h * 60 + mm + m) % 1440) + 1440) % 1440; };
 /** 대답 그림: 시각을 묻는 질문은 시계, 하는 일을 묻는 질문은 그 회사 (나머지는 말로 듣고 고름 — 그림이 답을 알려 주지 않게) */
 function answerPic(q, o, offer) {
@@ -27,7 +22,8 @@ function answerPic(q, o, offer) {
 // 구두 면접 한 문항 (선생님 확정 2026-12-08): 면접관 질문 듣기 → 4개 보기 중 고르기 → 🎤 따라서 말해요(고른 대답을 크게 보여 줌) → 10초 뒤 [넘어가기]
 // 아닌 답이면 면접관이 부드럽게 알려 주고 한 번 더 → 두 번째도 아니면 좋은 대답을 보여 주고 따라서 말해요
 // 떨어져도 제안은 그대로: "한 번 더 연습하고 다시 도전해요"
-export default function OwInterview({ student, offer, company, person, mode, seed, say, hintSignal, paused, onRecord, onExit }) {
+export default function OwInterview({ student, offer, company, person, mode: modeNow, seed, say, hintSignal, paused, onRecord, onExit }) {
+  const [mode] = useState(modeNow === 'skip' ? 'sample' : modeNow);
   const [try_, setTry] = useState(1);
   const [stage, setStage] = useState('intro'); // intro → run → end
   const [sample, setSample] = useState(null); // 작업표본 결과 { acc, passed }
@@ -76,6 +72,7 @@ export default function OwInterview({ student, offer, company, person, mode, see
   }
 
   // 작업표본 끝
+  if (!sample) return null;
   return (
     <SampleEnd offer={offer} company={company} sample={sample} say={say}
       onRetry={() => { setTry((n) => n + 1); setSample(null); setStage('intro'); }}
@@ -141,11 +138,10 @@ function OralRun({ student, offer, company, person, seed, say, hintSignal = 0, p
 
   return (
     <OwPage side room="office" className="owp--talk" aria-label="구두 면접" data-testid="ow-iv" before={<Boss company={company} />}>
-      <p className="owp__say" data-testid="ow-iv-q">{s.phase === 'coach' ? s.coach : q.prompt}</p>
+      <p className="owp__say"><span data-testid="ow-iv-q">{s.phase === 'coach' ? s.coach : q.prompt}</span><Listen text={s.phase === 'coach' ? s.coach : q.prompt} say={say} label="질문 다시 듣기" /></p>
 
       {s.phase === 'listen' && (
         <div className="owp__foot">
-          <BigButton size="sub" variant="ghost" ariaLabel="질문 다시 듣기" onPress={() => say?.(q.prompt, { force: true })}><Icon name="again" />다시</BigButton>
           <BigButton ariaLabel="질문을 다 들었어요" data-testid="ow-iv-heard" onPress={() => dispatch({ type: 'heard' })}>다 들었어요 ✓</BigButton>
         </div>
       )}
@@ -170,11 +166,10 @@ function OralRun({ student, offer, company, person, seed, say, hintSignal = 0, p
 
       {s.phase === 'repeat' && (
         <>
-          <div className="owp__speak" data-testid="ow-iv-repeat"><IconPic name="mic" /><b data-testid="ow-iv-said">“{s.said}”</b></div>
+          <div className="owp__speak" data-testid="ow-iv-repeat"><IconPic name="mic" /><b data-testid="ow-iv-said">“{s.said}”</b><Listen text={s.said} say={say} label="대답 다시 듣기" /></div>
           <div className="owp__foot">
-            <BigButton size="sub" variant="ghost" ariaLabel="대답 다시 듣기" onPress={() => say?.(s.said, { force: true })}><Icon name="again" />다시</BigButton>
             {wait > 0
-              ? <span className="owp__ring" style={{ '--p': `${100 - (wait / REPEAT_WAIT_SEC) * 100}%` }} role="timer" aria-label={`${wait}초 동안 따라 말해요`} data-testid="ow-iv-wait"><b>{wait}</b></span>
+              ? <span className="owp__ring" style={{ '--p': `${100 - (wait / REPEAT_WAIT_SEC) * 100}%` }} role="timer" aria-label={`${wait}초 동안 따라 말해요`} data-testid="ow-iv-wait"><b><span>{wait}<small>초</small></span></b></span>
               : <BigButton ariaLabel="다음으로 넘어가기" data-testid="ow-iv-next" onPress={() => dispatch({ type: 'next' })}>다음 ▶</BigButton>}
           </div>
         </>

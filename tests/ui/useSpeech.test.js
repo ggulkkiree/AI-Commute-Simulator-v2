@@ -99,6 +99,23 @@ test('F1 chunks use volume/rate, advance on end and work without a device voice'
   } finally { h.close(); }
 });
 
+test('통째 파일이 없는 조각은 문장 파일을 이어서 들려주고, 자막은 조각 그대로', async () => {
+  const h = harness({ files: { '내 버스는 200번이에요.': '111111111111.mp3', '같아요?': '222222222222.mp3' } });
+  try {
+    h.api.say('내 버스는 200번이에요. 같아요?');
+    await h.flush();
+    assert.equal(h.played[0].src, '/commute/voice/f1/111111111111.mp3');
+    assert.equal(h.state[1], '내 버스는 200번이에요. 같아요?');
+    h.audio.onended();
+    assert.equal(h.played[1].src, '/commute/voice/f1/222222222222.mp3');
+    assert.equal(h.state[1], '내 버스는 200번이에요. 같아요?');
+    h.audio.onended();
+    assert.equal(h.state[2], false);
+    assert.equal(h.spoken.length, 0);
+    assert.equal(h.misses.length, 0);
+  } finally { h.close(); }
+});
+
 test('audio errors fall back for that chunk; duplicate and cancelled callbacks cannot advance', async () => {
   const h = harness({ files });
   try {

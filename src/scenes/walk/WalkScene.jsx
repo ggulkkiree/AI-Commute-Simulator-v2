@@ -399,7 +399,7 @@ export default function WalkScene({
     }
     const other = stopAtNode.get(id);
     if (other && beforeNotice && other.id === targetStopId) { // 안내문을 보기 전에 임시 정류장부터 닿음: 틀린 것이 아니라 아직 모르는 것
-      if (hintSaidRef.current !== id) { hintSaidRef.current = id; speech.say(`여기는 ${other.name} 정류장이에요.\n먼저 ${goalName}으로 가요.`, { force: true }); }
+      if (hintSaidRef.current !== id) { hintSaidRef.current = id; speech.say(`여기는 ${other.name} 정류장이에요.\n먼저 ${josa(goalName, '으로/로')} 가요.`, { force: true }); }
       return;
     }
     if (other && !companyGoal) {
@@ -536,7 +536,7 @@ export default function WalkScene({
         if (support?.id === 'da') { cueRef.current = true; setCueOn(true); }
         speech.say(`지도에서 ${targetStop?.toward ?? '같은 방면'} 정류장을 찾아가요.`, { force: true });
       } else if (next) speech.say(next, { force: true });
-      else speech.say(`주황색 동그라미가 ${goalName}이에요. 인도를 따라가요.`, { force: true });
+      else speech.say(`주황색 동그라미가 ${josa(goalName, '이에요/예요')}. 인도를 따라가요.`, { force: true });
     } else {
       statsRef.current.revealed = true;
       setHintReveal(true);

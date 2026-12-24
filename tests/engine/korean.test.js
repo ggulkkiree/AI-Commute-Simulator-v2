@@ -9,6 +9,8 @@ test('받침 판단', () => {
   assert.equal(hasBatchim('중앙로'), false);
   assert.equal(hasBatchim('7'), true);  // 칠
   assert.equal(hasBatchim('2'), false); // 이
+  assert.equal(josa('8:05', '이에요/예요'), '8:05이에요'); // 여덟 시 오 분이에요
+  assert.equal(josa('8:00', '이에요/예요'), '8:00예요'); // 여덟 시예요
 });
 
 test('을/를, 이에요/예요, 으로/로', () => {

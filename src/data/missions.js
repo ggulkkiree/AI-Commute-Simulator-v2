@@ -124,7 +124,7 @@ function listOf(step, ctx) {
       ];
     case 'work':
       return [
-        { id: 'read', text: '주문서(할 일)를 먼저 보기', after: 3000, when: (s) => s.phase === 'done' || s.round > 1 },
+        { id: 'read', text: '주문서를 먼저 보기', after: 3000, when: (s) => s.phase === 'done' || s.round > 1 },
         { id: 'do', text: `'${company?.job ?? '오늘 일'}' 차근차근 하기`, when: (s) => s.phase === 'done' },
       ];
     case 'clockOut':

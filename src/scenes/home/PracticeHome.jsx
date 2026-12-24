@@ -61,7 +61,7 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
     else { setLit(true); say("'시작하기'를 눌러요."); }
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // 글 대신 말로: 오늘 무엇을 하는지
-    speech.say(runnable ? `오늘은 ${josa(target.name, '을/를')} 해요.` : '이 연습은 준비 중이에요. 선생님께 말해 주세요.', { id: `home.${target.id}` });
+    speech.say(runnable ? target.guided ? `오늘은 ${josa(target.name, '을/를')} 해요.` : `오늘은 ${target.name} 연습을 해요.` : '이 연습은 준비 중이에요. 선생님께 말해 주세요.', { id: `home.${target.id}` });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

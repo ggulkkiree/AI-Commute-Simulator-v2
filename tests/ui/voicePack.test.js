@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { voiceKey, lookupVoice, voiceSpeechText } from '../../src/ui/voicePack.js';
+import { voiceKey, lookupVoice, voiceParts, voiceSpeechText } from '../../src/ui/voicePack.js';
 
 test('voiceKey shares speech cleanup, preserves numbers/punctuation and is idempotent', () => {
   assert.equal(voiceKey(' 🚌  200번을\n 확인해요.  '), '200번을 확인해요.');
@@ -21,6 +21,37 @@ test('lookup normalizes keys, respects base URLs, and safely misses absent/inval
   assert.equal(lookupVoice({}, '왔어요.'), null);
   assert.equal(lookupVoice({ files: { '왔어요.': '../outside.mp3' } }, '왔어요.'), null);
   assert.equal(lookupVoice({ files: Object.create({ '왔어요.': '123456abcdef.wav' }) }, '왔어요.'), null);
+});
+
+test('통째 파일이 없으면 문장마다 찾고, 한 문장이라도 없으면 조각 전체를 기기 목소리로', () => {
+  const pack = { files: { '맞아요. 잘했어요.': '000000000001.mp3', '맞아요.': '000000000002.mp3', '이 버스는 510번이에요.': '000000000003.mp3', '같아요?': '000000000004.mp3' } };
+  assert.deepEqual(voiceParts(pack, '맞아요. 잘했어요.'), [{ text: '맞아요. 잘했어요.', src: '/voice/f1/000000000001.mp3' }]);
+  assert.deepEqual(voiceParts(pack, '이 버스는 510번이에요. 같아요?').map((p) => p.src), ['/voice/f1/000000000003.mp3', '/voice/f1/000000000004.mp3']);
+  assert.equal(voiceParts(pack, '이 버스는 152번이에요. 같아요?'), null);
+  assert.equal(voiceParts(pack, '없는 말이에요.'), null);
+  assert.equal(voiceParts(null, '맞아요.'), null);
+  assert.equal(voiceParts(pack, '맞아요')[0].src, '/voice/f1/000000000002.mp3'); // 끝의 마침표만 다르면 같은 말
+});
+
+test('숫자를 우리말로 읽음: 세는 말, 버스 번호, 돈, 시각', () => {
+  for (const [key, spoken] of [
+    ['3번 더 하면 별을 받아요.', '세 번 더 하면 별을 받아요.'],
+    ['510번 버스를 기다려요.', '오백십 번 버스를 기다려요.'],
+    ['햇살06번 버스예요.', '햇살영육 번 버스예요.'],
+    ['200! 똑같은 숫자를 골라요.', '이백! 똑같은 숫자를 골라요.'],
+    ['1번째를 생각해 봐요.', '첫 번째를 생각해 봐요.'],
+    ['식빵은 2개 필요해요.', '식빵은 두 개 필요해요.'],
+    ['교통카드에 10500원 있어요.', '교통카드에 만 오백 원 있어요.'],
+    ['50000원을 충전했어요.', '오만 원을 충전했어요.'],
+    ['오전 9시 30분까지 가요.', '오전 아홉 시 삼십 분까지 가요.'],
+    ['오후 1시까지 가요.', '오후 한 시까지 가요.'],
+    ['12시간 일해서 돈을 받았어요.', '열두 시간 일해서 돈을 받았어요.'],
+    ['오늘은 4일째예요.', '오늘은 사 일째예요.'],
+    ['정확도 85점.', '정확도 팔십오 점.'],
+    ["내 버스면 '타요', 아니면 '보내요'를 눌러요.", '내 버스면 타요, 아니면 보내요를 눌러요.'],
+    ['오는 버스 앞 번호 보기 (내 버스: 200번)', '오는 버스 앞 번호 보기, 내 버스, 이백 번'],
+    ['버스를 타는 쪽 정류장(방면)을 골라요.', '버스를 타는 쪽 정류장을 골라요.'],
+  ]) assert.equal(voiceSpeechText(key), spoken);
 });
 
 test('only generation input spells out Korean route numbers, clock hours and minutes', () => {

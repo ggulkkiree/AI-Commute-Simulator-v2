@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { splitSubtitle, subtitleMaxChars, chunkMs, speechTimeoutMs, cleanForSpeech, pickKoreanVoice, clampRate, SILENT_WAV } from './speechCore.js';
-import { lookupVoice, voiceKey } from './voicePack.js';
+import { subtitleChunks, SUBTITLE_MAX_CHARS, chunkMs, speechTimeoutMs, cleanForSpeech, pickKoreanVoice, clampRate, SILENT_WAV } from './speechCore.js';
+import { voiceParts, voiceKey } from './voicePack.js';
 
 // 음성 안내 (M2 계획·검토 반영, M2 결과 검토로 보강)
-// - audioMap[id] → AI 설정이면 조각별 F1 파일 → Web Speech(ko-KR) → 없으면 자막만
+// - audioMap[id] → AI 설정이면 조각별(없으면 문장별) F1 파일 → Web Speech(ko-KR) → 없으면 자막만
 // - 자막은 현재 문장만 표시 (subtitle → Subtitle)
 // - 재생 '세대' 토큰: 앞 음성의 늦은 onend/onerror/AbortError가 새 음성의 상태를 망가뜨리지 않게
 // - say()는 언제나 이전 음성을 멈춘다 (자동 읽기를 안 하는 '가' 수준에서도 이전 장면 음성이 남지 않게)
@@ -30,11 +30,11 @@ function loadVoicePack() {
 function recordVoiceMiss(text) {
   if (!import.meta.env.DEV) return;
   try {
-    const key = voiceKey(text);
+    const key = String(text ?? '').split('\n').map(voiceKey).filter(Boolean).join('\n'); // 줄바꿈 = 꼭 끊어 읽는 자리
     const saved = JSON.parse(localStorage.getItem('haessal-voice-misses') ?? '[]');
     const misses = Array.isArray(saved) ? saved.filter((s) => typeof s === 'string') : [];
     if (key && !misses.includes(key)) {
-      localStorage.setItem('haessal-voice-misses', JSON.stringify([...new Set([...misses, key])].slice(-500)));
+      localStorage.setItem('haessal-voice-misses', JSON.stringify([...new Set([...misses, key])].slice(-3000)));
     }
   } catch { /* Private mode / storage quota must never interrupt speech. */ }
 }
@@ -89,7 +89,7 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
     stopAll();
     const my = seq.current;
     const r = clampRate(rate);
-    const chunks = splitSubtitle(text, subtitleMaxChars(textSize));
+    const chunks = subtitleChunks(text, textSize);
     setSubtitle(chunks[0] ?? '');
     if (!chunks.length) return;
     const done = () => {
@@ -122,16 +122,23 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
       const pack = voiceSetting === 'ai' ? await loadVoicePack() : null;
       if (seq.current !== my) return;
       if (hasTTS && !voice.current) voice.current = pickKoreanVoice(window.speechSynthesis.getVoices());
-      const speakChunk = (index) => {
+      // 들려줄 순서: 조각마다 통째 파일 하나, 또는 문장마다 하나씩, 없으면 기기 목소리. 자막은 조각 단위로 그대로
+      const queue = chunks.flatMap((chunk) => {
+        const parts = voiceSetting === 'ai' ? voiceParts(pack, chunk, import.meta.env.BASE_URL) : null;
+        if (voiceSetting === 'ai' && !parts) recordVoiceMiss(chunk);
+        return (parts ?? [{ text: chunk, src: null }]).map((part) => ({ ...part, chunk }));
+      });
+      const speakPart = (index) => {
         if (seq.current !== my) return;
-        if (index >= chunks.length) return done();
+        if (index >= queue.length) return done();
+        const { text: words, src, chunk } = queue[index];
         clearTimeout(chunkTimer.current);
-        setSubtitle(chunks[index]);
+        setSubtitle(chunk);
         const deviceTTS = () => {
           if (seq.current !== my) return;
-          const clean = cleanForSpeech(chunks[index]);
+          const clean = cleanForSpeech(words);
           if (!hasTTS || !voice.current || !clean) {
-            chunkTimer.current = setTimeout(() => speakChunk(index + 1), chunkMs(chunks[index], r));
+            chunkTimer.current = setTimeout(() => speakPart(index + 1), chunkMs(words, r));
             return;
           }
           const u = new SpeechSynthesisUtterance(clean);
@@ -142,7 +149,7 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
           const next = () => {
             if (seq.current === my && utter.current === u) {
               utter.current = null;
-              speakChunk(index + 1);
+              speakPart(index + 1);
             }
           };
           u.onend = next;
@@ -153,8 +160,6 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
             if (seq.current === my && utter.current === u) window.speechSynthesis.speak(u);
           }, 0);
         };
-        const src = voiceSetting === 'ai' ? lookupVoice(pack, chunks[index], import.meta.env.BASE_URL) : null;
-        if (voiceSetting === 'ai' && !src) recordVoiceMiss(chunks[index]);
         const a = audioEl.current;
         if (!src || !a) return deviceTTS();
         let active = true;
@@ -167,11 +172,11 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
           a.ondurationchange = null;
           a.pause();
           if (failed) deviceTTS();
-          else speakChunk(index + 1);
+          else speakPart(index + 1);
         };
         const metadata = () => {
           if (seq.current !== my || !active || !Number.isFinite(a.duration) || a.duration <= 0) return;
-          const rest = chunks.slice(index + 1).reduce((ms, chunk) => ms + chunkMs(chunk, r), 0);
+          const rest = queue.slice(index + 1).reduce((ms, part) => ms + chunkMs(part.text, r), 0);
           resetSafety(Math.max(safetyMs, a.duration / r * 1000 + rest + 3000));
         };
         a.onended = () => finish(false);
@@ -184,9 +189,15 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
         a.playbackRate = r;
         try { a.play().catch(() => finish(true)); } catch { finish(true); }
       };
-      speakChunk(0);
+      speakPart(0);
     };
 
+    // 개발 확인용 무음(?mute): 소리 없이 여러 판을 돌려 목소리가 없는 말을 모음. 글자 크기마다 나뉘는 자리가 달라서 세 크기를 모두 봄
+    if (DEV_MUTE && voiceSetting === 'ai') {
+      void loadVoicePack().then((pack) => {
+        if (Object.keys(SUBTITLE_MAX_CHARS).some((size) => subtitleChunks(text, size).some((chunk) => !voiceParts(pack, chunk)))) recordVoiceMiss(text);
+      });
+    }
     if (!withAudio || vol === 0) return showTimed();
     const src = id ? audioMap[id] : null;
     const a = audioEl.current;
@@ -253,7 +264,7 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
   }, [auto, play]);
 
   /** 이 말을 다 듣는 데 걸리는 시간(어림, ms). 듣고 나서 누를 시간을 남겨 줄 때 씀 */
-  const lengthOf = useCallback((text) => splitSubtitle(text, subtitleMaxChars(textSize)).reduce((ms, chunk) => ms + chunkMs(chunk, clampRate(rate)), 0), [rate, textSize]);
+  const lengthOf = useCallback((text) => subtitleChunks(text, textSize).reduce((ms, chunk) => ms + chunkMs(chunk, clampRate(rate)), 0), [rate, textSize]);
 
   /** 다시 듣기 */
   const repeat = useCallback(() => {

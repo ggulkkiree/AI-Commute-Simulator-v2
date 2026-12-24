@@ -5,6 +5,8 @@
 export function hasBatchim(word) {
   const s = String(word ?? '').trim();
   if (!s) return false;
+  const clock = /\d:(\d\d)$/.exec(s); // 시각은 '여덟 시 오 분'(받침 있음), '여덟 시'(없음)로 읽음
+  if (clock) return clock[1] !== '00';
   const ch = s[s.length - 1];
   const code = ch.charCodeAt(0);
   if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 !== 0;

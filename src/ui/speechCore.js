@@ -51,6 +51,8 @@ export const SUBTITLE_MAX_CHARS = { normal: 44, large: 36, xlarge: 30 };
 export function subtitleMaxChars(textSize) {
   return SUBTITLE_MAX_CHARS[textSize] ?? SUBTITLE_MAX_CHARS.normal;
 }
+/** 학생 글자 크기로 나눈 자막 조각들 (화면·목소리 모으기가 함께 씀) */
+export const subtitleChunks = (text, textSize) => splitSubtitle(text, subtitleMaxChars(textSize), SUBTITLE_MAX_CHARS.normal);
 
 function splitLong(sentence, maxChars) {
   if (sentence.length <= maxChars) return [sentence];
@@ -69,13 +71,9 @@ function splitLong(sentence, maxChars) {
   return [...splitLong(best.left, maxChars), ...splitLong(best.right, maxChars)];
 }
 
-/**
- * 문장 부호와 닫는 따옴표를 함께 유지. 짧은 문장은 maxChars까지 묶고, 긴 한 문장은 의미 단위로 나눔
- * 줄바꿈(\n) = 꼭 끊어 읽는 자리: 앞뒤 문장을 한 덩어리로 묶지 않음 (한 번에 한 가지만 말하기, 2026-12-24)
- */
-export function splitSubtitle(text, maxChars = 44) {
+/** 문장마다 나누기: 문장 부호와 닫는 따옴표까지 한 문장. 3.5 같은 소수점에서는 안 나눔 */
+export function splitSentences(text) {
   const source = String(text ?? '').trim();
-  if (source.includes('\n')) return source.split(/\s*\n\s*/).filter(Boolean).flatMap((part) => splitSubtitle(part, maxChars));
   const sentences = [];
   let start = 0;
   for (const match of source.matchAll(/[.!?]+["'”’」』]*/g)) {
@@ -85,12 +83,21 @@ export function splitSubtitle(text, maxChars = 44) {
     start = end;
   }
   sentences.push(source.slice(start).trim());
+  return sentences.filter(Boolean).map((s) => s.replace(/\s+/g, ' '));
+}
 
+/**
+ * 문장 부호와 닫는 따옴표를 함께 유지. 짧은 문장은 maxChars까지 묶고, 긴 한 문장은 의미 단위로 나눔
+ * 줄바꿈(\n) = 꼭 끊어 읽는 자리: 앞뒤 문장을 한 덩어리로 묶지 않음 (한 번에 한 가지만 말하기, 2026-12-24)
+ * maxSentence: 한 문장을 이보다 길 때만 나눔. 글자가 크면 문장을 덜 묶되(maxChars), 한 문장은 가운데에서 자르지 않음 — 큰 글자도 44자가 두 줄에 들어감
+ */
+export function splitSubtitle(text, maxChars = 44, maxSentence = maxChars) {
+  const source = String(text ?? '').trim();
+  if (source.includes('\n')) return source.split(/\s*\n\s*/).filter(Boolean).flatMap((part) => splitSubtitle(part, maxChars, maxSentence));
   const chunks = [];
   let lastWasSplit = false; // 나눈 문장의 조각에는 앞뒤 문장을 붙이지 않음 (한 문장이 어디서 끝나는지 헷갈리지 않게)
-  for (const raw of sentences.filter(Boolean)) {
-    const sentence = raw.replace(/\s+/g, ' ');
-    const pieces = splitLong(sentence, maxChars);
+  for (const sentence of splitSentences(source)) {
+    const pieces = splitLong(sentence, Math.max(maxChars, maxSentence));
     if (pieces.length > 1) {
       chunks.push(...pieces);
       lastWasSplit = true;

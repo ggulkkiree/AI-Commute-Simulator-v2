@@ -1,4 +1,5 @@
 import { createRng, pick, shuffle, sample } from './random.js';
+import { josa } from './korean.js';
 
 export const TIDY_STEPS = {
   'sunshine-bakery': [
@@ -160,7 +161,7 @@ const clockInHintInfo = (state) => {
       return [
         nextId,
         '회사에 꼭 가져오는 물건을 눌러요.',
-        `${name}, 반짝이는 물건을 눌러요.`,
+        `반짝이는 ${josa(name, '을/를')} 눌러요.`,
       ];
     }
     if (state.missingItemId) {
@@ -235,7 +236,7 @@ export function stepClockIn(state, action) {
       if (!state.bagItemIds.includes(itemId)) {
         return {
           ...state,
-          feedback: { tone: 'info', text: `가방에 ${name}, 없어요.` },
+          feedback: { tone: 'info', text: `가방에 ${josa(name, '이/가')} 없어요.` },
         };
       }
       if (state.checkedItemIds.includes(itemId)) {
@@ -246,12 +247,12 @@ export function stepClockIn(state, action) {
       const allChecked = checkable.every((id) => checkedItemIds.includes(id));
       const awaitingMissingChoice = allChecked && state.missingItemId != null;
 
-      let feedback = { tone: 'success', text: `${name}, 있어요!` };
+      let feedback = { tone: 'success', text: `${josa(name, '이/가')} 있어요!` };
       if (awaitingMissingChoice) {
         const missingName = itemName(state.items, state.missingItemId);
         feedback = {
           tone: 'warn',
-          text: `${missingName}, 없어요. 어떻게 할까요?`,
+          text: `${josa(missingName, '이/가')} 없어요. 어떻게 할까요?`,
         };
       } else if (allChecked) {
         feedback = { tone: 'success', text: '다 있어요!' };
@@ -275,7 +276,7 @@ export function stepClockIn(state, action) {
           awaitingMissingChoice: true,
           feedback: {
             tone: 'warn',
-            text: `${missingName}, 없어요. 어떻게 할까요?`,
+            text: `${josa(missingName, '이/가')} 없어요. 어떻게 할까요?`,
           },
         };
       }
@@ -426,7 +427,7 @@ const clockOutHintInfo = (state) => {
     return [
       nextId,
       '먼저 할 일을 골라요.',
-      `${step?.label ?? '반짝이는 것'}, 눌러요.`,
+      step ? `${josa(step.label, '을/를')} 눌러요.` : '반짝이는 그림을 눌러요.',
     ];
   }
   if (state.phase === 'stamp') {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { defaultOpenWorld, normalizeOpenWorld, canEnterOpenWorld, makeDailySeed, startDay, setOpenWorldOverride } from '../../src/engine/openWorld.js';
 import { migrate, makeBackup, readBackup, updateOpenWorld, createDefaultState, updateStudent, SCHEMA_VERSION } from '../../src/engine/records.js';
 import { unlockRule } from '../../src/data/practice.js';
-import { createDailyQuest, timeWords, isAfternoon } from '../../src/engine/openWorld.js';
+import { createDailyQuest, timeWords, hoursText, isAfternoon } from '../../src/engine/openWorld.js';
 import { JOB_CENTER_ID, JOB_TYPES, OW_JOBS } from '../../src/data/openWorld.js';
 import { owDayScenes, evaluateDay, applyDayResult, acceptOffer, nextTrainingJob } from '../../src/engine/openWorld.js';
 import { growSkill, nextSkillGoal, generateOffers, withTraining, MAX_OFFERS } from '../../src/engine/openWorld.js';
@@ -12,6 +12,10 @@ import { companies } from '../../src/data/world/companies.js';
 import { routes } from '../../src/data/world/routes.js';
 import { COMPANY_POOL } from '../../src/data/practice.js';
 import { validateWorld } from '../../src/data/index.js';
+
+test('일한 시간은 소수점 없이', () => {
+  assert.deepEqual([4, 3.75, 3.5, 0.25, 0, 19.75].map(hoursText), ['4시간', '3시간 45분', '3시간 30분', '15분', '0시간', '19시간 45분']);
+});
 
 test('시간 말: 오전/오후', () => {
   assert.equal(timeWords('13:00'), '오후 1시');

@@ -176,6 +176,13 @@ export function startDay(ow, { retry = false } = {}) {
 }
 
 /** '13:00' → '오후 1시', '09:30' → '오전 9시 30분' (말과 글 모두에 씀) */
+/** 일한 시간: 3.75 → '3시간 45분' (소수점은 학생이 알기 어려움) */
+export function hoursText(hours) {
+  const min = Math.round((Number(hours) || 0) * 60);
+  const rest = min % 60;
+  return [min >= 60 || !rest ? `${Math.floor(min / 60)}시간` : '', rest ? `${rest}분` : ''].filter(Boolean).join(' ');
+}
+
 export function timeWords(hhmm) {
   if (!isTime(hhmm)) return '';
   const [h, m] = hhmm.split(':').map(Number);

@@ -149,6 +149,7 @@ export function createOralInterview({ offer, company, person, nickname = '', see
     otherJobs,
   };
   const time = timeWords(offer.startTime);
+  const timeIs = `${time}${josa(time, '이에요', '예요')}`; // 9시예요 / 9시 30분이에요
   // 출근 시간 아닌 보기 3개 모두 구체적인 시각: 오전/오후만 바뀐 것, 30분 늦은 것, 1시간 이른 것 — 안내도 1:1로
   const flip = addMin(offer.startTime, 720);
   const questions = [
@@ -167,9 +168,9 @@ export function createOralInterview({ offer, company, person, nickname = '', see
       prompt: `${c.companyName}${josa(c.companyName, '은', '는')} 몇 시까지 출근해야 할까요?`,
       options: [
         { id: 'good', text: `${time}까지 출근해요.`, ok: true },
-        { id: 'wrong', text: `${timeWords(flip)}까지 출근해요.`, coach: `오전인지 오후인지 다시 확인해 볼까요? 출근 시간은 ${time}이에요.` },
-        { id: 'late30', text: `${timeWords(addMin(offer.startTime, 30))}까지 출근해요.`, coach: `시각을 다시 확인해 볼까요? 근로 조건 카드에 ${time}이라고 있어요.` },
-        { id: 'early60', text: `${timeWords(addMin(offer.startTime, -60))}까지 출근해요.`, coach: `너무 일찍 오면 문이 닫혀 있어요. 출근 시간은 ${time}이에요.` },
+        { id: 'wrong', text: `${timeWords(flip)}까지 출근해요.`, coach: `오전인지 오후인지 다시 확인해 볼까요? 출근 시간은 ${timeIs}.` },
+        { id: 'late30', text: `${timeWords(addMin(offer.startTime, 30))}까지 출근해요.`, coach: `시각을 다시 확인해 볼까요? 근로 조건 카드에 ${time}${josa(time, '이라고', '라고')} 있어요.` },
+        { id: 'early60', text: `${timeWords(addMin(offer.startTime, -60))}까지 출근해요.`, coach: `너무 일찍 오면 문이 닫혀 있어요. 출근 시간은 ${timeIs}.` },
       ],
     },
     ...[POOL_A, POOL_B, POOL_C].map((pool) => pick(rng, pool)(c)),

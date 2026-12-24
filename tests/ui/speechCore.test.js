@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { splitSubtitle, chunkMs, subtitleMaxChars, endsWithConnective } from '../../src/ui/speechCore.js';
+import { splitSubtitle, subtitleChunks, chunkMs, subtitleMaxChars, endsWithConnective } from '../../src/ui/speechCore.js';
 
 const expect = (a) => ({ toEqual: (b) => assert.deepEqual(a, b), toBe: (b) => assert.equal(a, b) });
 
@@ -59,6 +59,12 @@ describe('splitSubtitle', () => {
       for (const c of chunks) assert.ok(c.length <= max, `${size}: ${c}`);
       assert.equal(chunks.join(' '), text);
     }
+  });
+
+  it('큰 글자에서는 문장을 덜 묶되, 한 문장을 가운데에서 자르지 않는다', () => {
+    const text = '맞아요. 잘했어요. 이제 버스를 타요. 지금부터 버스 안에서 "햇살빌라 앞"에 내리는 연습을 해요.';
+    expect(subtitleChunks(text, 'xlarge')).toEqual(['맞아요. 잘했어요. 이제 버스를 타요.', '지금부터 버스 안에서 "햇살빌라 앞"에 내리는 연습을 해요.']);
+    expect(subtitleChunks('버스 앞 번호를 봐요. 내 버스는 200번이에요. 같으면 타요.', 'xlarge')).toEqual(['버스 앞 번호를 봐요. 내 버스는 200번이에요.', '같으면 타요.']);
   });
 
   it('자연스러운 자리가 없으면 가운데 가까운 띄어쓰기에서 나누고, 나눈 조각에 다른 문장을 붙이지 않는다', () => {

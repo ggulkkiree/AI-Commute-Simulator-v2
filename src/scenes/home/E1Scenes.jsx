@@ -4,7 +4,6 @@ import {
   initAlarm, alarmReducer, alarmSummary,
   initBag, bagReducer, bagSummary, bagNext, blockNext,
 } from '../../engine/homeE1.js';
-import { josa } from '../../engine/korean.js';
 import { placeOf } from '../../data/briefing.js';
 import BigButton from '../../ui/BigButton.jsx';
 import TurnCards from '../../ui/TurnCards.jsx';
@@ -34,7 +33,7 @@ export function CardScene({ plan, routine, company, level, seed, hintSignal, onF
   const speech = useSceneShell(s, dispatch, { hintSignal, summary: cardSummary, onFinish, onSceneState, text: s.feedback, sayKey: s.wrongAttempts,
     hintText: (st) => (st.revealed ? '반짝이는 시계를 눌러요.' // 도움 사다리: 볼 곳 → 구체적으로 → 정답(세 번째)
       : st.asks <= 1 ? (st.matchMode ? '위에서 일어나는 시계를 봐요.' : '나가는 시계와 준비 시간을 봐요.')
-        : st.matchMode ? `${fmt(st.correctWake)} 시계를 찾아요.` : `${fmt(st.leaveHome)}에서 ${st.prepMinutes}분을 빼요.`) });
+        : st.matchMode ? `${fmt(st.correctWake)} 시계를 찾아요.` : `나가는 시각에서 ${st.prepMinutes}분을 빼요.`) });
   useEffect(() => { speech.say(s.matchMode ? '일어나는 시계와 같은 시계를 골라요.' : '몇 시에 일어나야 할까요?', { id: 'card.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const clue = Boolean(s.hintTarget);
   return (
@@ -62,7 +61,7 @@ export function CardBScene({ plan, routine, company, level, seed, hintSignal, on
   const speech = useSceneShell(s, dispatch, { hintSignal, summary: cardSummary, onFinish, onSceneState, text: s.feedback, sayKey: s.wrongAttempts,
     hintText: (st) => (st.timelineReady ? "'좋아요'를 눌러요." : st.revealed ? '반짝이는 그림을 눌러요.' : '일어난 다음 할 일을 차례로 골라요.') });
   useEffect(() => { speech.say('일어나서 무엇부터 할까요?', { id: 'cardB.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (s.timelineReady && !s.done) speech.say(`${fmt(s.correctWake)}에 일어나면 돼요.`, { force: true }); }, [s.timelineReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (s.timelineReady && !s.done) speech.say(`${fmt(s.correctWake)}에 일어나요.`, { force: true }); }, [s.timelineReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const minutes = (id) => s.blocks.find((b) => b.id === id)?.minutes;
   const put = (id) => { // 채점은 엔진이 (걷기·버스는 자리를 바꿔도 됨)
     const act = { type: 'PLACE_BLOCK', blockId: id, slotIndex: cur };
@@ -152,7 +151,7 @@ export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinis
   const speech = useSceneShell(s, dispatch, { hintSignal, summary: alarmSummary, onFinish, onSceneState, text: s.feedback, sayKey: s.wrongAttempts,
     hintText: (st) => (st.asks <= 1 && !st.revealed // 도움 사다리: 볼 곳 → 구체적으로 → 정답(세 번째)
       ? (owQuest ? "위의 '내 카드'를 눌러 일어날 시각을 봐요." : '왼쪽 시계를 봐요.')
-      : `반짝이는 단추를 눌러요. ${josa(fmt(st.correctWake), '이에요/예요')}.`) });
+      : `반짝이는 단추를 눌러요. 알람을 ${fmt(st.correctWake)}에 맞춰요.`) });
   useEffect(() => { speech.say(owQuest ? '내일 일어날 시각에 알람을 맞춰요.' : `알람을 ${fmt(s.correctWake)}에 맞춰요.`, { id: 'alarm.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const now = ((s.isPM ? 12 : 0) + (s.hour12 % 12)) * 60 + s.minute;
   const showTarget = s.showTargetBadge || s.revealed || (s.hintTarget === 'badge' && !owQuest);

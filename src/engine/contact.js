@@ -8,7 +8,7 @@ const SLOT_ERROR_CODE = Object.freeze({
   eta: 'wrong_contact_eta',
 });
 
-const REASON_PHRASES = Object.freeze({
+export const REASON_PHRASES = Object.freeze({
   늦잠: '늦잠을 자서',
   '버스 지연': '버스가 늦어져서',
   '만원 버스': '버스가 만원이라 다음 차를 타서',

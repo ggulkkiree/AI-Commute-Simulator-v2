@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 import sys
+import time
 import wave
 
 
@@ -15,7 +16,14 @@ SAMPLE_RATE = 22050
 def write_manifest(output, manifest):
     temporary = output / "manifest.json.tmp"
     temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temporary.replace(output / "manifest.json")
+    for _ in range(20):
+        try:
+            temporary.replace(output / "manifest.json")
+            return
+        except PermissionError:  # A running dev server can keep the old file open: it cannot be swapped, only rewritten.
+            time.sleep(0.1)
+    (output / "manifest.json").write_text(temporary.read_text(encoding="utf-8"), encoding="utf-8")
+    temporary.unlink()
 
 
 def choose_encoder(np):
@@ -47,6 +55,36 @@ def choose_encoder(np):
     return "wav", write_wav
 
 
+def trim_silence(np, audio, rate, lead=0.1, tail=0.3):
+    """Cut the model's long silence (~0.5 s each side) so speech starts right after a press."""
+    window = max(1, int(rate * 0.01))
+    level = np.sqrt(np.convolve(audio * audio, np.ones(window) / window, mode="same"))
+    voiced = np.flatnonzero(level > 0.012 * float(np.max(np.abs(audio))))
+    if not voiced.size:
+        return audio
+    start = max(0, voiced[0] - int(rate * lead))
+    end = min(audio.size, voiced[-1] + int(rate * tail))
+    audio = audio[start:end].copy()
+    fade = min(int(rate * 0.008), audio.size // 2)
+    audio[:fade] *= np.linspace(0, 1, fade, dtype=np.float32)
+    audio[-fade:] *= np.linspace(1, 0, fade, dtype=np.float32)
+    return audio
+
+
+def limit_threads(count):
+    """Let several shards share the CPU instead of each taking every core."""
+    import onnxruntime as ort
+    options = ort.SessionOptions
+
+    def limited():
+        value = options()
+        value.intra_op_num_threads = count
+        value.inter_op_num_threads = 1
+        return value
+
+    ort.SessionOptions = limited
+
+
 def prepare_audio(np, audio, source_rate):
     audio = np.asarray(audio, dtype=np.float32).reshape(-1)
     if not audio.size or not np.isfinite(audio).all():
@@ -65,6 +103,7 @@ def prepare_audio(np, audio, source_rate):
     peak = float(np.max(np.abs(audio)))
     if peak < 1e-8:
         raise ValueError("Supertonic returned silent audio")
+    audio = trim_silence(np, audio, SAMPLE_RATE)
     return audio * (10 ** (-1 / 20) / peak)
 
 
@@ -73,7 +112,12 @@ def main():
     parser.add_argument("--supertonic-dir", required=True, type=Path,
                         help="External supertonic-code directory (contains py/ and assets/)")
     parser.add_argument("--limit", type=int, help="Maximum number of NEW chunks to synthesize")
+    parser.add_argument("--shard", default="0/1", help="K/N: make only every Nth missing chunk, starting at K. Run N shards at once, then --limit 0 once")
+    parser.add_argument("--threads", type=int, default=0, help="CPU threads for this process (0: all)")
     args = parser.parse_args()
+    shard, shards = (int(value) for value in args.shard.split("/"))
+    if not 0 <= shard < shards:
+        parser.error("--shard must be K/N with 0 <= K < N")
     if args.limit is not None and args.limit < 0:
         parser.error("--limit must be nonnegative")
     source = json.loads((Path(__file__).with_name("lines.json")).read_text(encoding="utf-8-sig"))
@@ -113,8 +157,10 @@ def main():
             existing[key] = found
         else:
             pending.append((line, stem))
-    selected = pending if args.limit is None else pending[:args.limit]
-    write_manifest(output, manifest)
+    selected = pending[shard::shards]
+    selected = selected if args.limit is None else selected[:args.limit]
+    if shards == 1:  # Shards only write audio files; the last --limit 0 run collects them.
+        write_manifest(output, manifest)
     generated = 0
     if selected:
         supertonic = args.supertonic_dir.resolve()
@@ -124,6 +170,8 @@ def main():
                 parser.error(f"Missing Supertonic asset: {required}")
         sys.path.insert(0, str(supertonic / "py"))
         import numpy as np
+        if args.threads:
+            limit_threads(args.threads)
         from helper import load_text_to_speech, load_voice_style
 
         extension, write_audio = choose_encoder(np)
@@ -144,7 +192,8 @@ def main():
                 temporary.unlink(missing_ok=True)
             existing[line["key"]] = filename
             generated += 1
-            write_manifest(output, manifest)  # Each completed chunk survives interruption.
+            if shards == 1:
+                write_manifest(output, manifest)  # Each completed chunk survives interruption.
             print(f"[{index}/{len(selected)}] {filename}: {line['key']}")
     total_bytes = sum((output / file).stat().st_size for file in set(existing.values()))
     covered = sum(line["key"] in existing for line in lines)

@@ -205,7 +205,7 @@ function SampleEnd({ offer, company, sample, say, hintSignal, onRetry, onDone })
     setPress(true); say?.(endHelp(sample.passed), { force: true });
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    say?.(sample.passed ? `정확도 ${sample.acc}점. 합격이에요! ${timeWords(offer.startTime)}까지 출근해요.` : `정확도 ${sample.acc}점. 아쉬워요. 취업센터에서 더 연습하고 다시 도전해요.`, { force: true });
+    say?.(sample.passed ? `합격이에요! ${timeWords(offer.startTime)}까지 출근해요.` : '아쉬워요. 취업센터에서 더 연습하고 다시 도전해요.', { force: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <OwPage side room="office" tone={sample.passed ? 'onTime' : ''} title={sample.passed ? '합격이에요!' : '한 번 더 연습해요'} aria-label="직무 수행 평가 결과" data-testid="ow-iv-end" before={<Boss company={company} />}

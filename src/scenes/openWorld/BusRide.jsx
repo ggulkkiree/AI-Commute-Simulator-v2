@@ -8,7 +8,7 @@ import '../busRide/busRide.css';
 
 // 오픈월드: 버스 타고 다른 동네로 가기. 출근 연습과 같은 버스 안에서 창밖을 봄 (선생님 2026-12-23)
 // - 내릴 정류장이 다음이면 하차벨. 안 누르고 도착하면 버스가 기다려 줌 (틀림 없음)
-// - 움직임 줄이기: 풍경이 흐르지 않고 정류장마다 한 번씩만 바뀜
+// - 움직임 줄이기: 풍경이 흐르지 않고 떠날 때·설 때만 한 번씩 바뀜
 const URL0 = import.meta.env.BASE_URL;
 const SPEED = 12; // 1초에 가는 거리(m)
 const STOP_SEC = 1.4;
@@ -53,7 +53,7 @@ export default function BusRide({ ride, level = 'na', reduceMotion = false, paus
       prev = now;
       if (!live.current.paused) { t += dt; clock.current += dt; }
       const p = Math.min(1, Math.max(0, (t - wait) / sec));
-      if (!went && p > 0) { went = true; setRunning(true); }
+      if (!went && p > 0) { went = true; setRunning(true); if (reduceMotion) put((from + to) / 2); } // 떠났으면 지난 정류장이 창밖에 남아 있지 않게
       if (!told && t > wait) { // 진짜 버스처럼 떠날 때 다음 정류장 안내
         told = true;
         live.current.say?.(lastLeg ? `이번 정류장은 ${ride.stops[leg + 1].name}. 내릴 곳이에요. 벨을 눌러요.` : `이번 정류장은 ${ride.stops[leg + 1].name}.`, { force: true });

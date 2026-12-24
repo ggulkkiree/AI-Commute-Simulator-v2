@@ -120,4 +120,6 @@
 .bus-stop__bit-eta { white-space: normal; }
 .bus-stop__confirm { top: 49%; max-height: 70%; overflow-y: auto; width: 52%; }
 .bus-stop__sign .route-badge, .bus-stop__bit .route-badge { font-size: calc(1em * var(--text-scale, 1)); }
+/* 아주 큰 글씨: 두 안내판은 1.2배까지만 (정류장 이름이 두 줄로 잘리거나 고르기 카드에 가려지지 않게) */
+.stage--text-xlarge :is(.bus-stop__sign, .bus-stop__bit) { --text-scale: 1.2; }
 .bus-stop__crowd { position: absolute; inset: 0; width: 100%; height: 100%; }

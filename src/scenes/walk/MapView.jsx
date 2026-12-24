@@ -165,7 +165,7 @@ export default function MapView({ map, stops = [], signalState = {}, character =
   const roads = useMemo(() => (out ? map.roads.map((r) => carryOn(r, map.size, out)) : map.roads), [map, out]);
   const outside = useMemo(() => (wide ? outsideTown(map, roads) : []), [map, roads, wide]);
   const crossings = useMemo(() => intersectionsOf(roads), [roads]);
-  const stopNodes = Object.entries(map.places?.stops ?? {}).map(([stopId, nodeId]) => ({ stop: stops.find((s) => s.id === stopId), n: node.get(nodeId), stopId }));
+  const stopNodes = Object.entries({ ...map.places?.stops, ...map.places?.closedStops }).map(([stopId, nodeId]) => ({ stop: stops.find((s) => s.id === stopId), n: node.get(nodeId), stopId }));
   const blockedSet = new Set(blocked);
   const mainRoad = map.roads.find((r) => r.towardWest || r.towardEast) ?? map.roads.find(isH);
   // 걷기 시작 그림에서는 이름표를 갈 곳에만 (작은 글씨가 서로 가리지 않게): 갈 곳이 정류장이 아니면 거기서 가장 가까운 건물의 간판

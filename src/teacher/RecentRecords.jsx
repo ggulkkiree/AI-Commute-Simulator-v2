@@ -16,6 +16,8 @@ export default function RecentRecords({ records, limit = 5, onExclude }) {
       {recent.map((r, i) => {
         const t = targets.find((x) => x.id === r.targetId);
         const company = world.companies.find((c) => c.id === r.companyId)?.name;
+        const scores = r.areaScores ?? {}; // 예전 기록에는 영역 점수·오류 목록이 없을 수 있음
+        const errors = r.errors ?? [];
         return (
           <li key={`${r.at}-${i}`} className={`recent__item ${r.excluded ? 'is-excluded' : ''}`}>
             <div className="recent__head">
@@ -35,17 +37,17 @@ export default function RecentRecords({ records, limit = 5, onExclude }) {
               )}
             </div>
             <div className="recent__areas">
-              {world.rubric.areas.filter((a) => r.areaScores[a.id] !== undefined).map((a) => (
-                <span key={a.id} className="recent__bar" title={`${a.name} ${r.areaScores[a.id]}/3`}>
+              {world.rubric.areas.filter((a) => scores[a.id] !== undefined).map((a) => (
+                <span key={a.id} className="recent__bar" title={`${a.name} ${scores[a.id]}/3`}>
                   <small>{a.name}</small>
-                  <i style={{ width: `${(r.areaScores[a.id] / 3) * 100}%` }} className={`s${r.areaScores[a.id]}`} />
-                  <em>{r.areaScores[a.id]}</em>
+                  <i style={{ width: `${(scores[a.id] / 3) * 100}%` }} className={`s${scores[a.id]}`} />
+                  <em>{scores[a.id]}</em>
                 </span>
               ))}
             </div>
-            {r.errors.length > 0 && (
+            {errors.length > 0 && (
               <div className="recent__errors">
-                {r.errors.map((e, k) => <span key={k} className={`recent__err is-${e.grade}`}>{GRADE[e.grade]} · {codeText(e.code)}{e.n > 1 ? ` ×${e.n}` : ''}</span>)}
+                {errors.map((e, k) => <span key={k} className={`recent__err is-${e.grade}`}>{GRADE[e.grade]} · {codeText(e.code)}{e.n > 1 ? ` ×${e.n}` : ''}</span>)}
               </div>
             )}
             {(r.sceneScores ?? []).some((s) => s.hints > 0 || s.revealed > 0) && (

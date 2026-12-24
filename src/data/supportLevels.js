@@ -1,4 +1,11 @@
 // 가/나/다 지원 수준 (기획서 3장, 시제품에서 검증한 값)
+
+/** 실제로 쓰는 음성 속도: 선생님이 정했으면 그 값, 아니면 지원 수준의 속도 (다 = 0.85) */
+export function speechRateOf(student) {
+  const { speechRate = 1, speechRateSet = false } = student?.sensory ?? {};
+  return speechRateSet || speechRate !== 1 ? speechRate : supportLevels[student?.level]?.speechRate ?? 1;
+}
+
 export const supportLevels = {
   ga: {
     id: 'ga', name: '가', description: '독립 수행',

@@ -228,7 +228,7 @@ test('저장 v1 → v2: 학생에 openWorld만 더하고 연습 기록은 그대
   const v1 = {
     schemaVersion: 1,
     students: [{ id: 'a', nickname: '가', level: 'ga', assignment: { targetId: 'INT', level: 2, cbm: true }, cbmPlan: { goal: { total: 90, byIndex: 10 }, phases: [] } }],
-    records, checkpoints: { a: { runSpec: { dataVersion: 'x' }, sceneIndex: 2 } }, custom: null, activeStudentId: 'a',
+    records, checkpoints: { a: { runSpec: { dataVersion: 'x', companyId: 'blue-library', plan: {} }, scene: 'walk', sceneIndex: 2 } }, custom: null, activeStudentId: 'a',
   };
   const { state, migrated } = migrate(v1);
   assert.equal(SCHEMA_VERSION, 2);

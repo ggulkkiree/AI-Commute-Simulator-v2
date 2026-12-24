@@ -34,6 +34,9 @@ function applyWrong(s, hintTarget) {
   };
 }
 
+/** 늦는 시각을 한 번이라도 골랐으면 그 기록을 지우지 않음 (뒤에 이른 시각을 골라도) */
+const keepLate = (s, type) => (s.wakeErrorType === 'late' ? 'late' : type);
+
 function makeHelp(s) {
   const reasons = [];
   if (s.asks > 0) reasons.push(`도움 요청 ${s.asks}회`);
@@ -154,7 +157,7 @@ export function cardReducer(state, action) {
       }
       const wakeErrorType = wake > state.correctWake ? 'late' : 'too_early';
       return {
-        ...state, firstChosenWake, wakeErrorType, ...applyWrong(state, 'card_clue'),
+        ...state, firstChosenWake, wakeErrorType: keepLate(state, wakeErrorType), ...applyWrong(state, 'card_clue'),
         feedback: state.matchMode ? '달라요. 같은 시각을 찾아요.' : wakeErrorType === 'late' ? '그때 일어나면 출근이 늦어요.' : '너무 일찍 일어나요.',
       };
     }
@@ -194,7 +197,7 @@ export function cardReducer(state, action) {
       const firstChosenWake = state.firstChosenWake ?? wake;
       if (wake !== state.correctWake) {
         const wakeErrorType = wake > state.correctWake ? 'late' : 'too_early';
-        return { ...state, firstChosenWake, wakeErrorType, ...applyWrong(state, 'wake'), feedback: '일어날 시각을 다시 확인해요.' };
+        return { ...state, firstChosenWake, wakeErrorType: keepLate(state, wakeErrorType), ...applyWrong(state, 'wake'), feedback: '일어날 시각을 다시 확인해요.' };
       }
       return { ...state, done: true, chosenWake: wake, firstChosenWake, feedback: '맞아요! 시간을 정했어요.' };
     }
@@ -230,7 +233,7 @@ export function cardReducer(state, action) {
     }
     const wakeErrorType = (leave > state.correctLeave || wake > state.correctWake) ? 'late' : 'too_early';
     return {
-      ...state, chosenLeave: leave, firstChosenWake, wakeErrorType, ...applyWrong(state, 'map_calc'),
+      ...state, chosenLeave: leave, firstChosenWake, wakeErrorType: keepLate(state, wakeErrorType), ...applyWrong(state, 'map_calc'),
       feedback: state.matchMode ? '달라요. 같은 시각을 찾아요.' : wakeErrorType === 'late' ? '그때 나가면 출근이 늦어요.' : '너무 일찍 나가요.',
     };
   }
@@ -287,7 +290,7 @@ export function initAlarm({ correctWake, plan, level = 'ga', seed = 1, ow = fals
   const minute = initMin % 60;
   return {
     sceneId: 'alarm', level, seed, correctWake: target, isPM, hour12, minute,
-    enabled: rng() >= 0.5, showTargetBadge: !ow && level !== 'ga', ow: Boolean(ow), acceptedWrong: false,
+    enabled: rng() >= 0.5, showTargetBadge: !ow && level !== 'ga', ow: Boolean(ow), owAsked: false, acceptedWrong: false,
     done: false, asks: 0, hints: 0, revealed: false, wrongAttempts: 0, hintTarget: null, feedback: '',
     savedAlarm: null, savedWhileOffCount: 0, wrongAmPmCount: 0, wrongLateCount: 0, wrongEarlyCount: 0,
     earlyMarginAccepted: false,
@@ -320,6 +323,7 @@ export function alarmReducer(state, action) {
         return {
           ...state, savedWhileOffCount: state.savedWhileOffCount + 1,
           ...applyWrong(state, 'switch'), feedback: '알람이 꺼져 있어요.',
+          ...(state.ow ? { revealed: state.revealed } : {}), // 오픈월드: 꺼짐 때문에 맞출 시각까지 보여 주지는 않음
         };
       }
       if (cur === state.correctWake) {
@@ -330,12 +334,12 @@ export function alarmReducer(state, action) {
       }
       if (state.ow) {
         // 오픈월드: 맞았는지 말하지 않고, 처음 한 번만 다시 확인하게. 두 번째는 그대로 저장
-        if (state.wrongAttempts >= 1) {
+        if (state.owAsked) {
           const late = cur > state.correctWake;
           return { ...state, done: true, savedAlarm: cur, acceptedWrong: true, wrongAttempts: state.wrongAttempts + 1,
             wrongLateCount: state.wrongLateCount + (late ? 1 : 0), wrongEarlyCount: state.wrongEarlyCount + (late ? 0 : 1), feedback: '알람을 저장했어요.' };
         }
-        return { ...state, wrongAttempts: 1, feedback: '오늘의 퀘스트를 한 번 더 봐요.' };
+        return { ...state, owAsked: true, wrongAttempts: state.wrongAttempts + 1, feedback: '오늘의 퀘스트를 한 번 더 봐요.' };
       }
       if (cur % 720 === state.correctWake % 720) {
         return {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAppState } from '../storage/useAppState.jsx';
 import { ROUTINE_ACTIVITIES, routineTotal } from '../engine/records.js';
 import { setOpenWorldOverride } from '../engine/openWorld.js';
-import { supportLevels } from '../data/supportLevels.js';
+import { supportLevels, speechRateOf } from '../data/supportLevels.js';
 import BigButton from '../ui/BigButton.jsx';
 import { downloadBackup, readBackupFile, downloadCorruptCopy } from '../storage/backup.js';
 import { readBeforeRestore, listCorruptCopies, readCorruptCopy, removeCorruptCopies } from '../storage/localStore.js';
@@ -23,6 +23,16 @@ import './settings.css';
 // 교사 키패드·숫자 조절 버튼은 연타 방지를 짧게(100ms) — M2 검토
 const SHOW_SFX_VOLUME = false; // 효과음 재생이 생기면 true (아래 '효과음 크기' 주석)
 const TIMING_LABEL ={ normal: '보통', slow: '느리게', unlimited: '제한 없음' };
+
+/** 별명 칸: 쓰는 동안에는 쓴 그대로 보이고(띄어쓰기·다 지우기도 됨), 저장은 다듬은 말로. 비워 두고 나가면 전의 별명으로 */
+function NicknameInput({ value, onSave }) {
+  const [draft, setDraft] = useState(null);
+  return (
+    <input className="settings__input" value={draft ?? value} maxLength={20} aria-label="학생 별명"
+      onChange={(e) => { setDraft(e.target.value); if (e.target.value.trim()) onSave(e.target.value); }}
+      onBlur={() => setDraft(null)} />
+  );
+}
 
 /** 지울 학생 한 명에 딸린 것 (지우기 확인 화면에 그대로 보여 줌) */
 function deleteSummary(state, s) {
@@ -273,13 +283,7 @@ export default function Settings({ onClose, onBusy }) {
         <div className="settings__grid">
           <section>
             <h3>별명</h3>
-            <input
-              className="settings__input"
-              value={s.nickname}
-              maxLength={20}
-              aria-label="학생 별명"
-              onChange={(e) => updateStudent(s.id, { nickname: e.target.value })}
-            />
+            <NicknameInput key={s.id} value={s.nickname} onSave={(nickname) => updateStudent(s.id, { nickname })} />
             <p className="settings__help">실명 대신 별명을 써 주세요.</p>
             <BigButton size="sub" variant="ghost" className="settings__del-btn" ariaLabel={`${s.nickname} 학생 지우기`} onPress={() => askDelete([s.id])}>학생 지우기</BigButton>
 
@@ -324,8 +328,8 @@ export default function Settings({ onClose, onBusy }) {
               <p className="settings__text-sample" aria-live="polite"
                 style={{ '--sample-text-scale': { normal: 1, large: 1.2, xlarge: 1.4 }[s.sensory.textSize] ?? 1 }}>가나다 8:20</p>
             </fieldset>
-            <label className="settings__range">음성 속도 {s.sensory.speechRate.toFixed(2)}
-              <input type="range" min="0.7" max="1" step="0.05" value={s.sensory.speechRate} onChange={(e) => updateStudent(s.id, { sensory: { speechRate: Number(e.target.value) } })} />
+            <label className="settings__range">음성 속도 {speechRateOf(s).toFixed(2)}
+              <input type="range" min="0.7" max="1" step="0.05" value={speechRateOf(s)} onChange={(e) => updateStudent(s.id, { sensory: { speechRate: Number(e.target.value), speechRateSet: true } })} />
             </label>
             <label className="settings__range">목소리
               <select value={s.sensory.voice} onChange={(e) => updateStudent(s.id, { sensory: { voice: e.target.value } })}>

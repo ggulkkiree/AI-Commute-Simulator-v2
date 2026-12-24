@@ -52,7 +52,7 @@ export default function BusRide({ ride, level = 'na', reduceMotion = false, paus
     };
     put(from);
     const frame = (now) => {
-      const dt = Math.min(1, (now - prev) / 1000); // 화면이 뜸하게 그려져도(느린 컴퓨터) 버스 시간은 그대로
+      const dt = Math.max(0, Math.min(1, (now - prev) / 1000)); // 화면이 뜸하게 그려져도(느린 컴퓨터) 버스 시간은 그대로
       prev = now;
       if (live.current.paused) { raf = requestAnimationFrame(frame); return; } // 쉬는 중: 그림은 그대로
       t += dt; clock.current += dt;
@@ -87,11 +87,14 @@ export default function BusRide({ ride, level = 'na', reduceMotion = false, paus
   useEffect(() => { if (waiting && !bell) live.current.say?.('내릴 곳에 왔어요. 벨을 눌러요.', { force: true }); }, [waiting]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (waiting && bell) setOpened(true); }, [waiting, bell]);
   useEffect(() => {
-    if (!opened) return undefined;
+    if (!opened) return;
     live.current.say?.(`${ride.stops[last].name}에 도착했어요. ${ride.total}분 걸렸어요.`, { force: true });
+  }, [opened]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!opened || paused) return undefined;
     const id = setTimeout(() => onArrive?.(), reduceMotion ? 1600 : 2600); // 문이 열리고 동네가 보인 뒤 내림
     return () => clearTimeout(id);
-  }, [opened]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [opened, paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const press = () => { setBell(true); if (!waiting) live.current.say?.('딩동! 다음에 내려요.', { force: true }); };
   const board = ride.stops[running || waiting ? leg + 1 : leg]; // 안내판: 서 있는 동안은 지금 선 정류장 (창밖의 건물·이름판과 같게), 떠나면 다음 정류장

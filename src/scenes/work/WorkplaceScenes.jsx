@@ -39,7 +39,7 @@ const greetCards = (options, companyId) => options.map((o) => ({ id: o.id, ...GR
 export function ClockInScene({ company, person, items, packedItemIds, level, seed, missingItem, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(stepClockIn, null, () => initClockIn({ company, items, packedItemIds, level, seed, missingItem }));
   const { active } = useAppState();
-  useSceneShell(s, dispatch, { hintSignal, summary: clockInSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: s.help.hints + s.counts.wrongTap + s.counts.wrongItemCheck + s.counts.wrongGreeting, endMs: 2300 });
+  useSceneShell(s, dispatch, { hintSignal, summary: clockInSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: s.feedback, endMs: 2300 });
   const item = (id) => s.items.find((x) => x.id === id) ?? { id, name: id };
   const allSeen = s.neededItemIds.filter((id) => s.bagItemIds.includes(id)).every((id) => s.checkedItemIds.includes(id));
   return (
@@ -70,7 +70,7 @@ export function ClockInScene({ company, person, items, packedItemIds, level, see
 export function ClockOutScene({ company, person, level, seed, errorless = false, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(stepClockOut, null, () => initClockOut({ company, level, seed, errorless }));
   const { active } = useAppState();
-  useSceneShell(s, dispatch, { hintSignal, summary: clockOutSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: s.help.hints + s.counts.wrongTidyOrder + s.counts.skipTidy + s.counts.missedClockOut + s.counts.wrongGreeting, endMs: 2300 });
+  useSceneShell(s, dispatch, { hintSignal, summary: clockOutSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: s.feedback, endMs: 2300 });
   // 무오류 학습(튜토리얼 단계): 틀릴 보기를 아예 보여 주지 않고 다음 할 일 하나만 반짝여 보여 줌 (선생님 결정 2026-12-06)
   const tidyShown = errorless ? s.tidyOptions.filter((o) => o.id === s.nextTidyStepId) : s.tidyOptions.filter((o) => !s.completedTidyIds.includes(o.id));
   const greetShown = errorless ? s.greetOptions.filter((o) => o.correct) : s.greetOptions;
@@ -154,13 +154,13 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
   const done = s.phase === 'done';
   const text = done ? (s.timedOut ? '일하는 시간이 끝났어요.' : '오늘 일을 다 했어요!')
     : last?.type === 'roundDone' ? '잘했어요! 하나 더 해요.'
-      : last?.type === 'error' || (last?.type === 'submitRound' && !last.ok) ? workMsg(s, errCode)
+      : ['error', 'reveal'].includes(last?.type) || (last?.type === 'submitRound' && !last.ok) ? workMsg(s, errCode)
         : last?.type === 'hint' ? hintLine(s, last)
           : last?.type === 'hintLimit' ? (s.maxHints === 0 ? '이번 일은 스스로 해 봐요.' : hintLine(s, { rung: 2, hint: last.hint })) : null;
   useSceneShell(s, dispatch, { hintSignal, hintAction: { type: 'hint' }, summary: workSummary, onFinish, onSceneState, done, text, sayKey: s.events.length, endMs: 2300 });
   const speech = useSpeech();
   const HOW = { countPack: '주문서대로 빵을 담아요.', sequence: clean ? '차례대로 청소해요.' : '차례대로 넣어요.', sortByType: '같은 종류끼리 놓아요.', sortByLabel: lookOf(s)[1], sortWithReject: onlyDamage(s) ? '찌그러진 상자는 따로 놓아요.' : '스티커가 같은 칸에 놓아요.' };
-  useEffect(() => { speech.say(HOW[s.kind] ?? '차근차근 해요.', { id: 'work.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { speech.say(HOW[s.kind] ?? '차근차근 해요.'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 제한 시간 (다 수준은 없음)
   useEffect(() => {
     if (s.timeLimitSec == null || done || paused) return undefined; // 잠시 쉬는 동안 시간 멈춤 (M8 결과 검토 1-8)

@@ -42,7 +42,7 @@ export function ContactScene({ boardStop = null, sky = null, ...props }) {
   return <ContactChat {...props} back={place ? <StillCabin place={place} stop={boardStop} sky={sky} /> : null} onFinish={(sm) => onFinish?.(place ? { ...sm, place, unsafe: unsafe.current } : sm)} />;
 }
 
-function ContactChat({ company, person, incidents, stop = null, walkLateMin = 0, clockLate = null, level, seed, hintSignal, onFinish, onSceneState, back = null }) {
+function ContactChat({ company, person, incidents, stop = null, walkLateMin = 0, clockLate = null, level, seed, hintSignal, paused = false, onFinish, onSceneState, back = null }) {
   const base = lateFromIncidents(incidents);
   // 게임 시계가 있으면(정류장·버스를 실제로 겪은 판) 시계 기준 — 늦잠·지연·만원·잔액 부족은 이미 시계에 들어 있음.
   // 여유 시간 덕분에 제시간이면 '연락 안 해도 돼요'가 정답 (M8 통합 확인: 시계는 제시간인데 '15분 늦어요'로 나오던 문제)
@@ -63,7 +63,7 @@ function ContactChat({ company, person, incidents, stop = null, walkLateMin = 0,
   useEffect(() => { onSceneState?.(s); }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // 가 수준은 지각 이유·시간을 알려 주지 않음 — 스스로 떠올려 고르기 (선생님 결정 2026-12-06)
-    speech.say(level === 'ga' ? '회사에 연락해야 할까요?' : s.needsContact ? `${lateText(late.minutes)} 늦어요. 누구에게 알릴까요?` : '오늘은 안 늦어요. 연락해야 할까요?', { id: 'contact.start' });
+    speech.say(level === 'ga' ? '회사에 연락해야 할까요?' : s.needsContact ? `${lateText(late.minutes)} 늦어요. 누구에게 알릴까요?` : '오늘은 안 늦어요. 연락해야 할까요?');
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 늦지 않은 날의 정답은 '연락 안 해도 돼요' — 엔진의 정답 보여 주기는 연락처를 가리키므로 화면에서 바로잡음 (M8 결과 검토 1-5)
   const revealSkip = !s.needsContact && s.phase === 'pickContact' && s.revealedTarget != null;
@@ -77,6 +77,10 @@ function ContactChat({ company, person, incidents, stop = null, walkLateMin = 0,
   }, [s.replyMessage]); // eslint-disable-line react-hooks/exhaustive-deps
   // 도움 버튼: 1·2번째는 힌트, 3번째부터 정답 보여 주기
   const lastHint = useRef(hintSignal);
+  const hintFrom = useRef({ phase: s.phase, n: 0 }); // 단계마다 말 힌트부터 (연락할 사람을 고를 때 쓴 힌트는 세지 않음)
+  if (hintFrom.current.phase !== s.phase) hintFrom.current = { phase: s.phase, n: s.hints };
+  const asking = useRef(0); // 고른 뒤 다음 물음으로 넘어가는 시계
+  useEffect(() => () => clearTimeout(asking.current), []);
   useEffect(() => {
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
@@ -85,15 +89,16 @@ function ContactChat({ company, person, incidents, stop = null, walkLateMin = 0,
     const left = composing ? ['who', 'reason', 'eta'].filter((k) => s.slots[k] !== s.answer[k]) : null;
     if (left && !left.length) { setAsk(null); setNudge('send'); sayNow("'보내기'를 눌러요."); return; }
     const target = left ? (left.includes(ask) ? ask : left[0]) : undefined;
+    clearTimeout(asking.current); // 도움을 눌렀으면 도움이 가리키는 칸이 먼저
     if (target && target !== ask) setAsk(target);
-    dispatch({ type: s.hints >= 2 ? 'REVEAL' : 'REQUEST_HINT', target });
+    dispatch({ type: s.hints - hintFrom.current.n >= 2 ? 'REVEAL' : 'REQUEST_HINT', target });
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   const finished = useRef(false);
   useEffect(() => {
-    if (!s.done || finished.current) return undefined;
+    if (!s.done || finished.current || paused) return undefined;
     const t = setTimeout(() => { finished.current = true; onFinish?.(contactSummary(s)); }, 2400); // 마지막 안내가 끝까지 들리게
     return () => clearTimeout(t);
-  }, [s.done]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s.done, paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const whoId = (label) => WHO.find(([re]) => re.test(label))?.[1] ?? person?.id;
   const mine = company?.id ? `images/cards/place-${company.id}` : undefined; // 우리 회사 그림
@@ -124,9 +129,11 @@ function ContactChat({ company, person, incidents, stop = null, walkLateMin = 0,
   }, [ask, composing]); // eslint-disable-line react-hooks/exhaustive-deps
   const choose = (slot) => (id) => {
     dispatch({ type: 'SELECT_SLOT', slot, value: id });
-    const nextSlot = ['who', 'reason', 'eta'].find((k) => k !== slot && s.slots[k] == null) ?? null;
+    const again = tries > 0 && level !== 'ga'; // 틀려서 고치는 중이면 아직 틀린 칸도 (가 수준은 스스로 찾음)
+    const nextSlot = ['who', 'reason', 'eta'].find((k) => k !== slot && (s.slots[k] == null || (again && s.slots[k] !== s.answer[k]))) ?? null;
     sayNow(s.choices[slot].find((c) => c.id === id)?.label);
-    setTimeout(() => setAsk(nextSlot), 900);
+    clearTimeout(asking.current);
+    asking.current = setTimeout(() => setAsk(nextSlot), 900);
     return true;
   };
   const full = s.mode === 'sentence' ? s.selectedSentenceId != null : ['who', 'reason', 'eta'].every((k) => s.slots?.[k] != null);

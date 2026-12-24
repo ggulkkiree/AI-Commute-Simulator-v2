@@ -52,6 +52,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
   const [flat, setFlat] = useState(FLAT_TOWN || town3dFailed);
   const [nearId, setNearId] = useState(null); // 3D 마을에서 지금 앞에 서 있는 곳
   const [townAt, setTownAt] = useState(startPlaceId); // 다른 화면(퀘스트·우편함)을 보고 돌아오면 있던 곳에서
+  const [rodeTo, setRodeTo] = useState(null); // 버스를 타고 와서 정류장에 내린 동네 (아직 가게 앞까지 걷지 않음)
   const quest = training ? withTraining(baseQuest, training) : baseQuest;
   const placeName = (id, fallback) => companies.find((c) => c.id === id)?.name ?? fallback; // 선생님이 고친 회사 이름
   const myCompanyId = ow.job?.companyId ?? null;
@@ -128,7 +129,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
     setNearId(id);
     if (!id) return;
     const seen = townAt === id; // 돌아와서 같은 자리면 다시 읽지 않음
-    setTownAt(id);
+    setTownAt(id); setRodeTo(null);
     if (seen || id === 'home') return;
     const co = companies.find((c) => c.id === id);
     const jt = Object.values(JOB_TYPES).find((x) => x.companyId === id);
@@ -306,7 +307,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
 
       <section className={`ow-hub__map ${flat ? '' : 'is-3d'}`} aria-label="햇살시 지도">
         {!flat && !TOWN_3D && (
-          <CityWorld avatar={student.avatar} level={student.level} targetId={quest.placeId} startId={townAt} reduceMotion={reduceMotion} paused={paused} say={say}
+          <CityWorld avatar={student.avatar} level={student.level} targetId={quest.placeId} startId={townAt} rodeTo={rodeTo} onRide={setRodeTo} reduceMotion={reduceMotion} paused={paused} say={say}
             places={TOWN_PLACES.map((p) => ({ id: p.id, icon: p.icon, name: placeName(p.id, p.name), mine: p.id === myCompanyId }))}
             onNear={arriveAt} onFail={() => { town3dFailed = true; setFlat(true); setNearId(null); }} />
         )}

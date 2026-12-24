@@ -151,6 +151,7 @@ export function busStopReducer(s, a) {
           {
             ...s,
             index,
+            hintRung: 0,
             phase: 'rainStart',
             askedOnBus: false,
             rain: { choice: null, ok: false, wrongTries: 0 },
@@ -158,7 +159,7 @@ export function busStopReducer(s, a) {
           { type: 'rainStarted' },
         );
       }
-      return { ...s, index, phase: 'approaching', askedOnBus: false };
+      return { ...s, index, phase: 'approaching', askedOnBus: false, hintRung: 0 }; // 도움은 버스마다 첫 칸부터
     }
     case 'cardTapped': {
       if (s.phase !== 'boardingCard') return s;
@@ -206,6 +207,7 @@ export function busStopReducer(s, a) {
           lowBalance: { choice: a.choice, ok: true, wrongTries: prevTries },
           boardingWrong: false,
           askedOnBus: false,
+          hintRung: 0,
         },
         { type: 'lowBalanceChoice', choice: a.choice, ok: true, nextBusArrival: nextStop.nextArrival },
       );
@@ -271,6 +273,7 @@ export function busStopReducer(s, a) {
           restarts: s.restarts + 1,
           boardingWrong: false,
           askedOnBus: false,
+          hintRung: 0,
         },
         { type: 'restart', reason: s.phase, addMinutes: a.addMinutes ?? 0 },
       );
@@ -286,6 +289,7 @@ export const isBusStopSavePoint = (s) => s.phase === 'approaching';
 /** 이어하기 복원: 모양이 맞고 안전한 지점이면 그대로, 아니면 null(처음부터) */
 export function restoreBusStop(saved) {
   if (!saved || saved.phase !== 'approaching' || !Array.isArray(saved.queue) || !saved.queue.length) return null;
+  if (!Array.isArray(saved.events) || !Number.isFinite(saved.clock)) return null;
   if (!Number.isInteger(saved.index) || saved.index < 0 || saved.index >= saved.queue.length) return null;
   return saved;
 }

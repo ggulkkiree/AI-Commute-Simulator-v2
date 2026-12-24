@@ -144,6 +144,12 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
     const t = setTimeout(() => setStayed(true), WAIT_TURN_MS);
     return () => clearTimeout(t);
   }, [waitTurn, paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [sitting, setSitting] = useState(false); // '기다려요'를 고름 → 잠깐 뒤 그대로 앉아 있음 (쉬는 동안에는 멈춤)
+  useEffect(() => {
+    if (!sitting || paused) return undefined;
+    const t = setTimeout(() => { setSitting(false); setStayed(true); emit('busRide:sat'); }, 450);
+    return () => clearTimeout(t);
+  }, [sitting, paused]); // eslint-disable-line react-hooks/exhaustive-deps
   const pickWait = (id) => {
     if (id === 'stand') {
       dispatch({ type: 'unsafe', what: 'stand' }); emit('busRide:stoodUp');
@@ -152,7 +158,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
       return false;
     }
     emit('busRide:picked');
-    setTimeout(() => { setStayed(true); emit('busRide:sat'); }, 450);
+    setSitting(true);
     return true;
   };
 

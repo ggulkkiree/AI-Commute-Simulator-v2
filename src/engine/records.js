@@ -41,6 +41,7 @@ export const DEFAULT_SENSORY = {
   highContrast: false,
   textSize: 'normal',
   speechRate: 1,      // 0.7 ~ 1.0
+  speechRateSet: false,
   voice: 'ai',        // ai (pre-generated F1) | device
   voiceVolume: 1,     // 0 ~ 1
   sfxVolume: 0.7,     // 0 ~ 1 (효과음 따로: 청각 과민 대응)
@@ -130,6 +131,7 @@ function normalizeStudent(s, i, now) {
       highContrast: Boolean(s?.sensory?.highContrast),
       textSize: ['normal', 'large', 'xlarge'].includes(s?.sensory?.textSize) ? s.sensory.textSize : 'normal',
       speechRate: clamp(s?.sensory?.speechRate, 0.7, 1, 1),
+      speechRateSet: Boolean(s?.sensory?.speechRateSet), // 선생님이 직접 정한 속도 (아니면 지원 수준의 속도)
       voice: s?.sensory?.voice === 'device' ? 'device' : 'ai',
       voiceVolume: clamp(s?.sensory?.voiceVolume, 0, 1, 1),
       sfxVolume: clamp(s?.sensory?.sfxVolume, 0, 1, 0.7),
@@ -170,9 +172,9 @@ function validCheckpoint(cp) {
   if (!isPlainObject(cp) || !isPlainObject(cp.runSpec)
     || typeof cp.runSpec.dataVersion !== 'string' || !cp.runSpec.dataVersion
     || !Number.isInteger(cp.sceneIndex) || cp.sceneIndex < 0) return false;
-  if (cp.runSpec.plan != null && !isPlainObject(cp.runSpec.plan)) return false;
+  if (!isPlainObject(cp.runSpec.plan) || typeof cp.runSpec.companyId !== 'string' || !cp.runSpec.companyId) return false; // 이것이 없으면 이어서 할 화면을 그릴 수 없음
   if (cp.runSpec.busQueue != null && (!Array.isArray(cp.runSpec.busQueue) || !cp.runSpec.busQueue.every(isPlainObject))) return false;
-  if (cp.scene != null && (typeof cp.scene !== 'string' || !cp.scene)) return false;
+  if (typeof cp.scene !== 'string' || !cp.scene) return false;
   if (cp.sceneState != null && !isPlainObject(cp.sceneState)) return false;
   if (cp.clock != null && !Number.isFinite(cp.clock)) return false;
   if (cp.boardClock != null && !Number.isFinite(cp.boardClock)) return false;

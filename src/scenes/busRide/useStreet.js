@@ -62,7 +62,7 @@ export function useStreet({ rootRef, start, next, running, soon, arriving, stops
     fill(); draw();
     const frame = (t) => {
       const w = world.current;
-      const dt = Math.min(.25, (t - prev) / 1000);
+      const dt = Math.max(0, Math.min(.25, (t - prev) / 1000));
       prev = t;
       raf = requestAnimationFrame(frame);
       if (now.current.paused) return; // 쉬는 중: 그림은 그대로

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { loadState, saveState, lastLoadProblem, saveBeforeRestore, readBeforeRestore, hasBeforeRestore, scrubRemovedStudents } from './localStore.js';
+import { loadState, saveState, lastLoadProblem, saveBeforeRestore, readBeforeRestore, clearBeforeRestore, hasBeforeRestore, scrubRemovedStudents } from './localStore.js';
 import { applyWorldCustom } from '../data/index.js';
 import { updateStudent as upd, addStudent as add, removeStudents as remove, saveCheckpoint as saveCp, clearCheckpoint as clearCp, setAssignment as setAsg, addRecord as addRec, setRecordExcluded as setExcl, updateOpenWorld as updOw } from '../engine/records.js';
 
@@ -15,22 +15,22 @@ export function AppStateProvider({ children }) {
   const [loadIssue, setLoadIssue] = useState(null); // lastLoadProblem()을 화면이 다시 그려지게 따라감
   const [corruptTick, setCorruptTick] = useState(0); // 망가진 원본 사본 목록이 바뀜
   const [dataEpoch, setDataEpoch] = useState(0); // 백업 복원·되돌리기로 데이터가 통째로 바뀐 횟수 (진행 중 장면 정리용)
-  const loaded = useRef(false);
+  const loaded = useRef(null); // 저장소에서 읽은 그대로의 상태
   const issueRef = useRef(null);
 
   useEffect(() => {
     loadState().then((r) => {
+      loaded.current = r.state;
       setState(r.state); setPersistent(r.persistent); setProblems(r.problems);
       if (!r.persistent || lastLoadProblem()) setStorageProblem(true);
       issueRef.current = lastLoadProblem();
       setLoadIssue(issueRef.current);
       setCanUndoRestore(hasBeforeRestore());
-      loaded.current = true;
     });
   }, []);
 
   useEffect(() => {
-    if (!loaded.current || !state) return;
+    if (!state || state === loaded.current) return; // 읽기만 했으면 다시 쓰지 않음 (망가진 원본·더 새로운 버전의 기록을 열자마자 덮지 않게)
     saveState(state).then((r) => {
       setPersistent(r.persistent);
       if (!r.ok) setStorageProblem(true);
@@ -70,6 +70,8 @@ export function AppStateProvider({ children }) {
     const saved = readBeforeRestore();
     if (!saved) return false;
     setState((s) => ({ ...saved.state, device: { ...saved.state.device, pinHash: s.device.pinHash, recoveryHash: s.device.recoveryHash }, activeStudentId: null }));
+    clearBeforeRestore(); // 한 번 되돌렸으면 끝. 며칠 뒤 다시 눌러 새 기록까지 옛것으로 덮지 않게
+    setCanUndoRestore(false);
     setDataEpoch((n) => n + 1);
     return true;
   }, []);

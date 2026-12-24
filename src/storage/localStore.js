@@ -200,6 +200,10 @@ export function readBeforeRestore() {
   }
 }
 
+export function clearBeforeRestore() {
+  try { storage()?.removeItem(BEFORE_RESTORE_KEY); } catch { /* 무시 */ }
+}
+
 export function hasBeforeRestore() {
   return readBeforeRestore() !== null;
 }

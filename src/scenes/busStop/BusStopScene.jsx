@@ -28,6 +28,7 @@ import './busStop.css';
 // - RunSpec의 버스 큐가 이 장면의 진실 (도착 안내 전광판도 같은 큐를 보여 줌)
 // - 전광판: 번호 + 종점, 버스 몸통 앞부분에 노선 종류 색
 // - 가나다: 가=강조 없음 / 나=번호판 강조·되묻기 / 다=내 버스 번호판을 늘 보여 줌·천천히 안내
+const URL0 = import.meta.env.BASE_URL;
 const APPROACH_MS = 2700;
 const WAIT_MS = 2400;  // 버스가 올 때까지 시계가 흘러가는 시간 (아무리 멀어도 이만큼)
 const DEPART_MS = 900;
@@ -43,7 +44,7 @@ const CHOICE_CARDS = [
 const Crowd = () => (
   <svg className="bus-stop__crowd" viewBox="0 0 784 674" role="img" aria-label="사람이 가득 찬 버스 안">
     <clipPath id="bus-glass"><path d="M172 142q268-14 536-2 9 122 14 236-12 10-30 11-250 10-512-4-14-1-16-14-6-118 8-227z" /></clipPath>
-    <image href="/images/scenes/v4/bus-crowd.webp" x="150" y="122" width="590" height="280" preserveAspectRatio="xMidYMid slice" clipPath="url(#bus-glass)" />
+    <image href={`${URL0}images/scenes/v4/bus-crowd.webp`} x="150" y="122" width="590" height="280" preserveAspectRatio="xMidYMid slice" clipPath="url(#bus-glass)" />
   </svg>
 );
 const LOW_PIC = { getOffCharge: { img: 'charge', label: '충전하기' }, cash: { img: 'cash', label: '현금 내기' }, sneak: { img: 'sneak', label: '그냥 타기' } };
@@ -122,14 +123,14 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
   const far = s.phase === 'approaching' && !guided && gap > 1;
   useEffect(() => {
     if (!far || waiting) return undefined;
-    if (gap >= 5) speech.say('버스를 기다려요.', { id: 'busStop.wait' });
+    if (gap >= 5) speech.say('버스를 기다려요.');
     const t = setInterval(() => dispatch({ type: 'tick' }), Math.min(170, WAIT_MS / gap));
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [far, waiting, s.index, s.restarts]);
   useEffect(() => {
     if (s.phase !== 'approaching' || waiting || far) return undefined;
-    const say = () => speech.say(guided ? '버스가 와요!' : '버스가 와요. 번호판을 봐요.', { id: 'busStop.approach' });
+    const say = () => speech.say(guided ? '버스가 와요!' : '버스가 와요. 번호판을 봐요.');
     const early = guided ? setTimeout(say, 200) : say(); // 처음 배우기: 해봇이 막 들어오려는 참이면 말하지 않음
     const t = setTimeout(() => dispatch({ type: 'arrived' }), APPROACH_MS);
     return () => { clearTimeout(early); clearTimeout(t); };
@@ -279,6 +280,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
     return true;
   };
   const companyRoute = world.routes.find((r) => r.id === company.routeId);
+  const noMoney = s.cardLowBalance && !s.lowBalanceResolved && !s.boardingWrong; // 카드를 찍으면 '잔액 부족'
   const showCards = s.phase === 'dwelling' && !paused;
   const sky = s.phase === 'rainStart' || s.rain?.choice ? 'rain' : guided ? null : run.weatherId; // 바깥 날씨 (갑자기 온 비가 먼저)
   const rung = s.hintRung ?? 0; // 도움 사다리 칸 (0 스스로 / 1 번호 보기 / 2 비교 / 3 정답)
@@ -292,7 +294,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
     return (
       <CutScene
         bg="/images/scenes/v4/stop-empty.webp" bgPosition="8% 60%"
-        backdrop={wrong ? <div className="bus-stop__inside"><img src="/town/haessal-dong.webp" alt="" draggable="false" /><WeatherFall id={sky} glass /><img src="/images/scenes/v4/bus-cabin.webp" alt="다른 버스 안" draggable="false" /></div> : null}
+        backdrop={wrong ? <div className="bus-stop__inside"><img src={`${URL0}town/haessal-dong.webp`} alt="" draggable="false" /><WeatherFall id={sky} glass /><img src={`${URL0}images/scenes/v4/bus-cabin.webp`} alt="다른 버스 안" draggable="false" /></div> : null}
         character={avatarUrl(avatar, 'work')} sky={sky}
         title={wrong ? '다른 버스를 탔어요' : '내 버스가 갔어요'}
         actionLabel={wrong ? '돌아가요' : '기다려요'} reveal={nudged > 0}
@@ -312,10 +314,10 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
     <section className={`bus-stop bus-stop--${s.phase}`} aria-label="정류장">
       <div className={`bus-stop__pov ${s.phase === 'rainStart' || (s.phase === 'approaching' && (waiting || far)) ? 'is-waiting' : s.phase === 'approaching' ? 'is-approaching' : ''} ${s.phase === 'departing' ? 'is-departing' : ''}`} key={`${s.restarts}-${s.index}`}>
         {/* 빈 정류장 길 + 멀리서 다가오는 버스 (노선 종류마다 색이 다름, 2026-12-23) */}
-        <img className="bus-stop__bg" src="/images/scenes/v4/stop-empty.webp" alt="" draggable="false" />
+        <img className="bus-stop__bg" src={`${URL0}images/scenes/v4/stop-empty.webp`} alt="" draggable="false" />
         <WeatherFall id={sky} part="tint" />
         {bus && <div className="bus-stop__bus">
-        <img src={`/images/scenes/v4/bus-${bus.busType}.webp`} alt="정류장으로 들어오는 버스" draggable="false" />
+        <img src={`${URL0}images/scenes/v4/bus-${bus.busType}.webp`} alt="정류장으로 들어오는 버스" draggable="false" />
         {bus.crowded && <Crowd />}
         <div data-spot="bus-led" className={`bus-stop__led ${emphasize ? 'is-emphasized' : ''}`} aria-live="polite" aria-label={bus ? `버스 전광판: ${bus.number}번, ${bus.headsign}` : ''}>
           <span className="bus-stop__led-num">{bus?.number}</span>
@@ -408,7 +410,8 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
           spot="card"
           glow={nudged > 0}
           disabled={paused}
-          onBeep={(t) => speech.say(s.cardLowBalance && !s.lowBalanceResolved && !s.boardingWrong ? '삐삐. 잔액이 부족합니다.' : t, { force: true })}
+          deny={noMoney}
+          onBeep={(t) => speech.say(noMoney ? '삐삐. 잔액이 부족합니다.' : t, { force: true })}
           onMiss={(msg) => speech.say(msg, { force: true })}
           onBusy={() => coachRef.current?.('busStop:cardMove')}
           onDone={() => { coachRef.current?.('busStop:cardTap'); dispatch({ type: 'cardTapped' }); }}

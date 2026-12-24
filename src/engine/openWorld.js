@@ -3,7 +3,7 @@
 import { clamp } from './clamp.js';
 import { unlockProgress } from './scoring.js';
 import { JOB_CENTER_ID, JOB_TYPES, TRAINING_JOBS, OW_JOBS, MIN_WAGE, WAGE_YEAR, AFTERNOON_FROM, EARLY_OK_MIN, TRANSFER_FROM_RANK, CARD_RULES } from '../data/openWorld.js';
-import { applyWorkDay, settleQuests } from './workLife.js';
+import { applyWorkDay, settleQuests, weekPay } from './workLife.js';
 import { normalizeWorkLog, workEntry } from './workLog.js';
 
 export const OW_OVERRIDES = ['auto', 'open', 'lock']; // 선생님: 자동(통합 무오류 3회) / 강제 열기 / 잠금
@@ -323,7 +323,8 @@ export function applyDayResult(raw, quest, result, { jobs = OW_JOBS, wage = MIN_
   }
   // 해고된 날은 제안 없음. 일하는 중이면 이직 제안은 주급날에만 (날마다 우편함이 차지 않게, OW7)
   const offers = centerOnly || work.fired || (next.job && !work.payday) ? [] : generateOffers(next, quest.day, { jobs, wage });
-  next = { ...next, offers: [...next.offers, ...offers] };
+  const kept = work.fired ? next.offers.map((x) => ({ ...x, transfer: false })) : next.offers; // 그만두게 되면 남은 이직 제안은 보통 취업 제안
+  next = { ...next, offers: [...kept, ...offers] };
   return { ow: normalizeOpenWorld(next), offer: offers[0] ?? null, offers, levelUp, payday: work.payday, warning: work.warning, fired: work.fired, questsDone: work.questsDone, newBadges: work.newBadges ?? [] };
 }
 
@@ -394,6 +395,7 @@ export function acceptOffer(raw, offerId) {
   const moving = !!o.job; // 이직 (OW7): 직급은 수습부터, 신뢰도·저축·기술은 그대로
   return normalizeOpenWorld({
     ...o,
+    savings: o.savings + (moving ? weekPay(o.job.week ?? [], o.job.wage).pay : 0), // 옮기기 전에 일한 날의 돈은 꼭 받음
     job: { companyId: offer.companyId, jobType: offer.jobType, rank: 1, wage: offer.wage, startTime: offer.startTime, hiredDay: o.day },
     offers: [], // 한 곳에 취업하면 나머지 제안은 정리
     badges: [...o.badges, 'first_job', ...(moving ? ['job_change'] : [])],

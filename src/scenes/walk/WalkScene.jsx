@@ -173,9 +173,16 @@ export default function WalkScene({
   }
   const crossPhase = crossing ? crossing.held ?? sigStates[g.edge.get(crossing.edgeId).signalId]?.phase ?? 'red' : null;
   const crossRemain = crossing && !crossing.held ? sigStates[g.edge.get(crossing.edgeId).signalId]?.remain : null;
+  const stepSoon = (next, ms) => setCrossing((x) => (x ? { ...x, soon: { next, ms } } : x)); // 고른 카드가 떠오른 모습을 잠깐 보여 준 뒤
+  useEffect(() => { // 쉬는 동안에는 넘어가지 않음
+    if (!crossing?.soon || paused) return undefined;
+    const { next, ms } = crossing.soon;
+    const t = setTimeout(() => setCrossing((x) => (x ? { ...x, ...next, soon: null } : x)), ms);
+    return () => clearTimeout(t);
+  }, [crossing?.soon, paused]);
   const pickCross = (id) => {
     const c = crossingRef.current;
-    if (!c || c.step !== 'ask' || paused) return false;
+    if (!c || c.step !== 'ask' || c.soon || paused) return false;
     const e = g.edge.get(c.edgeId);
     if (id === 'go') {
       const decision = quietStart ? (c.held === 'green' ? 'go' : 'wait') : crossingDecision(signalMode, e, statesRef.current);
@@ -195,13 +202,13 @@ export default function WalkScene({
       }
       enteredCrosswalk({ node: c.from }, { edgeId: c.edgeId, from: c.from, to: c.to, d: 1 }); // 기다렸다 건너면 +1분
       emit('walk:stepOff');
-      setTimeout(() => setCrossing((x) => (x ? { ...x, step: 'walking', held: 'green' } : x)), 350);
+      stepSoon({ step: 'walking', held: 'green' }, 350);
       return true;
     }
     if (quietStart) {
       if (c.held === 'green') { emit('walk:crossLate', false); return false; }
       emit('walk:crossWait');
-      setTimeout(() => setCrossing((x) => (x ? { ...x, step: 'waiting' } : x)), 450);
+      stepSoon({ step: 'waiting' }, 450);
       return true;
     }
     const st = statesRef.current[e.signalId];
@@ -211,7 +218,7 @@ export default function WalkScene({
       const left = (st?.remain ?? 0) + (st?.phase === 'flash' ? cyc?.red ?? 0 : 0); // 다음 초록불까지
       if (left > CROSS_WAIT_SEC) sceneTRef.current += left - CROSS_WAIT_SEC;
     }
-    setTimeout(() => setCrossing((x) => (x ? { ...x, step: 'waiting' } : x)), 450);
+    stepSoon({ step: 'waiting' }, 450);
     return true;
   };
   function endCrossing() {
@@ -238,7 +245,7 @@ export default function WalkScene({
       if (quietStart) emit('walk:crossGreen'); else if (signalMode === 'auto') speech.say('불이 바뀌었어요!', { force: true });
     }, quietStart ? CROSS_RED_MS : signalMode === 'auto' ? 300 : CROSS_LOOK_MS);
     return () => clearTimeout(t);
-  }, [crossing?.step, crossing && crossPhase === 'green', paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [crossing?.step, !quietStart && signalMode === 'auto' && Boolean(crossing) && crossPhase === 'green', paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canEnter = (e) => {
     if (blockedEdgeId && e.id === blockedEdgeId) { noteConstruction(e.id); return false; }
@@ -299,7 +306,7 @@ export default function WalkScene({
     const where = companyGoal ? companyGoal.name : targetStop ? (chooseSide ? `${targetStop.name} 정류장, ${targetStop.toward}` : `${targetStop.name} 정류장`) : '정류장';
     const note = startNote ? `${startNote}\n` : '';
     const how = GROUND ? '화살표를 눌러요.' : mode === 'tap' ? '동그라미를 눌러요.' : '가고 싶은 쪽으로 손가락을 대고 있어요.';
-    if (!quietStart) speech.say(`${note}${josa(where, '으로/로')} 걸어가요.\n${how}`, { id: 'walk.start' });
+    if (!quietStart) speech.say(`${note}${josa(where, '으로/로')} 걸어가요.\n${how}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -569,13 +576,14 @@ export default function WalkScene({
 
   const onPointerDown = (e) => {
     if (mode !== 'drag' || inputBlocked()) return;
+    if (e.isPrimary === false) return; // 걷는 손가락 하나만 (손바닥이나 다른 손가락이 닿아도 튀지 않게)
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 합성 포인터 */ }
     tapRef.current = null;
     fingerRef.current = toMap(e);
     emit('walk:dragStart');
   };
-  const onPointerMove = (e) => { if (fingerRef.current) fingerRef.current = toMap(e) ?? fingerRef.current; };
-  const onPointerUp = () => { fingerRef.current = null; cameRef.current = null; waitingRef.current = null; };
+  const onPointerMove = (e) => { if (fingerRef.current && e.isPrimary !== false) fingerRef.current = toMap(e) ?? fingerRef.current; };
+  const onPointerUp = (e) => { if (e.isPrimary === false) return; fingerRef.current = null; cameRef.current = null; waitingRef.current = null; };
 
   const inputBlocked = () => paused || done || crossingRef.current || isInputGuarded() || sceneTRef.current < lockUntilRef.current;
   const onTapNode = (id) => {
@@ -626,12 +634,12 @@ export default function WalkScene({
   const stopStyle = useMemo(() => {
     if (!chooseSide) return {};
     const out = {};
-    for (const [sid] of Object.entries(map.places.stops)) {
-      if ((support?.id === 'da' || hintReveal) && cueOn) out[sid] = { big: true, color: sid === targetStopId ? MATCH : '#8a94a8' };
+    for (const sid of Object.keys({ ...map.places.stops, ...map.places.closedStops })) {
+      if ((support?.id === 'da' || hintReveal) && cueOn) out[sid] = { big: true, color: sid === targetStop?.id ? MATCH : '#8a94a8' };
       else if (support?.id === 'da' || support?.id === 'na') out[sid] = { big: true };
     }
     return out;
-  }, [chooseSide, map, support, targetStopId, cueOn, hintReveal]);
+  }, [chooseSide, map, support, targetStop, cueOn, hintReveal]);
   // 지금 서 있거나 다가가는 교차점의 보행 신호 (큰 신호등 위젯)
   const nearSignals = useMemo(() => {
     if (signalMode === 'off') return []; // 오리엔테이션: 신호 판단이 없으니 신호등도 크게 보여 주지 않음

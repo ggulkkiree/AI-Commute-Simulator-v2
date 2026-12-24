@@ -3,7 +3,7 @@ import { subtitleChunks, SUBTITLE_MAX_CHARS, chunkMs, speechTimeoutMs, cleanForS
 import { voiceParts, voiceKey } from './voicePack.js';
 
 // 음성 안내 (M2 계획·검토 반영, M2 결과 검토로 보강)
-// - audioMap[id] → AI 설정이면 조각별(없으면 문장별) F1 파일 → Web Speech(ko-KR) → 없으면 자막만
+// - AI 설정이면 조각별(없으면 문장별) F1 파일 → Web Speech(ko-KR) → 없으면 자막만
 // - 자막은 현재 문장만 표시 (subtitle → Subtitle)
 // - 재생 '세대' 토큰: 앞 음성의 늦은 onend/onerror/AbortError가 새 음성의 상태를 망가뜨리지 않게
 // - say()는 언제나 이전 음성을 멈춘다 (자동 읽기를 안 하는 '가' 수준에서도 이전 장면 음성이 남지 않게)
@@ -42,11 +42,10 @@ function recordVoiceMiss(text) {
 }
 
 // textSize: 학생 글자 크기(normal·large·xlarge) — 글자가 클수록 자막 조각을 짧게 (M12 결과 검토)
-export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, auto = true, audioMap = {}, textSize = 'normal', voiceSetting = 'ai' }) {
+export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, auto = true, textSize = 'normal', voiceSetting = 'ai' }) {
   const [lastText, setLastText] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [speaking, setSpeaking] = useState(false);
-  const lastId = useRef(null);
   const timeout = useRef(null);
   const chunkTimer = useRef(null);
   const audioEl = useRef(null);
@@ -87,7 +86,7 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
     setSpeaking(false);
   }, [hasTTS]);
 
-  const play = useCallback((text, id, withAudio = true) => {
+  const play = useCallback((text, withAudio = true) => {
     stopAll();
     const my = seq.current;
     const r = clampRate(rate);
@@ -201,68 +200,13 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
       });
     }
     if (!withAudio || vol === 0) return showTimed();
-    const src = id ? audioMap[id] : null;
-    const a = audioEl.current;
-    if (src && a) {
-      const lengths = chunks.map((chunk) => chunk.replace(/\s+/g, '').length);
-      const total = lengths.reduce((sum, length) => sum + length, 0);
-      let usingAudio = true;
-      let timing = false;
-      const fallback = () => {
-        if (seq.current !== my || !usingAudio) return;
-        usingAudio = false;
-        a.onended = null;
-        a.onerror = null;
-        a.ontimeupdate = null;
-        a.onloadedmetadata = null;
-        a.ondurationchange = null;
-        a.pause();
-        resetSafety();
-        speakTTS();
-      };
-      const progress = () => {
-        if (seq.current !== my || !usingAudio) return;
-        if (!Number.isFinite(a.duration) || a.duration <= 0) {
-          if (!timing) { timing = true; showTimed(); }
-          return;
-        }
-        clearTimeout(chunkTimer.current);
-        timing = false;
-        const position = a.currentTime / a.duration * total;
-        let index = 0;
-        let end = lengths[0];
-        while (index + 1 < chunks.length && position >= end) end += lengths[++index];
-        setSubtitle(chunks[index]);
-      };
-      const metadata = () => {
-        if (seq.current !== my || !usingAudio) return;
-        if (Number.isFinite(a.duration) && a.duration > 0) {
-          resetSafety(Math.max(safetyMs, (a.duration - a.currentTime) / r * 1000 + 3000));
-        }
-        progress();
-      };
-      a.onended = done;
-      a.onerror = fallback;
-      a.ontimeupdate = progress;
-      a.onloadedmetadata = metadata;
-      a.ondurationchange = metadata;
-      a.src = src;
-      a.muted = false;
-      try { a.volume = vol; } catch { /* iOS 읽기 전용 */ }
-      a.playbackRate = r;
-      timing = true;
-      showTimed();
-      try { a.play().catch(fallback); } catch { fallback(); }
-      return;
-    }
     speakTTS();
-  }, [audioMap, hasTTS, rate, stopAll, vol, textSize, voiceSetting]);
+  }, [hasTTS, rate, stopAll, vol, textSize, voiceSetting]);
 
   /** 안내하기: 이전 음성은 항상 멈추고 자막을 바꾼다. 음성은 auto이거나 force일 때만 */
-  const say = useCallback((text, { id = null, force = false } = {}) => {
+  const say = useCallback((text, { force = false } = {}) => {
     setLastText(text);
-    lastId.current = id;
-    play(text, id, auto || force);
+    play(text, auto || force);
   }, [auto, play]);
 
   /** 이 말을 다 듣는 데 걸리는 시간(어림, ms). 듣고 나서 누를 시간을 남겨 줄 때 씀 */
@@ -270,7 +214,7 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
 
   /** 다시 듣기 */
   const repeat = useCallback(() => {
-    if (lastText) play(lastText, lastId.current);
+    if (lastText) play(lastText);
   }, [lastText, play]);
 
   /** 말을 그치고 자막도 지움 (학생이 골라서 앞의 말이 필요 없어졌을 때). '다시 듣기'는 그대로 됨 */

@@ -49,7 +49,7 @@ test('backup drops malformed records and checkpoints and explains repairs in Kor
     { studentId: 's01', areaScores: {} }, { ...record(), at: null },
     { ...record(), areaScores: [] }, { ...record(), areaScores: null }, record('ghost')];
   state.checkpoints = {
-    s01: { runSpec: { dataVersion: 'v1' }, sceneIndex: 0, sceneState: null },
+    s01: { runSpec: { dataVersion: 'v1', companyId: 'blue-library', plan: {} }, scene: 'walk', sceneIndex: 0, sceneState: null },
     s02: { runSpec: [], sceneIndex: 0 }, s03: { runSpec: {}, sceneIndex: -1 },
     s04: null, s05: { runSpec: { dataVersion: 'v1' }, sceneIndex: 0, sceneState: [] },
     ghost: { runSpec: { dataVersion: 'v1' }, sceneIndex: 0 },
@@ -73,7 +73,7 @@ test('a real checkpoint survives backup; broken practice indices and nested stru
   for (const [patch, valid] of [[{}, true], [{ sceneIndex: -1 }, false], [{ runSpec: {} }, false],
     [{ clock: '480' }, false], [{ practice: { ...cp.practice, index: 1 } }, false],
     [{ practice: { ...cp.practice, scenes: [] } }, false], [{ practice: [] }, false],
-    [{ runSpec: { ...runSpec, busQueue: 'broken' } }, false]]) {
+    [{ runSpec: { ...runSpec, busQueue: 'broken' } }, false], [{ scene: undefined }, false], [{ runSpec: { ...runSpec, plan: null } }, false], [{ runSpec: { ...runSpec, companyId: undefined } }, false]]) {
     state.checkpoints = { s01: { ...cp, ...patch } };
     const result = readBackup(JSON.parse(JSON.stringify(makeBackup(state))));
     assert.equal(Boolean(result.state.checkpoints.s01), valid, JSON.stringify(patch));

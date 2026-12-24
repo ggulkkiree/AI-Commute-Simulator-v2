@@ -1,10 +1,11 @@
 import { josa } from '../../engine/korean.js';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import BigButton from '../../ui/BigButton.jsx';
 import { WorkScene } from '../work/WorkplaceScenes.jsx';
 import { JOB_TYPES } from '../../data/openWorld.js';
 import { timeWords } from '../../engine/openWorld.js';
 import { createOralInterview, interviewReducer, interviewSummary, workAccuracy, SAMPLE_PASS, REPEAT_WAIT_SEC } from '../../engine/interview.js';
+import { createPressGate } from '../../ui/inputGuard.js';
 import { personUrl } from '../../ui/personPic.js';
 import { CardPic } from '../../ui/Haebot.jsx';
 import { answerImg } from '../../data/interviewPics.js';
@@ -94,6 +95,7 @@ export default function OwInterview({ student, offer, company, person, mode: mod
 function OralRun({ student, offer, company, person, seed, say, hintSignal = 0, paused = false, onEnd }) {
   const [s, dispatch] = useReducer(interviewReducer, null, () => createOralInterview({ offer, company, person, nickname: student.nickname, seed }));
   const [wrong, setWrong] = useState([]); // 이번 질문에서 고른 아닌 답 (흐리게)
+  const accept = useMemo(() => createPressGate(650), []); // 손이 스쳐 두 번 눌려도 한 번만
   const q = s.questions[s.index];
   const who = person?.name ?? '면접관님';
 
@@ -104,7 +106,7 @@ function OralRun({ student, offer, company, person, seed, say, hintSignal = 0, p
   const [press, setPress] = useState(false); // 누를 단추가 하나뿐일 때 힌트를 누름 → 그 단추가 반짝
   useEffect(() => { setWrong([]); setHints(0); }, [s.index]);
   useEffect(() => { setPress(false); }, [s.index, s.phase, s.done]);
-  useEffect(() => { if (s.phase === 'repeat') setWait(REPEAT_WAIT_SEC); }, [s.phase, s.index]);
+  useLayoutEffect(() => { if (s.phase === 'repeat') setWait(REPEAT_WAIT_SEC); }, [s.phase, s.index]); // 그리기 전에 ('다음'이 잠깐 보이지 않게)
   // 잠시 쉬기 중에는 기다리는 시간도 멈춤 (학생 검토 2026-12-09)
   useEffect(() => {
     clearInterval(timer.current);
@@ -170,7 +172,7 @@ function OralRun({ student, offer, company, person, seed, say, hintSignal = 0, p
               <li key={o.id}>
                 <button type="button" className={`owp__answer ${off ? 'is-off' : ''} ${hints >= 2 && o.ok ? 'is-reveal' : ''}`} disabled={off}
                   data-testid={`ow-iv-opt-${o.id}`} aria-label={o.text}
-                  onClick={() => { if (!o.ok) setWrong((w) => [...w, o.id]); dispatch({ type: 'pick', optionId: o.id }); }}>
+                  onClick={() => { if (!accept()) return; if (!o.ok) setWrong((w) => [...w, o.id]); dispatch({ type: 'pick', optionId: o.id }); }}>
                   {answerPic(q, o, offer)}<b>{o.text}</b>
                 </button>
                 <Listen text={o.text} say={say} label={`${o.text} 들어 보기`} />

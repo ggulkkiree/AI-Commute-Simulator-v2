@@ -33,7 +33,7 @@ export default function ResultScreen({ record, history = [], avatar, onAgain, on
   const say = (text) => speech.say(text, { force: true });
 
   useEffect(() => {
-    speech.say([fb.title, fb.good, fb.next].filter(Boolean).map((x) => (/[.!?]$/.test(x) ? x : `${x}.`)).join('\n'), { id: 'result.feedback' });
+    speech.say([fb.title, fb.good, fb.next].filter(Boolean).map((x) => (/[.!?]$/.test(x) ? x : `${x}.`)).join('\n'));
     return () => speech.hush?.(); // 버튼을 빨리 눌러도 다음 화면까지 음성·자막이 남지 않게
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

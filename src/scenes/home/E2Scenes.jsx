@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import {
   initMorning, morningReducer, morningSummary, fmt,
   initWeatherApp, weatherAppReducer, weatherAppSummary, weatherNext,
@@ -9,6 +9,7 @@ import TurnCards, { SpeakerIcon } from '../../ui/TurnCards.jsx';
 import { CardPic } from '../../ui/Haebot.jsx';
 import { avatarUrl } from '../../ui/avatarArt.js';
 import { preload } from '../../ui/preload.js';
+import { usePaused } from '../../ui/pausedContext.js';
 import { josa } from '../../engine/korean.js';
 import { placeOf } from '../../data/briefing.js';
 import { useAppState } from '../../storage/useAppState.jsx';
@@ -48,15 +49,22 @@ export function MorningScene({ plan, routine, company, level, overslept, seed, h
   const [did, setDid] = useState([]);
   const [now, setNow] = useState(null);
   const next = acts.find((a) => !did.includes(a.activityId));
-  const later = useRef([]);
-  useEffect(() => { preload(...new Set(acts.map((a) => `images/scenes/v4/${ROUTINE[a.activityId]?.bg ?? 'room-morning'}.webp`)), 'images/scenes/v4/do-breakfast-front.webp'); return () => later.current.forEach(clearTimeout); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [going, setGoing] = useState(null); // 방금 고른 것 (곧 그곳으로 감)
+  const paused = usePaused();
+  useEffect(() => { preload(...new Set(acts.map((a) => `images/scenes/v4/${ROUTINE[a.activityId]?.bg ?? 'room-morning'}.webp`)), 'images/scenes/v4/do-breakfast-front.webp'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const doIt = (id) => {
     if (id !== next?.activityId) { speech.say(`먼저 ${josa(nameOf(next.activityId), '을/를')} 해요.`, { force: true }); return false; }
     speech.say(nameOf(id), { force: true });
-    later.current.push(setTimeout(() => setNow(id), 350));
-    later.current.push(setTimeout(() => { setNow(null); setDid((d) => [...d, id]); }, 350 + DO_MS));
+    setGoing(id);
     return true;
   };
+  useEffect(() => { // 가서 → 하고 → 다음 (쉬는 동안에는 멈춤)
+    if (paused || (!going && !now)) return undefined;
+    const t = setTimeout(() => {
+      if (now) { setDid((d) => [...d, now]); setNow(null); } else { setNow(going); setGoing(null); }
+    }, now ? DO_MS : 350);
+    return () => clearTimeout(t);
+  }, [going, now, paused]);
   useEffect(() => { if (s.phase === 'routine' && !next && !now) dispatch({ type: 'FINISH_ROUTINE' }); }, [s.phase, next, now]); // eslint-disable-line react-hooks/exhaustive-deps
   const spent = acts.filter((a) => did.includes(a.activityId) || now === a.activityId).reduce((n, a) => n + a.minutes, 0);
   const clock = s.phase === 'routine' || s.phase === 'done' ? Math.min(s.currentMin + (s.phase === 'routine' ? spent : 0), Math.max(s.currentMin, s.leaveMin)) : s.currentMin;

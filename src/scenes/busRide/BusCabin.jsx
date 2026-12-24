@@ -48,6 +48,7 @@ export default function BusCabin({ viewRef, moving = false, seat = 'stand', sky 
     box.append(canvas);
     (async () => {
       const [{ createCabinWarp }, ride] = await Promise.all([import('./cabinWarp.js'), loadRidePhysics(`${URL0}wasm/ride.wasm`)]);
+      if (off) return;
       const warp = await createCabinWarp(canvas, seat, URL0);
       if (off) { warp.dispose(); return; }
       ride.reset(warp.straps, warp.people, 7);
@@ -60,6 +61,7 @@ export default function BusCabin({ viewRef, moving = false, seat = 'stand', sky 
       canvas.removeEventListener('webglcontextlost', lost);
       swing.current?.warp.dispose();
       swing.current = null;
+      setLive(false); // 다음 것이 준비될 때까지 멈춘 그림
       canvas.remove();
     };
   }, [seat]);

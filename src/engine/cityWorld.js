@@ -2,8 +2,7 @@
 // 선생님(2026-12-22): '옆집 가는데 버스 타는 건 어색해. 진짜로 버스 타고 찾아가는 느낌' → 동네를 나누고, 다른 동네는 버스로만 감
 // - 버스·정류장·걸리는 시간은 출근 연습과 같은 데이터(data/world/routes.js, stops.js)를 씀
 // - 동네 그림: public/town/<동네>.webp (1344×756으로 봄). x 오른쪽, z 아래쪽. 화면은 scenes/openWorld/CityWorld.jsx
-import { routes } from '../data/world/routes.js';
-import { stops } from '../data/world/stops.js';
+import { world } from '../data/index.js'; // 선생님이 고친 버스 번호·정류장 이름까지
 import { createWalker } from './town.js';
 
 export const CITY_SIZE = { w: 1344, h: 756 };
@@ -64,7 +63,7 @@ export const cityHeight = (z) => 146 + ((z - 412) / 126) * 18; // 얼굴이 잘 
 // ── 버스 ──
 const COMMUTE = ['r200', 'r510', 'r310']; // 회사에 가는 버스만 (함정 버스는 출근 연습에서)
 const base = (stopId) => stopId.replace(/-(a|b|terminal)$/, '');
-const stopName = (stopId) => stops.find((s) => s.id === stopId)?.name ?? '';
+const stopName = (stopId) => world.stops.find((s) => s.id === stopId)?.name ?? '';
 
 /** 한 번에 가는 버스. 없으면 null (중앙시장에서 갈아타야 함). stops = 타는 곳부터 내리는 곳까지, minutes[i] = i → i+1 */
 export function rideBetween(fromDistrictId, toDistrictId, toStop = null) {
@@ -72,13 +71,13 @@ export function rideBetween(fromDistrictId, toDistrictId, toStop = null) {
   const to = districtById(toDistrictId);
   if (!from || !to || from === to) return null;
   let best = null;
-  for (const route of routes.filter((r) => COMMUTE.includes(r.id))) for (const dir of Object.values(route.directions)) {
+  for (const route of world.routes.filter((r) => COMMUTE.includes(r.id))) for (const dir of Object.values(route.directions)) {
     const a = dir.stopIds.findIndex((s) => base(s) === from.stop);
     const b = dir.stopIds.findIndex((s) => base(s) === (toStop ?? to.stop));
     if (a < 0 || b <= a) continue;
     const minutes = dir.segmentMinutes.slice(a, b);
     const total = minutes.reduce((x, y) => x + y, 0);
-    if (!best || total < best.total) best = { from: from.id, to: to.id, number: route.number, announce: route.announce, headsign: dir.headsign, stops: dir.stopIds.slice(a, b + 1).map((s) => ({ id: s, name: stopName(s) })), minutes, total };
+    if (!best || total < best.total) best = { from: from.id, to: to.id, routeId: route.id, number: route.number, announce: route.announce, headsign: dir.headsign, stops: dir.stopIds.slice(a, b + 1).map((s) => ({ id: s, name: stopName(s) })), minutes, total };
   }
   return best;
 }

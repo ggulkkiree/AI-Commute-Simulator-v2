@@ -82,8 +82,8 @@ function aimSlopeOf(aimLine) {
   return (aimLine.to.y - aimLine.from.y) / (aimLine.to.i - aimLine.from.i);
 }
 
-function aimYAt(aimLine, i) {
-  return aimLine.from.y + aimSlopeOf(aimLine) * (i - aimLine.from.i);
+function aimYAt(aimLine, i) { // 목표 회차를 지나면 목표 점수 그대로 (100점을 넘는 목표가 되지 않게)
+  return aimLine.from.y + aimSlopeOf(aimLine) * (Math.min(i, aimLine.to.i) - aimLine.from.i);
 }
 
 function computeTrend(pts) {
@@ -120,12 +120,14 @@ function computeTrend(pts) {
 function decide(phasePoints, aimLine, trend) {
   if (!aimLine || phasePoints.length < 4) return { ...DECISIONS.need_data };
   const aimSlope = aimSlopeOf(aimLine);
-  if (trend && trend.n >= 6 && trend.slope < aimSlope * 0.5) {
-    return { ...DECISIONS.change_teaching };
-  }
   const recent4 = phasePoints.slice(-4);
+  // 네 번 모두 목표선보다 위면 먼저 봄: 계속 100점이면 더 오를 데가 없어 기울기가 0이 됨
   if (recent4.every((p) => p.total > aimYAt(aimLine, p.i) + EPS)) {
     return { ...DECISIONS.raise_goal };
+  }
+  const onLine = recent4.every((p) => p.total >= aimYAt(aimLine, p.i) - EPS); // 목표선에 닿아 있으면(목표 100점에 100점) 더 오르지 않아도 됨
+  if (trend && trend.n >= 6 && trend.slope < aimSlope * 0.5 && !onLine) {
+    return { ...DECISIONS.change_teaching };
   }
   if (recent4.every((p) => p.total < aimYAt(aimLine, p.i) - EPS)) {
     return { ...DECISIONS.change_teaching };

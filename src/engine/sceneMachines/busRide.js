@@ -120,7 +120,7 @@ export function restoreBusRide(saved) {
   if (!saved || saved.phase !== 'riding' || !Array.isArray(saved.stopIds) || !Array.isArray(saved.segmentMinutes)) return null;
   const i = saved.stopIds.indexOf(saved.departedStopId);
   if (i < 0 || i >= saved.stopIds.length - 1) return null; // 종점에서는 달릴 수 없음
-  if (!Number.isFinite(saved.clock)) return null;
+  if (!Number.isFinite(saved.clock) || !Array.isArray(saved.events)) return null;
   return { ...saved, bell: false, atStopId: null }; // 그 구간 처음부터, 벨은 다시
 }
 

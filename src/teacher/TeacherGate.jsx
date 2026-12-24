@@ -32,12 +32,13 @@ export default function TeacherGate({ onUnlock, onCancel }) {
     return wait ? `여러 번 틀려서 잠시 잠겼어요. ${Math.ceil(wait / 1000)}초 뒤에 다시 해 주세요.` : '';
   });
   const [recovery, setRecovery] = useState(null);
+  const [recovered, setRecovered] = useState(false); // 복구 번호를 맞혔음 → 전의 비밀번호가 있어도 새로 만들기
   const need = mode === 'recover' ? 6 : PIN_LENGTH;
 
   // 기기 정보가 늦게 들어와도 PIN이 있으면 '만들기'로 덮어쓰지 않게
   useEffect(() => {
-    if (mode === 'create' && !first && hasPin(device)) setMode('enter');
-  }, [device, mode, first]);
+    if (mode === 'create' && !first && !recovered && hasPin(device)) setMode('enter');
+  }, [device, mode, first, recovered]);
 
   const titles = {
     create: first ? '비밀번호를 한 번 더 눌러 주세요' : '선생님 비밀번호(PIN) 4자리를 만들어 주세요',
@@ -59,7 +60,7 @@ export default function TeacherGate({ onUnlock, onCancel }) {
       const ok = mode === 'enter' ? checkPin(device, value) : checkRecovery(device, value);
       setLock(registerAttempt(lockState, ok, now));
       if (ok && mode === 'enter') { onUnlock(); return; }
-      if (ok) { setMode('create'); setFirst(null); setMessage('새 비밀번호를 만들어 주세요.'); return; }
+      if (ok) { setRecovered(true); setMode('create'); setFirst(null); setMessage('새 비밀번호를 만들어 주세요.'); return; }
       if (!tooMany(now)) setMessage(mode === 'enter' ? '비밀번호가 맞지 않아요.' : '복구 번호가 맞지 않아요.');
       return;
     }

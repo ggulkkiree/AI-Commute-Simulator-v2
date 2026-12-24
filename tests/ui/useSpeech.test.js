@@ -181,18 +181,6 @@ test('device selection, mute, zero volumes and on-demand preserve their audio be
   }
 });
 
-test('id-based recordings keep priority and can fall back to F1', async () => {
-  const h = harness({ files, audioMap: { greeting: '/existing.mp3' } });
-  try {
-    h.api.say(text, { id: 'greeting' });
-    assert.equal(h.played[0].src, '/existing.mp3');
-    h.audio.onerror();
-    await h.flush();
-    assert.equal(h.played[1].src, '/commute/voice/f1/123456abcdef.mp3');
-    assert.equal(h.spoken.length, 0);
-  } finally { h.close(); }
-});
-
 test('목소리 목록을 늦게 받아도 다음 말부터는 준비된 목소리로', async () => {
   let resolveFetch;
   const h = harness({ files, fetchPromise: new Promise((resolve) => { resolveFetch = resolve; }) });

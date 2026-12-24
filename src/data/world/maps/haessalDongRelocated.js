@@ -13,6 +13,9 @@ const MOVED = {
   'i3-se': '오른쪽으로 조금 가면 정류장이에요.',
 };
 
+const CENTER = '햇살동주민센터';
+const noticeText = (name) => `정류장이 옮겨졌어요.\n왼쪽으로 가요. ${name} 앞이에요.`;
+
 export const haessalDongRelocated = {
   ...haessalDong,
   id: 'haessal-dong-relocated',
@@ -20,7 +23,7 @@ export const haessalDongRelocated = {
   name: '햇살동 (정류장 임시 이동)',
   nodes: [
     ...haessalDong.nodes.map((n) => (n.id === 'stopA'
-      ? { ...n, label: '정류장 (임시 이동)', notice: '정류장이 옮겨졌어요.\n왼쪽으로 가요. 햇살동주민센터 앞이에요.' }
+      ? { ...n, label: '정류장 (임시 이동)', notice: noticeText(CENTER) }
       : MOVED[n.id] ? { ...n, hintMoved: MOVED[n.id] } : n)),
     { id: 'stopTemp', x: 776, y: 592, label: '임시 정류장' },
   ],
@@ -30,12 +33,23 @@ export const haessalDongRelocated = {
     { id: 'sw592m-0', a: 'i3-se', b: 'stopTemp', kind: 'sidewalk' },
     { id: 'sw592m-1', a: 'stopTemp', b: 'i4-sw', kind: 'sidewalk' },
   ],
-  buildings: haessalDong.buildings.map((b) => (b.id === 'b-mart' ? { ...b, name: '햇살동주민센터', kind: 'public' } : b)),
+  buildings: haessalDong.buildings.map((b) => (b.id === 'b-mart' ? { ...b, name: CENTER, kind: 'public' } : b)),
   places: {
     home: 'home',
     stops: {
       'community-center-a': 'stopTemp', // 임시 정류장 (중앙시장 방면)
       'home-front-b': 'stopB',
     },
+    closedStops: { 'home-front-a': 'stopA' }, // 안내문이 붙은 원래 정류장: 지도에는 보이지만 여기서는 타지 않음
   },
 };
+
+/** 선생님이 임시 정류장의 이름을 바꿨으면 안내문과 건물 간판도 그 이름으로 (안 바꿨으면 같은 지도 그대로) */
+export function relocatedMap(name) {
+  if (name === CENTER) return haessalDongRelocated;
+  return {
+    ...haessalDongRelocated,
+    nodes: haessalDongRelocated.nodes.map((n) => (n.notice ? { ...n, notice: noticeText(name) } : n)),
+    buildings: haessalDongRelocated.buildings.map((b) => (b.name === CENTER ? { ...b, name } : b)),
+  };
+}

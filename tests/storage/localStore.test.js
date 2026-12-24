@@ -29,12 +29,12 @@ async function setup(t) {
   return { ls, store };
 }
 
-test('oversized backups are rejected before reading or parsing; exactly 5 MB is accepted', async () => {
+test('oversized backups are rejected before reading or parsing; exactly the limit is accepted', async () => {
   let reads = 0;
   const text = async () => { reads++; return JSON.stringify(makeBackup(createDefaultState())); };
   const result = await readBackupFile({ size: MAX_BACKUP_BYTES + 1, text });
   assert.equal(result.ok, false);
-  assert.match(result.reason, /5 MB/);
+  assert.match(result.reason, /20 MB/);
   assert.equal(reads, 0);
   assert.equal((await readBackupFile({ size: MAX_BACKUP_BYTES, text })).ok, true);
   assert.equal(reads, 1);

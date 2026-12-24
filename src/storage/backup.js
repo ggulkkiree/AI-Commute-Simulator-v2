@@ -1,7 +1,7 @@
 // JSON 전체 백업·복원 (부수효과: 파일 저장·열기)
 import { makeBackup, readBackup, backupFileName } from '../engine/records.js';
 
-export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+export const MAX_BACKUP_BYTES = 20 * 1024 * 1024; // 저장소가 가득 차도(약 500만 자, 한글은 한 자에 3바이트) 이 앱이 만든 백업은 꼭 열리게
 
 function downloadBlob(blob, fileName) {
   const url = URL.createObjectURL(blob);
@@ -16,7 +16,7 @@ function downloadBlob(blob, fileName) {
 
 /** 브라우저에서 백업 파일 내려받기 */
 export function downloadBackup(state) {
-  const data = JSON.stringify(makeBackup(state, Date.now()), null, 2);
+  const data = JSON.stringify(makeBackup(state, Date.now()));
   downloadBlob(new Blob([data], { type: 'application/json' }), backupFileName(new Date()));
 }
 
@@ -34,7 +34,7 @@ export function downloadCorruptCopy(raw, savedAt) {
 
 /** 고른 파일을 읽어 검사 결과를 돌려줌 (바로 덮어쓰지 않음: 화면에서 한 번 더 확인) */
 export async function readBackupFile(file) {
-  if (file?.size > MAX_BACKUP_BYTES) return { ok: false, reason: '백업 파일은 5 MB 이하만 열 수 있어요.' };
+  if (file?.size > MAX_BACKUP_BYTES) return { ok: false, reason: '백업 파일은 20 MB 이하만 열 수 있어요.' };
   try {
     const text = await file.text();
     return readBackup(JSON.parse(text), Date.now());

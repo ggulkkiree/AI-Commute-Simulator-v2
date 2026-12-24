@@ -12,6 +12,7 @@ import { useGuide } from './ui/useGuide.js';
 import { usePageHidden } from './ui/usePageHidden.js';
 import { preload } from './ui/preload.js';
 import WeatherFall from './ui/WeatherFall.jsx';
+import { PausedContext } from './ui/pausedContext.js';
 import { SpeechProvider, useSpeech } from './ui/useSpeech.jsx';
 import { guardInput } from './ui/inputGuard.js';
 import { AppStateProvider, useAppState } from './storage/useAppState.jsx';
@@ -30,7 +31,7 @@ import WalkScene from './scenes/walk/WalkScene.jsx';
 import { haessalDong } from './data/world/maps/haessalDong.js';
 import { haessalDongTutorial } from './data/world/maps/haessalDongTutorial.js';
 import { haessalDongTraffic } from './data/world/maps/haessalDongTraffic.js';
-import { haessalDongRelocated } from './data/world/maps/haessalDongRelocated.js';
+import { haessalDongRelocated, relocatedMap } from './data/world/maps/haessalDongRelocated.js';
 import { applyIncidents } from './engine/incidents.js';
 import { bakeryStreet } from './data/world/maps/bakeryStreet.js';
 import { libraryStreet } from './data/world/maps/libraryStreet.js';
@@ -100,7 +101,7 @@ import { world } from './data/index.js';
 import { routineTotal, choiceAllowed } from './engine/records.js';
 import { tryPlanCommute } from './engine/commutePlan.js';
 import { cardTimes } from './engine/homeE1.js';
-import { supportLevels } from './data/supportLevels.js';
+import { supportLevels, speechRateOf } from './data/supportLevels.js';
 import { onPaint, paintVersion } from './ui/avatarPaint.js';
 import { avatarUrl } from './ui/avatarArt.js'; // 학생이 꾸민 캐릭터 (2026-12-11)
 
@@ -122,9 +123,7 @@ function WithStudentSettings() {
   const level = active ? supportLevels[active.level] : null;
   return (
     <SpeechProvider
-      // 다 수준의 느린 음성(0.85)이 실제로는 적용되지 않던 문제 (학생 검토 2026-12-09):
-      // 선생님이 속도를 바꾸지 않았으면(기본 1) 지원 수준의 속도를 씀. 바꿨으면 선생님 값 그대로
-      rate={(sensory?.speechRate ?? 1) === 1 ? (level?.speechRate ?? 1) : sensory.speechRate}
+      rate={speechRateOf(active)}
       volume={sensory?.voiceVolume ?? 1}
       voiceSetting={sensory?.voice ?? 'ai'}
       maxVolume={state?.device.maxVolume ?? 1}
@@ -289,9 +288,10 @@ function Shell() {
     : relocation && !curStep?.params?.map ? haessalDongRelocated : MAPS[curStep?.params?.map] ?? haessalDong;
   // 선생님이 회사 이름을 바꿨으면(M9 편집) 회사 동네 지도의 회사 간판도 같은 이름으로
   const companySign = walkToCompany ? runCompany?.name : null;
+  const movedTo = baseWalkMap === haessalDongRelocated ? world.stops.find((s) => s.id === relocation.toStopId)?.name : null; // 임시 정류장의 이름도 (안내문·건물)
   const walkMap = useMemo(() => (companySign && baseWalkMap.buildings?.some((b) => b.company && b.name !== companySign)
     ? { ...baseWalkMap, buildings: baseWalkMap.buildings.map((b) => (b.company ? { ...b, name: companySign } : b)) }
-    : baseWalkMap), [baseWalkMap, companySign]);
+    : movedTo ? relocatedMap(movedTo) : baseWalkMap), [baseWalkMap, companySign, movedTo]);
 
   // 회사 준비물 = 늘 챙길 것(requiredItems) + 이 회사만 필요한 것(extraItems: 이름표·앞치마·작업 장갑) — 집 준비 엔진은 requiredItems만 보므로 합쳐서 넘김
   const withCompanyItems = (c) => (c ? { ...c, requiredItems: [...new Set([...(c.requiredItems ?? []), ...(c.extraItems ?? [])])] } : c);
@@ -472,15 +472,18 @@ function Shell() {
   // 나의 출근 카드: 판 중이면 그 판의 계획, 홈이면 오늘 연습으로 출근할 회사(홈 예고와 같은 회사 — M5 결과 검토)
   const homeCompanyId = useMemo(() => {
     if (!active) return null;
-    try { return resolvePractice(world, active.assignment, homeSeed).companyId; } catch { return world.companyPool[0]; }
-  }, [active, homeSeed]);
+    for (const a of [active.assignment, { ...active.assignment, level: 1 }]) { // 선생님이 지운 연습이면 홈처럼 1단계로
+      try { return resolvePractice(world, a, homeSeed).companyId; } catch { /* 다음 */ }
+    }
+    return world.companyPool[0];
+  }, [active, homeSeed, state?.custom]); // 선생님이 회사·출근 시간을 고치면 다시 셈
   const planResult = useMemo(() => {
     if (!active || !homeCompanyId) return null;
     const c = world.companies.find((x) => x.id === homeCompanyId);
     if (!c?.startTimes?.length) return null;
     const [h, m] = c.startTimes[0].split(':').map(Number);
     return tryPlanCommute(world, { companyId: homeCompanyId, startTime: h * 60 + m, routineMinutes: routineTotal(active.routine) });
-  }, [active, homeCompanyId]);
+  }, [active, homeCompanyId, state?.custom]);
   const plan = run && practice ? run.plan : planResult?.ok ? planResult.plan : null;
   const cardCompany = world.companies.find((c) => c.id === (run && practice ? run.companyId : homeCompanyId));
   const stopName = (id) => world.stops.find((s) => s.id === id)?.name ?? '';
@@ -528,21 +531,29 @@ function Shell() {
   };
   // 백업 복원·되돌리기로 데이터가 통째로 바뀌면 진행 중이던 연습을 정리 (화면은 예전 판, 데이터는 새 것으로 어긋나지 않게)
   // 학생 선택은 복원에서 이미 비워짐 → 설정을 닫으면 아래 효과가 학생 선택 화면으로 보냄
-  const epochSeen = useRef(dataEpoch);
+  // 선생님이 편집 화면에서 이름·번호를 고쳤을 때도 (판은 옛 번호, 화면은 새 번호로 어긋나지 않게) → 연습 홈으로
+  const custom = state?.custom;
+  const seen = useRef({ epoch: dataEpoch, custom });
   useEffect(() => {
-    if (epochSeen.current === dataEpoch) return;
-    epochSeen.current = dataEpoch;
-    dropRun();
-    if (inGameRef.current) setScreen('select');
-  }, [dataEpoch]);
+    const was = seen.current;
+    seen.current = { epoch: dataEpoch, custom };
+    if (was.epoch !== dataEpoch) {
+      dropRun();
+      if (inGameRef.current) setScreen('select');
+    } else if (was.custom && was.custom !== custom) {
+      dropRun();
+      setScreen((now) => (['start', 'select', 'home', 'openWorld'].includes(now) ? now : 'home'));
+    }
+  }, [dataEpoch, custom]);
 
   // 백업 복원 등으로 선택된 학생이 사라지면 학생 선택으로 (빈 화면 방지)
   useEffect(() => {
-    if (inGame && state && !active && !settingsOpen) { guardInput(400); setScreen('select'); }
+    if (inGame && state && !active && !settingsOpen) { guardInput(400); dropRun(); setScreen('select'); } // 하던 판도 내려놓음 (다음 학생에게 섞이지 않게)
   }, [inGame, state, active, settingsOpen]);
 
   return (
     <Stage reduceMotion={active?.sensory.reduceMotion} highContrast={active?.sensory.highContrast} textSize={active?.sensory.textSize}>
+      <PausedContext.Provider value={sceneStop}>
       {['start', 'select', 'resume', 'home', 'result'].includes(screen) && <TownBackdrop view={screen} />}
       {inGame && (
         <Hud
@@ -798,8 +809,8 @@ function Shell() {
           characterImg={avatarUrl(active.avatar, 'portrait')}
           avatar={active.avatar}
           hintSignal={hintSignal}
-          targetStopId={relocation && walkMap === haessalDongRelocated ? relocation.toStopId : world.companies.find((c) => c.id === run.companyId).boardStopId}
-          usualStopId={relocation && walkMap === haessalDongRelocated ? relocation.fromStopId : null}
+          targetStopId={relocation && walkMap.id === haessalDongRelocated.id ? relocation.toStopId : world.companies.find((c) => c.id === run.companyId).boardStopId}
+          usualStopId={relocation && walkMap.id === haessalDongRelocated.id ? relocation.fromStopId : null}
           signalMode={DEV_SIGNAL ?? signalModeFor(stageOfRun?.street?.level)}
           traffic={Boolean(sceneStep?.params?.vehicles)}
           blockedEdgeId={blockedEdgeFor(run, walkMap)}
@@ -912,7 +923,7 @@ function Shell() {
           const at = (id) => walkMap.nodes.find((n) => n.id === id);
           const me = at(toCo ? walkMap.places.start : walkMap.places.home);
           const goalId = toCo ? walkMap.places.company
-            : relocation && walkMap === haessalDongRelocated ? (walkMap.nodes.find((n) => n.notice)?.id ?? null) // 정류장 임시 이동: 걷기도 늘 가던 정류장(안내문)부터
+            : relocation && walkMap.id === haessalDongRelocated.id ? (walkMap.nodes.find((n) => n.notice)?.id ?? null) // 정류장 임시 이동: 걷기도 늘 가던 정류장(안내문)부터
               : walkMap.places.stops[world.companies.find((c) => c.id === r.companyId)?.boardStopId];
           map = (
             <div className="brief__map" aria-label="걸어갈 지도">
@@ -999,6 +1010,7 @@ function Shell() {
         />
       )}
       {settingsOpen && <Settings onBusy={onSettingsBusy} onClose={() => { guardInput(400); setSettingsOpen(false); }} />}
+      </PausedContext.Provider>
     </Stage>
   );
 }

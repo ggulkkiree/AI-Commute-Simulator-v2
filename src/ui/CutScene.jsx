@@ -2,6 +2,9 @@ import BigButton from './BigButton.jsx';
 import { PictureSky } from './WeatherFall.jsx';
 import './cutscene.css';
 
+const URL0 = import.meta.env?.BASE_URL ?? '/';
+const at = (path) => path.replace(/^\//, URL0); // 앱이 하위 주소에 놓여도 그림이 나오게
+
 // 장면 사이 그림 (기획서 9장 절충안 → 2026-12-24 밝게 다시): 화면 가득한 그림 앞에 내가 서고, 아래 흰 판에 그림과 큰 버튼 하나
 // - 글은 제목 한 줄(판 위 이름표)이면 충분하게. body는 꼭 필요할 때만
 // - 자막 자리(아래 13%)는 비워 둠. 장면이 바뀔 때는 짧은 페이드(움직임 줄이기면 바로)
@@ -14,7 +17,7 @@ export default function CutScene({
   const atStop = !backdrop && bg?.includes('/stop-empty'); // 정류장 그림: 찻길이 아니라 왼쪽 인도에 섬
   return (
     <section className={`cut ${atStop ? 'is-stop' : ''} ${className}`} aria-label={ariaLabel ?? (typeof title === 'string' ? title : undefined)}>
-      <div className="cut__bg" style={backdrop ? undefined : { backgroundImage: bg ? `url('${bg}')` : undefined, backgroundPosition: bgPosition }}>{backdrop ?? <PictureSky bg={bg} id={sky} />}</div>
+      <div className="cut__bg" style={backdrop ? undefined : { backgroundImage: bg ? `url('${at(bg)}')` : undefined, backgroundPosition: bgPosition }}>{backdrop ?? <PictureSky bg={bg} id={sky} />}</div>
       {character && <img className="cut__who" src={character} alt={characterAlt} style={characterStyle} draggable="false" />}
       <div className="cut__dock">
         <h1 className="cut__title">{title}</h1>

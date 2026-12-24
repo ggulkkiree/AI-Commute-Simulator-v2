@@ -25,7 +25,7 @@
 @keyframes car-far { 0% { transform: translateX(450%); } 66%, 100% { transform: translateX(-120%); } }
 .crossing__car.is-stopped { animation: car-stop 1.1s ease-out both; }
 @keyframes car-stop { from { transform: translateX(-110%) scaleX(-1); } to { transform: translateX(-58%) scaleX(-1); } }
-.crossing.is-still .crossing__car { animation-play-state: paused; }
+.crossing.is-still :is(.crossing__car, .crossing__view) { animation-play-state: paused; }
 
 /* 건너기: 앞으로 걸어 나감 */
 .crossing.is-walking .crossing__view { animation: crossing-walk 2.5s ease-in-out both; }
@@ -36,10 +36,13 @@
 .crossing.is-walking { background: transparent; }
 .turn.is-wide { gap: 25em; bottom: 14%; }
 
+/* 움직임 줄이기: 걸어 나가는 확대 대신 그림이 그대로 있음 (0초로 줄이면 끝 모습인 투명이 되어 화면이 비었음) */
+.stage--reduce-motion .crossing.is-walking .crossing__view { animation: none; }
 .stage--reduce-motion .crossing__car:not(.is-stopped) { display: none; }
 /* 움직임 줄이기: 길을 막고 선 차 한 대만 (왜 기다리는지는 보이게) */
 .stage--reduce-motion .crossing__car.is-near:nth-of-type(2) { display: block; animation: none; transform: translateX(40%) scaleX(-1); }
 @media (prefers-reduced-motion: reduce) {
+  .stage .crossing.is-walking .crossing__view { animation: none; }
   .stage .crossing__car:not(.is-stopped) { display: none; }
   .stage .crossing__car.is-near:nth-of-type(2) { display: block; animation: none; transform: translateX(40%) scaleX(-1); }
 }

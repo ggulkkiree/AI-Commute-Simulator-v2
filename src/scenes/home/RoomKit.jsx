@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { CardPic } from '../../ui/Haebot.jsx';
 import { useSpeech } from '../../ui/useSpeech.jsx';
+import { usePaused } from '../../ui/pausedContext.js';
 import { formatClock } from '../../engine/clock.js';
 import './room.css';
 
@@ -61,11 +62,12 @@ export function useSceneShell(state, dispatch, { hintSignal, hintAction = { type
     dispatch(typeof hintAction === 'function' ? hintAction() : hintAction);
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   const finished = useRef(false);
+  const paused = usePaused(); // 쉬는 동안에는 다음 장면으로 넘어가지 않음
   useEffect(() => {
-    if (!done || finished.current) return undefined;
+    if (!done || finished.current || paused) return undefined;
     const t = setTimeout(() => { finished.current = true; onFinish?.(summary(state)); }, endMs);
     return () => clearTimeout(t);
-  }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [done, paused]); // eslint-disable-line react-hooks/exhaustive-deps
   return speech;
 }
 

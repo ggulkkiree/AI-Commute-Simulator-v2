@@ -17,7 +17,7 @@ import './practiceHome.css';
 
 // 학생 첫 화면 (M5 → 선생님 2026-12-24 '글씨 줄이고 그림으로'):
 // - 왼쪽: 우리 집 앞에 선 나 (꾸미기·학생 바꾸기) / 오른쪽: 오늘 할 일을 그림으로 이어 보여 주고 큰 시작 버튼 하나
-// - 들어오면 '오늘은 ○○'라고 배울 것을 말함. 처음 배우기는 첫 할 일('내 카드' 확인)부터 손으로 가리키고, 보고 나면 시작 버튼 (선생님 QA 2026-12-24)
+// - 들어오면 '오늘은 ○○'(last = 방금 끝낸 판이 있고 다음 연습이 나왔으면 '이번에는 ○○')라고 배울 것을 말함. 처음 배우기는 첫 할 일('내 카드' 확인)부터 손으로 가리키고, 보고 나면 시작 버튼 (선생님 QA 2026-12-24)
 // - 아래 그림 버튼: 내 출근 카드 · 내가 고르기(선생님이 허용하면. 준비 중 항목은 아예 숨김) · 오픈월드
 const impl = { implementedScenes: IMPLEMENTED_SCENES, implementedFeatures: IMPLEMENTED_FEATURES };
 const readyLevel = (t, preferred) => {
@@ -28,7 +28,7 @@ const readyLevel = (t, preferred) => {
 const readyLevels = (t) => Object.keys(t.levels).map(Number).filter((lv) => readyLevel(t, lv) === lv);
 const picOf = (t) => PRACTICE_PIC[t.id] ?? 'work';
 
-export default function PracticeHome({ student, history = [], seed, studentChoice, onStart, onSwitchStudent, onCard, cardOpen = false, onOpenWorld, hintSignal = 0 }) {
+export default function PracticeHome({ student, history = [], seed, studentChoice, onStart, onSwitchStudent, onCard, cardOpen = false, last = null, onOpenWorld, hintSignal = 0 }) {
   // 오픈월드 입장 (OW2): 통합 무오류 3판 또는 선생님이 열어 줌
   const owEntry = canEnterOpenWorld({ history, support: student.level, override: student.openWorld?.override, rule: unlockRule });
   const a = student.assignment;
@@ -74,7 +74,8 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
     else { setLit(true); say("'시작하기'를 눌러요."); }
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // 글 대신 말로: 오늘 무엇을 배우고, 먼저 무엇을 하는지
-    speech.say(runnable ? `${PRACTICE_LEARN[target.id]}${lesson ? '\n먼저 내 카드를 확인해요!' : ''}` : '이 연습은 준비 중이에요. 선생님께 말해 주세요.', { id: `home.${target.id}` });
+    const moved = last && (last.targetId !== target.id || last.level !== level);
+    speech.say(runnable ? `${moved ? PRACTICE_LEARN[target.id].replace('오늘은', '이번에는') : PRACTICE_LEARN[target.id]}${lesson ? '\n먼저 내 카드를 확인해요!' : ''}` : '이 연습은 준비 중이에요. 선생님께 말해 주세요.', { id: `home.${target.id}` });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

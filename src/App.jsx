@@ -102,7 +102,7 @@ const timesText = (n) => `${['한', '두', '세', '네'][n - 1] ?? n} 번`; // �
 
 function Shell() {
   const speech = useSpeech();
-  const { state, active, saveCheckpoint, clearCheckpoint, selectStudent, addRecord, setAssignment, updateOpenWorld, dataEpoch } = useAppState();
+  const { state, active, saveCheckpoint, clearCheckpoint, selectStudent, finishRun, updateOpenWorld, dataEpoch } = useAppState();
   const [screen, setScreen] = useState('start');
   const [paused, setPaused] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
@@ -419,9 +419,8 @@ function Shell() {
       ...(p.turns?.length ? { turns: p.turns } : {}),
       ...score,
     };
-    addRecord(record);
-    // 한 번 더: 선생님이 정한 회사는 그대로, CBM 측정은 한 판으로 끝 (같은 판을 반복하면 측정이 아님 — M5 결과 검토)
-    if (p.cbm) setAssignment(active.id, { ...active.assignment, cbm: false });
+    finishRun(record); // 오늘 연습을 끝냈으면 홈에는 다음 연습이 나옴
+    // 한 번 더: 방금 한 연습을, 선생님이 정한 회사 그대로
     setLastResult({ record, assignment: { targetId: p.targetId, level: p.level, companyId: p.assignedCompanyId ?? 'random', cbm: false, chosen: p.chosen } });
     setPractice(null);
     go('result');
@@ -552,7 +551,7 @@ function Shell() {
           studentChoice={choiceAllowed(active, state.device)}
           onStart={(a, companyId) => startPractice(a, companyId)}
           onSwitchStudent={() => { selectStudent(null); go('select'); speech.say('내 이름을 골라요.'); }}
-          onCard={openCard} cardOpen={cardOpen}
+          onCard={openCard} cardOpen={cardOpen} last={lastResult?.record.studentId === active.id ? lastResult.record : null}
           onOpenWorld={() => go('openWorld')}
         />
       )}

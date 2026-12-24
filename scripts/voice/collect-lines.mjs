@@ -182,7 +182,7 @@ await attempt('feedback combinations', async () => {
 // 빠진 말은 소리 없는 판(?mute)이 찾아 줌 → README의 'Capture missing chunks'
 await attempt('scene lines with names and numbers', async () => {
   const { world } = await import('../../src/data/index.js');
-  const { AREA_PIC, briefOf } = await import('../../src/data/briefing.js');
+  const { AREA_PIC, briefOf, PRACTICE_LEARN } = await import('../../src/data/briefing.js');
   const { rewardPresets } = await import('../../src/data/feedback.js');
   const { environments, integration } = await import('../../src/data/practice.js');
   const { LOW_BALANCE_CHOICES, getRainChoices } = await import('../../src/engine/incidents.js');
@@ -278,7 +278,7 @@ await attempt('scene lines with names and numbers', async () => {
   for (const look of ['색을', '번호를', '색과 번호를']) say(`책의 ${look} 봐요.`, `${look} 다시 봐요.`); // 책장: 수준마다 볼 것이 다름
 
   // 연습 홈 · 라운드 · 결과
-  say('먼저 내 카드를 확인해요!');
+  say('먼저 내 카드를 확인해요!', ...Object.values(PRACTICE_LEARN).map((x) => x.replace('오늘은', '이번에는')));
   for (const t of [...environments, integration]) say(`${t.name}.`, '몇 단계를 할까요?');
   for (const n of ['한', '두', '세', '네']) say(`${n} 번 했어요.`, `${n} 번 했어요!`);
   const reward = rewardPresets[world.rubric.reward?.kind] ?? rewardPresets.stars;

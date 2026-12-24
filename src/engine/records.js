@@ -12,7 +12,8 @@ export { clamp };
 //   schemaVersion,
 //   device:   { pinHash, recoveryHash, maxVolume, studentChoice }      ← 기기 공통 (교사). studentChoice = 학생 '내가 고르기' 허용
 //   students: [{ id, nickname, avatar, level, routine[], sensory{}, timing, assignment{}, createdAt }]
-//             assignment = 선생님이 정한 '오늘 연습' { targetId: 'ORI'|'E1'~'E8'|'INT', level: 1~3, companyId: 'random'|회사 id, cbm }
+//             assignment = 지금 할 '오늘 연습' { targetId: 'ORI'|'E1'~'E8'|'INT', level: 1~3, companyId: 'random'|회사 id, cbm, stay }
+//                          끝내면 다음 연습으로 저절로 바뀜(finishRun). stay = 선생님이 '이 연습 계속'으로 둠
 //   records:  [ 판 기록 ]  { studentId, at, targetId, level, support, companyId, seed, dataVersion, scoringVersion,
 //               areaScores, sceneScores, total, errors, errorFree, cbm, isFullSequence, executedScenes, skippedScenes, durationSec }
 //   checkpoints: { [studentId]: 이어하기 상태 }          ← 학생별
@@ -80,7 +81,7 @@ export function routineTotal(r = []) {
 
 // 연습 대상 id (data/practice.js와 같은 목록 — 저장값 검사용으로 여기에도 둠)
 export const TARGET_IDS = ['ORI', 'E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8', 'INT'];
-export const DEFAULT_ASSIGNMENT = { targetId: 'ORI', level: 1, companyId: 'random', cbm: false };
+export const DEFAULT_ASSIGNMENT = { targetId: 'ORI', level: 1, companyId: 'random', cbm: false, stay: false };
 
 export function normalizeAssignment(a) {
   const targetId = TARGET_IDS.includes(a?.targetId) ? a.targetId : DEFAULT_ASSIGNMENT.targetId;
@@ -89,7 +90,25 @@ export function normalizeAssignment(a) {
     level: targetId === 'ORI' ? 1 : Math.round(clamp(a?.level, 1, targetId === 'INT' ? 3 : 9, 1)), // 4~9단계 = 선생님이 만든 연습 (M9 편집)
     companyId: typeof a?.companyId === 'string' && a.companyId ? a.companyId : 'random',
     cbm: targetId === 'INT' && Boolean(a?.cbm), // CBM 측정은 통합 단계에서만 (재구성안 5장)
+    stay: Boolean(a?.stay),
   };
+}
+
+/** 저절로 이어지는 순서 (선생님 2026-12-24): 처음 배우기 → 1단계 연습 8가지 → 실전 1단계 → 2단계 … → 실전 3단계. 그다음은 오픈월드(입장 기준은 data/practice.js unlockRule) */
+export const PRACTICE_PATH = [{ targetId: 'ORI', level: 1 }, ...[1, 2, 3].flatMap((level) => TARGET_IDS.slice(1).map((targetId) => ({ targetId, level })))];
+const pathAt = (x) => PRACTICE_PATH.findIndex((p) => p.targetId === x?.targetId && p.level === x?.level);
+
+/**
+ * 방금 끝낸 연습(finished) 다음에 할 것: 그 뒤에서 아직 안 해 본 첫 번째 (다 했으면 실전 3단계 그대로)
+ * - CBM 측정이나 선생님이 만든 단계(4~9)는 순서에 없음 → 그 전에 하던 곳에서 이어 감. 선생님이 '제외'한 판은 안 한 것으로 봄
+ * @param records 그 학생의 판 기록 (방금 끝낸 것까지)
+ */
+export function nextPractice(records, finished) {
+  const own = records.filter((r) => !r.cbm && !r.excluded && pathAt(r) >= 0);
+  const done = new Set(own.map(pathAt));
+  let at = finished?.cbm ? -1 : pathAt(finished);
+  if (at < 0) at = pathAt(own.filter((r) => !r.chosen).at(-1));
+  return PRACTICE_PATH.find((_, i) => i > at && !done.has(i)) ?? PRACTICE_PATH.at(-1);
 }
 
 // 학생별 '내가 고르기': class = 교실 공통 설정 따르기, on = 이 학생만 켜기, off = 이 학생만 끄기 (M9)
@@ -106,7 +125,7 @@ export function setAssignment(state, studentId, assignment) {
   let changed = false;
   const students = state.students.map((s) => {
     if (s.id !== studentId) return s;
-    changed = JSON.stringify(s.assignment) !== JSON.stringify(next);
+    changed = JSON.stringify({ ...s.assignment, stay: null }) !== JSON.stringify({ ...next, stay: null }); // '이 연습 계속'만 바꿨으면 하던 판은 그대로
     return { ...s, assignment: next };
   });
   const out = { ...state, students };
@@ -229,6 +248,12 @@ export function migrate(raw, now = 0) {
   }).map(({ i }) => i));
   const records = validRecords.filter((r, i) => kept.has(i));
   if (records.length < validRecords.length) problems.push(`학생당 최근 ${MAX_RECORDS_PER_STUDENT}개만 남겨 오래된 기록 ${validRecords.length - records.length}개를 뺐어요.`);
+  // 저절로 넘어가기가 생기기 전(assignment.stay 없음)에 처음 배우기를 끝낸 학생은 다음 연습부터 (2026-12-24)
+  const before = new Set((Array.isArray(data.students) ? data.students : []).filter((s) => s?.assignment && s.assignment.stay === undefined).map((s) => s.id));
+  const moved = uniq.map((s) => {
+    const mine = before.has(s.id) && s.assignment.targetId === 'ORI' ? records.filter((r) => r.studentId === s.id && !r.excluded) : [];
+    return mine.some((r) => r.targetId === 'ORI') ? { ...s, assignment: { ...s.assignment, ...nextPractice(mine, PRACTICE_PATH[0]) } } : s;
+  });
   const state = {
     schemaVersion: SCHEMA_VERSION,
     device: {
@@ -238,7 +263,7 @@ export function migrate(raw, now = 0) {
       maxVolume: clamp(data.device?.maxVolume, 0, 1, 1),
       studentChoice: Boolean(data.device?.studentChoice),
     },
-    students: uniq,
+    students: moved,
     records,
     checkpoints,
     activeStudentId: ids.has(data.activeStudentId) ? data.activeStudentId : null,
@@ -360,6 +385,18 @@ export function addRecord(state, record) {
     records = records.filter((r) => !drop.has(r));
   }
   return { ...state, records };
+}
+
+/**
+ * 한 판이 끝남: 기록을 남기고, 정해진 '오늘 연습'을 끝낸 것이면 다음 연습으로 바꿈 (선생님 2026-12-24 '저절로도 넣어 올리기')
+ * 학생이 고른 다른 연습이나 '한 번 더'로 한 앞 연습이면 오늘 연습은 그대로
+ */
+export function finishRun(state, record) {
+  const out = addRecord(state, record);
+  const a = state.students.find((s) => s.id === record.studentId)?.assignment;
+  if (!a || a.targetId !== record.targetId || a.level !== record.level || Boolean(a.cbm) !== Boolean(record.cbm)) return out;
+  const next = a.stay ? null : nextPractice(out.records.filter((r) => r.studentId === record.studentId), record);
+  return setAssignment(out, record.studentId, { ...a, ...next, cbm: false }); // CBM 측정은 한 판으로 끝 (같은 판을 반복하면 측정이 아님 — M5 결과 검토)
 }
 
 /** 선생님이 기록을 '제외'(시범·잘못 누른 판) 또는 되돌리기 — 지우지 않고 표시만 (해금·CBM에서 빠짐) */

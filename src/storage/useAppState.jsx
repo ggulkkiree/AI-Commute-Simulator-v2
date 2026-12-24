@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { loadState, saveState, lastLoadProblem, saveBeforeRestore, readBeforeRestore, clearBeforeRestore, hasBeforeRestore, scrubRemovedStudents } from './localStore.js';
 import { applyWorldCustom } from '../data/index.js';
-import { updateStudent as upd, addStudent as add, removeStudents as remove, saveCheckpoint as saveCp, clearCheckpoint as clearCp, setAssignment as setAsg, addRecord as addRec, setRecordExcluded as setExcl, updateOpenWorld as updOw } from '../engine/records.js';
+import { updateStudent as upd, addStudent as add, removeStudents as remove, saveCheckpoint as saveCp, clearCheckpoint as clearCp, setAssignment as setAsg, finishRun as finish, setRecordExcluded as setExcl, updateOpenWorld as updOw } from '../engine/records.js';
 
 // 앱 전체 상태 (학생 목록·설정·기록). 바뀔 때마다 저장.
 const AppStateContext = createContext(null);
@@ -78,7 +78,7 @@ export function AppStateProvider({ children }) {
   const saveCheckpoint = useCallback((studentId, cp) => setState((s) => saveCp(s, studentId, { ...cp, savedAt: Date.now() })), []);
   const clearCheckpoint = useCallback((studentId) => setState((s) => clearCp(s, studentId)), []);
   const setAssignment = useCallback((studentId, a) => setState((s) => setAsg(s, studentId, a)), []);
-  const addRecord = useCallback((record) => setState((s) => addRec(s, record)), []);
+  const finishRun = useCallback((record) => setState((s) => finish(s, record)), []); // 판 기록 + 다음 연습으로
   const setRecordExcluded = useCallback((studentId, at, v) => setState((s) => setExcl(s, studentId, at, v)), []);
   const updateOpenWorld = useCallback((studentId, fn) => setState((s) => updOw(s, studentId, fn)), []); // M11
 
@@ -88,8 +88,8 @@ export function AppStateProvider({ children }) {
   const value = useMemo(() => {
     applyWorldCustom(state?.custom);
     const active = state?.students.find((s) => s.id === state.activeStudentId) ?? null;
-    return { state, active, persistent, storageProblem, canUndoRestore, loadIssue, corruptTick, dataEpoch, refreshStorageInfo, undoRestore, selectStudent, updateStudent, addStudent, removeStudents, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom, updateOpenWorld };
-  }, [state, persistent, storageProblem, canUndoRestore, loadIssue, corruptTick, dataEpoch, refreshStorageInfo, undoRestore, selectStudent, updateStudent, addStudent, removeStudents, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom, updateOpenWorld]);
+    return { state, active, persistent, storageProblem, canUndoRestore, loadIssue, corruptTick, dataEpoch, refreshStorageInfo, undoRestore, selectStudent, updateStudent, addStudent, removeStudents, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, finishRun, setRecordExcluded, setCustom, updateOpenWorld };
+  }, [state, persistent, storageProblem, canUndoRestore, loadIssue, corruptTick, dataEpoch, refreshStorageInfo, undoRestore, selectStudent, updateStudent, addStudent, removeStudents, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, finishRun, setRecordExcluded, setCustom, updateOpenWorld]);
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }

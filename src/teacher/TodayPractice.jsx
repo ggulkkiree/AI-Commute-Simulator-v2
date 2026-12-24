@@ -1,6 +1,7 @@
 import { world } from '../data/index.js';
 import { IMPLEMENTED_SCENES, IMPLEMENTED_FEATURES, unlockRule } from '../data/practice.js';
 import { stageIdOf, stageStatus, targetsOf } from '../engine/practice.js';
+import { nextPractice } from '../engine/records.js';
 import { unlockProgress } from '../engine/unlock.js';
 import { supportLevels } from '../data/supportLevels.js';
 
@@ -26,6 +27,10 @@ export default function TodayPractice({ student, records = [], onAssign, onNextS
   const companyName = (id) => world.companies.find((c) => c.id === id)?.name ?? id;
   const set = (patch) => onAssign({ ...a, ...patch });
   const curLevel = target.levels[a.level] ? a.level : 1; // 지운 추가 연습이면 학생 홈처럼 1단계 (M9 결과 검토 ①)
+  const cur = { targetId: target.id, level: curLevel, cbm: a.cbm };
+  const next = nextPractice([...history, cur], cur); // 이 연습을 끝내면 나올 것
+  const nextName = `${targets.find((t) => t.id === next.targetId)?.name}${next.targetId === 'ORI' ? '' : ` ${next.level}단계`}`;
+  const lastOne = next.targetId === cur.targetId && next.level === cur.level;
 
   const pickTarget = (t) => {
     // 그 대상에서 지금 레벨이 준비 중이면 실행 가능한 가장 낮은 레벨로
@@ -106,6 +111,10 @@ export default function TodayPractice({ student, records = [], onAssign, onNextS
           </label>
         )}
       </div>
+      <label className="today__check today__auto">
+        <input type="checkbox" checked={!a.stay} onChange={(e) => set({ stay: !e.target.checked })} data-testid="today-auto" />
+        <span><b>끝내면 다음 연습이 저절로 나와요</b> · {a.stay ? '꺼 두어서 이 연습이 계속 나와요' : lastOne ? '마지막 연습이라 계속 나와요' : `다음: ${nextName}`}</span>
+      </label>
       <div className="today__common">
         <label className="today__check">
           <input type="checkbox" checked={Boolean(studentChoice)} onChange={(e) => onStudentChoice?.(e.target.checked)} />

@@ -89,6 +89,7 @@
 .today__company select { margin-left: .5em; font: inherit; padding: .25em .4em; border-radius: .5em; }
 .today__check { display: flex; align-items: center; gap: .4em; }
 .today__warn { color: #b35400; }
+.today__auto { margin-top: .6em; font-size: .95em; }
 
 /* 최근 연습 기록 (선생님 요약 카드, M5) */
 .settings__records { grid-column: 1 / -1; }

@@ -2,14 +2,13 @@
 #   python scripts/avatar/compose_scenes.py scripts/avatar/art public/images/scenes/v4
 # r_home_door → home-hall.webp(현관), home-door.webp(문짝만) · n_front → bus-front.webp(버스 옆면은 노선 색이 비치게)
 # n_rear → bus-rear.webp(문 자리를 뚫음) · n_seat → bus-seat.webp(앉은 자리, 창문을 뚫음) · n_choose → bus-aisle.webp(자리 고르기)
-# r_ride_people + j_ride → bus-cabin.webp(서서 가는 자리)에 앉은 사람들을 얹음 · n_cards1~4 → public/images/cards/*.webp(고르기·할 일 그림)
+# r_ride_people + j_ride → bus-cabin.webp(서서 가는 자리)에 앉은 사람들을 얹음 (그림 카드는 cut_cards.py)
 import os
 import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 SRC, OUT = sys.argv[1], sys.argv[2]
-CARD_OUT = os.path.join(os.path.dirname(os.path.dirname(OUT.rstrip('/'))), 'cards')  # public/images/cards
 W, H = 1195, 672  # 오른쪽 가장자리를 잘라 낸 16:9
 
 
@@ -85,35 +84,6 @@ for n, px, py in (('vanishing point', .41, .34), ('led', .3497, .2315), ('led en
 
 # 자리 고르기: 앞에서 뒤쪽 통로를 봄 (의자가 모두 나를 봄)
 save(load('n_choose', 40), 'bus-aisle')
-
-# 그림 카드 36장 (3×3 그림 넉 장을 잘라 냄)
-CARDS = (('board', 'leave', 'seat', 'strap', 'aisle', 'getoff', 'red', 'green', 'bell'),
-         ('card', 'remote', 'mug', 'brush', 'tap', 'number', 'driver', 'door', 'medal'),
-         ('alarm', 'weather', 'bag', 'walk', 'stop', 'bus', 'phone', 'company', 'idcard'),
-         ('sit', 'stand', 'wait', 'cross', 'window', 'onphone', 'sleep', 'queue', 'giveseat'))
-TRIM = {'bell': (.07, .03, .83, .79), 'medal': (.11, .07, .89, .85), 'idcard': (0, 0, .885, .885)}
-os.makedirs(CARD_OUT, exist_ok=True)
-
-
-def runs(on):
-    """하얀 틈 사이의 그림 칸 셋"""
-    e = np.flatnonzero(np.diff(np.r_[0, on.astype(int), 0]))
-    got = [(p, q) for p, q in zip(e[::2], e[1::2]) if q - p > len(on) * .2]
-    assert len(got) == 3, got
-    return got
-
-
-for i, names in enumerate(CARDS):
-    im = Image.open(f'{SRC}/n_cards{i + 1}.jpg').convert('RGB')
-    dark = np.asarray(im, float).min(2) < 246
-    cols, rows = runs(dark.mean(0) > .2), runs(dark.mean(1) > .2)
-    for j, name in enumerate(names):
-        (x0, x1), (y0, y1) = cols[j % 3], rows[j // 3]
-        a0, b0, a1, b1 = TRIM.get(name, (0, 0, 1, 1))
-        w, h = x1 - x0, y1 - y0
-        m = 5
-        box = (x0 + w * a0 + m, y0 + h * b0 + m, x0 + w * a1 - m, y0 + h * b1 - m)
-        im.crop(tuple(round(v) for v in box)).resize((360, 360), Image.LANCZOS).save(f'{CARD_OUT}/{name}.webp', quality=83, method=6)
 
 # 창문에 겹치는 사람 테두리 (1672×941 그림에서 잰 자리): 할머니, 기사님, 단발머리, 양복
 PEOPLE = (

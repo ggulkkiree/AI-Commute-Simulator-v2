@@ -214,6 +214,10 @@
 .say-line.is-on { background: #e3efff; box-shadow: 0 0 0 .22em #2f7de1, 0 .6em 1.2em rgba(20, 24, 34, .3); }
 .say-line.is-pics { display: flex; justify-content: space-around; gap: .6em; padding: .6em !important; font-size: 1em !important; }
 .say-line.is-pics > span { flex: 1; text-align: center; }
+.say-line.is-pics { position: relative; }
+.say-line__say { position: absolute; left: -.8em; top: -.8em; box-sizing: border-box; width: 3.4em; height: 3.4em; padding: .7em; border: .22em solid #fffdf8; border-radius: 50%; background: #2f7de1; color: #fff; box-shadow: 0 .25em .7em rgba(20, 24, 34, .4); }
+.say-line__say svg, .send-icon { display: block; width: 100%; height: 100%; }
+.send-icon { width: 1.15em; height: 1.15em; margin-left: .45em; }
 .say-line.is-pics .card-pic { width: 6em; margin: 0 auto; }
 .say-line.is-pics b { display: block; margin-top: .2em; font-size: calc(1.05em * var(--text-scale, 1)); line-height: 1.25; }
 

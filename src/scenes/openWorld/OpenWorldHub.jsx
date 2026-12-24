@@ -38,9 +38,9 @@ const PLACES = [
 ];
 const BADGE_PIC = {
   first_job: <CardPic img="company" />, interview_perfect: <IconPic name="mic" />, first_pay: <Money bills={3} coins={2} />, clean_week: <CardPic img="alarm" />, week_great: <CardPic img="medal" />,
-  card_charge: <CardPic img="card" />, save_goal: <IconPic name="piggy" />, rank_2: <CardPic img="idcard" />, rank_3: <CardPic img="work" />, job_change: <PlacePic id="job-center" />, commute_home: <PlacePic id="home" />,
+  card_charge: <CardPic img="buscard" />, save_goal: <IconPic name="piggy" />, rank_2: <CardPic img="idcard" />, rank_3: <CardPic img="work" />, job_change: <PlacePic id="job-center" />, commute_home: <PlacePic id="home" />,
 };
-const QUEST_PIC = { first_work: <CardPic img="company" />, clean_week: <CardPic img="alarm" />, first_pay: <Money bills={3} coins={2} />, save_goal: <IconPic name="piggy" />, card_charge: <CardPic img="card" />, commute_home: <PlacePic id="home" /> };
+const QUEST_PIC = { first_work: <CardPic img="company" />, clean_week: <CardPic img="alarm" />, first_pay: <Money bills={3} coins={2} />, save_goal: <IconPic name="piggy" />, card_charge: <CardPic img="buscard" />, commute_home: <PlacePic id="home" /> };
 
 export default function OpenWorldHub({ student, ow, quest: baseQuest, companies, say, onBack, onDepart, onAcceptOffer, onDeclineOffer, onChargeCard, onInterview, onTry, startPlaceId = null, reduceMotion = false, paused = false, initialNotice = null }) {
   const [view, setView] = useState('hub'); // 'hub' | 'quest' | 'mail' | 'offer' | 'card' | 'badges'
@@ -154,9 +154,9 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
   if (view === 'card') {
     const rides = Math.floor(ow.cardBalance / CARD_RULES.fare);
     return (
-      <OwPage title="교통카드" pic={<CardPic img="card" />} aria-label="교통카드 충전" data-testid="ow-card" back={toMap}>
+      <OwPage title="교통카드" pic={<CardPic img="buscard" />} aria-label="교통카드 충전" data-testid="ow-card" back={toMap}>
         <div className="owp__row is-top">
-          <Fact pic={<CardPic img="card" />} label={won(ow.cardBalance)} tone={lowCard ? 'bad' : ''} say={say} text={`교통카드에 ${ow.cardBalance}원 있어요.`} />
+          <Fact pic={<CardPic img="buscard" />} label={won(ow.cardBalance)} tone={lowCard ? 'bad' : ''} say={say} text={`교통카드에 ${ow.cardBalance}원 있어요.`} />
           <Fact className="owp__rides" label={`${rides}번 타요`} pic={<span className="owp__buses" aria-hidden="true">{Array.from({ length: Math.min(8, rides) }, (_, i) => <CardPic key={i} img="bus" />)}{!rides && <CardPic img="bus" className="is-off" />}</span>}
             say={say} text={`버스를 ${rides}번 탈 수 있어요. 한 번에 ${CARD_RULES.fare}원이에요.`} />
           <Fact pic={<IconPic name="piggy" />} label={won(ow.savings)} say={say} text={`저축은 ${ow.savings}원이에요.`} />
@@ -274,7 +274,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
           <Stat say={say} text={`오늘은 ${quest.day}일째예요.`}><Icon name="calendar" /><b>{quest.day}일</b></Stat>
           <Stat say={say} text={`신뢰도는 하트 ${Math.round(ow.trust / 20)}개예요. 시간을 지키면 올라가요.`}><Hearts value={ow.trust} /></Stat>
           <Stat say={say} text={`저축은 ${ow.savings}원이에요.`}><Icon name="piggy" /><b>{won(ow.savings)}</b></Stat>
-          <Stat say={say} text={`교통카드에 ${ow.cardBalance}원 있어요.${lowCard ? ' 충전해요.' : ''}`} warn={lowCard} data-testid="ow-card-balance"><CardPic img="card" /><b>{won(ow.cardBalance)}</b></Stat>
+          <Stat say={say} text={`교통카드에 ${ow.cardBalance}원 있어요.${lowCard ? ' 충전해요.' : ''}`} warn={lowCard} data-testid="ow-card-balance"><CardPic img="buscard" /><b>{won(ow.cardBalance)}</b></Stat>
           {ow.job && ow.strikes > 0 && <Stat say={say} text={`지각 경고가 ${ow.strikes}번 있어요. ${WORK_RULES.fireAt}번이면 일을 그만두게 돼요.`} warn={ow.strikes >= WORK_RULES.warnAt} data-testid="ow-strikes"><Icon name="warn" /><Dots n={ow.strikes} max={WORK_RULES.fireAt} /></Stat>}
         </ul>
       </header>
@@ -344,7 +344,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
         {hasMail && (
           <button type="button" className="ow-hub__pic is-call" onClick={() => setView('mail')} aria-label={`우편함: 취업 제안 ${ow.offers.length}개`} data-testid="ow-mail"><IconPic name="mail" /><b>우편함</b><i>{ow.offers.length}</i></button>
         )}
-        <button type="button" className={`ow-hub__pic ${lowCard ? 'is-call' : ''}`} onClick={() => setView('card')} aria-label={`교통카드 충전, 잔액 ${ow.cardBalance}원`} data-testid="ow-card-open"><CardPic img="card" /><b>충전</b></button>
+        <button type="button" className={`ow-hub__pic ${lowCard ? 'is-call' : ''}`} onClick={() => setView('card')} aria-label={`교통카드 충전, 잔액 ${ow.cardBalance}원`} data-testid="ow-card-open"><CardPic img="buscard" /><b>충전</b></button>
         <button type="button" className="ow-hub__pic" onClick={() => setView('badges')} aria-label="배지 도감" data-testid="ow-badges-open"><CardPic img="medal" /><b>배지</b></button>
         <BigButton size={checked ? 'sub' : undefined} variant={checked ? 'ghost' : undefined} ariaLabel={checked ? '오늘의 퀘스트 다시 보기' : '오늘의 출근 퀘스트 보기'} data-testid="ow-quest-open" onPress={() => setView('quest')}>
           <PlacePic id={quest.placeId} />{checked ? '다시 보기' : '오늘 갈 곳'}
@@ -397,14 +397,14 @@ export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trust
   useEffect(() => {
     if (steps[step] !== 'day') return;
     // 한 문장씩, 화면의 그림 칸을 누르면 들을 수 있는 것은 줄임
-    say?.([`${head}.`, detail, homeText && `${homeText}.`, warnText, levelUp && `${lt?.name} 기술이 별 ${levelUp.level}개가 되었어요.`, offer && offerText].filter(Boolean).join('\n'), { force: true });
+    say?.([`${head}.`, detail, homeText && `${homeText}.`, warnText, levelUp && `${lt?.name} 기술이 늘었어요!`, offer && offerText].filter(Boolean).join('\n'), { force: true });
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   if (steps[step] === 'pay') return <PaydayCard avatar={avatar} payday={payday} questsDone={questsDone} newBadges={newBadges} say={say} onNext={next} nextLabel={lastLabel} />;
   if (steps[step] === 'fired') return <FiredCard fired={fired} companies={companies} say={say} onNext={next} nextLabel={lastLabel} />;
   const low = cardBalance != null && cardBalance < CARD_RULES.fare * 2;
   const stars = result.workAcc != null && !(quest.kind === 'work' && !result.workedHours) ? accStars(result.workAcc) : null; // 너무 늦어서 일을 못 한 날에는 별 없음
   const news = [
-    levelUp && <News key="lv" pic={<Stars n={levelUp.level} />} say={say} text={`${lt?.name} 기술이 별 ${levelUp.level}개가 되었어요.`}>{lt?.name}</News>,
+    levelUp && <News key="lv" pic={<PlacePic id={lt?.companyId} />} say={say} text={`${lt?.name} 기술이 늘었어요! 이제 별 ${levelUp.level}개예요.`}>{lt?.name}<Icon name="up" /></News>, // 오늘 일한 별과 헷갈리지 않게 화살표로
     offer && <News key="offer" pic={<IconPic name="mail" />} say={say} text={offerText} data-testid="ow-result-offers">편지 {offers.length}개</News>,
     ...(payday ? [] : newBadges).map((id) => { const b = BADGES.find((x) => x.id === id); return b && <News key={id} pic={<Medal>{BADGE_PIC[id]}</Medal>} say={say} text={`새 배지 ${josa(b.name, '을/를')} 받았어요. ${b.desc}.`}>{b.name}</News>; }),
     ...dayQuests.map((id) => { const s = SETTLE_QUESTS.find((x) => x.id === id); return s && <News key={`q-${id}`} pic={QUEST_PIC[id]} say={say} text={`퀘스트를 끝냈어요. ${s.title}.`}>{s.title} ✓</News>; }),
@@ -418,8 +418,8 @@ export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trust
         {t && <Fact pic={<PlacePic id={t.companyId} />} label={t.name} sub={stars && <Stars n={stars} />} say={say} text={`${t.name} 일을 배웠어요.${stars ? ` 별 ${stars}개예요.` : ''}`} />}
         {quest.kind === 'work' && <Fact pic={<PlacePic id={quest.placeId} />} label={`${result.workedHours}시간`} sub={stars && <Stars n={stars} />} say={say} text={`오늘 ${result.workedHours}시간 일했어요.${stars ? ` 별 ${stars}개예요.` : ''}`} />}
         {home && <Fact pic={<PlacePic id="home" />} label="집에 오기" mark={home.ok ? 'ok' : null} say={say} text={`${homeText}.`} data-testid="ow-result-home" />}
-        {quest.kind === 'work' && cardBalance != null && <Fact pic={<CardPic img="card" />} label={won(cardBalance)} tone={low ? 'bad' : ''} say={say} text={`교통카드에 ${cardBalance}원 남았어요.${low ? ' 충전해요.' : ''}`} />}
-        <Fact pic={<span className={`card-pic is-icon is-heart ${dTrust < 0 ? 'is-down' : ''}`}><Icon name="heart" /></span>} label={dTrust > 0 ? '올랐어요' : dTrust < 0 ? '내려갔어요' : '그대로'} sub={<Hearts value={trustAfter} />} say={say}
+        {quest.kind === 'work' && cardBalance != null && <Fact pic={<CardPic img="buscard" />} label={won(cardBalance)} tone={low ? 'bad' : ''} say={say} text={`교통카드에 ${cardBalance}원 남았어요.${low ? ' 충전해요.' : ''}`} />}
+        <Fact pic={<span className={`card-pic is-icon is-heart ${dTrust < 0 ? 'is-down' : ''}`}><Icon name="heart" />{dTrust !== 0 && <Icon name={dTrust > 0 ? 'up' : 'down'} className="owp__way" />}</span>} label={dTrust > 0 ? '올랐어요' : dTrust < 0 ? '내려갔어요' : '그대로'} sub={<Hearts value={trustAfter} />} say={say}
           text={dTrust > 0 ? '약속을 지켜서 신뢰도가 올랐어요.' : dTrust < 0 ? '늦어서 신뢰도가 내려갔어요.' : '신뢰도는 그대로예요.'} />
       </div>
       {news.length > 0 && <ul className="owp__news" aria-label="새 소식">{news}</ul>}
@@ -472,10 +472,10 @@ function FiredCard({ fired, companies, say, onNext, nextLabel = '동네로 ▶' 
     say?.(`${name} 일을 그만두게 됐어요.\n괜찮아요. 배운 기술과 저축은 그대로예요.\n내일부터 취업센터에서 다시 도전해요.`, { force: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <OwPage at={fired.companyId} tone="late" title="일을 그만두게 됐어요" aria-label="일을 그만두게 됐어요" data-testid="ow-fired"
+    <OwPage at={fired.companyId} tone="calm" title="일을 그만두게 됐어요" aria-label="일을 그만두게 됐어요" data-testid="ow-fired"
       foot={<BigButton ariaLabel={nextLabel.replace('▶', '').trim()} data-testid="ow-fired-ok" onPress={onNext}>{nextLabel}</BigButton>}>
       <div className="owp__row">
-        <Fact pic={<CardPic img="alarm" />} label={`지각 ${fired.strikes}번`} mark="bad" say={say} text={`지각이 ${fired.strikes}번 있었어요. 회사는 약속한 시간에 오는 사람과 일하고 싶어 해요.`} />
+        <Fact pic={<CardPic img="alarm" />} label={`지각 ${fired.strikes}번`} sub={<Dots n={fired.strikes} max={WORK_RULES.fireAt} />} mark="bad" say={say} text={`지각이 ${fired.strikes}번 있었어요. 회사는 약속한 시간에 오는 사람과 일하고 싶어 해요.`} />
         <Fact pic={<CardPic img="medal" />} label="기술 그대로" mark="ok" say={say} text="배운 기술은 그대로예요." />
         <Fact pic={<IconPic name="piggy" />} label="저축 그대로" mark="ok" say={say} text="모은 저축도 그대로예요." />
         <Fact pic={<PlacePic id="job-center" />} label="다시 도전!" say={say} text="내일부터 취업센터에서 다시 도전해요." />

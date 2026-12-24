@@ -25,8 +25,10 @@ export const workRoomOf = (id) => WORK_ROOM[id] ?? 'worktable';
 
 /** '일하기' 그림: 그 회사에서 하는 일 (빵 포장이 아닌 회사) */
 const WORK_PIC = { 'blue-library': 'sort-books', 'byeolbit-cafe': 'coffee', 'green-logistics': 'boxes', 'haessal-mart': 'cart', 'pogeun-laundry': 'basket', 'banjjak-clean': 'mop' };
-/** 회사마다 달라지는 그림: company = 그 회사 건물, work = 그 회사 일 (workId = 취업센터에서 배우는 일의 회사) */
-export const ownPic = (pic, companyId, workId = companyId) => (pic === 'company' ? placeOf(companyId) : pic === 'work' ? WORK_PIC[workId] ?? pic : pic);
+/** '인사' 그림: 그 회사 안에서 그 회사 담당자께 (햇살 베이커리는 greet) */
+const GREET_PIC = { 'blue-library': 'greet-library', 'byeolbit-cafe': 'greet-cafe', 'green-logistics': 'greet-logistics', 'haessal-mart': 'greet-mart', 'pogeun-laundry': 'greet-laundry', 'banjjak-clean': 'greet-clean' };
+/** 회사마다 달라지는 그림: company = 그 회사 건물, work = 그 회사 일, greet = 그 회사 담당자께 인사 (workId = 취업센터에서 배우는 일의 회사) */
+export const ownPic = (pic, companyId, workId = companyId) => (pic === 'company' ? placeOf(companyId) : pic === 'work' ? WORK_PIC[workId] ?? pic : pic === 'greet' ? GREET_PIC[companyId] ?? pic : pic);
 
 /** 장면 그림 (왼쪽 타임라인의 전체 줄) */
 export const SCENE_PIC = {
@@ -147,11 +149,11 @@ function briefBase(step, ctx) {
         `늦을 것 같으면 ${person?.name ?? '담당자'}께 문자로 알려요.`,
       ] };
     case 'clockIn':
-      return { icon: '🏢', name: '출근하기', lead: '회사에 도착해서 출근하는 연습을 해요.', bg: BG.office, todo: ['회사에 들어가서 인사해요.', '출근 도장을 찍어요.'] };
+      return { icon: '🏢', name: '출근하기', lead: '회사에 도착해서 출근하는 연습을 해요.', bg: BG.office, todo: ['회사에 들어가서 인사해요.', '사원증을 찍어요.'] };
     case 'work':
       return { icon: '🧑‍🔧', name: '일하기', lead: '회사에서 일하는 연습을 해요.', bg: `/images/scenes/v4/${workRoomOf(company?.id)}.webp`, todo: [`오늘 할 일은 '${company?.job ?? '회사 일'}'이에요.`, '알려 준 순서대로 차근차근 해요.'] };
     case 'clockOut':
-      return { icon: '👋', name: '퇴근하기', lead: '일을 마치고 퇴근하는 연습을 해요.', bg: BG.office, todo: ['일이 끝나면 자리를 정리해요.', '인사하고 퇴근 도장을 찍어요.'] };
+      return { icon: '👋', name: '퇴근하기', lead: '일을 마치고 퇴근하는 연습을 해요.', bg: BG.office, todo: ['일이 끝나면 자리를 정리해요.', '사원증을 찍고 인사해요.'] };
     default:
       return { icon: '▶️', name: SCENE_BRIEF_NAME[step?.scene] ?? '연습', bg: BG.stop, todo: ['차근차근 해 봐요.'] };
   }

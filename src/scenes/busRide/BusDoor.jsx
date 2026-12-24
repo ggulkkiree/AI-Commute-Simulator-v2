@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import WeatherFall from '../../ui/WeatherFall.jsx';
 import './busDoor.css';
 
 // 버스 문 앞 (튜토리얼을 더 실감 나게, 선생님 2026-12-23 / 제미나이 그림 2026-12-24): 문이 스르륵 열리고, 단말기에 카드를 찍음
@@ -15,15 +16,15 @@ function Street({ view }) {
   return <img className="bus-door__out" src={`${URL0}${view.src}`} alt="" draggable="false" style={{ width: `${WIDE * 100}%`, left: `${left * 100}%` }} />;
 }
 
-export default function BusDoor({ mode = 'alight', busType = 'trunk', outside = EMPTY, open = true, near = false, deny = false, children }) {
+export default function BusDoor({ mode = 'alight', busType = 'trunk', outside = EMPTY, open = true, near = false, deny = false, sky = null, children }) {
   const [show, setShow] = useState(false); // 붙자마자 닫힌 모습 → 열림
   useEffect(() => { const t = setTimeout(() => setShow(true), 60); return () => clearTimeout(t); }, []);
   const board = mode === 'board';
-  const gap = <div className="bus-door__gap">{!board && <Street view={outside} />}<span className="bus-door__leaf is-l" /><span className="bus-door__leaf is-r" /></div>;
+  const gap = <div className="bus-door__gap">{!board && <><Street view={outside} /><WeatherFall id={sky} /></>}<span className="bus-door__leaf is-l" /><span className="bus-door__leaf is-r" /></div>;
   const art = <img className="bus-door__art" src={`${URL0}images/scenes/v4/${board ? 'bus-front' : 'bus-rear'}.webp`} alt={board ? '열린 앞문. 기사님과 카드 단말기가 보여요' : '버스 안 뒷문과 카드 단말기'} draggable="false" />;
   return (
     <div className={`bus-door bus-door--${mode} ${open && show ? 'is-open' : ''} ${near ? 'is-near' : ''}`} style={{ '--bus': `var(--bus-${busType})` }}>
-      <div className="bus-door__view">{board ? <>{art}{gap}</> : <>{gap}{art}</>}{deny && <span className="bus-door__deny" aria-hidden="true" />}</div>
+      <div className="bus-door__view">{board ? <>{art}{gap}</> : <>{gap}{art}<span className="bus-door__panes"><WeatherFall id={sky} part="tint" /></span></>}{deny && <span className="bus-door__deny" aria-hidden="true" />}</div>
       <b className="bus-door__sign">{board ? '타는 문' : '내리는 문'}</b>
       {children}
     </div>

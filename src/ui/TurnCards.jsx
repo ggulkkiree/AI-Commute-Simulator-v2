@@ -17,6 +17,9 @@ const MARKS = {
   go: <path d="M24 6.500 38.500 22H30v19H18V22H9.500z" fill="#fff" />,
 };
 
+/** 소리 듣기 표시 (여러 곳에서 같은 모양) */
+export const SpeakerIcon = () => <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 18h8L27 8v32L15 30H7z" fill="currentColor" /><path d="M33 17a10 10 0 0 1 0 14M38 11a18 18 0 0 1 0 26" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg>;
+
 export default function TurnCards({ cards, onPick, glow = null, label = '골라요', className = '', disabled = false, ...rest }) {
   const speech = useSpeech();
   const [no, setNo] = useState(null); // { id, n }
@@ -54,7 +57,7 @@ export default function TurnCards({ cards, onPick, glow = null, label = '골라�
           <div key={c.id} className="turn__slot">
             {card}
             <button type="button" className="turn__say" aria-label={`${c.label ?? c.aria} 들어 보기`} disabled={disabled || undefined} onClick={() => speech.say(c.say, { force: true })}>
-              <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 18h8L27 8v32L15 30H7z" fill="currentColor" /><path d="M33 17a10 10 0 0 1 0 14M38 11a18 18 0 0 1 0 26" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg>
+              <SpeakerIcon />
             </button>
           </div>
         );

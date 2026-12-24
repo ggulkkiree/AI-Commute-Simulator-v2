@@ -18,6 +18,7 @@ import BusDoor from '../busRide/BusDoor.jsx';
 import { LOW_BALANCE_CHOICES, evaluateLowBalanceChoice, evaluateRainChoice, getRainChoices } from '../../engine/incidents.js';
 import { CardPic } from '../../ui/Haebot.jsx';
 import { WeatherArt } from '../home/RoomKit.jsx';
+import WeatherFall from '../../ui/WeatherFall.jsx';
 import './busStop.css';
 
 // 정류장 장면 (기획서 9장 절충안: 판단하는 순간은 1인칭, 결과는 캐릭터 컷)
@@ -27,6 +28,7 @@ import './busStop.css';
 // - 전광판: 번호 + 종점, 버스 몸통 앞부분에 노선 종류 색
 // - 가나다: 가=강조 없음 / 나=번호판 강조·되묻기 / 다=내 버스 번호판을 늘 보여 줌·천천히 안내
 const APPROACH_MS = 2700;
+const WAIT_MS = 2400;  // 버스가 올 때까지 시계가 흘러가는 시간 (아무리 멀어도 이만큼)
 const DEPART_MS = 900;
 const NEAR_MS = 950;   // 문이 열리는 것을 보고 → 단말기 앞으로
 const READY_MS = 1750; // 다 다가서면 카드가 나옴
@@ -129,14 +131,24 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
 
   // 버스가 다가오기 → 도착 (잠시 쉬기·해봇 차례·오늘 생긴 일을 듣는 동안에는 기다림)
   const waiting = paused || hold || tell != null;
+  // 아직 몇 분 남았으면 먼저 시계와 도착 안내가 흘러가고(12분 후 → 11분 후 …), 그다음 버스가 보임. 처음 배우기는 바로 옴
+  const gap = bus ? bus.arrivalMinute - s.clock : 0;
+  const far = s.phase === 'approaching' && !guided && gap > 1;
   useEffect(() => {
-    if (s.phase !== 'approaching' || waiting) return undefined;
+    if (!far || waiting) return undefined;
+    if (gap >= 5) speech.say('버스를 기다려요.', { id: 'busStop.wait' });
+    const t = setInterval(() => dispatch({ type: 'tick' }), Math.min(170, WAIT_MS / gap));
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [far, waiting, s.index, s.restarts]);
+  useEffect(() => {
+    if (s.phase !== 'approaching' || waiting || far) return undefined;
     const say = () => speech.say(guided ? '버스가 와요!' : '버스가 와요. 번호판을 봐요.', { id: 'busStop.approach' });
     const early = guided ? setTimeout(say, 200) : say(); // 처음 배우기: 해봇이 막 들어오려는 참이면 말하지 않음
     const t = setTimeout(() => dispatch({ type: 'arrived' }), APPROACH_MS);
     return () => { clearTimeout(early); clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.phase, s.index, s.restarts, waiting]);
+  }, [s.phase, s.index, s.restarts, waiting, far]);
 
   // 도착 안내 (처음 배우기에서는 해봇이 물음)
   useEffect(() => {
@@ -251,7 +263,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
   };
   const companyRoute = world.routes.find((r) => r.id === company.routeId);
   const showCards = s.phase === 'dwelling' && !paused;
-  const raining = s.phase === 'rainStart' || Boolean(s.rain?.choice) || (run.weatherId === 'rain' && !guided);
+  const sky = s.phase === 'rainStart' || s.rain?.choice ? 'rain' : guided ? null : run.weatherId; // 바깥 날씨 (갑자기 온 비가 먼저)
   const rung = s.hintRung ?? 0; // 도움 사다리 칸 (0 스스로 / 1 번호 보기 / 2 비교 / 3 정답)
   const emphasize = (support.emphasize || rung >= 1) && !guided && (s.phase === 'dwelling' || s.phase === 'confirming');
   const showMine = (guided ? known && level !== 'ga' : support.compareCard || rung >= 2) && ['approaching', 'dwelling', 'departing'].includes(s.phase);
@@ -281,9 +293,10 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
 
   return (
     <section className={`bus-stop bus-stop--${s.phase}`} aria-label="정류장">
-      <div className={`bus-stop__pov ${s.phase === 'rainStart' || (s.phase === 'approaching' && waiting) ? 'is-waiting' : s.phase === 'approaching' ? 'is-approaching' : ''} ${s.phase === 'departing' ? 'is-departing' : ''}`} key={`${s.restarts}-${s.index}`}>
+      <div className={`bus-stop__pov ${s.phase === 'rainStart' || (s.phase === 'approaching' && (waiting || far)) ? 'is-waiting' : s.phase === 'approaching' ? 'is-approaching' : ''} ${s.phase === 'departing' ? 'is-departing' : ''}`} key={`${s.restarts}-${s.index}`}>
         {/* 빈 정류장 길 + 멀리서 다가오는 버스 (노선 종류마다 색이 다름, 2026-12-23) */}
         <img className="bus-stop__bg" src="/images/scenes/v4/stop-empty.webp" alt="" draggable="false" />
+        <WeatherFall id={sky} part="tint" />
         {bus && <div className="bus-stop__bus">
         <img src={`/images/scenes/v4/bus-${bus.busType}.webp`} alt="정류장으로 들어오는 버스" draggable="false" />
         {bus.crowded && <Crowd />}
@@ -347,7 +360,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
       )}
 
       {/* 돌발 사건 (M8, 엔진: incidents.js·busStop.js — Antigravity): 그림 카드로 고름, 스피커로 먼저 들어 볼 수 있음 */}
-      {raining && <div className="bus-stop__rain" aria-hidden="true" />}
+      <WeatherFall id={sky} part="lines" />
       {s.phase === 'crowdedFull' && (
         <>
           <p className="bus-stop__alert"><CardPic img="full" /><b>사람이 가득 찼어요</b></p>

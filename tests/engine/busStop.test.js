@@ -165,3 +165,11 @@ test('엉뚱한 순서의 액션은 무시된다', () => {
   assert.equal(R(s, { type: 'cardTapped' }), s);
   assert.equal(R(s, { type: 'departed' }), s);
 });
+
+test('기다리는 동안 시계가 1분씩 흐르고, 내 차례의 버스가 오기 1분 전에 멈춘다', () => {
+  let s = initBusStop({ plan: { atStop: 783 }, busQueue: [{ number: '200', arrivalMinute: 795, target: true }] }, GA);
+  assert.equal(s.phase, 'approaching');
+  for (let i = 0; i < 40; i += 1) s = R(s, { type: 'tick' });
+  assert.equal(s.clock, 794);
+  assert.equal(R({ ...s, clock: 790, phase: 'dwelling' }, { type: 'tick' }).clock, 790); // 버스가 서 있을 때는 흐르지 않음
+});

@@ -91,7 +91,7 @@ export function MorningScene({ plan, routine, company, level, overslept, seed, h
       {s.phase === 'contact' && (
         <section className="say-list" aria-label={`${company?.name ?? '회사'}에 보낼 말`}>
           {s.messageChoices.map((m) => <button key={m.id} type="button" className={`say-line ${heard === m.id ? 'is-on' : ''} ${isHl(m.id) ? 'is-glow' : ''}`} aria-pressed={heard === m.id} onClick={() => { setHeard(m.id); speech.say(m.label, { force: true }); }}>{m.label}</button>)}
-          <div className="room__go is-inline"><BigButton ariaLabel="보내기" disabled={!heard} onPress={() => dispatch({ type: 'SEND_MESSAGE', messageId: heard })}>보내기</BigButton></div>
+          <div className="room__go is-inline"><BigButton ariaLabel="보내기" disabled={!heard} onPress={() => dispatch({ type: 'SEND_MESSAGE', messageId: heard })}>보내기<SendIcon /></BigButton></div>
         </section>
       )}
     </Room>
@@ -117,7 +117,7 @@ export function WeatherAppScene({ weather, items, level, seed, hintSignal, onFin
       {s.multiSelect ? (
         <>
           <section className="shelf shelf--low" aria-label="챙길 물건 고르기">{s.options.map((o) => <ItemTile key={o.id} name={name(o)} on={s.selected.includes(o.id)} glow={glow(o.id)} aria-pressed={s.selected.includes(o.id)} onClick={() => dispatch({ type: 'TOGGLE_OPTION', optionId: o.id })}>{o.itemIds.length ? <CardPic item={o.itemIds[0]} /> : <span className="card-pic is-empty" />}</ItemTile>)}</section>
-          <div className="room__go is-corner"><BigButton ariaLabel="다 골랐어요" onPress={() => dispatch({ type: 'SUBMIT' })}>다 골랐어요</BigButton></div>
+          <div className="room__go is-corner"><BigButton ariaLabel="다 골랐어요" onPress={() => dispatch({ type: 'SUBMIT' })}>다 골랐어요 ✓</BigButton></div>
         </>
       ) : <TurnCards label="무엇을 챙길까요?" disabled={s.done} glow={s.options.find((o) => glow(o.id))?.id ?? null} cards={s.options.map((o) => ({ id: o.id, ...pic(o), label: name(o) }))} onPick={pickOne} />}
     </Room>

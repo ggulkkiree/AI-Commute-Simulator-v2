@@ -1,11 +1,13 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
+import PlaceChoice, { StillCabin } from '../busRide/PlaceChoice.jsx';
 import { initContact, contactReducer, contactSummary, lateFromIncidents, lateWhy } from '../../engine/contact.js';
 import BigButton from '../../ui/BigButton.jsx';
-import TurnCards from '../../ui/TurnCards.jsx';
+import TurnCards, { SpeakerIcon } from '../../ui/TurnCards.jsx';
 import { CardPic } from '../../ui/Haebot.jsx';
 import { personUrl } from '../../ui/personPic.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
-import { Room, minutesPic } from './RoomKit.jsx';
+import { Room, minutesPic, SendIcon } from './RoomKit.jsx';
+import { placeOf } from '../../data/briefing.js';
 
 // E8 회사에 연락하기 (M8 → 2026-12-24 그림으로 다시) — 엔진: src/engine/contact.js (Antigravity, 테스트 15개)
 // 휴대폰에 지금 일이 그림으로 보임 → 연락할 사람 고르기 → 누구·왜·언제를 하나씩 고르기 → 보내기 → 답장
@@ -13,12 +15,12 @@ import { Room, minutesPic } from './RoomKit.jsx';
 const LEVEL_KO = { ga: '가', na: '나', da: '다' };
 const ASK = { who: '누구에게 보내요?', reason: '왜 늦어요?', eta: '언제 도착해요?' };
 // 엔진의 말 조각 → 그림 (글자를 못 읽어도 고를 수 있게)
-const WHY = [[/길을|헤맴/, '길 잘못 감', { img: 'walk' }], [/다른 버스|잘못/, '다른 버스', { node: <CardPic img="board" className="is-not" /> }], [/놓/, '버스 놓침', { img: 'leave' }], [/늦잠/, '늦잠', { img: 'wakeup' }], [/충전|잔액/, '카드 충전', { img: 'charge' }], [/만원/, '만원 버스', { img: 'full' }], [/공사/, '길 공사', { icon: 'work' }], [/정류장/, '정류장 이동', { img: 'stop' }], [/버스 시간|전광판/, '버스 시간', { icon: 'clock' }], [/비/, '비', { img: 'weather' }], [/버스/, '버스 늦음', { img: 'late' }]];
+const WHY = [[/길을|헤맴/, '길 잘못 감', { img: 'lost' }], [/다른 버스|잘못/, '다른 버스', { node: <CardPic img="board" className="is-not" /> }], [/놓/, '버스 놓침', { img: 'leave' }], [/늦잠/, '늦잠', { img: 'wakeup' }], [/충전|잔액/, '카드 충전', { img: 'charge' }], [/만원/, '만원 버스', { img: 'full' }], [/공사/, '길 공사', { img: 'roadwork' }], [/정류장/, '정류장 이동', { img: 'stop' }], [/버스 시간|전광판/, '버스 시간', { img: 'timetable' }], [/비/, '비', { img: 'weather' }], [/버스/, '버스 늦음', { img: 'late' }]];
 const whyOf = (label) => WHY.find(([re]) => re.test(label)) ?? WHY.at(-1);
 const whyPic = (label) => whyOf(label)[2];
 const shortOf = (slot, label, co = '') => (slot === 'who' ? label.replace(co, '').replace('미래상사', '').trim() : slot === 'reason' ? whyOf(label)[1] : slot === 'eta' ? label.replace('쯤 늦게', ' 늦게').replace('넘게 늦게', '넘게') : label);
 const lateText = (n) => (n >= 60 ? '한 시간 넘게' : `${n}분쯤`);
-const etaPic = (label) => { const n = /한 시간/.test(label) ? 60 : Number(/(\d+)분/.exec(label)?.[1] ?? 0); return n ? { node: minutesPic(n) } : { img: 'company' }; };
+const etaPic = (label) => { const n = /한 시간/.test(label) ? 60 : Number(/(\d+)분/.exec(label)?.[1] ?? 0); return n ? { node: minutesPic(n) } : { img: 'ontime' }; };
 const WHO = [[/엄마/, 'c_mom'], [/민수/, 'c_friend'], [/박선생/, 'c_teacher'], [/이과장/, 'c_other'], [/최대리/, 'c_center']];
 // 얼굴 옆의 작은 그림 = 그 사람이 있는 곳 (우리 회사 사람을 얼굴이 아니라 회사 그림으로 알아보게)
 const AT = { c_mom: 'images/cards/place-home', c_center: 'images/cards/place-job-center', c_friend: 'town/map/park', c_teacher: 'town/map/public', c_other: 'town/map/bank' };
@@ -27,7 +29,20 @@ const facePic = (id, at) => <span className="card-pic is-face"><img src={personU
 const pictureOf = ({ node, ...rest }) => node ?? <CardPic {...rest} />;
 
 // clockLate: 게임 시계로 계산한 예상 지각(분, 앞 장면에서 버스를 놓치거나 잘못 탄 시간 포함). 사건 표 값과 큰 쪽을 5분 단위로 올림
-export function ContactScene({ company, person, incidents, stop = null, walkLateMin = 0, clockLate = null, level, seed, hintSignal, onFinish, onSceneState }) {
+// boardStop: 버스에서 연락하는 판이면 버스를 탄 정류장 — 먼저 앉거나 손잡이를 잡고, 그다음 휴대폰 (서서 휴대폰부터 보지 않게)
+export function ContactScene({ boardStop = null, sky = null, ...props }) {
+  const { stop, level, hintSignal, paused, onSceneState, onFinish } = props;
+  const [place, setPlace] = useState(null);
+  const unsafe = useRef(0);
+  const choosing = Boolean(stop) && !place;
+  useEffect(() => { if (choosing) onSceneState?.({ phase: 'place' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (choosing) {
+    return <main className="room" aria-label="버스 안"><PlaceChoice level={level} paused={paused} hintSignal={hintSignal} onUnsafe={() => { unsafe.current += 1; }} onPlaced={setPlace} /></main>;
+  }
+  return <ContactChat {...props} back={place ? <StillCabin place={place} stop={boardStop} sky={sky} /> : null} onFinish={(sm) => onFinish?.(place ? { ...sm, place, unsafe: unsafe.current } : sm)} />;
+}
+
+function ContactChat({ company, person, incidents, stop = null, walkLateMin = 0, clockLate = null, level, seed, hintSignal, onFinish, onSceneState, back = null }) {
   const base = lateFromIncidents(incidents);
   // 게임 시계가 있으면(정류장·버스를 실제로 겪은 판) 시계 기준 — 늦잠·지연·만원·잔액 부족은 이미 시계에 들어 있음.
   // 여유 시간 덕분에 제시간이면 '연락 안 해도 돼요'가 정답 (M8 통합 확인: 시계는 제시간인데 '15분 늦어요'로 나오던 문제)
@@ -123,11 +138,11 @@ export function ContactScene({ company, person, incidents, stop = null, walkLate
 
   const big = `chat__now ${s.phase === 'pickContact' || s.phase === 'skipped' ? 'is-big' : ''}`; // 고르기 전에는 지금 일을 크게
   return (
-    <Room bg={stop ? 'bus-aisle' : 'home-hall'} label="회사에 연락하기" className="room--split">
+    <Room bg="home-hall" back={back} label="회사에 연락하기" className="room--split">
       <section className="handy handy--chat" aria-label="휴대폰 메시지">
-        {level === 'ga' ? <p className={big}><CardPic img="phone" /><b>{company?.name}</b></p>
+        {level === 'ga' ? <p className={big}><CardPic img={placeOf(company?.id)} /><b>{company?.name}</b></p>
           : s.needsContact ? <p className={big}>{pictureOf(whyPic(s.reason))}{minutesPic(Math.min(late.minutes, 60))}<b>{lateText(late.minutes).replace('쯤', '')} 늦어요</b></p>
-            : <p className={big}><CardPic img="ok" /><b>안 늦어요</b></p>}
+            : <p className={big}><CardPic img="ontime" /><b>안 늦어요</b></p>}
         {s.phase !== 'pickContact' && s.phase !== 'skipped' && (
           <div className="chat__thread">
             <p className="chat__to">{facePic(person?.id)}<b>{s.person}님</b></p>
@@ -157,7 +172,7 @@ export function ContactScene({ company, person, incidents, stop = null, walkLate
             cards={s.choices[ask].map((c) => ({ id: c.id, ...partPic[ask](c.label), label: shortOf(ask, c.label, company?.name), say: c.label }))} />
         </>
       )}
-      {composing && !ask && <div className="room__go is-side"><BigButton ariaLabel="보내기" disabled={!full} reveal={s.revealedTarget != null && ['who', 'reason', 'eta'].every((k) => s.slots[k] === s.answer[k])} onPress={() => dispatch({ type: 'SEND' })}>보내기</BigButton></div>}
+      {composing && !ask && <div className="room__go is-side"><BigButton ariaLabel="보내기" disabled={!full} reveal={s.revealedTarget != null && ['who', 'reason', 'eta'].every((k) => s.slots[k] === s.answer[k])} onPress={() => dispatch({ type: 'SEND' })}>보내기<SendIcon /></BigButton></div>}
       {s.phase === 'compose' && s.mode === 'sentence' && (
         <section className="say-list is-side" aria-label="보낼 문장 고르기">
           {s.sentenceChoices.map((c) => {
@@ -166,14 +181,15 @@ export function ContactScene({ company, person, incidents, stop = null, walkLate
               <button key={c.id} type="button" aria-pressed={s.selectedSentenceId === c.id} aria-label={c.text}
                 className={`say-line is-pics ${s.selectedSentenceId === c.id ? 'is-on' : ''} ${s.revealedTarget === c.id ? 'is-glow' : ''}`}
                 onClick={() => { sayNow(c.text); dispatch({ type: 'SELECT_SENTENCE', sentenceId: c.id }); }}>
+                <i className="say-line__say" aria-hidden="true"><SpeakerIcon /></i>
                 {['who', 'reason', 'eta'].map((k) => <span key={k}>{pictureOf(partPic[k](p[k]))}<b>{shortOf(k, p[k], company?.name)}</b></span>)}
               </button>
             );
           })}
-          <div className="room__go is-inline"><BigButton ariaLabel="보내기" disabled={!full} reveal={s.revealedTarget != null && full} onPress={() => dispatch({ type: 'SEND' })}>보내기</BigButton></div>
+          <div className="room__go is-inline"><BigButton ariaLabel="보내기" disabled={!full} reveal={s.revealedTarget != null && full} onPress={() => dispatch({ type: 'SEND' })}>보내기<SendIcon /></BigButton></div>
         </section>
       )}
-      {s.phase === 'reply' && <div className="room__go is-side"><BigButton ariaLabel="답장 확인" onPress={() => dispatch({ type: 'ACK' })}>읽었어요</BigButton></div>}
+      {s.phase === 'reply' && <div className="room__go is-side"><BigButton ariaLabel="답장 확인" onPress={() => dispatch({ type: 'ACK' })}>읽었어요 ✓</BigButton></div>}
     </Room>
   );
 }

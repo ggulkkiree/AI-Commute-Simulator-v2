@@ -95,6 +95,11 @@ function scheduleAfterCharge(s) {
 
 export function busStopReducer(s, a) {
   switch (a.type) {
+    case 'tick': { // 아직 안 온 버스를 기다리는 동안 시계와 도착 안내가 1분씩 흘러감 (갑자기 건너뛰지 않게)
+      const bus = currentBus(s);
+      if (s.phase !== 'approaching' || !bus || bus.arrivalMinute - s.clock <= 1) return s;
+      return { ...s, clock: s.clock + 1 };
+    }
     case 'arrived': {
       if (s.phase !== 'approaching') return s;
       const bus = currentBus(s);

@@ -371,6 +371,8 @@ export default function MapView({ map, stops = [], signalState = {}, character =
       {/* 목적지 표시 */}
       {targetNodeId && (() => {
         const n = node.get(targetNodeId);
+        const b = map.buildings?.find((x) => x.company && n.x >= x.x && n.x <= x.x + x.w && n.y >= x.y && n.y <= x.y + x.h); // 회사: 건물 둘레에 (간판을 가리지 않게)
+        if (b) return <rect x={b.x - 10} y={b.y - 10} width={b.w + 20} height={b.h + 20} rx="26" fill="none" stroke="#e56f00" strokeWidth={7 * zoom} strokeDasharray="16 11" className="map-view__target" data-spot="walk-target" />;
         return <circle cx={n.x} cy={n.y} r={38 * zoom} fill="none" stroke="#e56f00" strokeWidth="6" strokeDasharray="10 8" className="map-view__target" data-spot="walk-target" />;
       })()}
       {goalBuilding && (() => {

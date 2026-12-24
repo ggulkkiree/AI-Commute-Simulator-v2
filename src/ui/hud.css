@@ -48,6 +48,10 @@
   transition: width .6s ease;
 }
 
+.is-near .hud__progress-fill { background: #f08a1d; }
+.is-late .hud__progress-fill { background: #d8412f; }
+.is-late .hud__clock-time { color: #b32a1b; }
+
 .hud__actions { display: flex; gap: 1.25em; }
 .hud__btn {
   display: flex;

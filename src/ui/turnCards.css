@@ -10,8 +10,8 @@
 .turn.is-4 .turn__card { width: 11.2em; }
 /* 자리: 가운데(기본) · 왼쪽(버스가 오른쪽에 있을 때) · 오른쪽(문이 가운데 있을 때) */
 .turn.is-left { left: 13%; right: 45%; }
-.turn.is-right { left: 70%; right: 1%; bottom: 20%; gap: 1em; }
-.turn.is-right .turn__card { width: 10.6em; }
+.turn.is-right { left: 68%; right: .6%; bottom: 17%; gap: .9em; }
+.turn.is-right .turn__card { width: 11.9em; }
 @keyframes turn-in { from { opacity: 0; translate: 0 5em; } }
 .turn__card b { display: block; margin-top: .25em; font-size: calc(1.45em * var(--text-scale, 1)); line-height: 1.25; font-weight: 900; word-break: keep-all; }
 /* 먼저 들어 보기 (고르지 않음) */

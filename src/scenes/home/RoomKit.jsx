@@ -8,10 +8,11 @@ import './room.css';
 // 화면 가득한 방 그림 앞에서 → 그림(시계·물건·날씨)을 보고 → 큰 그림 카드를 눌러 고른다. 글은 한두 낱말만, 설명은 말과 자막으로
 const URL0 = import.meta.env?.BASE_URL ?? '/';
 
-export function Room({ bg, label, className = '', children }) {
+/** back = 그림 대신 뒤에 놓을 것 (버스 안 창가 자리처럼 살아 있는 배경) */
+export function Room({ bg, back = null, label, className = '', children }) {
   return (
     <main className={`room ${className}`} aria-label={label}>
-      <img className="room__bg" src={`${URL0}images/scenes/v4/${bg}.webp`} alt="" draggable="false" />
+      {back ?? <img className="room__bg" src={`${URL0}images/scenes/v4/${bg}.webp`} alt="" draggable="false" />}
       {children}
     </main>
   );
@@ -100,8 +101,27 @@ export function AlarmClock({ min, on = true, ringing = false }) {
 }
 /** 카드에 넣는 시계 그림 */
 export const clockPic = (min) => <span className="card-pic is-clock"><ClockFace min={min} /></span>;
-/** '몇 분' 그림: 시계에 그만큼 색칠 */
-export const minutesPic = (n) => <span className="card-pic is-clock"><ClockFace min={(n % 60)} wedge={Math.min(n, 59.9)} /></span>;
+/** 타이머: 시각을 알려 주는 시계와 헷갈리지 않게 — 위에 단추, 바늘은 하나, 숫자는 0·15·30·45, 그만큼 색칠 (2026-12-24) */
+export function TimerFace({ n }) {
+  const m = Math.min(Math.max(n, 0), 59.9);
+  const at = (min, r) => { const a = (min * 6 - 90) * Math.PI / 180; return [100 + r * Math.cos(a), 110 + r * Math.sin(a)]; };
+  const [x, y] = at(m, 70);
+  return (
+    <svg className="clock-face is-timer" viewBox="0 0 200 200" aria-hidden="true">
+      <path d="M100 24V8M84 8h32" stroke="#3c4a5e" strokeWidth="13" strokeLinecap="round" /><path d="M160 46l11-11" stroke="#3c4a5e" strokeWidth="12" strokeLinecap="round" />
+      <circle cx="100" cy="110" r="80" fill="#fffef9" stroke="#3c4a5e" strokeWidth="13" />
+      {m > 0 && <path d={`M100 110V40A70 70 0 ${m > 30 ? 1 : 0} 1 ${x} ${y}z`} fill="#ff9f2e" />}
+      <g stroke="#3c4a5e" strokeWidth="5" strokeLinecap="round">{Array.from({ length: 12 }, (_, i) => { const [a, b] = at(i * 5, 71); const [c, d] = at(i * 5, i % 3 ? 65 : 60); return <path key={i} d={`M${a} ${b}L${c} ${d}`} />; })}</g>
+      <g fill="#1d2433" fontSize="24" fontWeight="900" textAnchor="middle" fontFamily="inherit">{[0, 15, 30, 45].map((v) => { const [a, b] = at(v, 43); return <text key={v} x={a} y={b + 8.500}>{v}</text>; })}</g>
+      {(() => { const [a, b] = at(m, 62); return <path d={`M100 110L${a} ${b}`} stroke="#d3322f" strokeWidth="9" strokeLinecap="round" />; })()}
+      <circle cx="100" cy="110" r="10" fill="#1d2433" />
+    </svg>
+  );
+}
+/** '몇 분' 그림 */
+export const minutesPic = (n) => <span className="card-pic is-clock"><TimerFace n={n} /></span>;
+/** 보내기: 종이비행기 */
+export const SendIcon = () => <svg className="send-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 22 44 5 33 43 22 30z" fill="currentColor" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" /><path d="M22 30 40 10" stroke="var(--brand-btn-deep, #c25400)" strokeWidth="3.500" strokeLinecap="round" /></svg>;
 
 /** 날씨 그림 (그림이 조금씩 움직임) */
 export function WeatherArt({ id = 'sunny' }) {

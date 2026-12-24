@@ -139,7 +139,7 @@ export function initClockIn({
     revealTarget: null,
     counts: { wrongTap: 0, wrongItemCheck: 0, unreported: 0, wrongGreeting: 0 },
     help: { hints: 0, revealed: 0, reasons: [] },
-    feedback: { tone: 'info', text: '출근 도장을 찍어요. 무엇을 댈까요?' },
+    feedback: { tone: 'info', text: '출근 카드를 대요. 어떤 카드를 댈까요?' },
   };
 }
 
@@ -201,7 +201,7 @@ export function stepClockIn(state, action) {
         revealTarget: null,
         feedback: {
           tone: 'success',
-          text: '출근 도장을 찍었어요! 필요한 물건을 눌러요.',
+          text: '출근했어요! 필요한 물건을 눌러요.',
         },
       };
     }
@@ -521,7 +521,7 @@ export function stepClockOut(state, action) {
       return {
         ...state,
         counts: { ...state.counts, missedClockOut: state.counts.missedClockOut + 1 },
-        feedback: { tone: 'warn', text: '나가기 전에 퇴근 도장을 찍어요.' },
+        feedback: { tone: 'warn', text: '나가기 전에 사원증을 찍어요.' },
       };
     }
     return state;

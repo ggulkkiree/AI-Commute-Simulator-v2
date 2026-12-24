@@ -1,6 +1,6 @@
 // 버스 안에서 보는 창밖 거리 (순수 데이터·계산). 그리는 곳: scenes/busRide/BusCabin.jsx
 // - 길이는 m. pos = 버스가 온 거리, z = 앞쪽 거리(pos에서 잰 것이 아니라 길 위의 자리), x = 옆(오른쪽 +)
-// - 건물은 길을 따라 선 벽(그림 한 장), 나무는 늘 나를 보는 그림
+// - 건물은 길을 따라 선 벽(길에서 본 앞모습 그림 한 장), 건물 사이는 낮은 돌담, 나무는 늘 나를 보는 그림
 export const CAM = { w: 1672, h: 941, vx: 875, vy: 370, f: 900, eye: 2.3 }; // 버스 안 그림의 소실점에 맞춤
 // 오른쪽 창가에 앉아서 보는 눈 (2026-12-24, bus-seat.webp): side = 눈이 버스 가운데에서 오른쪽으로 비켜난 거리
 export const SEAT_CAM = { w: 1672, h: 941, vx: 728, vy: 294, f: 950, eye: 2.15, side: 0.95 };
@@ -39,7 +39,7 @@ export const sceneryOf = (stopId = '') => [markOf(stopId), ...around(stopId ?? '
 const WIDE = 10; // 건물 한 채 폭
 const GAP = 1.4;
 
-export const createRoad = (from = 0) => ({ items: [], right: from + 3, left: from + 1, tree: from + 9, n: { right: 0, left: 2 } });
+export const createRoad = (from = 0) => ({ items: [], right: from + 3, left: from + 1, tree: from + 9, n: { right: 0, left: 2 }, end: { right: null, left: null } });
 
 /** 길을 z까지 이어 붙임. list = 그 구간의 건물 그림들. first = 그 동네의 눈에 띄는 것부터 다시 */
 export function extendRoad(road, z, list, { first = false } = {}) {
@@ -47,7 +47,11 @@ export function extendRoad(road, z, list, { first = false } = {}) {
   for (const side of ['right', 'left']) {
     while (road[side] < z) {
       const pic = list[road.n[side] % list.length];
+      const built = pic && pic !== 'fringe';
+      const from = road.end[side]; // 앞 건물이 끝난 자리부터 이 건물까지 돌담 (빈 들판 옆에는 없음)
+      if (built && from != null && road[side] - from > .3) road.items.push({ kind: 'fence', x: ROW[side], z: from, w: road[side] - from });
       if (pic) road.items.push({ kind: 'wall', x: ROW[side], z: road[side], w: WIDE, pic });
+      road.end[side] = built ? road[side] + WIDE : null;
       road.n[side] += 1;
       road[side] += WIDE + GAP;
     }

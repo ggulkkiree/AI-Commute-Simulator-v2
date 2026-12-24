@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { CAM, SEAT_CAM, project as projectWith, visible } from '../../engine/busView.js';
 import { loadRidePhysics } from '../../engine/ridePhysics.js';
+import WeatherFall from '../../ui/WeatherFall.jsx';
 import './busCabin.css';
 
 // 버스 안에서 보는 화면 (선생님 2026-12-23: '버스 타고 갈 때 전처럼 버스 내부에서 보는 걸로')
@@ -11,16 +12,16 @@ import './busCabin.css';
 // - seat: 'stand' = 통로에 서서 / 'sit' = 오른쪽 창가에 앉아서 (선생님 2026-12-24: 의자가 그림과 따로 떠 있던 것을 앉은 눈높이 그림으로)
 const URL0 = import.meta.env.BASE_URL;
 const K = .7; // 창밖은 조금 작게 그려 가볍게
-const PICS = ['apartment', 'bank', 'church', 'factory', 'fringe', 'gate', 'hanok', 'hanok2', 'market', 'park', 'pavilion', 'pharmacy', 'public', 'shop', 'store', 'tree'];
+const PICS = ['apartment', 'bakery', 'bank', 'cafe', 'church', 'cityhall', 'community', 'factory', 'fringe', 'gate', 'hanok', 'hanok2', 'laundry', 'library', 'market', 'park', 'pavilion', 'pharmacy', 'public', 'shop', 'station', 'store', 'tree', 'villa'];
 const cache = new Map();
 function picture(url) {
   if (!cache.has(url)) { const im = new Image(); im.src = url; cache.set(url, im); }
   return cache.get(url);
 }
-const pic = (name) => picture(`${URL0}town/map/${name}.webp`);
+const pic = (name) => picture(`${URL0}town/front/${name}.webp`); // 길에서 본 앞모습 (안내판의 작은 그림은 town/map: 같은 건물)
 const ready = (im) => im.complete && im.naturalWidth > 0;
 
-export default function BusCabin({ viewRef, moving = false, seat = 'stand', children }) {
+export default function BusCabin({ viewRef, moving = false, seat = 'stand', sky = null, children }) {
   const canvasRef = useRef(null);
   const warpRef = useRef(null); // three.js 캔버스 자리
   const swing = useRef(null); // { ride: 흔들림 계산, warp: 그리는 것 }
@@ -75,6 +76,7 @@ export default function BusCabin({ viewRef, moving = false, seat = 'stand', chil
   return (
     <div className={`cabin is-${seat} ${moving ? 'is-moving' : ''} ${live ? 'is-live' : ''}`}>
       <canvas ref={canvasRef} className="cabin__out" width={Math.round(CAM.w * K)} height={Math.round(CAM.h * K)} aria-hidden="true" />
+      <WeatherFall id={sky} glass />
       <img className="cabin__in" src={`${URL0}images/scenes/v4/${seat === 'sit' ? 'bus-seat' : 'bus-cabin'}.webp`} alt={seat === 'sit' ? '버스 창가 자리에 앉아 있어요. 창밖으로 거리가 지나가요' : '버스 안. 창밖으로 거리가 지나가요'} draggable="false" />
       <span ref={warpRef} className="cabin__live" aria-hidden="true" />
       {children}
@@ -124,6 +126,12 @@ function paint(ctx, pos, items, sec, view = CAM, tilt = null) {
   for (let z = 3 - (pos % 3); z < 60; z += 3) if (z > NEAR) flat(ctx, 'rgba(120,105,85,.22)', 2.85, 9.5, z, z + .1); // 보도 줄눈
 
   const list = visible(items, pos);
+  for (const it of list) { // 건물 앞마당: 건물이 있는 곳은 보도까지 돌을 깔고, 빈 들판은 풀밭 그대로
+    const a = Math.max(NEAR, it.z - pos - .7); const b = it.z - pos + it.w + .7;
+    if (!['wall', 'fence'].includes(it.kind) || it.pic === 'fringe' || b <= a) continue;
+    if (it.x > 0) { flat(ctx, '#e6dfd0', 9.5, it.x + .3, a, b); flat(ctx, 'rgba(70, 58, 44, .16)', it.x - .9, it.x + .3, a, b); }
+    else { flat(ctx, '#e6dfd0', it.x - .3, -13.5, a, b); flat(ctx, 'rgba(70, 58, 44, .16)', it.x - .3, it.x + .9, a, b); }
+  }
   for (const it of list.filter((x) => x.kind === 'river')) river(ctx, it, pos);
   let hazed = false;
   const haze = () => { hazed = true; ctx.globalAlpha = 1; const [, y] = project(0, 9, 48); ctx.fillStyle = 'rgba(223,240,248,.3)'; ctx.fillRect(0, y - 90, cam.w, cam.vy - y + 90 + 26); };
@@ -135,6 +143,7 @@ function paint(ctx, pos, items, sec, view = CAM, tilt = null) {
     drawCars(it.z + 6);
     ctx.globalAlpha = Math.min(1, Math.max(0, (126 - z) / 26));
     if (it.kind === 'wall') wall(ctx, pic(it.pic), it.x, it.z, it.w, 0, pos);
+    else if (it.kind === 'fence') fence(ctx, it, z);
     else if (it.kind === 'tree') tree(ctx, it, z);
     else if (it.kind === 'stop') { if (it.born != null) ctx.globalAlpha = Math.min(1, (sec - it.born) / .4 + (sec ? .15 : 1)); stop(ctx, it, z); }
   }
@@ -162,6 +171,18 @@ function wall(ctx, im, x, z0, w, base, pos, high) {
     ctx.drawImage(im, (right ? 1 - u : u) * (im.naturalWidth - 2), 0, 2, im.naturalHeight, sx, cam.vy + (cam.eye - base - h) * k, step + .8, h * k);
   }
 }
+/** 건물 사이 돌담: 기와를 얹은 낮은 담 */
+function fence(ctx, it, z) {
+  const a = Math.max(NEAR, z); const b = z + it.w;
+  if (b <= a) return;
+  const x = it.x + (it.x > 0 ? .4 : -.4); const out = it.x > 0 ? -.35 : .35;
+  const band = (color, y1, y2, dx = 0) => quad(ctx, color, [project(x + dx, y1, a), project(x + dx, y1, b), project(x + dx, y2, b), project(x + dx, y2, a)]);
+  band('#d8ccb6', 0, 1.6);
+  for (const y of [.38, .78, 1.18]) band('rgba(120, 100, 74, .38)', y, y + .05);
+  for (let i = 0, d = a + .25; d < b; d += .62, i += 1) for (const [y1, y2, s] of [[0, .38, 0], [.43, .78, .31], [.83, 1.18, 0], [1.23, 1.6, .31]]) if (d + s < b) quad(ctx, 'rgba(120, 100, 74, .3)', [project(x, y1, d + s), project(x, y1, d + s + .05), project(x, y2, d + s + .05), project(x, y2, d + s)]);
+  band('#59626c', 1.6, 1.98, out);
+  band('#3f474f', 1.9, 2.04, out * .4);
+}
 function tree(ctx, it, z) {
   const im = pic('tree');
   if (z < 4 || !ready(im)) return;
@@ -187,15 +208,21 @@ function stop(ctx, it, z) {
   }
   if (z < 2.4) return;
   const k = cam.f / z;
-  const [x, y] = project(it.x, 0, z);
-  ctx.fillStyle = '#56606c'; ctx.fillRect(x - .05 * k, y - 2.95 * k, .1 * k, 2.95 * k);
-  // 이름판
+  const [x, y] = project(cam.side ? it.x + 1.1 : it.x, 0, z); // 앉아서 볼 때는 창틀에 가리지 않게 조금 옆으로
+  ctx.fillStyle = '#56606c'; ctx.fillRect(x - .05 * k, y - 2.6 * k, .1 * k, 2.6 * k);
+  // 동그란 버스 그림
+  const dot = (r, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y - 2.62 * k, r * k, 0, 7); ctx.fill(); };
+  dot(.36, '#fff'); dot(.32, it.goal ? '#d95f00' : '#1f5fc4');
+  ctx.fillStyle = '#fff'; round(ctx, x - .17 * k, y - 2.81 * k, .34 * k, .32 * k, .05 * k);
+  ctx.fillRect(x - .13 * k, y - 2.5 * k, .07 * k, .06 * k); ctx.fillRect(x + .06 * k, y - 2.5 * k, .07 * k, .06 * k);
+  ctx.fillStyle = it.goal ? '#d95f00' : '#1f5fc4'; ctx.fillRect(x - .13 * k, y - 2.77 * k, .26 * k, .14 * k);
+  // 이름판 (뒤에 있는 건물의 지붕·간판을 가리지 않게 낮게)
   ctx.font = `900 ${.28 * k}px "Pretendard", "Noto Sans KR", sans-serif`;
   const w = Math.max(1.5 * k, ctx.measureText(it.name).width + .4 * k);
-  ctx.fillStyle = '#fff'; round(ctx, x - w / 2 - .05 * k, y - 3.35 * k, w + .1 * k, .7 * k, .16 * k);
-  ctx.fillStyle = it.goal ? '#d95f00' : '#1f5fc4'; round(ctx, x - w / 2, y - 3.3 * k, w, .6 * k, .13 * k);
+  ctx.fillStyle = '#fff'; round(ctx, x - w / 2 - .05 * k, y - 2.13 * k, w + .1 * k, .7 * k, .16 * k);
+  ctx.fillStyle = it.goal ? '#d95f00' : '#1f5fc4'; round(ctx, x - w / 2, y - 2.08 * k, w, .6 * k, .13 * k);
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(it.name, x, y - 2.99 * k);
+  ctx.fillText(it.name, x, y - 1.77 * k);
 }
 function round(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
 function river(ctx, it, pos) {

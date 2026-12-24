@@ -250,6 +250,7 @@ function Shell() {
       alightStop: world.stops.find((x) => x.id === co?.alightStopId),
       person: world.people.find((x) => x.id === co?.contactPersonId),
       onBus: Boolean(p?.summaries?.some((x) => x.scene === 'busStop' && (x.round ?? 1) === (step?.round ?? 1))), // 이번 판에서 이미 버스를 탔는지 (연락하기의 배경)
+      placed: Boolean(p?.summaries?.some((x) => x.scene === 'contact' && x.summary?.place && (x.round ?? 1) === (step?.round ?? 1))), // 연락하면서 이미 앉았는지
     };
   };
   // 도움 사다리: 내 차례에 스스로 못 하고 시간이 지나면 한 칸 더 도와줌 (잠시 쉬기·해봇이 말하는 동안에는 세지 않음)
@@ -289,6 +290,9 @@ function Shell() {
   const sceneStep = practice ? practice.scenes[practice.index] : null;
   const stopSeen = practice?.summaries?.find((x) => x.scene === 'busStop' && (x.round ?? 1) === (sceneStep?.round ?? 1))?.summary ?? null; // 이번 판 정류장에서 겪은 일
   const morningSeen = practice?.summaries?.find((x) => x.scene === 'morning' && (x.round ?? 1) === (sceneStep?.round ?? 1))?.summary ?? null; // 이번 판 아침 준비 (서둘러서 안 늦었는지)
+  const seatSeen = practice?.summaries?.find((x) => x.scene === 'contact' && x.summary?.place && (x.round ?? 1) === (sceneStep?.round ?? 1))?.summary ?? null; // 버스에서 연락할 때 고른 자리
+  // 지금 바깥 날씨 (그림에만 씀): 그날 날씨. 정류장에서 갑자기 온 비는 버스에서 내릴 때까지 옴. 처음 배우기는 늘 맑음
+  const sky = guided || !run ? null : stopSeen?.rain && ['contact', 'busRide'].includes(sceneStep?.scene) ? 'rain' : run.weatherId ?? null;
   function enterScene(p, r0) {
     const step = p.scenes[p.index];
     if (!step) { setCoach(null); finishPractice(p); return; }
@@ -535,6 +539,7 @@ function Shell() {
           startTime={inBus ? run.plan.wakeUp : plan && !['result', 'openWorld', 'owResult', 'owInterview', 'owTry'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.wakeUp : null}
           targetTime={afterWork ? null : inBus ? run.startTime : plan && !['result', 'openWorld', 'owResult', 'owInterview', 'owTry'].includes(screen) && !(practice?.ow && screen === 'brief') ? plan.startTime : null}
           timing={active?.timing}
+          arrived={['clockIn', 'work'].includes(soonScene ?? screen)}
           speaking={speech.speaking}
           onRepeat={speech.repeat}
           onHint={() => (guided && GUIDE_SCREENS.includes(screen) ? (guide.phase === 'turn' && coachStep?.ladder ? setCoach((c) => (c ? coachEscalate(c) : c)) : speech.repeat()) : inBus || screen === 'owInterview' || screen === 'owTry' ? setHintSignal((n) => n + 1) : speech.say('지금은 힌트가 없어요.', { force: true }))}
@@ -740,6 +745,9 @@ function Shell() {
           onCoachEvent={onCoachEvent}
           avatar={active.avatar}
           boardClock={boardClock}
+          startPlace={seatSeen?.place ?? null}
+          startUnsafe={seatSeen?.unsafe ?? 0}
+          sky={sky}
           hintSignal={hintSignal}
           onClock={setGameClock}
           initialState={restore}
@@ -780,6 +788,7 @@ function Shell() {
           signalMode={DEV_SIGNAL ?? signalModeFor(stageOfRun?.street?.level)}
           traffic={Boolean(sceneStep?.params?.vehicles)}
           blockedEdgeId={blockedEdgeFor(run, walkMap)}
+          sky={sky}
           seed={`${run.seed}:walk${practice?.index ?? 0}`}
           onClock={setGameClock}
           onFinish={(summary) => {
@@ -841,7 +850,7 @@ function Shell() {
 
       {/* E8 회사에 연락하기 (M8) */}
       {screen === 'contact' && run && active && (
-        <ContactScene stop={stopSeen} onSceneState={onSceneState} key={`scene-contact-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)}
+        <ContactScene stop={stopSeen} sky={sky} boardStop={world.stops.find((x) => x.id === (relocation?.toStopId ?? runCompany?.boardStopId))} paused={sceneStop} onSceneState={onSceneState} key={`scene-contact-${practice?.index ?? 0}`} company={runCompany} person={world.people.find((x) => x.id === runCompany?.contactPersonId)}
           incidents={run.incidents} walkLateMin={run.walkLateMin ?? 0} level={active.level} seed={`${run.seed}:contact`}
           clockLate={stopSeen ? lateAtWork(world, run, stopSeen.clock, relocation?.toStopId) : morningSeen ? morningSeen.leavingLateMin ?? 0 : null} hintSignal={hintSignal} onFinish={(sm) => sceneDone(sm)} />
       )}

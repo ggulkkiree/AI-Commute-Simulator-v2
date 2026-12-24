@@ -1,0 +1,27 @@
+/* 바깥 날씨 (WeatherFall.jsx): 두 겹으로 내려 깊이가 보임. 무늬 한 칸만큼 움직이고 되풀이 */
+.fall { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fall::before, .fall::after { content: ''; position: absolute; }
+
+.fall.is-rain { background: linear-gradient(rgba(58, 76, 102, .42), rgba(70, 90, 115, .16)); }
+.fall.is-rain::before, .fall.is-rain::after { inset: -14em -4em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='200'%3E%3Cg stroke='%23eef6ff' stroke-width='2.500' stroke-linecap='round' opacity='.75'%3E%3Cpath d='M30 10l-8 38M92 58l-8 38M142 18l-8 38M56 122l-8 38M122 146l-8 38'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 10em 12.500em; animation: fall-rain .55s linear infinite; }
+.fall.is-rain::after { background-size: 6.400em 8em; opacity: .55; animation: fall-rain-far .6s linear infinite; }
+@keyframes fall-rain { to { transform: translate(-2.600em, 12.500em); } }
+@keyframes fall-rain-far { to { transform: translate(-1.700em, 8em); } }
+
+.fall.is-snow { background: linear-gradient(rgba(176, 194, 214, .42), rgba(220, 230, 241, .2)); }
+.fall.is-snow::before, .fall.is-snow::after { inset: -28em -14em 0 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='24' cy='30' r='5'/%3E%3Ccircle cx='96' cy='12' r='3.500'/%3E%3Ccircle cx='160' cy='54' r='6'/%3E%3Ccircle cx='66' cy='84' r='4'/%3E%3Ccircle cx='128' cy='112' r='4.500'/%3E%3Ccircle cx='30' cy='146' r='6'/%3E%3Ccircle cx='92' cy='172' r='3.500'/%3E%3Ccircle cx='178' cy='160' r='5'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 14em 14em; animation: fall-snow 9s linear infinite; }
+.fall.is-snow::after { inset: -27em -9em 0 0; background-size: 9em 9em; opacity: .75; animation: fall-snow-far 12s linear infinite; }
+@keyframes fall-snow { to { transform: translate(-14em, 28em); } }
+@keyframes fall-snow-far { to { transform: translate(-9em, 27em); } }
+
+.fall.is-dust { background: linear-gradient(rgba(203, 178, 122, .5), rgba(214, 196, 152, .32)); }
+
+.fall.is-lines { background: none; }
+.fall.is-tint::before, .fall.is-tint::after { display: none; }
+
+/* 유리창에 맺힌 빗방울 (가만히 있음) */
+.fall.is-drops { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180'%3E%3Cg fill='%23f4faff' fill-opacity='.42' stroke='%23fff' stroke-opacity='.75' stroke-width='1.200'%3E%3Cellipse cx='22' cy='28' rx='4' ry='5.500'/%3E%3Cellipse cx='78' cy='16' rx='2.500' ry='3.500'/%3E%3Cellipse cx='126' cy='48' rx='5' ry='7'/%3E%3Cellipse cx='190' cy='26' rx='3' ry='4'/%3E%3Cellipse cx='54' cy='78' rx='3' ry='4.500'/%3E%3Cellipse cx='98' cy='104' rx='4' ry='6'/%3E%3Cellipse cx='166' cy='92' rx='2.500' ry='3.500'/%3E%3Cellipse cx='26' cy='138' rx='4.500' ry='6.500'/%3E%3Cellipse cx='140' cy='150' rx='3' ry='4'/%3E%3Cellipse cx='202' cy='136' rx='4' ry='5.500'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 13.750em 11.250em; }
+.fall.is-drops::before, .fall.is-drops::after { display: none; }
+
+.stage--reduce-motion .fall::before, .stage--reduce-motion .fall::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .stage .fall::before, .stage .fall::after { animation: none; } }

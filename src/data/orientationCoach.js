@@ -22,8 +22,8 @@ const spot = (name) => `[data-spot="${name}"]`;
 
 /** 결과 화면에서 돌아볼 그림 (images/cards) — 기록에 남는 내 차례(skill이 있는 단계)마다 하나 */
 export const TURN_PIC = {
-  'home-1': 'card', 'home-2': 'door', 'walk-1': 'walk', 'walk-5': 'wait', 'walk-6': 'cross', 'stop-1': 'number', 'stop-4': 'leave', 'stop-5': 'board', 'stop-6': 'tap',
-  'ride-0': 'seat', 'ride-3': 'bell', 'ride-4': 'sit', 'ride-5': 'getoff', 'ride-6': 'card',
+  'home-1': 'buscard', 'home-2': 'door', 'walk-1': 'walk', 'walk-5': 'wait', 'walk-6': 'cross', 'stop-1': 'number', 'stop-4': 'leave', 'stop-5': 'board', 'stop-6': 'tap',
+  'ride-0': 'seat', 'ride-3': 'bell', 'ride-4': 'sit', 'ride-5': 'getoff', 'ride-6': 'buscard',
 };
 
 export const coach = {

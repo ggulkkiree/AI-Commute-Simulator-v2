@@ -189,7 +189,7 @@ export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinis
           </div>
           <div className="alarm__end">
             <button type="button" className={`alarm__bell ${s.enabled ? 'is-on' : ''} ${press === 'BELL' || (!s.enabled && s.hintTarget === 'switch') ? 'is-glow' : ''}`} role="switch" aria-checked={s.enabled} aria-label="알람 켜기" onClick={() => dispatch({ type: 'TOGGLE_ENABLED' })}><Bell on={s.enabled} /><b>{s.enabled ? '켜짐' : '꺼짐'}</b></button>
-            <BigButton ariaLabel="알람 저장" variant={s.enabled ? 'primary' : 'ghost'} reveal={press === 'SAVE'} onPress={() => dispatch({ type: 'SAVE' })}>저장</BigButton>
+            <BigButton ariaLabel="알람 저장" variant={s.enabled ? 'primary' : 'ghost'} reveal={press === 'SAVE'} onPress={() => dispatch({ type: 'SAVE' })}>저장 ✓</BigButton>
           </div>
         </div>
       </section>
@@ -217,7 +217,7 @@ export function BagScene({ items, company, weather, level, seed, hintSignal, onF
       <section className="shelf" aria-label="방에 있는 물건">
         {s.pool.filter((it) => !s.packed.includes(it.id)).map((it) => <ItemTile key={it.id} id={it.id} name={itemLabel(it)} glow={s.revealed && required.has(it.id)} aria-label={`${it.name} 가방에 넣기`} onClick={() => toggle(it.id)} />)}
       </section>
-      <div className="room__go is-right"><BigButton ariaLabel="다 챙겼어요" onPress={() => dispatch({ type: 'SUBMIT' })}>다 챙겼어요</BigButton></div>
+      <div className="room__go is-right"><BigButton ariaLabel="다 챙겼어요" onPress={() => dispatch({ type: 'SUBMIT' })}>다 챙겼어요 ✓</BigButton></div>
     </Room>
   );
 }

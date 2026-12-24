@@ -4,6 +4,8 @@
 .owp__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; }
 .owp::after { content: ''; position: absolute; inset: 0; z-index: 1; background: rgba(255, 249, 234, .5); pointer-events: none; }
 .owp.is-late::after { background: rgba(240, 226, 205, .62); }
+.owp.is-calm::after { background: rgba(224, 233, 241, .66); } /* 일을 그만두게 된 날: 축하 화면과 다른 차분한 색 */
+.owp.is-calm .owp__title { background: #55647a; }
 .owp__me { position: absolute; z-index: 2; left: 6em; bottom: 14.2%; height: 66%; filter: drop-shadow(0 .5em .6em rgba(60, 40, 20, .28)); user-select: none; pointer-events: none; }
 .owp.is-onTime .owp__me { animation: owp-hop .55s .5s ease-out 2; }
 @keyframes owp-hop { 45% { transform: translateY(-1.7em); } }
@@ -32,6 +34,9 @@
 .owp__fact { position: relative; flex: none; width: 11.6em; box-sizing: border-box; padding: .6em .6em .55em; border: 0; border-radius: 1.4em; background: #fff4dc; box-shadow: inset 0 0 0 .14em #f1d9a8; text-align: center; }
 .owp__fact > .card-pic { border-radius: 1em; }
 .owp__fact > b { display: block; margin-top: .3em; font-size: calc(1.4em * var(--text-scale, 1)); font-weight: 900; line-height: 1.2; }
+.card-pic.is-heart { position: relative; }
+.card-pic.is-icon .owp__way { position: absolute; right: 3%; bottom: 3%; width: 40%; filter: drop-shadow(0 .1em .15em rgba(20, 24, 34, .3)); }
+.owp__news b .ow-icon { display: inline-block; width: 1.05em; margin-left: .25em; vertical-align: -.16em; }
 .owp__fact:active { transform: translateY(.12em); }
 .owp__fact.is-pm { background: #fff0e2; }
 .owp__fact.is-bad { background: #ffe9e6; box-shadow: inset 0 0 0 .2em #e5695f; }
@@ -197,8 +202,8 @@
 .owp__say::before { content: ''; position: absolute; left: -2.1em; top: 1em; border: .8em solid transparent; border-right: 1.5em solid #e6f1ff; }
 .owp__answers { display: grid; grid-template-columns: 1fr 1fr; gap: .9em; width: 100%; }
 .owp__answers li { position: relative; }
-.owp__answer { display: flex; align-items: center; gap: .7em; width: 100%; min-height: 6.2em; box-sizing: border-box; padding: .5em 3.8em .5em .6em; border: 0; border-radius: 1.4em; background: #fff; box-shadow: 0 .35em 0 #d9cdb8, inset 0 0 0 .14em #eadfca; text-align: left; }
-.owp__answer .card-pic { width: 5em; flex: none; border-radius: 1em; }
+.owp__answer { display: flex; align-items: center; gap: .7em; width: 100%; min-height: 7.8em; box-sizing: border-box; padding: .5em 3.8em .5em .6em; border: 0; border-radius: 1.4em; background: #fff; box-shadow: 0 .35em 0 #d9cdb8, inset 0 0 0 .14em #eadfca; text-align: left; }
+.owp__answer .card-pic { width: 6.8em; flex: none; border-radius: 1em; }
 .owp__answer b { font-size: calc(1.2em * var(--text-scale, 1)); font-weight: 900; line-height: 1.3; }
 .owp__answer.is-off { opacity: .42; }
 .owp__answer.is-reveal { box-shadow: 0 0 0 .3em #ff9d3a, 0 0 1.2em #ffb52e; animation: ow-glow 1.4s ease-in-out infinite; }
@@ -212,14 +217,18 @@
 .stage--reduce-motion .owp__speak .card-pic { animation: none; }
 
 /* 퇴근길: 어느 정류장? */
-.owp__signs { display: flex; gap: 2.2em; }
-.owp__sign { position: relative; width: 24em; box-sizing: border-box; padding: 0 0 .9em; border: 0; border-radius: 1.6em; background: #fff; box-shadow: 0 .45em 0 #b9c6da, 0 .9em 1.6em rgba(20, 24, 34, .25), inset 0 0 0 .22em #2f6fdb; overflow: hidden; text-align: center; }
+.owp__signs { display: flex; gap: 1.6em; }
+.owp__signbox { position: relative; }
+.owp__signbox .owp__listen { right: .7em; top: .72em; translate: none; width: 2.9em; height: 2.9em; background: #fff; color: #2f6fdb; box-shadow: 0 .1em .4em rgba(20, 24, 34, .3); }
+.stage:has(> .quest) .owp:has(.owp__signs) .owp__panel { left: calc(50% + 5.8em); }
+.owp__sign { position: relative; width: 28em; height: 100%; box-sizing: border-box; padding: 0 0 .9em; border: 0; border-radius: 1.6em; background: #fff; box-shadow: 0 .45em 0 #b9c6da, 0 .9em 1.6em rgba(20, 24, 34, .25), inset 0 0 0 .22em #2f6fdb; overflow: hidden; text-align: center; }
 .owp__sign > header { display: flex; align-items: center; justify-content: center; gap: .5em; padding: .4em; background: #2f6fdb; color: #fff; }
 .owp__sign > header b { font-size: calc(1.45em * var(--text-scale, 1)); font-weight: 900; }
 .owp__sign > header .card-pic { width: 3.6em; border-radius: .6em; }
-.owp__sign ol { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: .5em .3em; margin: .7em .6em 0; padding: 0; list-style: none; min-height: 13.4em; align-content: center; }
-.owp__sign li { width: 6.4em; padding: .25em; border-radius: 1em; box-sizing: border-box; }
-.owp__sign li img { display: block; width: 3.6em; height: 3.4em; margin: 0 auto; object-fit: contain; }
+.owp__sign ol { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: .7em .45em; margin: .8em .7em 0; padding: 0; list-style: none; min-height: 14.6em; align-content: center; }
+.owp__sign li { position: relative; width: 6.2em; padding: .25em 0; border-radius: 1em; box-sizing: border-box; }
+.owp__sign li img { display: block; width: 5em; height: 4.4em; margin: 0 auto; object-fit: contain; }
+.owp__sign li + li::before { content: ''; position: absolute; left: -.62em; top: 2.1em; border: .42em solid transparent; border-left: .6em solid #2f6fdb; border-right: 0; } /* 다음에 서는 차례 */
 .owp__sign li b { display: block; font-size: calc(1em * min(1.08, var(--text-scale, 1))); font-weight: 900; line-height: 1.2; }
 .owp__sign li.is-home { background: #fff0c9; box-shadow: 0 0 0 .2em #f2a600; }
 .owp__sign.is-right { box-shadow: 0 0 0 .4em #1f8f52, 0 .9em 1.6em rgba(20, 24, 34, .25); }

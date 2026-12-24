@@ -23,9 +23,15 @@ SHEETS = {
     'n_cards11': ('blouse', 'jeans', 'shorts', 'long-socks', 'short-socks', 'coat', 'gown', 'pick-trash', 'sweep'),
     'n_cards12': ('sign', 'mop', 'spray', 'wipe', 'rest', 'cart', 'boxes', 'basket', 'store-tools'),
     'n_cards13': ('full', 'nextbus', 'shelter', 'wet', 'openumbrella', 'charge', 'cash', 'sneak', 'backhome'),
+    # 14번부터는 앞의 이름을 새 그림으로 바꾸기도 함 (shelter·backhome·wet·cross) → 차례를 바꾸지 말 것
+    'n_cards14': ('nohold', 'lost', 'roadwork', 'timetable', 'ontime', 'shelter', 'backhome', 'wet', 'cross'),
+    'n_cards15': ('greet-library', 'greet-cafe', 'greet-mart', 'greet-laundry', 'greet-clean', 'greet-logistics', 'put-badge', 'gloves-off', 'wash-cups'),
+    'n_cards16': ('fruits', 'veggies', 'snacks', 'drinks', 'tops', 'trousers', 'socks', 'outerwear', 'buscard'),
+    'n_cards18': ('any', 'teacher-says', 'dunno', 'hide', 'blame', 'endure', 'tell-sick', 'tell-mistake', 'danger-stop'),
     'n_items3': ('apron', 'boots', 'coat', 'medicine', 'phone', 'pillow', 'shower', 'wash', 'work-gloves'),
     'n_items2': ('doll', 'snack', 'game', 'mask', 'fan', 'umbrella', 'transit-card', 'name-tag', 'water'),
 }
+BLUE = ('buscard', 'transit-card')  # 교통카드는 어디서나 같은 진한 파랑 (단말기에 대는 카드·충전 그림과 같은 색)
 TRIM = {'bell': (.07, .03, .83, .79), 'medal': (.11, .07, .89, .85), 'idcard': (0, 0, .885, .885)}  # 구석에 남은 것 잘라 내기
 
 
@@ -35,6 +41,27 @@ def runs(on):
     got = [(p, q) for p, q in zip(e[::2], e[1::2]) if q - p > len(on) * .2]
     assert len(got) == 3, got
     return got
+
+
+def deep_blue(im):
+    """하늘색 교통카드를 진한 파랑으로 (하얀 버스·손·바탕은 그대로)"""
+    h, s, v = (np.asarray(c, float) for c in im.convert('HSV').split())
+    on = np.clip((s - 14) / 22, 0, 1) * ((h > 125) & (h < 172))
+    out = [h + (154 - h) * on, s + (176 + (s - 110) * .18 - s) * on, v + (np.clip(v * .84, 0, 205) - v) * on]
+    return Image.merge('HSV', [Image.fromarray(np.uint8(np.clip(c, 0, 255))) for c in out]).convert('RGB')
+
+
+def bus_mark(im):
+    """물건 그림의 교통카드: 구석의 작은 버스를 지우고, 카드 그림(buscard)의 하얀 버스를 가운데에 크게"""
+    px = np.asarray(im).copy()
+    x0, y0, x1, y1 = 160, 70, 213, 122
+    small = px[y0:y1, x0:x1]
+    small[small.max(2) < 170] = px[150, 120]
+    im = Image.fromarray(px)
+    _, s, v = (np.asarray(c, float) for c in Image.open(os.path.join(IMAGES, 'cards', 'buscard.webp')).convert('RGB').crop((112, 112, 210, 208)).convert('HSV').split())
+    bus = Image.fromarray(np.uint8(np.clip((v - 190) / 40, 0, 1) * np.clip((100 - s) / 40, 0, 1) * 255)).rotate(17, Image.BICUBIC, expand=True)
+    im.paste((255, 255, 255), (140 - bus.width // 2, 141 - bus.height // 2), bus)
+    return im
 
 
 def cut(sheet):
@@ -50,7 +77,9 @@ def cut(sheet):
         w, h = x1 - x0, y1 - y0
         m = 5
         box = (x0 + w * a0 + m, y0 + h * b0 + m, x0 + w * a1 - m, y0 + h * b1 - m)
-        im.crop(tuple(round(v) for v in box)).resize((size, size), Image.LANCZOS).save(f'{out}/{name}.webp', quality=83, method=6)
+        card = im.crop(tuple(round(v) for v in box)).resize((size, size), Image.LANCZOS)
+        card = deep_blue(card) if name in BLUE else card
+        (bus_mark(card) if name == 'transit-card' else card).save(f'{out}/{name}.webp', quality=83, method=6)
 
 
 if __name__ == '__main__':

@@ -3,7 +3,7 @@ import BigButton from '../../ui/BigButton.jsx';
 import { josa } from '../../engine/korean.js';
 import { createRng } from '../../engine/random.js';
 import { markOf } from '../../engine/busView.js';
-import { OwPage } from './OwKit.jsx';
+import { OwPage, Listen } from './OwKit.jsx';
 import { CardPic } from '../../ui/Haebot.jsx';
 import './openWorld.css';
 
@@ -41,24 +41,23 @@ export default function OwHomeSide({ world, run, level, say, hintSignal = 0, onF
   const reveal = wrong >= 2;
   const easy = level === 'da';
 
-  // 설명 틀: ① 여기 ② 할 일 ③ 누를 것
-  const ask = `집에 갈 시간이에요. 집 가는 정류장을 찾아요. 표지판에서 ${josa(homeName, '을/를')} 찾아요. 그 표지판을 눌러요.`;
+  const ask = `집에 갈 시간이에요.\n${josa(homeName, '이/가')} 있는 표지판을 눌러요.`;
   useEffect(() => { say?.(ask, { force: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const lastHint = useRef(hintSignal);
   useEffect(() => {
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
-    say?.(`표지판 아래 정류장 이름을 봐요. ${josa(homeName, '이/가')} 있는 표지판을 눌러요.`, { force: true });
+    say?.(`위에 있는 그림과 같은 그림을 찾아요.\n${josa(homeName, '이/가')} 있는 표지판을 눌러요.`, { force: true });
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function pick(side) {
     if (done) return;
     setPicked(side);
     if (side.correct) {
-      say?.(`맞아요! 이 표지판에 ${josa(homeName, '이/가')} 있어요. '정류장으로 가기'를 눌러요.`, { force: true });
+      say?.(`맞아요!\n이 표지판에 ${josa(homeName, '이/가')} 있어요.`, { force: true });
     } else {
       setWrong((w) => w + 1);
-      say?.(`이 표지판에는 ${josa(homeName, '이/가')} 없어요. 다른 표지판을 눌러요.`, { force: true });
+      say?.(`이 표지판에는 ${josa(homeName, '이/가')} 없어요.\n다른 표지판을 눌러요.`, { force: true });
     }
   }
 
@@ -70,8 +69,10 @@ export default function OwHomeSide({ world, run, level, say, hintSignal = 0, onF
         {sides.map((sd) => {
           const isPicked = picked?.stopId === sd.stopId;
           const cls = ['owp__sign', isPicked ? (sd.correct ? 'is-right' : 'is-wrong') : '', reveal && sd.correct && !done ? 'is-reveal' : ''].join(' ');
+          const heard = sd.next.length ? `${route.number}번 버스가 서는 곳이에요.\n${sd.next.slice(0, 8).map((id) => `${stopName(id)}.`).join('\n')}` : '여기는 마지막 정류장이에요.';
           return (
-            <button key={sd.stopId} type="button" className={cls} disabled={done} data-testid={`ow-side-${sd.correct ? 'across' : 'here'}`}
+            <div key={sd.stopId} className="owp__signbox">
+            <button type="button" className={cls} disabled={done} data-testid={`ow-side-${sd.correct ? 'across' : 'here'}`}
               aria-label={`${sd.label}: ${sd.name} 정류장, ${sd.toward}. 다음 정류장 ${sd.next.map(stopName).join(', ') || '없음, 종점'}`}
               onClick={() => pick(sd)}>
               <header><CardPic num={route.number} /><b>{sd.toward}</b></header>
@@ -81,6 +82,8 @@ export default function OwHomeSide({ world, run, level, say, hintSignal = 0, onF
                 )) : <li><CardPic img="stop" /><b>종점</b></li>}
               </ol>
             </button>
+            <Listen text={heard} say={say} label={`${sd.label} 들어 보기`} />
+            </div>
           );
         })}
       </div>

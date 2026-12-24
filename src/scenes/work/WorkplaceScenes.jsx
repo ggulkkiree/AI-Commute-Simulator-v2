@@ -47,18 +47,18 @@ export function ClockInScene({ company, person, items, packedItemIds, level, see
       {(s.phase !== 'items' || s.awaitingMissingChoice) && <Meet person={person} avatar={active?.avatar} talk={s.phase !== 'stamp'} />}
       {s.phase === 'stamp' && (
         <TurnCards label="무엇을 찍을까요?" glow={s.revealTarget}
-          cards={[{ id: 'stamp-card', img: 'idcard', label: '사원증', aria: '사원증 찍기', spot: 'stamp-card' }, { id: 'transit', item: 'transit-card', label: '교통카드' }]}
+          cards={[{ id: 'stamp-card', img: 'idcard', label: '사원증', aria: '사원증 찍기', spot: 'stamp-card' }, { id: 'transit', img: 'buscard', label: '교통카드' }]}
           onPick={(id) => { dispatch({ type: id === 'transit' ? 'TAP_WRONG' : 'STAMP_CARD' }); return id !== 'transit'; }} />
       )}
       {s.phase === 'items' && (s.awaitingMissingChoice ? (
-        <TurnCards label="빠진 물건이 있어요" glow={s.revealTarget} cards={[{ id: 'REPORT_MISSING', img: 'greet', label: '말씀드려요', aria: '담당자께 말씀드리기' }, { id: 'IGNORE_MISSING', img: ownPic('work', company.id), label: '그냥 일해요', aria: '그냥 일하기' }]}
+        <TurnCards label="빠진 물건이 있어요" glow={s.revealTarget} cards={[{ id: 'REPORT_MISSING', img: 'ask', label: '말씀드려요', aria: '담당자께 말씀드리기' }, { id: 'IGNORE_MISSING', img: ownPic('work', company.id), label: '그냥 일해요', aria: '그냥 일하기' }]}
           onPick={(id) => { dispatch({ type: id }); return id === 'REPORT_MISSING'; }} />
       ) : (
         <>
           <section className="shelf shelf--low" aria-label="가방 속 물건">
             {s.bagItemIds.map((id) => <ItemTile key={id} id={id} name={itemLabel(item(id))} on={s.checkedItemIds.includes(id)} glow={s.revealTarget === id} aria-pressed={s.checkedItemIds.includes(id)} onClick={() => dispatch({ type: 'CHECK_ITEM', itemId: id })} />)}
           </section>
-          <div className="room__go is-corner"><BigButton ariaLabel="확인 완료" disabled={!allSeen && s.checkedItemIds.length === 0} reveal={s.revealTarget === 'ITEMS_DONE'} onPress={() => dispatch({ type: 'ITEMS_DONE' })}>다 있어요</BigButton></div>
+          <div className="room__go is-corner"><BigButton ariaLabel="확인 완료" disabled={!allSeen && s.checkedItemIds.length === 0} reveal={s.revealTarget === 'ITEMS_DONE'} onPress={() => dispatch({ type: 'ITEMS_DONE' })}>다 있어요 ✓</BigButton></div>
         </>
       ))}
       {s.phase === 'greet' && <TurnCards label="출근 인사 고르기" cards={greetCards(s.greetOptions, company.id)} glow={s.revealTarget} onPick={(id) => { dispatch({ type: 'GREET', optionId: id }); return Boolean(s.greetOptions.find((o) => o.id === id)?.correct); }} />}
@@ -74,7 +74,7 @@ export function ClockOutScene({ company, person, level, seed, errorless = false,
   // 무오류 학습(튜토리얼 단계): 틀릴 보기를 아예 보여 주지 않고 다음 할 일 하나만 반짝여 보여 줌 (선생님 결정 2026-12-06)
   const tidyShown = errorless ? s.tidyOptions.filter((o) => o.id === s.nextTidyStepId) : s.tidyOptions.filter((o) => !s.completedTidyIds.includes(o.id));
   const greetShown = errorless ? s.greetOptions.filter((o) => o.correct) : s.greetOptions;
-  const stamp = [{ id: 'stamp-card', img: 'idcard', label: '사원증', aria: '퇴근 도장 찍기', spot: 'stamp-card' }, ...(errorless ? [] : [{ id: 'leave', img: 'door', label: '그냥 나가요', aria: '바로 나가기' }])];
+  const stamp = [{ id: 'stamp-card', img: 'idcard', label: '사원증', aria: '사원증 찍기', spot: 'stamp-card' }, ...(errorless ? [] : [{ id: 'leave', img: 'door', label: '그냥 나가요', aria: '바로 나가기' }])];
   const tidying = s.phase === 'tidy';
   return (
     <Room key={tidying ? 'table' : 'office'} bg={tidying ? workRoomOf(company.id) : 'office'} label={`${company.name} 퇴근하기`} className={tidying ? 'room--table' : 'room--office'}>
@@ -205,7 +205,7 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
             const one = free.find((it) => it.typeId === typeId);
             return <ItemTile key={typeId} name={label} off={!one} disabled={!one} glow={hint?.typeId === typeId && hintGap > 0} aria-label={`${label} 담기`} onClick={() => dispatch({ type: 'place', itemId: one.id, slotId: 'box' })}><CardPic {...breadPic(typeId)} /></ItemTile>;
           })}</section>
-          <div className="room__go is-corner"><BigButton ariaLabel="포장 끝" disabled={inBox.length === 0} reveal={hint?.action === 'submitRound'} onPress={() => dispatch({ type: 'submitRound' })}>다 담았어요</BigButton></div>
+          <div className="room__go is-corner"><BigButton ariaLabel="포장 끝" disabled={inBox.length === 0} reveal={hint?.action === 'submitRound'} onPress={() => dispatch({ type: 'submitRound' })}>다 담았어요 ✓</BigButton></div>
         </>
       )}
 

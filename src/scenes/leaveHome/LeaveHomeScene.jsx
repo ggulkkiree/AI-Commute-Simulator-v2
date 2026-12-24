@@ -10,7 +10,7 @@ import './leaveHome.css';
 const URL0 = import.meta.env.BASE_URL;
 const OUT_MS = 2300;
 const ITEMS = {
-  card: { id: 'card', img: 'card', label: '교통카드', spot: 'home-card' },
+  card: { id: 'card', img: 'buscard', label: '교통카드', spot: 'home-card' },
   mug: { id: 'mug', img: 'mug', label: '컵' },
   remote: { id: 'remote', img: 'remote', label: '리모컨' },
   brush: { id: 'brush', img: 'brush', label: '빗' },

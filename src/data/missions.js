@@ -17,10 +17,10 @@ const SHOW = {
   morning: { wake: ['wakeup', '일어나기'], ready: ['wash', '준비'] },
   weatherApp: { look: ['weather', '날씨'], pick: ['pick', '고르기'], ok: ['ok', '정하기'] },
   entryItems: { grab: ['pick', '챙기기'], check: ['look', '다시 보기'], go: ['door', '나가기'] },
-  contact: { think: ['late', '생각'], send: ['phone', '문자'], reply: ['reply', '답장'] },
-  clockIn: { stamp: ['idcard', '도장'], items: ['look', '준비물'], greet: ['greet', '인사'] },
+  contact: { place: ['seat', '자리'], think: ['late', '생각'], send: ['phone', '문자'], reply: ['reply', '답장'] },
+  clockIn: { stamp: ['idcard', '사원증'], items: ['look', '준비물'], greet: ['greet', '인사'] },
   work: { read: ['order', '보기'], do: ['work', '일하기'] },
-  clockOut: { tidy: ['tidy', '정리'], stamp: ['idcard', '도장'], greet: ['bye', '인사'] },
+  clockOut: { tidy: ['tidy', '정리'], stamp: ['idcard', '사원증'], greet: ['bye', '인사'] },
   homeSide: { look: ['stop', '정류장'], pick: ['home', '집 쪽'] },
 };
 
@@ -55,7 +55,7 @@ function listOf(step, ctx) {
       ];
     case 'busRide':
       return [
-        { id: 'place', text: '자리에 앉거나 손잡이 잡기', done: ['busRide:placed', 'busRide:riding'] },
+        ...(ctx.placed ? [] : [{ id: 'place', text: '자리에 앉거나 손잡이 잡기', done: ['busRide:placed', 'busRide:riding'] }]), // 회사에 연락하며 이미 앉았으면 뺌
         { id: 'bell', text: `전광판에 '${alightStop?.name ?? '내릴 곳'}' 나오면 하차벨 누르기`, done: ['busRide:bellOnTarget'] }, // 다른 정류장에서 누르면 ✓ 하지 않음 ('내리기'로 넘어가 잘못 내리게 하지 않게)
         { id: 'wait', text: '버스가 멈출 때까지 앉아 있기', done: ['busRide:stoppedOnTarget'] },
         { id: 'off', text: '카드 찍고 내리기', done: ['busRide:alighted'] },
@@ -111,13 +111,14 @@ function listOf(step, ctx) {
       ];
     case 'contact':
       return [
-        { id: 'think', text: '늦을 것 같은지 생각하고, 연락할지 정하기', when: (s) => s.done || s.phase !== 'pickContact' },
+        ...(ctx.onBus ? [{ id: 'place', text: '자리에 앉거나 손잡이 잡기', when: (s) => s.phase !== 'place' }] : []), // 버스에서 연락할 때는 자리부터
+        { id: 'think', text: '늦을 것 같은지 생각하고, 연락할지 정하기', when: (s) => s.done || !['place', 'pickContact'].includes(s.phase) },
         { id: 'send', text: '연락한다면 보낼 말을 만들어 보내기', when: (s) => s.done || ['reply', 'skipped'].includes(s.phase) },
         { id: 'reply', text: '답장까지 확인하기', when: (s) => s.done },
       ];
     case 'clockIn':
       return [
-        { id: 'stamp', text: '사원증으로 출근 도장 찍기', when: (s) => s.done || s.phase !== 'stamp' },
+        { id: 'stamp', text: '사원증 찍기', when: (s) => s.done || s.phase !== 'stamp' },
         { id: 'items', text: '오늘 일할 때 필요한 물건 확인하기', when: (s) => s.done || s.phase === 'greet' },
         { id: 'greet', text: `${person?.name ?? '담당자'}께 출근 인사하기`, when: (s) => s.done },
       ];
@@ -129,7 +130,7 @@ function listOf(step, ctx) {
     case 'clockOut':
       return [
         { id: 'tidy', text: '순서대로 자리 정리하기', when: (s) => s.done || s.phase !== 'tidy' },
-        { id: 'stamp', text: '퇴근 도장 찍기', when: (s) => s.done || s.phase === 'greet' },
+        { id: 'stamp', text: '사원증 찍기', when: (s) => s.done || s.phase === 'greet' },
         { id: 'greet', text: `${person?.name ?? '담당자'}께 퇴근 인사하기`, when: (s) => s.done },
       ];
     case 'homeSide': // 퇴근길: 고르면 바로 다음 장면으로

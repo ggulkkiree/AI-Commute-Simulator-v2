@@ -64,3 +64,13 @@ test('정류장: 다른 버스를 타거나 내 버스를 놓치면 "타기"로 
   assert.equal(missionAdvance(list, boarding, 'busStop:wrongBus'), choose);
   assert.equal(missionAdvance(list, 0, 'busStop:missed'), 0, '아직 앞 단계면 앞으로 보내지 않음');
 });
+
+test('버스에서 연락하는 판: 자리부터 고르고, 버스 안에서는 자리를 또 묻지 않는다', () => {
+  const m = missionsOf({ scene: 'contact' }, { onBus: true });
+  assert.equal(m[0].id, 'place');
+  assert.equal(missionAdvanceState(m, 0, { phase: 'place' }), 0);
+  assert.equal(missionAdvanceState(m, 0, { phase: 'pickContact' }), 1);
+  assert.equal(missionsOf({ scene: 'contact' }, {})[0].id, 'think');
+  assert.equal(missionsOf({ scene: 'busRide' }, { placed: true })[0].id, 'bell');
+  assert.equal(missionsOf({ scene: 'busRide' }, {})[0].id, 'place');
+});

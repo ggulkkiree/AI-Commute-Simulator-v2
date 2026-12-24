@@ -9,8 +9,9 @@ export default function CutScene({
   bg, bgPosition = 'center', backdrop = null, character, characterAlt = '나', characterStyle,
   title, body, actionLabel, onAction, children, ariaLabel, className = '',
 }) {
+  const atStop = !backdrop && bg?.includes('/stop-empty'); // 정류장 그림: 찻길이 아니라 왼쪽 인도에 섬
   return (
-    <section className={`cut ${className}`} aria-label={ariaLabel ?? (typeof title === 'string' ? title : undefined)}>
+    <section className={`cut ${atStop ? 'is-stop' : ''} ${className}`} aria-label={ariaLabel ?? (typeof title === 'string' ? title : undefined)}>
       <div className="cut__bg" style={backdrop ? undefined : { backgroundImage: bg ? `url('${bg}')` : undefined, backgroundPosition: bgPosition }}>{backdrop}</div>
       {character && <img className="cut__who" src={character} alt={characterAlt} style={characterStyle} draggable="false" />}
       <div className="cut__dock">

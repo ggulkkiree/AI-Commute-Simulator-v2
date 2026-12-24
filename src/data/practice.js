@@ -115,7 +115,7 @@ export const environments = [
     id: 'E7', name: '출근해서 일하기', icon: '🧑‍🍳', rubricAreas: ['work', 'prep'],
     taskAnalysis: ['출근 도장 찍기', '담당자에게 인사하기', '복장·준비물 점검', '오늘 할 일 듣기', '간단한 일 하기', '퇴근 인사·퇴근 도장'],
     levels: {
-      1: { title: '출근 인사와 도장', easy: '인사하고 도장 찍어요', order: 2, companyId: 'sunshine-bakery', random: sunny, street: { level: 0 },
+      1: { title: '출근 인사와 도장', easy: '인사하고 사원증 찍어요', order: 2, companyId: 'sunshine-bakery', random: sunny, street: { level: 0 },
         sequence: [{ scene: 'clockIn', rubricArea: 'work' }, { scene: 'work', rubricArea: 'work', params: { rounds: 1 } }, { scene: 'clockOut', rubricArea: 'work', params: { errorless: true } }, { scene: 'result' }] }, // Lv.1 퇴근 = 무오류 학습(정리하고 퇴근하는 순서를 틀릴 보기 없이 익힘)
       2: { title: '회사별 간단한 일', easy: '빵 포장·책 정리', order: 3, companyId: 'random', random: sunny, street: { level: 0 },
         sequence: [{ scene: 'clockIn', rubricArea: 'work' }, { scene: 'work', rubricArea: 'work', params: { rounds: 2 } }, { scene: 'clockOut', rubricArea: 'work' }, { scene: 'result' }] },

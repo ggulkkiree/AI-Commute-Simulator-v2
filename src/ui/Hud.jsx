@@ -10,6 +10,7 @@ export default function Hud({
   targetTime = null,       // 출근 시각 (분)
   startTime = null,        // 이번 판 시작 시각 (분) → 진행 막대 계산
   timing = 'normal',       // 'normal' | 'slow' | 'unlimited'
+  arrived = false,         // 이미 회사에 닿음 → 막대 색으로 재촉하지 않음
   onRepeat, onHint, onCard, onPause,
   hintEnabled = true,
   speaking = false,
@@ -17,10 +18,13 @@ export default function Hud({
   const showProgress = timing !== 'unlimited' && clock !== null && targetTime !== null && startTime !== null && targetTime > startTime;
   const progress = showProgress ? Math.min(1, Math.max(0, (clock - startTime) / (targetTime - startTime))) : 0;
 
+  // 막대 색: 파랑(넉넉) → 출근 10분 전부터 주황 → 지나면 빨강. 숫자를 못 읽어도 보이게 (깜빡이지 않음)
+  const rush = !showProgress || arrived ? '' : clock > targetTime ? 'is-late' : targetTime - clock <= 10 ? 'is-near' : '';
+
   return (
     <header className="hud">
       {clock !== null && (
-        <div className={`hud__clock ${timing === 'unlimited' ? 'hud__clock--quiet' : ''}`} aria-live="polite">
+        <div className={`hud__clock ${timing === 'unlimited' ? 'hud__clock--quiet' : ''} ${rush}`} aria-live="polite">
           <span className="hud__clock-label">지금</span>
           <b className="hud__clock-time">{formatClock(clock)}</b>
           {targetTime !== null && (

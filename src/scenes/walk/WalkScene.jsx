@@ -77,6 +77,7 @@ export default function WalkScene({
   blockedEdgeId = null, // 공사로 막힌 길 (사건 construction) — 들어가려 하면 막고 기록, 안내·발자국은 돌아가는 길 기준
   usualStopId = null,   // 정류장 임시 이동: 늘 가던 정류장 id (지도에 notice 노드가 있을 때만 씀)
   seed = 1,
+  sky = null,           // 바깥 날씨 (그림에만 씀): 비·눈·미세먼지
 }) {
   // 오리엔테이션 코치에게 알리는 장면 이벤트 (M6) — 같은 이벤트는 한 번만
   const coachRef = useRef(onCoachEvent); coachRef.current = onCoachEvent;
@@ -649,6 +650,13 @@ export default function WalkScene({
   }) : []), [g, pos, heading, done, sigStates, signalMode]);
   const groundCam = GROUND && !skyView;
   const miniTarget = chooseSide ? null : g.node.get(targetNode);
+  // 갈 곳의 자리 (회사 = 건물까지, 정류장 = 둘레): 가까워지면 화면에 함께 보이게
+  const goalBox = useMemo(() => {
+    if (chooseSide) return null;
+    const n = g.node.get(targetNode); const b = companyGoal ? map.buildings?.find((x) => x.company) : null;
+    const box = { l: n.x - 52, r: n.x + 52, t: n.y - 62, b: n.y + 44 };
+    return b ? { l: Math.min(box.l, b.x), r: Math.max(box.r, b.x + b.w), t: Math.min(box.t, b.y), b: Math.max(box.b, b.y + b.h) } : box;
+  }, [g, map, targetNode, chooseSide, Boolean(companyGoal)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 화면 영역 분리 (M6 검토): [상단 바] / [지도 | 옆 패널] / [하단 자막] — 상단 바·자막·위젯이 지도를 가리지 않게
   return (
@@ -692,7 +700,8 @@ export default function WalkScene({
           signalState={sigStates} targetNodeId={chooseSide ? null : targetNode} stopStyle={stopStyle} footsteps={footsteps}
           tapNodes={tapNodes} nextNodeId={quietStart ? nextNode : null} onTapNode={onTapNode}
           blocked={blockedEdgeId ? [blockedEdgeId] : []} nearCrosswalks={nearSignals.map((x) => x.id)}
-          mini={!quietStart} miniTarget={chooseSide ? null : { ...g.node.get(targetNode), img: companyGoal ? 'company' : 'stop' }}
+          mini={!quietStart} miniTarget={chooseSide ? null : { ...g.node.get(targetNode), img: companyGoal ? placeOf(companyGoal.id) : 'stop' }}
+          goal={goalBox} sky={sky}
           childKey={`${paused || done}`}
         >
           {trafficPlan && <CarLayer map={map} plan={trafficPlan} tRef={sceneTRef} paused={paused || done} showDanger={support?.id !== 'ga'} />}
@@ -772,7 +781,7 @@ export default function WalkScene({
       {crossing && (
         <CrossingView
           phase={crossPhase} remain={crossRemain != null && signalMode === 'self' ? Math.ceil(crossRemain) : null} still={paused}
-          walking={crossing.step === 'walking'} colored={quietStart || support?.id === 'da'} ask={crossing.step === 'ask' && !paused} askKey={`${crossing.step}-${crossing.held ?? ''}`} onPick={pickCross}
+          walking={crossing.step === 'walking'} colored={quietStart || support?.id === 'da'} sky={sky} ask={crossing.step === 'ask' && !paused} askKey={`${crossing.step}-${crossing.held ?? ''}`} onPick={pickCross}
         />
       )}
     </div>

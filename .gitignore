@@ -11,3 +11,4 @@ pnpm-debug.log*
 
 .vercel
 voice-samples/
+__pycache__/

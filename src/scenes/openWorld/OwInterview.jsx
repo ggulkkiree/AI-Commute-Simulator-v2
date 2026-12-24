@@ -6,16 +6,19 @@ import { JOB_TYPES } from '../../data/openWorld.js';
 import { timeWords } from '../../engine/openWorld.js';
 import { createOralInterview, interviewReducer, interviewSummary, workAccuracy, SAMPLE_PASS, REPEAT_WAIT_SEC } from '../../engine/interview.js';
 import { personUrl } from '../../ui/personPic.js';
+import { CardPic } from '../../ui/Haebot.jsx';
+import { answerImg } from '../../data/interviewPics.js';
 import { OwPage, PlacePic, TimePic, Stars, accStars, Icon, IconPic, Listen } from './OwKit.jsx';
 import './openWorld.css';
 
 const Boss = ({ company }) => <img className="owp__boss" src={personUrl(company?.contactPersonId, 'work')} alt="" draggable="false" />;
 const addMin = (t, m) => { const [h, mm] = t.split(':').map(Number); return (((h * 60 + mm + m) % 1440) + 1440) % 1440; };
-/** 대답 그림: 시각을 묻는 질문은 시계, 하는 일을 묻는 질문은 그 회사 (나머지는 말로 듣고 고름 — 그림이 답을 알려 주지 않게) */
+/** 대답 그림: 시각을 묻는 질문은 시계, 하는 일은 그 회사, 나머지는 그 말의 뜻 (data/interviewPics.js) */
 function answerPic(q, o, offer) {
   if (q.id === 'time') return <TimePic time={addMin(offer.startTime, { good: 0, wrong: 720, late30: 30, early60: -60 }[o.id] ?? 0)} />;
-  if (q.id === 'job') { const t = Object.values(JOB_TYPES).find((x) => o.text.startsWith(x.name)); return t ? <PlacePic id={t.companyId} /> : <IconPic name="ask" />; }
-  return null;
+  if (q.id === 'job') { const t = Object.values(JOB_TYPES).find((x) => o.text.startsWith(x.name)); if (t) return <PlacePic id={t.companyId} />; }
+  const img = answerImg(q.id, o.id, offer.companyId);
+  return img ? <CardPic img={img} /> : null;
 }
 
 // 오픈월드 면접 (OW5) — 가=구두 면접, 나=직무 수행 평가(작업표본). 다는 면접 없이 바로 (허브에서 처리)

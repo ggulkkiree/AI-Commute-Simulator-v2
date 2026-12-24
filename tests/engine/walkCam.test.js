@@ -30,6 +30,21 @@ test('걷기 카메라: 어느 갈림길에 서도 누를 수 있는 동그라�
   }
 });
 
+test('걷기 카메라: 갈 곳이 가까우면 버튼이나 작은 지도 뒤에 숨지 않고 함께 보인다', () => {
+  const v = WALK_VIEW.practice;
+  for (const map of [bakeryStreet, libraryStreet]) {
+    const b = map.buildings.find((x) => x.company); const door = map.nodes.find((n) => n.id === map.places.company);
+    const goal = { l: Math.min(b.x, door.x - 52), r: Math.max(b.x + b.w, door.x + 52), t: Math.min(b.y, door.y - 62), b: Math.max(b.y + b.h, door.y + 44) };
+    const next = map.edges.filter((e) => e.a === door.id || e.b === door.id).map((e) => map.nodes.find((n) => n.id === (e.a === door.id ? e.b : e.a)));
+    for (const me of next) { // 회사 문 바로 앞 갈림길
+      const c = frameOf(map.size, me, [door], { ...v, goal });
+      const l = (goal.l - c.x) / c.w; const r = (goal.r - c.x) / c.w; const t = (goal.t - c.y) / c.h; const u = (goal.b - c.y) / c.h;
+      assert.ok(l >= v.safe.l - .01 && r <= v.safe.r + .01 && t >= v.safe.t - .01 && u <= v.safe.b + .01, `${map.id} ${me.id}: 화면 밖`);
+      assert.ok(!v.avoid.some((a) => l < a.r && r > a.l && t < a.b && u > a.t), `${map.id} ${me.id}: 카드에 가림`);
+    }
+  }
+});
+
 test('걷는 모습: 옆은 한 그림을 뒤집어 쓰고, 위로 가면 뒷모습', () => {
   assert.deepEqual(walkPose(10, 1, 0, true), { pose: 'side1', flip: false });
   assert.deepEqual(walkPose(-10, 1, 1, true), { pose: 'side2', flip: true });

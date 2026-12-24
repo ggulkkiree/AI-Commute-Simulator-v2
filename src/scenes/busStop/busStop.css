@@ -87,17 +87,13 @@
 .bus-stop__alert .wx { width: 4.6em; flex: none; }
 .bus-stop__alert .card-pic { width: 4.6em; flex: none; border-radius: 50%; }
 .bus-stop__alert b { font-size: calc(1.8em * var(--text-scale, 1)); font-weight: 900; }
+.bus-stop--crowdedFull .bus-stop__alert { left: 2%; top: 37%; translate: none; } /* 버스 번호를 가리지 않게 왼쪽 아래로 */
+.stage:has(> .quest) .bus-stop--crowdedFull .bus-stop__alert { left: 16.2%; }
 .bus-stop__alert.is-bad { box-shadow: 0 0 0 .25em #e5484d, 0 .5em 1.6em rgba(20, 24, 34, .4); }
 .bus-stop__sign, .bus-stop__bit { z-index: 4; }
-:is(.bus-stop--boardingCard, .bus-stop--lowBalance, .bus-stop--boarded) :is(.bus-stop__sign, .bus-stop__bit, .bus-stop__rain) { display: none; }
+:is(.bus-stop--boardingCard, .bus-stop--lowBalance, .bus-stop--boarded) > :is(.bus-stop__sign, .bus-stop__bit, .fall) { display: none; }
 .bus-stop__confirm { z-index: 32; }
-.bus-stop__rain { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; background: linear-gradient(rgba(58, 76, 102, .42), rgba(70, 90, 115, .16)); }
-.bus-stop__rain::before, .bus-stop__rain::after { content: ''; position: absolute; inset: -14em -4em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='200'%3E%3Cg stroke='%23eef6ff' stroke-width='2.500' stroke-linecap='round' opacity='.75'%3E%3Cpath d='M30 10l-8 38M92 58l-8 38M142 18l-8 38M56 122l-8 38M122 146l-8 38'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 10em 12.500em; animation: stop-rain .55s linear infinite; }
-.bus-stop__rain::after { background-size: 6.400em 8em; opacity: .55; animation: stop-rain-far .6s linear infinite; }
-@keyframes stop-rain { to { transform: translate(-2.600em, 12.500em); } }
-@keyframes stop-rain-far { to { transform: translate(-1.700em, 8em); } }
-.stage--reduce-motion .bus-stop__rain::before, .stage--reduce-motion .bus-stop__rain::after { animation: none; }
-@media (prefers-reduced-motion: reduce) { .bus-stop__rain::before, .bus-stop__rain::after { animation: none; } }
+.bus-stop > .fall { z-index: 1; }
 .bus-stop__confirm .big-btn__label { display: flex; align-items: center; gap: .5em; }
 .bus-stop__confirm .big-btn .card-pic { width: 3.4em; border-radius: .7em; }
 .bus-stop__bit-delay { color: #e5484d; font-weight: 900; }

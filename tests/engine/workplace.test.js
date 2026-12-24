@@ -49,7 +49,7 @@ test('2. clockIn 정답 흐름이 stamp -> items -> greet -> done까지 이어�
   s = stepClockIn(s, { type: 'STAMP_CARD' });
   assert.equal(s.phase, 'items');
   assert.equal(s.stamped, true);
-  assert.match(s.feedback.text, /출근 도장/); // 고정 시각은 뺌 (회사마다 출근 시각이 다름)
+  assert.match(s.feedback.text, /출근했어요/); // 고정 시각은 뺌 (회사마다 출근 시각이 다름)
 
   for (const id of s.neededItemIds) {
     s = stepClockIn(s, { type: 'CHECK_ITEM', itemId: id });
@@ -236,7 +236,7 @@ test('15. clockOut 퇴근 도장 없이 LEAVE를 누르면 task missed_clock_out
   }
   s = stepClockOut(s, { type: 'LEAVE' });
   assert.equal(s.phase, 'stamp');
-  assert.match(s.feedback.text, /퇴근 도장을 찍어요/);
+  assert.match(s.feedback.text, /사원증을 찍어요/);
   assert.deepEqual(fromClockOut(clockOutSummary(s)).errors, [
     { grade: 'task', code: 'missed_clock_out', n: 1 },
   ]);

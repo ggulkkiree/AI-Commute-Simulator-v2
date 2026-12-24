@@ -91,7 +91,7 @@ export default function CardTap({ mode = 'board', spot, disabled = false, onBeep
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { start.current = null; setDrag(null); }}
         onClick={() => { if (performance.now() - upAt.current > 500) fly(); }} /* 키보드·스위치·화면 읽어 주기 */
       >
-        <span className="card-tap__chip" aria-hidden="true" />
+        <svg className="card-tap__bus" viewBox="0 0 48 44" aria-hidden="true"><path d="M9 3h30a5 5 0 0 1 5 5v25a3 3 0 0 1-3 3h-2v3a3 3 0 0 1-6 0v-3H15v3a3 3 0 0 1-6 0v-3H7a3 3 0 0 1-3-3V8a5 5 0 0 1 5-5z" fill="#fff" /><rect x="9" y="8" width="30" height="13" rx="2.500" fill="#3b69c9" /><circle cx="13" cy="28.500" r="3" fill="#3b69c9" /><circle cx="35" cy="28.500" r="3" fill="#3b69c9" /></svg>
         <span>교통카드</span>
       </button>
     </div>

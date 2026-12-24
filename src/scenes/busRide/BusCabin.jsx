@@ -141,16 +141,24 @@ function paint(ctx, pos, items, sec, view = CAM, tilt = null) {
     const z = it.z - pos;
     if (!hazed && z < 48) haze();
     drawCars(it.z + 6);
-    ctx.globalAlpha = Math.min(1, Math.max(0, (126 - z) / 26));
+    const far = Math.min(1, Math.max(0, (126 - z) / 26));
+    const on = shown(it, sec);
+    if (it.was && on < 1) { ctx.globalAlpha = far * Math.min(1, 2 - 2 * on); wall(ctx, pic(it.was), it.x, it.z, it.w, 0, pos); } // 바뀌는 중: 앞 그림과 겹쳐서
+    ctx.globalAlpha = far * (it.was ? Math.min(1, 2 * on) : on);
     if (it.kind === 'wall') wall(ctx, pic(it.pic), it.x, it.z, it.w, 0, pos);
     else if (it.kind === 'fence') fence(ctx, it, z);
     else if (it.kind === 'tree') tree(ctx, it, z);
-    else if (it.kind === 'stop') { if (it.born != null) ctx.globalAlpha = Math.min(1, (sec - it.born) / .4 + (sec ? .15 : 1)); stop(ctx, it, z); }
+    else if (it.kind === 'stop') stop(ctx, it, z);
   }
   ctx.globalAlpha = 1;
   drawCars(-Infinity);
 }
 
+/** 달리는 중에 놓거나 거둔 것: 스르륵 나타나고 사라짐 (sec 0 = 멈춘 그림이라 바로) */
+function shown({ born, gone }, sec) {
+  if (gone != null) return sec ? Math.max(0, 1 - (sec - gone) / .5) : 0;
+  return born == null || !sec ? 1 : Math.min(1, (sec - born) / .5);
+}
 /** 길을 따라 선 벽에 그림을 붙임 (세로로 잘게 나눠 원근을 맞춤) */
 function wall(ctx, im, x, z0, w, base, pos, high) {
   if (!ready(im)) return;

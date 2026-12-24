@@ -3,6 +3,7 @@ import { tripCompany } from '../../engine/homeTrip.js';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { initBusRide, busRideReducer, OVERSHOOT_LIMIT, rideDisplay, upcomingStopId, busRideSummary, isBusRideSavePoint, restoreBusRide } from '../../engine/sceneMachines/busRide.js';
 import { useSceneTimer } from '../../ui/useSceneTimer.js';
+import { remainingMs } from '../../engine/sceneTimer.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import TimerGauge from '../../ui/TimerGauge.jsx';
 import BigButton from '../../ui/BigButton.jsx';
@@ -27,7 +28,8 @@ import './busRide.css';
 // - 제한 없음 타이밍이면 '다음 정류장으로' 버튼으로 진행
 // - paused = 다 멈춤(해봇이 말하는 동안 포함) / hold = 버스는 달리지만 학생이 할 때까지 시간만 기다려 줌
 const URL0 = import.meta.env.BASE_URL;
-const DECEL_MS = 1800;
+const PASS_MS = 2200; // 안 서고 정류장을 지나가는 동안 (서는 시간은 useStreet의 stopMs)
+const SOON_MS = 1200; // 지나갈 정류장이 이만큼 전부터 창밖에 보임
 const EARLY_WALK_MIN = 6;
 const OVERSHOT_WALK_MIN = 8;
 const DOOR_MS = 950;       // 문이 다 열린 다음에 묻기
@@ -154,15 +156,17 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
     return true;
   };
 
-  // 창밖 거리: 달리면 지나가고, 서야 하면 정류장 앞에서 부드럽게 섬 (2026-12-23)
+  // 창밖 거리: 달리면 지나가고, 정류장에서는 안내판의 그림과 같은 건물 앞에 부드럽게 섬 (2026-12-23, 건물 맞추기 12-24)
   const rootRef = useRef(null);
-  const atIndex = s.stopIds.indexOf(s.atStopId);
+  const thisIndex = s.stopIds.indexOf(thisStopId);
   const arriving = s.phase === 'arriving' && !waitTurn;
-  const lastLeg = atIndex === s.stopIds.length - 1 || atIndex - s.stopIds.indexOf(targetId) >= OVERSHOOT_LIMIT; // 종점이거나 너무 지나쳐서, 벨을 안 눌러도 서는 곳
-  const cabinRef = useStreet({
-    rootRef, startName: stopName(s.departedStopId), running: rolling && (s.phase === 'riding' || waitTurn), arriving,
-    stops: s.bell || lastLeg,
-    atName: stopName(s.atStopId), atGoal: s.atStopId === targetId, sceneryId: thisStopId ?? '', legKey: segKey, paused: paused || !rolling, stopSec: DECEL_MS / 1000,
+  const lastLeg = thisIndex === s.stopIds.length - 1 || thisIndex - s.stopIds.indexOf(targetId) >= OVERSHOOT_LIMIT; // 종점이거나 너무 지나쳐서, 벨을 안 눌러도 서는 곳
+  const stops = s.bell || lastLeg;
+  const { cabinRef, stopMs } = useStreet({
+    rootRef, start: { id: s.departedStopId, name: stopName(s.departedStopId) }, next: { id: thisStopId, name: stopName(thisStopId), goal: onTarget },
+    running: rolling && (s.phase === 'riding' || waitTurn), arriving, stops,
+    soon: rolling && s.phase === 'riding' && !stops && (remainingMs(timer) ?? Infinity) < SOON_MS,
+    legKey: segKey, paused: paused || !rolling,
   });
   const inCabin = rolling && (s.phase === 'riding' || s.phase === 'arriving');
 
@@ -170,7 +174,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
   useEffect(() => {
     if (!arriving || paused) return undefined;
     if (!s.bell) speech.say(lastLeg ? `${stopName(s.atStopId)}에 서요.` : s.atStopId === targetId ? `${stopName(s.atStopId)}. 벨을 안 눌러서 그냥 지나가요.` : `${stopName(s.atStopId)}, 지나가요.`, { force: lastLeg || s.atStopId === targetId });
-    const t = setTimeout(() => dispatch({ type: 'stopped' }), DECEL_MS);
+    const t = setTimeout(() => dispatch({ type: 'stopped' }), stops ? stopMs() : PASS_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [arriving, s.atStopId, paused]);

@@ -52,6 +52,7 @@
 
 /* 해냈을 때 */
 .praise { position: absolute; left: 50%; top: 34%; z-index: 61; pointer-events: none; animation: praise-off 1.3s both; }
+.stage:has(.cut) .praise { left: 27%; top: 36%; } /* 장면 사이 그림에서는 가운데 선 내 얼굴을 가리지 않게 왼쪽에 */
 .praise i { position: absolute; left: -.5em; top: -.6em; font: 900 2.2em/1 sans-serif; color: #ffc933; text-shadow: 0 0 .4em rgba(255, 160, 20, .8); animation: praise-fly 1s cubic-bezier(.1, .7, .3, 1) both; }
 .praise.is-strong i { font-size: 3.2em; }
 @keyframes praise-fly { from { opacity: 1; transform: rotate(var(--a)) translateX(1em) scale(.4); } 70% { opacity: 1; } to { opacity: 0; transform: rotate(var(--a)) translateX(5.6em) scale(1.1); } }

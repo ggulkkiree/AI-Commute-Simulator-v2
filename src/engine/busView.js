@@ -33,26 +33,27 @@ function around(stopId) {
   if (/^industrial/.test(stopId)) return WORKS;
   return TOWN;
 }
-/** 그 정류장의 풍경: 맨 앞이 알아보는 건물 */
-export const sceneryOf = (stopId = '') => [markOf(stopId), ...around(stopId ?? '')];
+/** 그 정류장 둘레의 흔한 건물들 (알아보는 건물은 markOf: 정류장마다 한 번만 세움) */
+export const wayOf = (stopId = '') => around(stopId ?? '');
 
 const WIDE = 10; // 건물 한 채 폭
 const GAP = 1.4;
 
 export const createRoad = (from = 0) => ({ items: [], right: from + 3, left: from + 1, tree: from + 9, n: { right: 0, left: 2 }, end: { right: null, left: null } });
 
-/** 길을 z까지 이어 붙임. list = 그 구간의 건물 그림들. first = 그 동네의 눈에 띄는 것부터 다시 */
-export function extendRoad(road, z, list, { first = false } = {}) {
-  if (first) road.n.right = 0;
+/** 길을 z까지 이어 붙임. list = 그 구간의 건물 그림들. mark = 오른쪽에 먼저 한 번 세울 알아보는 건물 */
+export function extendRoad(road, z, list, { mark = null } = {}) {
   for (const side of ['right', 'left']) {
     while (road[side] < z) {
-      const pic = list[road.n[side] % list.length];
+      const one = side === 'right' ? mark : null;
+      if (one) mark = null;
+      const pic = one ?? list[road.n[side] % list.length];
       const built = pic && pic !== 'fringe';
       const from = road.end[side]; // 앞 건물이 끝난 자리부터 이 건물까지 돌담 (빈 들판 옆에는 없음)
       if (built && from != null && road[side] - from > .3) road.items.push({ kind: 'fence', x: ROW[side], z: from, w: road[side] - from });
       if (pic) road.items.push({ kind: 'wall', x: ROW[side], z: road[side], w: WIDE, pic });
       road.end[side] = built ? road[side] + WIDE : null;
-      road.n[side] += 1;
+      if (!one) road.n[side] += 1;
       road[side] += WIDE + GAP;
     }
   }
@@ -62,13 +63,33 @@ export function extendRoad(road, z, list, { first = false } = {}) {
   }
   return road;
 }
-const clearTrees = (road, a, b, side = 0) => { road.items = road.items.filter((it) => it.kind !== 'tree' || it.z < a || it.z > b || (side && Math.sign(it.x) !== side)); };
 
-/** 정류장: 표지판 + 지붕. 둘레 나무는 비워 이름과 건물이 보이게 */
+/** 정류장: 표지판 + 지붕. 앞쪽 나무는 비워 이름과 건물이 보이게. born = 달리는 중에 놓는 시각(초): 스르륵 나타나고 나무는 스르륵 사라짐 */
 export function addStop(road, at, name, goal = false, born = null) {
-  clearTrees(road, at + 1, at + 34, 1);
+  const hides = (it) => it.kind === 'tree' && it.x > 0 && it.z >= at + 1 && it.z <= at + 34;
+  if (born == null) road.items = road.items.filter((it) => !hides(it));
+  else for (const it of road.items) if (hides(it)) it.gone ??= born;
   road.items.push({ kind: 'stop', x: 5.1, z: at + STOP_AHEAD, name, goal, born });
   return road;
+}
+/** 정류장에 서 있는 버스의 길: 그 정류장을 알아보는 건물이 큰 창에, 그 너머는 그 동네 */
+export function roadAt(stopId, name = '') {
+  const road = extendRoad(createRoad(), MARK_AHEAD - WIDE, wayOf(stopId));
+  road.right = Math.max(road.right, MARK_AHEAD);
+  return addStop(extendRoad(road, SEE, wayOf(stopId), { mark: markOf(stopId) }), 0, name);
+}
+/** 달리는 길에 정류장을 놓음: from 너머 첫 건물 자리가 그 정류장을 알아보는 건물이 되고, 그 앞에 표지판. at = 버스가 설 자리 */
+export function placeStop(road, from, { id, name, goal = false }, born = null) {
+  const slot = road.items.filter((it) => it.kind === 'wall' && it.x > 0 && it.z >= from).sort((a, b) => a.z - b.z)[0] ?? null;
+  if (slot) Object.assign(slot, { was: slot.pic, pic: markOf(id), born });
+  const at = (slot?.z ?? from) - MARK_AHEAD;
+  addStop(road, at, name, goal, born);
+  return { at, slot, sign: road.items.at(-1) };
+}
+/** 놓았던 정류장을 도로 거둠 (그냥 지나가려다 벨을 눌러 조금 더 가서 설 때) */
+export function dropStop({ slot, sign }, sec) {
+  if (slot) Object.assign(slot, { was: slot.pic, pic: slot.was, born: sec });
+  sign.gone = sec;
 }
 /** 지나간 것 버리기 (끝없이 달리는 연습 버스용) */
 export function trimRoad(road, pos) { road.items = road.items.filter((it) => it.z + (it.w ?? it.len ?? 8) > pos); return road; }
@@ -79,17 +100,18 @@ export function buildTrack(stops, lengths, isCountry = () => false) {
   const at = [0];
   lengths.forEach((len, i) => at.push(at[i] + len));
   const alignTo = (z) => { road.right = Math.max(road.right, z); };
-  extendRoad(road, MARK_AHEAD - WIDE, sceneryOf(stops[0].id).slice(1));
+  extendRoad(road, MARK_AHEAD - WIDE, wayOf(stops[0].id));
   stops.forEach((s, i) => {
-    const here = sceneryOf(s.id);
+    const here = wayOf(s.id);
+    const mark = markOf(s.id);
     alignTo(at[i] + MARK_AHEAD);
     const next = at[i + 1];
-    if (next === undefined) { extendRoad(road, at[i] + SEE, here, { first: true }); return; }
+    if (next === undefined) { extendRoad(road, at[i] + SEE, here, { mark }); return; }
     const len = next - at[i];
     const half = Math.min(len * .4, 34);
-    extendRoad(road, at[i] + MARK_AHEAD + half, here, { first: true });
+    extendRoad(road, at[i] + MARK_AHEAD + half, here, { mark });
     extendRoad(road, next + MARK_AHEAD - half, isCountry(i) ? FIELD : TOWN);
-    extendRoad(road, next + MARK_AHEAD - WIDE, sceneryOf(stops[i + 1].id).slice(1)); // 눈에 띄는 것은 정류장에 섰을 때
+    extendRoad(road, next + MARK_AHEAD - WIDE, wayOf(stops[i + 1].id)); // 알아보는 건물은 정류장에 섰을 때
   });
   stops.forEach((s, i) => {
     addStop(road, at[i], s.name, i === stops.length - 1);

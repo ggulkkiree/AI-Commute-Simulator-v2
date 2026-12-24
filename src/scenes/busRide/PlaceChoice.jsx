@@ -3,7 +3,7 @@ import TurnCards from '../../ui/TurnCards.jsx';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import BusCabin from './BusCabin.jsx';
 import { GlassSky } from '../../ui/WeatherFall.jsx';
-import { SEE, addStop, createRoad, extendRoad, sceneryOf } from '../../engine/busView.js';
+import { roadAt } from '../../engine/busView.js';
 import './busRide.css';
 
 // 버스에 막 탔을 때: 어디로 갈까요? (빈자리 · 손잡이 · 안 잡고 그냥 서기)
@@ -63,8 +63,7 @@ export default function PlaceChoice({ level, paused = false, guided = false, hin
 export function StillCabin({ place, stop, sky = null }) {
   const view = useRef(null);
   useEffect(() => {
-    const road = extendRoad(addStop(createRoad(), 0, stop?.name ?? ''), SEE, sceneryOf(stop?.id));
-    view.current?.draw(0, road.items);
+    view.current?.draw(0, roadAt(stop?.id, stop?.name).items);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className={`bus-ride is-${place}`}><BusCabin viewRef={view} seat={place === 'strap' ? 'stand' : 'sit'} sky={sky} /></div>;
 }

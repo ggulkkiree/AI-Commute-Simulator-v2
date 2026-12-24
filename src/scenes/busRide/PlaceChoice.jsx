@@ -27,10 +27,12 @@ export default function PlaceChoice({ level, paused = false, guided = false, hin
     speech.say('버스를 탔어요. 어디로 갈까요?', { force: true });
   }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastHint = useRef(hintSignal);
+  const [asks, setAsks] = useState(0); // 두 번째 힌트부터는 빈자리가 반짝
   useEffect(() => { // 자리 고르기는 채점하지 않는 차례 → 힌트 횟수에 넣지 않음
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
-    speech.say('앉거나, 손잡이를 꼭 잡아요.', { force: true });
+    setAsks(asks + 1);
+    speech.say(asks ? '반짝이는 그림을 눌러요.' : '앉거나, 손잡이를 꼭 잡아요.', { force: true });
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!going || paused) return undefined;
@@ -54,7 +56,7 @@ export default function PlaceChoice({ level, paused = false, guided = false, hin
           <GlassSky art="bus-aisle" id={sky} />
         </div>
       </div>
-      {!going && !paused && <TurnCards label="어디로 갈까요?" cards={(level === 'da' ? ['seat', 'strap'] : ['aisle', 'seat', 'strap']).map((k) => PLACES[k])} onPick={pick} />}
+      {!going && !paused && <TurnCards label="어디로 갈까요?" glow={asks >= 2 ? 'seat' : null} cards={(level === 'da' ? ['seat', 'strap'] : ['aisle', 'seat', 'strap']).map((k) => PLACES[k])} onPick={pick} />}
     </>
   );
 }

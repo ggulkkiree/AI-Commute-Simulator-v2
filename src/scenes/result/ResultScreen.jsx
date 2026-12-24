@@ -20,7 +20,7 @@ const BITS = Array.from({ length: 28 }, (_, i) => ({
   '--c': ['#ff9d3a', '#2f7de1', '#27a35d', '#f2c230', '#e85d75'][i % 5], '--s': 0.8 + (i % 4) * 0.2,
 }));
 
-export default function ResultScreen({ record, history = [], avatar, onAgain, onHome }) {
+export default function ResultScreen({ record, history = [], avatar, onAgain, onHome, reveal = false }) {
   const speech = useSpeech();
   const reward = rewardPresets[world.rubric.reward?.kind] ?? rewardPresets.stars;
   const max = world.rubric.reward?.max ?? 3;
@@ -94,7 +94,7 @@ export default function ResultScreen({ record, history = [], avatar, onAgain, on
 
         <div className="result__actions">
           <BigButton variant="ghost" ariaLabel="한 번 더 하기" onPress={onAgain}><Again />한 번 더</BigButton>
-          <BigButton ariaLabel="홈으로" onPress={onHome}><House />홈으로</BigButton>
+          <BigButton ariaLabel="홈으로" onPress={onHome} reveal={reveal}><House />홈으로</BigButton>
         </div>
       </div>
     </main>

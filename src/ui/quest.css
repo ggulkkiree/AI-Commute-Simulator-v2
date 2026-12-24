@@ -26,7 +26,7 @@
 .quest__steps button { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; pointer-events: auto; transition: transform .3s, opacity .3s; }
 .quest__steps button:focus-visible { outline: .25em solid #2f7de1; outline-offset: .15em; border-radius: .9em; }
 .quest__steps .card-pic { width: 86%; margin: 0 auto; border-radius: .95em; }
-.quest__steps b { display: block; margin-top: .1em; font-size: calc(1.12em * var(--text-scale, 1)); line-height: 1.25; font-weight: 900; text-align: center; word-break: keep-all; }
+.quest__steps b { display: block; margin-top: .1em; font-size: calc(1.12em * min(1.25, var(--text-scale, 1))); line-height: 1.25; font-weight: 900; text-align: center; word-break: keep-all; }
 .quest__steps li.is-now .card-pic { box-shadow: 0 0 0 .32em #ff9d3a, 0 .35em .8em rgba(20, 24, 34, .28); animation: quest-pop .45s cubic-bezier(.2, 1.5, .4, 1); }
 @keyframes quest-pop { from { transform: scale(.8); } }
 .quest__steps li.is-now b { color: #a84300; }

@@ -18,8 +18,7 @@ export function useSceneTimer({ kind, timing, paused, onDone, runKey }) {
   // 버스 창밖에 다음 정류장이 번쩍 나타났다 사라짐 (안티그래비티 검사 2026-12-24)
   const key = `${kind}|${timing}|${runKey}`;
   const [forKey, setForKey] = useState(key);
-  if (forKey !== key) { setForKey(key); setTimer(startTimer(kind, timing)); }
-  useEffect(() => { fired.current = false; }, [key]);
+  if (forKey !== key) { setForKey(key); setTimer(paused ? pauseTimer(startTimer(kind, timing)) : startTimer(kind, timing)); }
 
   // 잠시 쉬기 반영
   useEffect(() => { setTimer((t) => (paused ? pauseTimer(t) : t.paused ? resumeTimer(t) : t)); }, [paused]);
@@ -46,9 +45,12 @@ export function useSceneTimer({ kind, timing, paused, onDone, runKey }) {
     return () => cancelAnimationFrame(raf);
   }, [paused, hidden]);
 
-  useEffect(() => {
-    if (timer.done && !fired.current) { fired.current = true; doneRef.current?.(); }
-  }, [timer.done]);
+  useEffect(() => { // 쉬기·되묻기와 꼭 겹쳤으면 알리지 않음 (돌아오면 조금 더 줌: resumeTimer)
+    if (!timer.done) { fired.current = false; return; }
+    if (paused || timer.paused || fired.current) return;
+    fired.current = true;
+    doneRef.current?.();
+  }, [timer.done, timer.paused, paused]);
 
   const hold = useCallback(() => setTimer(holdTimer), []);
   const release = useCallback(() => setTimer((t) => releaseTimer(t)), []);

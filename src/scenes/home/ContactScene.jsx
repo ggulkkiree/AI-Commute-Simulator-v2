@@ -25,7 +25,7 @@ const WHO = [[/엄마/, 'c_mom'], [/민수/, 'c_friend'], [/박선생/, 'c_teach
 // 얼굴 옆의 작은 그림 = 그 사람이 있는 곳 (우리 회사 사람을 얼굴이 아니라 회사 그림으로 알아보게)
 const AT = { c_mom: 'images/cards/place-home', c_center: 'images/cards/place-job-center', c_friend: 'town/map/park', c_teacher: 'town/map/public', c_other: 'town/map/bank' };
 const URL0 = import.meta.env?.BASE_URL ?? '/';
-const facePic = (id, at) => <span className="card-pic is-face"><img src={personUrl(id)} alt="" draggable="false" />{(at ?? AT[id]) && <i><img src={`${URL0}${at ?? AT[id]}.webp`} alt="" draggable="false" /></i>}</span>;
+const facePic = (id, at) => <span className="card-pic is-face"><img src={personUrl(id)} alt="" draggable="false" decoding="sync" />{(at ?? AT[id]) && <i><img src={`${URL0}${at ?? AT[id]}.webp`} alt="" draggable="false" decoding="sync" /></i>}</span>;
 const pictureOf = ({ node, ...rest }) => node ?? <CardPic {...rest} />;
 
 // clockLate: 게임 시계로 계산한 예상 지각(분, 앞 장면에서 버스를 놓치거나 잘못 탄 시간 포함). 사건 표 값과 큰 쪽을 5분 단위로 올림
@@ -81,8 +81,9 @@ function ContactChat({ company, person, incidents, stop = null, walkLateMin = 0,
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
     // 지금 묻는 것에 맞는 도움. 이미 맞게 고른 칸이면 아직 안 된 칸을, 다 됐으면 '보내기'를 (빨리 여러 번 눌러도 같은 것만 되풀이하지 않게)
+    if (s.phase === 'reply') { setNudge('ack'); sayNow("'읽었어요'를 눌러요."); return; }
     const left = composing ? ['who', 'reason', 'eta'].filter((k) => s.slots[k] !== s.answer[k]) : null;
-    if (left && !left.length) { setAsk(null); sayNow("'보내기'를 눌러요."); return; }
+    if (left && !left.length) { setAsk(null); setNudge('send'); sayNow("'보내기'를 눌러요."); return; }
     const target = left ? (left.includes(ask) ? ask : left[0]) : undefined;
     if (target && target !== ask) setAsk(target);
     dispatch({ type: s.hints >= 2 ? 'REVEAL' : 'REQUEST_HINT', target });
@@ -102,6 +103,7 @@ function ContactChat({ company, person, incidents, stop = null, walkLateMin = 0,
   // 누구 → 왜 → 언제를 하나씩. 틀리게 보냈으면 나 수준은 틀린 것만 다시 물음, 가 수준은 스스로 눌러 바꿈
   const composing = s.phase === 'compose' && s.mode !== 'sentence';
   const [ask, setAsk] = useState('who');
+  const [nudge, setNudge] = useState(null); // 힌트를 눌렀을 때 남은 것이 단추 하나뿐이면 그 단추가 반짝
   const tries = s.wrongTarget + s.wrongReason + s.wrongEta;
   const lastTries = useRef(tries);
   useEffect(() => {
@@ -172,24 +174,24 @@ function ContactChat({ company, person, incidents, stop = null, walkLateMin = 0,
             cards={s.choices[ask].map((c) => ({ id: c.id, ...partPic[ask](c.label), label: shortOf(ask, c.label, company?.name), say: c.label }))} />
         </>
       )}
-      {composing && !ask && <div className="room__go is-side"><BigButton ariaLabel="보내기" disabled={!full} reveal={s.revealedTarget != null && ['who', 'reason', 'eta'].every((k) => s.slots[k] === s.answer[k])} onPress={() => dispatch({ type: 'SEND' })}>보내기<SendIcon /></BigButton></div>}
+      {composing && !ask && <div className="room__go is-side"><BigButton ariaLabel="보내기" disabled={!full} reveal={(nudge === 'send' || s.revealedTarget != null) && ['who', 'reason', 'eta'].every((k) => s.slots[k] === s.answer[k])} onPress={() => dispatch({ type: 'SEND' })}>보내기<SendIcon /></BigButton></div>}
       {s.phase === 'compose' && s.mode === 'sentence' && (
         <section className="say-list is-side" aria-label="보낼 문장 고르기">
           {s.sentenceChoices.map((c) => {
             const p = partsOf(c.text);
             return (
               <button key={c.id} type="button" aria-pressed={s.selectedSentenceId === c.id} aria-label={c.text}
-                className={`say-line is-pics ${s.selectedSentenceId === c.id ? 'is-on' : ''} ${s.revealedTarget === c.id ? 'is-glow' : ''}`}
+                className={`say-line is-pics ${s.selectedSentenceId === c.id ? 'is-on' : ''} ${s.revealedTarget === c.id && s.selectedSentenceId !== c.id ? 'is-glow' : ''}`}
                 onClick={() => { sayNow(c.text); dispatch({ type: 'SELECT_SENTENCE', sentenceId: c.id }); }}>
                 <i className="say-line__say" aria-hidden="true"><SpeakerIcon /></i>
                 {['who', 'reason', 'eta'].map((k) => <span key={k}>{pictureOf(partPic[k](p[k]))}<b>{shortOf(k, p[k], company?.name)}</b></span>)}
               </button>
             );
           })}
-          <div className="room__go is-inline"><BigButton ariaLabel="보내기" disabled={!full} reveal={s.revealedTarget != null && full} onPress={() => dispatch({ type: 'SEND' })}>보내기<SendIcon /></BigButton></div>
+          <div className="room__go is-inline"><BigButton ariaLabel="보내기" disabled={!full} reveal={s.revealedTarget != null && s.selectedSentenceId === s.revealedTarget} onPress={() => dispatch({ type: 'SEND' })}>보내기<SendIcon /></BigButton></div>
         </section>
       )}
-      {s.phase === 'reply' && <div className="room__go is-side"><BigButton ariaLabel="답장 확인" onPress={() => dispatch({ type: 'ACK' })}>읽었어요 ✓</BigButton></div>}
+      {s.phase === 'reply' && <div className="room__go is-side"><BigButton ariaLabel="답장 확인" reveal={nudge === 'ack'} onPress={() => dispatch({ type: 'ACK' })}>읽었어요 ✓</BigButton></div>}
     </Room>
   );
 }

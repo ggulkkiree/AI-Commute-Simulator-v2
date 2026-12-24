@@ -14,6 +14,7 @@
   display: flex; flex-direction: column; align-items: center; gap: 1.1em; border-radius: 2em; background: #fffdf8; box-shadow: 0 .6em 2.2em rgba(80, 55, 20, .35); animation: owp-in .45s cubic-bezier(.2, 1.1, .4, 1) both;
 }
 @keyframes owp-in { from { transform: translateY(4em); opacity: 0; } }
+.stage--text-xlarge .owp:not(.owp--talk) .owp__panel { top: 24.2em; } /* 제목이 위 단추에 닿지 않게 */
 .owp.is-side .owp__panel { left: 27em; right: 1.6em; width: auto; max-width: none; min-width: 0; translate: 0 -50%; }
 .owp__title { position: absolute; left: 50%; top: 0; translate: -50% -56%; display: flex; align-items: center; gap: .4em; padding: .2em 1.1em .26em !important; border-radius: 999px; background: #d25f00; color: #fff; font-size: calc(1.8em * var(--text-scale, 1)); font-weight: 900; line-height: 1.35; white-space: nowrap; box-shadow: 0 .15em .5em rgba(80, 45, 10, .35); }
 .owp__title .card-pic { width: 2.3em; margin: -.7em 0 -.6em -1em; border-radius: 50%; box-shadow: 0 0 0 .16em #fffdf8, 0 .2em .5em rgba(20, 24, 34, .35); }
@@ -117,12 +118,19 @@
 .owp__offer > span .card-pic { width: 2.6em; flex: none; border-radius: .6em; }
 .owp__offer > span > .ow-icon { width: 1.2em; }
 .owp__offer.is-pm > span:nth-of-type(2) { color: #b8420c; }
+.stage--text-large .owp__offer > .card-pic { aspect-ratio: 3 / 2; } /* 글자가 커진 만큼 그림을 낮게 */
+.stage--text-xlarge .owp__offer > .card-pic { aspect-ratio: 8 / 5; }
 .owp__move { display: flex; align-items: center; gap: .6em; padding: .35em 1.2em .35em .5em !important; border-radius: 2em; background: #ffe9e6; font-size: calc(1.2em * var(--text-scale, 1)); font-weight: 800; }
 .owp__move .card-pic { width: 2.9em; border-radius: 50%; }
 .owp__move > .ow-icon { width: 1.7em; color: #d9531a; }
 
 /* 하루 결과·주급 */
 .owp__news { display: flex; flex-wrap: wrap; justify-content: center; gap: .6em; }
+/* 새 소식이 많은 날(두 줄): 제목이 위 단추에 가리지 않게 판을 조금 낮게 */
+.owp__panel:has(> .owp__news > li:nth-child(5)) { gap: .6em; padding: 2em 1.8em .9em; }
+.owp__panel:has(> .owp__news > li:nth-child(5)) .owp__fact > .card-pic { width: 78%; margin-inline: auto; }
+.owp__panel:has(> .owp__news > li:nth-child(5)):has(> .owp__warn) .owp__fact > .card-pic { width: 60%; }
+.owp__panel:has(> .owp__news > li:nth-child(5)) .owp__news button { min-height: 3em; padding-block: .15em; }
 .owp__news button { display: flex; align-items: center; gap: .55em; min-height: 3.4em; padding: .3em 1.1em .3em .5em; border: 0; border-radius: 2em; background: #e9f3ff; box-shadow: inset 0 0 0 .13em #bdd7f5; }
 .owp__news .card-pic { width: 2.7em; border-radius: 50%; }
 .owp__news .owp__medal { width: 3em; height: 3em; padding: .25em; }
@@ -206,8 +214,8 @@
 .owp__answer .card-pic { width: 6.8em; flex: none; border-radius: 1em; }
 .owp__answer b { font-size: calc(1.2em * var(--text-scale, 1)); font-weight: 900; line-height: 1.3; }
 .owp__answer.is-off { opacity: .42; }
-.owp__answer.is-reveal { box-shadow: 0 0 0 .3em #ff9d3a, 0 0 1.2em #ffb52e; animation: ow-glow 1.4s ease-in-out infinite; }
-.owp__listen { position: absolute; right: .6em; top: 50%; translate: 0 -50%; width: 2.9em; height: 2.9em; padding: .6em; border: 0; border-radius: 50%; background: #2f7de1; color: #fff; }
+.owp__answer.is-reveal { z-index: 1; outline: .2em solid #fff; box-shadow: 0 0 0 .55em #ffb52e, 0 0 1.6em .7em #ffb52e; animation: big-glow 1.3s ease-in-out infinite; }
+.owp__listen { position: absolute; z-index: 2; right: .6em; top: 50%; translate: 0 -50%; width: 2.9em; height: 2.9em; padding: .6em; border: 0; border-radius: 50%; background: #2f7de1; color: #fff; }
 .owp__listen svg { display: block; width: 100%; height: 100%; }
 .owp__speak { display: flex; align-items: center; gap: 1.2em; }
 .owp__speak .card-pic { width: 8em; flex: none; border-radius: 50%; animation: ow-glow 1.4s ease-in-out infinite; }
@@ -221,6 +229,8 @@
 .owp__signbox { position: relative; }
 .owp__signbox .owp__listen { right: .7em; top: .72em; translate: none; width: 2.9em; height: 2.9em; background: #fff; color: #2f6fdb; box-shadow: 0 .1em .4em rgba(20, 24, 34, .3); }
 .stage:has(> .quest) .owp:has(.owp__signs) .owp__panel { left: calc(50% + 5.8em); }
+.stage--text-large .owp:has(.owp__signs) .owp__panel { top: 23.9em; }
+.stage--text-xlarge .owp:has(.owp__signs) .owp__panel { top: 24.3em; gap: .8em; }
 .owp__sign { position: relative; width: 28em; height: 100%; box-sizing: border-box; padding: 0 0 .9em; border: 0; border-radius: 1.6em; background: #fff; box-shadow: 0 .45em 0 #b9c6da, 0 .9em 1.6em rgba(20, 24, 34, .25), inset 0 0 0 .22em #2f6fdb; overflow: hidden; text-align: center; }
 .owp__sign > header { display: flex; align-items: center; justify-content: center; gap: .5em; padding: .4em; background: #2f6fdb; color: #fff; }
 .owp__sign > header b { font-size: calc(1.45em * var(--text-scale, 1)); font-weight: 900; }
@@ -233,10 +243,14 @@
 .owp__sign li.is-home { background: #fff0c9; box-shadow: 0 0 0 .2em #f2a600; }
 .owp__sign.is-right { box-shadow: 0 0 0 .4em #1f8f52, 0 .9em 1.6em rgba(20, 24, 34, .25); }
 .owp__sign.is-wrong { filter: saturate(.35); opacity: .75; }
-.owp__sign.is-reveal { box-shadow: 0 0 0 .4em #ff9d3a, 0 0 1.4em #ffb52e; }
+.owp__sign.is-reveal { z-index: 1; outline: .2em solid #fff; box-shadow: 0 0 0 .55em #ffb52e, 0 0 1.6em .7em #ffb52e; animation: big-glow 1.3s ease-in-out infinite; }
+.stage--reduce-motion .owp__sign.is-reveal, .stage--reduce-motion .owp__answer.is-reveal { animation: none; }
 .owp__find { display: flex; align-items: center; gap: .6em; padding: .25em 1.2em .25em .4em !important; border-radius: 2em; background: #fff0c9; font-size: calc(1.3em * var(--text-scale, 1)); font-weight: 900; }
 .owp__find img { width: 2.4em; height: 2.2em; object-fit: contain; }
-@media (prefers-reduced-motion: reduce) { .owp__panel, .owp__me, .ow-hub__pic.is-call, .owp__answer.is-reveal, .owp__speak .card-pic { animation: none !important; } }
+/* 힌트를 누르면 지금 누를 것이 반짝임: 큰 단추의 반짝임과 같은 모양 */
+.ow-hub__pic.is-press, .owp__offer.is-press, .owp__pay.is-press { z-index: 1; outline: .2em solid #fff; box-shadow: 0 0 0 .55em #ffb52e, 0 0 1.6em .7em #ffb52e; animation: big-glow 1.3s ease-in-out infinite; }
+.stage--reduce-motion :is(.ow-hub__pic, .owp__offer, .owp__pay).is-press { animation: none; }
+@media (prefers-reduced-motion: reduce) { .owp__panel, .owp__me, .ow-hub__pic.is-call, .owp__answer.is-reveal, .owp__sign.is-reveal, .owp__speak .card-pic, :is(.ow-hub__pic, .owp__offer, .owp__pay).is-press { animation: none !important; } }
 /* 들어 보기 단추: 질문·대답 옆 (2026-12-24 화면 검사 2) */
 .owp__say { display: flex; align-items: center; justify-content: center; gap: .6em; }
 .owp__say .owp__listen, .owp__speak .owp__listen { position: static; translate: none; flex: none; width: 2.6em; height: 2.6em; font-size: 1em; }

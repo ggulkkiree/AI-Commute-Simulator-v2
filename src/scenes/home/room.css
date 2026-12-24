@@ -9,8 +9,12 @@
 :where(.room button) { font: inherit; color: inherit; cursor: pointer; }
 :where(.room button):disabled { cursor: default; }
 :where(.room button):focus-visible { outline: .3em solid #2f7de1; outline-offset: .15em; }
-.room .is-glow { box-shadow: 0 0 0 .3em #ff9d3a, 0 0 1.2em #ffb52e; animation: room-glow 1.3s ease-in-out infinite; }
+/* 볼 것(표·안내 그림) = 얇은 주황 테두리 / 지금 누를 것(단추·그림 카드) = 어느 장면에서나 같은 굵은 노란 반짝임 */
+.room .is-glow:where(:not(.turn__card)) { box-shadow: 0 0 0 .3em #ff9d3a, 0 0 1.2em #ffb52e; animation: room-glow 1.3s ease-in-out infinite; }
 @keyframes room-glow { 50% { box-shadow: 0 0 0 .3em rgba(255, 157, 58, .45), 0 0 .5em #ffb52e; } }
+.room button.is-glow:where(:not(.turn__card)) { z-index: 1; box-shadow: 0 0 0 .16em #fff, 0 0 0 .58em #ffb52e, 0 0 1.7em .6em #ffb52e; animation: press-glow 1.3s ease-in-out infinite; }
+.room .shelf:has(.is-glow) > .tile:not(.is-glow) { filter: brightness(.72) saturate(.55); }
+@keyframes press-glow { 50% { box-shadow: 0 0 0 .16em #fff, 0 0 0 .58em rgba(255, 181, 46, .5), 0 0 .6em .5em #ffb52e; } }
 
 /* 카드 자리: 가운데 아래(기본) · 휴대폰 옆 */
 .room .turn { left: var(--l); right: 1.6em; }
@@ -119,7 +123,6 @@
 .tile.is-on { background: #e4f7ea; box-shadow: 0 0 0 .3em #27a35d, 0 .7em 1.2em rgba(20, 24, 34, .3); }
 .tile > i { position: absolute; right: -.35em; top: -.45em; display: grid; place-items: center; width: 1.75em; height: 1.75em; border-radius: 50%; background: #1f8f52; color: #fff; font: 900 1.05em/1 sans-serif; box-shadow: 0 0 0 .16em #fffdf8; }
 .tile.is-off { opacity: .5; filter: saturate(.5); }
-.tile.is-glow { box-shadow: 0 0 0 .3em #ff9d3a, 0 0 1.2em #ffb52e; }
 .tile:is(.is-no-0, .is-no-1) { outline: .25em solid #e08a8a; }
 .tile.is-no-0 { animation: turn-no .6s ease; }
 .tile.is-no-1 { animation: tile-no .6s ease; }
@@ -143,6 +146,7 @@
 .open-bag__in { --x: 50%; --y: 34%; position: absolute; left: var(--x); top: var(--y); width: 19%; padding: 0; border: 0; background: none; translate: -50% -50%; animation: bag-in .45s cubic-bezier(.2, 1.4, .4, 1); }
 @keyframes bag-in { from { transform: translate(9em, -4em) scale(1.7) rotate(14deg); } }
 .open-bag__in .card-pic { border-radius: 1em; box-shadow: 0 0 0 .16em #fffdf8, 0 .25em .5em rgba(0, 0, 0, .4); }
+.room .open-bag__in.is-glow { border-radius: 1em; }
 .open-bag__in[data-at="0"] { --x: 30.2%; --y: 53.9%; } .open-bag__in[data-at="1"] { --x: 50.3%; --y: 55.1%; } .open-bag__in[data-at="2"] { --x: 70.5%; --y: 56.4%; }
 .open-bag__in[data-at="3"] { --x: 22.8%; --y: 72.2%; } .open-bag__in[data-at="4"] { --x: 43.6%; --y: 73.7%; } .open-bag__in[data-at="5"] { --x: 64.4%; --y: 75%; }
 .open-bag__in[data-at="6"] { --x: 38%; --y: 33%; } .open-bag__in[data-at="7"] { --x: 58%; --y: 33%; } .open-bag__in[data-at="8"] { --x: 76%; --y: 36%; } .open-bag__in[data-at="9"] { --x: 48%; --y: 17%; }

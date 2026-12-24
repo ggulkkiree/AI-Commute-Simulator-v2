@@ -47,6 +47,8 @@ export function initBusStop(run, support) {
 }
 
 export const currentBus = (s) => s.queue[s.index] ?? null;
+/** 지금 선 버스를 타는 것이 맞나: 내 버스이고, 사람이 가득 차지 않았을 때 */
+export const shouldBoard = (bus) => Boolean(bus?.target && !bus.crowded);
 
 /** 지금 도착 안내 전광판(BIT)에 보일 버스: 아직 오지 않았거나 지금 서 있는 버스 (delayed 유지) */
 export function upcomingBuses(s, max = 3) {
@@ -246,9 +248,12 @@ export function busStopReducer(s, a) {
     }
     case 'hint': {
       // 힌트 버튼(학생이 요청) 또는 auto(나·다: 기다려도 못 고르면 저절로) — 정차 중이면 도움 사다리 한 칸 위로
-      if (!['dwelling', 'approaching', 'confirming'].includes(s.phase)) return s;
-      const rungable = s.phase !== 'approaching';
-      const rung = rungable ? Math.min((s.hintRung ?? 0) + 1, 3) : (s.hintRung ?? 0);
+      if (['lowBalance', 'rainStart'].includes(s.phase)) { // 돌발 사건: 몇 번째 도움인지는 화면이 셈 (3 = 정답이 반짝임)
+        const n = Math.min(a.rung ?? 1, 3);
+        return log({ ...s, hints: s.hints + 1, revealed: s.revealed || n >= 3 }, { type: 'hint', rung: n });
+      }
+      if (!['dwelling', 'confirming'].includes(s.phase)) return s; // 버스를 기다리는 동안은 고르는 차례가 아님 → 도움으로 세지 않음 (말은 화면이 함)
+      const rung = Math.min((s.hintRung ?? 0) + 1, 3);
       if (a.auto && rung === (s.hintRung ?? 0)) return s;
       const next = { ...s, hints: a.auto ? s.hints : s.hints + 1, hintRung: rung, revealed: s.revealed || rung >= 3 };
       const out = log(next, { type: a.auto ? 'prompt' : 'hint', rung });

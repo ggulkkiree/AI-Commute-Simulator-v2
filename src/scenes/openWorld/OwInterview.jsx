@@ -32,8 +32,16 @@ export default function OwInterview({ student, offer, company, person, mode: mod
   const [sample, setSample] = useState(null); // 작업표본 결과 { acc, passed }
   const jt = JOB_TYPES[offer.jobType];
   const who = person?.name ?? '면접관님';
+  const lastHint = useRef(hintSignal);
+  const [press, setPress] = useState(false); // 힌트를 누름 → 시작 단추가 반짝
+  useEffect(() => { // 면접 중의 힌트는 그 화면(OralRun·일하기)이 함
+    if (hintSignal === lastHint.current) return;
+    lastHint.current = hintSignal;
+    if (stage === 'intro') { setPress(true); say?.("'시작해요'를 눌러요.", { force: true }); }
+  }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    setPress(false);
     if (stage === 'intro') {
       say?.(mode === 'oral'
         ? `${company?.name} 면접이에요. ${josa(who, '이/가')} 질문해요. 잘 듣고, 알맞은 대답을 고른 다음, 소리 내어 따라서 말해요. 준비되면 '시작해요'를 눌러요.`
@@ -45,7 +53,7 @@ export default function OwInterview({ student, offer, company, person, mode: mod
     return (
       <OwPage side room="office" title={mode === 'oral' ? '면접' : '일 해 보이기'} aria-label="면접 안내" data-testid="ow-iv-intro" before={<Boss company={company} />}
         back={() => onExit?.(false, { cancelled: true })} backLabel="면접 그만두고 동네로"
-        foot={<BigButton ariaLabel="면접 시작하기" data-testid="ow-iv-start" onPress={() => setStage('run')}>시작해요 ▶</BigButton>}>
+        foot={<BigButton ariaLabel="면접 시작하기" data-testid="ow-iv-start" reveal={press} onPress={() => setStage('run')}>시작해요 ▶</BigButton>}>
         <ul className="owp__steps" aria-label="면접 순서">
           {mode === 'oral' ? <>
             <li><IconPic name="ear" /><b>들어요</b></li>
@@ -77,7 +85,7 @@ export default function OwInterview({ student, offer, company, person, mode: mod
   // 작업표본 끝
   if (!sample) return null;
   return (
-    <SampleEnd offer={offer} company={company} sample={sample} say={say}
+    <SampleEnd offer={offer} company={company} sample={sample} say={say} hintSignal={hintSignal}
       onRetry={() => { setTry((n) => n + 1); setSample(null); setStage('intro'); }}
       onDone={() => onExit?.(sample.passed)} />
   );
@@ -93,7 +101,9 @@ function OralRun({ student, offer, company, person, seed, say, hintSignal = 0, p
   const [wait, setWait] = useState(0);
   const timer = useRef(null);
   const [hints, setHints] = useState(0); // 이번 질문에서 힌트 누른 횟수 (2번째부터 맞는 대답 강조)
+  const [press, setPress] = useState(false); // 누를 단추가 하나뿐일 때 힌트를 누름 → 그 단추가 반짝
   useEffect(() => { setWrong([]); setHints(0); }, [s.index]);
+  useEffect(() => { setPress(false); }, [s.index, s.phase, s.done]);
   useEffect(() => { if (s.phase === 'repeat') setWait(REPEAT_WAIT_SEC); }, [s.phase, s.index]);
   // 잠시 쉬기 중에는 기다리는 시간도 멈춤 (학생 검토 2026-12-09)
   useEffect(() => {
@@ -107,12 +117,15 @@ function OralRun({ student, offer, company, person, seed, say, hintSignal = 0, p
   useEffect(() => {
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
-    if (s.done) return;
-    if (s.phase === 'listen') say?.("질문을 다 들으면 '다 들었어요'를 눌러요.", { force: true });
+    if (s.done) { setPress(true); say?.(endHelp(s.passed), { force: true }); return; }
+    if (s.phase === 'listen') { setPress(true); say?.("질문을 다 들으면 '다 들었어요'를 눌러요.", { force: true }); }
     else if (s.phase === 'pick' || s.phase === 'coach') {
       setHints((n) => n + 1);
       say?.(hints >= 1 ? '밝게 빛나는 대답을 눌러요.' : `${who}의 질문을 다시 봐요. 질문에 맞는 대답 하나를 눌러요.`, { force: true });
-    } else if (s.phase === 'repeat') say?.(`소리 내어 말해요.\n${s.said}`, { force: true });
+    } else if (s.phase === 'repeat') {
+      if (wait > 0) say?.(`소리 내어 말해요.\n${s.said}`, { force: true });
+      else { setPress(true); say?.("'다음'을 눌러요.", { force: true }); }
+    }
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (s.done) {
@@ -131,7 +144,7 @@ function OralRun({ student, offer, company, person, seed, say, hintSignal = 0, p
       <OwPage side room="office" tone={s.passed ? 'onTime' : ''} title={s.passed ? '합격이에요!' : '한 번 더 연습해요'} aria-label="면접 결과" data-testid="ow-iv-end" before={<Boss company={company} />}
         foot={<>
           {!s.passed && <BigButton size="sub" variant="ghost" ariaLabel="지금 다시 도전하기" data-testid="ow-iv-retry" onPress={() => onEnd(s, true)}><Icon name="again" />다시 도전</BigButton>}
-          <BigButton ariaLabel={s.passed ? '이 회사에서 일하기로 해요' : '동네로 돌아가기'} data-testid="ow-iv-done" onPress={() => onEnd(s, false)}>{s.passed ? '일할래요 ✓' : '동네로 ▶'}</BigButton>
+          <BigButton ariaLabel={s.passed ? '이 회사에서 일하기로 해요' : '동네로 돌아가기'} data-testid="ow-iv-done" reveal={press} onPress={() => onEnd(s, false)}>{s.passed ? '일할래요 ✓' : '동네로 ▶'}</BigButton>
         </>}>
         <div role="img" aria-label={`처음에 잘 대답한 질문 ${firstTry}개, 모두 ${s.questions.length}개`}><span className="owp__big"><Stars n={firstTry} max={s.questions.length} /></span></div>
         <div className="owp__speak" data-testid="ow-iv-bye"><IconPic name="mic" /><b>“감사합니다.<br />안녕히 계세요.”</b></div>
@@ -145,7 +158,7 @@ function OralRun({ student, offer, company, person, seed, say, hintSignal = 0, p
 
       {s.phase === 'listen' && (
         <div className="owp__foot">
-          <BigButton ariaLabel="질문을 다 들었어요" data-testid="ow-iv-heard" onPress={() => dispatch({ type: 'heard' })}>다 들었어요 ✓</BigButton>
+          <BigButton ariaLabel="질문을 다 들었어요" data-testid="ow-iv-heard" reveal={press} onPress={() => dispatch({ type: 'heard' })}>다 들었어요 ✓</BigButton>
         </div>
       )}
 
@@ -173,7 +186,7 @@ function OralRun({ student, offer, company, person, seed, say, hintSignal = 0, p
           <div className="owp__foot">
             {wait > 0
               ? <span className="owp__ring" style={{ '--p': `${100 - (wait / REPEAT_WAIT_SEC) * 100}%` }} role="timer" aria-label={`${wait}초 동안 따라 말해요`} data-testid="ow-iv-wait"><b><span>{wait}<small>초</small></span></b></span>
-              : <BigButton ariaLabel="다음으로 넘어가기" data-testid="ow-iv-next" onPress={() => dispatch({ type: 'next' })}>다음 ▶</BigButton>}
+              : <BigButton ariaLabel="다음으로 넘어가기" data-testid="ow-iv-next" reveal={press} onPress={() => dispatch({ type: 'next' })}>다음 ▶</BigButton>}
           </div>
         </>
       )}
@@ -181,7 +194,16 @@ function OralRun({ student, offer, company, person, seed, say, hintSignal = 0, p
   );
 }
 
-function SampleEnd({ offer, company, sample, say, onRetry, onDone }) {
+const endHelp = (passed) => (passed ? "'일할래요'를 눌러요." : "'동네로'를 눌러요.\n더 해 보고 싶으면 '다시 도전'을 눌러요.");
+
+function SampleEnd({ offer, company, sample, say, hintSignal, onRetry, onDone }) {
+  const lastHint = useRef(hintSignal);
+  const [press, setPress] = useState(false);
+  useEffect(() => {
+    if (hintSignal === lastHint.current) return;
+    lastHint.current = hintSignal;
+    setPress(true); say?.(endHelp(sample.passed), { force: true });
+  }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     say?.(sample.passed ? `정확도 ${sample.acc}점. 합격이에요! ${timeWords(offer.startTime)}까지 출근해요.` : `정확도 ${sample.acc}점. 아쉬워요. 취업센터에서 더 연습하고 다시 도전해요.`, { force: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -189,7 +211,7 @@ function SampleEnd({ offer, company, sample, say, onRetry, onDone }) {
     <OwPage side room="office" tone={sample.passed ? 'onTime' : ''} title={sample.passed ? '합격이에요!' : '한 번 더 연습해요'} aria-label="직무 수행 평가 결과" data-testid="ow-iv-end" before={<Boss company={company} />}
       foot={<>
         {!sample.passed && <BigButton size="sub" variant="ghost" ariaLabel="지금 다시 도전하기" data-testid="ow-iv-retry" onPress={onRetry}><Icon name="again" />다시 도전</BigButton>}
-        <BigButton ariaLabel={sample.passed ? '이 회사에서 일하기로 해요' : '동네로 돌아가기'} data-testid="ow-iv-done" onPress={onDone}>{sample.passed ? '일할래요 ✓' : '동네로 ▶'}</BigButton>
+        <BigButton ariaLabel={sample.passed ? '이 회사에서 일하기로 해요' : '동네로 돌아가기'} data-testid="ow-iv-done" reveal={press} onPress={onDone}>{sample.passed ? '일할래요 ✓' : '동네로 ▶'}</BigButton>
       </>}>
       <ul className="owp__steps">
         <li><PlacePic id={offer.companyId} /><span className="owp__big"><Stars n={sample.passed ? accStars(sample.acc) : 1} /></span></li>

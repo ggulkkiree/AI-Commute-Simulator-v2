@@ -41,6 +41,15 @@ test('일시정지하면 멈추고, 다시 시작하면 최소 여유를 보장'
   assert.equal(remainingMs(t), MIN_AFTER_RESUME);
 });
 
+test('쉬기를 누르는 바로 그 순간에 시간이 다 됐어도, 돌아오면 다시 흐름 (0초에 멈춘 채 버스가 안 떠나지 않게)', () => {
+  let t = run(startTimer('dwell'), 12000);
+  assert.equal(t.done, true);
+  t = resumeTimer(pauseTimer(t));
+  assert.equal(t.done, false);
+  assert.equal(remainingMs(t), MIN_AFTER_RESUME);
+  assert.equal(run(t, MIN_AFTER_RESUME).done, true);
+});
+
 test('되묻기·힌트 중(hold)에는 멈추고, 겹친 hold가 모두 풀려야 흐른다', () => {
   let t = run(startTimer('dwell'), 2000);
   t = holdTimer(holdTimer(t));

@@ -158,14 +158,14 @@ export default function WalkScene({
   const [crossing, setCrossing] = useState(null);
   const crossingRef = useRef(null); crossingRef.current = crossing;
   const wantCrossRef = useRef(null); // 끌며 걷기로 들어서려 한 횡단보도
-  const crossRungRef = useRef(0);
+  const [crossHelp, setCrossHelp] = useState(0); // 이 물음에서 힌트를 누른 횟수 (1 볼 곳 → 2 할 일이 반짝)
   const signaledEdge = (from, to) => {
     const id = (g.adj.get(from) ?? []).find((x) => x.to === to)?.edgeId;
     const e = id && g.edge.get(id);
     return e && e.kind === 'crosswalk' && e.signalId && e.id !== blockedEdgeId ? e : null;
   };
   function openCrossing(e, from) {
-    fingerRef.current = null; tapRef.current = null; waitingRef.current = null; wantCrossRef.current = null; crossRungRef.current = 0;
+    fingerRef.current = null; tapRef.current = null; waitingRef.current = null; wantCrossRef.current = null; setCrossHelp(0);
     const next = { edgeId: e.id, from, to: e.a === from ? e.b : e.a, step: 'ask', held: quietStart ? 'red' : null };
     crossingRef.current = next; setCrossing(next);
     emit('walk:nearCrossing');
@@ -233,6 +233,7 @@ export default function WalkScene({
     if (crossing.step !== 'waiting') return undefined;
     if (!quietStart && signalMode === 'auto' && crossPhase !== 'green') return undefined; // 자동 멈춤 단계: 초록불이 되면 알려 줌
     const t = setTimeout(() => {
+      setCrossHelp(0);
       setCrossing((x) => (x ? { ...x, step: 'ask', held: quietStart ? 'green' : null } : x));
       if (quietStart) emit('walk:crossGreen'); else if (signalMode === 'auto') speech.say('불이 바뀌었어요!', { force: true });
     }, quietStart ? CROSS_RED_MS : signalMode === 'auto' ? 300 : CROSS_LOOK_MS);
@@ -511,11 +512,13 @@ export default function WalkScene({
   useEffect(() => {
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
+    const step = crossingRef.current?.step;
+    if (step && step !== 'ask') { speech.say(step === 'waiting' ? '초록불이 될 때까지 기다려요.' : '길을 건너고 있어요.', { force: true }); return; } // 고르는 차례가 아님 → 도움으로 세지 않음
     statsRef.current.hintsUsed += 1;
-    if (crossingRef.current) { // 횡단보도 앞: 볼 곳 → 무엇을 할지
-      crossRungRef.current += 1;
+    if (step) { // 횡단보도 앞: 볼 곳 → 무엇을 할지
+      const n = crossHelp + 1; setCrossHelp(n);
       const green = crossPhase === 'green';
-      speech.say(crossRungRef.current === 1 ? '신호등을 봐요. 무슨 색이에요?' : green ? '초록불이에요. 건너요.' : '빨간불이에요. 기다려요.', { force: true });
+      speech.say(n === 1 ? '신호등을 봐요. 무슨 색이에요?' : green ? '초록불이에요. 건너요.' : '빨간불이에요. 기다려요.', { force: true });
       return;
     }
     const rung = Math.min(hintRungRef.current + 1, 3);
@@ -538,7 +541,7 @@ export default function WalkScene({
       statsRef.current.revealed = true;
       setHintReveal(true);
       if (chooseSide) { cueRef.current = true; setCueOn(true); }
-      speech.say(chooseSide ? '색이 같은 정류장이 가야 할 곳이에요. 그쪽으로 가요.' : '주황색 발자국을 따라가요.', { force: true });
+      speech.say('주황색 발자국을 따라가요.', { force: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hintSignal]);
@@ -602,7 +605,7 @@ export default function WalkScene({
   };
 
   const footsteps = useMemo(() => {
-    if ((guide !== 'footsteps' && !hintReveal) || done || chooseSide) return []; // 길 건너편 고르기: 정답 길을 보여 주지 않음 / 힌트 마지막 칸이면 발자국
+    if (done || !(hintReveal || (guide === 'footsteps' && !chooseSide))) return []; // 길 건너편 고르기: 정답 길을 보여 주지 않음 / 힌트 마지막 칸이면 발자국
     if (pos.node) return shortestPath(gRoute, pos.node, targetNode)?.nodes ?? [];
     // 길 위: 앞·뒤 끝 중 목적지까지 더 가까운 쪽으로
     const len = Math.hypot(g.node.get(pos.to).x - g.node.get(pos.from).x, g.node.get(pos.to).y - g.node.get(pos.from).y);
@@ -642,6 +645,7 @@ export default function WalkScene({
   useEffect(() => { if (nearSignals.length && !crossOn) emit('walk:nearCrossing'); }, [nearSignals.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // 처음 배우기: 걷는 동안에는 동그라미가 없고, 서면 갈 길의 다음 동그라미 하나만 (길을 잃지 않게)
   const nextNode = useMemo(() => (pos.node ? shortestPath(gRoute, pos.node, targetNode)?.nodes[1] ?? null : null), [gRoute, pos, targetNode]);
+  const nextTap = quietStart || hintReveal ? nextNode : null; // 다음에 누를 동그라미 하나를 도드라지게: 처음 배우기 / 힌트 마지막 칸
   const tapNodes = mode !== 'tap' || done || crossing ? [] : quietStart ? (nextNode ? [nextNode] : []) : tapTargets(g, pos);
   // 신호 있는 횡단보도 화살표: 초록불이 아니면 '기다려요' 표시 (누를 수는 있음 — 규칙은 onTapNode가 그대로 판단)
   const arrows = useMemo(() => (GROUND && !done ? groundArrows(g, pos, heading).map((a) => {
@@ -649,14 +653,15 @@ export default function WalkScene({
     return { ...a, wait: Boolean(sid && signalMode !== 'off' && sigStates[sid]?.phase !== 'green') };
   }) : []), [g, pos, heading, done, sigStates, signalMode]);
   const groundCam = GROUND && !skyView;
-  const miniTarget = chooseSide ? null : g.node.get(targetNode);
+  const secret = chooseSide && !hintReveal; // 길 건너편 고르기: 어느 쪽인지 스스로 찾게 갈 곳을 안 보여 줌 (힌트 마지막 칸 전까지)
+  const miniTarget = secret ? null : g.node.get(targetNode);
   // 갈 곳의 자리 (회사 = 건물까지, 정류장 = 둘레): 가까워지면 화면에 함께 보이게
   const goalBox = useMemo(() => {
-    if (chooseSide) return null;
+    if (secret) return null;
     const n = g.node.get(targetNode); const b = companyGoal ? map.buildings?.find((x) => x.company) : null;
     const box = { l: n.x - 52, r: n.x + 52, t: n.y - 62, b: n.y + 44 };
     return b ? { l: Math.min(box.l, b.x), r: Math.max(box.r, b.x + b.w), t: Math.min(box.t, b.y), b: Math.max(box.b, b.y + b.h) } : box;
-  }, [g, map, targetNode, chooseSide, Boolean(companyGoal)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [g, map, targetNode, secret, Boolean(companyGoal)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 화면 영역 분리 (M6 검토): [상단 바] / [지도 | 옆 패널] / [하단 자막] — 상단 바·자막·위젯이 지도를 가리지 않게
   return (
@@ -682,7 +687,7 @@ export default function WalkScene({
               signalState={sigStates}
               character={character}
               characterImg={characterImg}
-              targetNodeId={chooseSide ? null : targetNode}
+              targetNodeId={secret ? null : targetNode}
               stopStyle={stopStyle}
               footsteps={footsteps}
               tapNodes={tapNodes}
@@ -697,10 +702,10 @@ export default function WalkScene({
         ) : camOn ? <CamMap
           map={map} stops={stops} view={quietStart ? WALK_VIEW.guided : WALK_VIEW.practice}
           character={character} avatar={avatar} dir={dir} moving={!pos.node && !done} stepN={reducedMotion ? 0 : Math.floor(walked / 34)}
-          signalState={sigStates} targetNodeId={chooseSide ? null : targetNode} stopStyle={stopStyle} footsteps={footsteps}
-          tapNodes={tapNodes} nextNodeId={quietStart ? nextNode : null} onTapNode={onTapNode}
+          signalState={sigStates} targetNodeId={secret ? null : targetNode} stopStyle={stopStyle} footsteps={footsteps}
+          tapNodes={tapNodes} nextNodeId={nextTap} onTapNode={onTapNode}
           blocked={blockedEdgeId ? [blockedEdgeId] : []} nearCrosswalks={nearSignals.map((x) => x.id)}
-          mini={!quietStart} miniTarget={chooseSide ? null : { ...g.node.get(targetNode), img: companyGoal ? placeOf(companyGoal.id) : 'stop' }}
+          mini={!quietStart} miniTarget={secret ? null : { ...g.node.get(targetNode), img: companyGoal ? placeOf(companyGoal.id) : 'stop' }}
           goal={goalBox} sky={sky}
           childKey={`${paused || done}`}
         >
@@ -712,11 +717,11 @@ export default function WalkScene({
           signalState={sigStates}
           character={character}
           characterImg={characterImg}
-          targetNodeId={chooseSide ? null : targetNode}
+          targetNodeId={secret ? null : targetNode}
           stopStyle={stopStyle}
           footsteps={footsteps}
           tapNodes={tapNodes}
-          nextNodeId={quietStart ? nextNode : null}
+          nextNodeId={nextTap}
           onTapNode={onTapNode}
           blocked={blockedEdgeId ? [blockedEdgeId] : []}
           nearCrosswalks={nearSignals.map((x) => x.id)}
@@ -732,7 +737,7 @@ export default function WalkScene({
               signalState={sigStates}
               character={character}
               characterImg={characterImg}
-              targetNodeId={chooseSide ? null : targetNode}
+              targetNodeId={secret ? null : targetNode}
               stopStyle={stopStyle}
               footsteps={footsteps}
               blocked={blockedEdgeId ? [blockedEdgeId] : []}
@@ -752,7 +757,7 @@ export default function WalkScene({
         )}
       </div>
       <aside className="walk-scene__side">
-        <div className="walk-scene__goal" aria-live="polite" data-spot="walk-goal" style={chooseSide && support?.id === 'da' && cueOn ? { borderColor: MATCH, borderWidth: '.3em' } : undefined}>
+        <div className="walk-scene__goal" aria-live="polite" data-spot="walk-goal" style={chooseSide && cueOn ? { border: `.3em solid ${MATCH}` } : undefined}>
           <img className="walk-scene__goal-pic" src={`${URL0}images/cards/${companyGoal ? placeOf(companyGoal.id) : 'stop'}.webp`} alt="" draggable="false" />
           <span>
             <small>가야 할 곳</small>
@@ -781,7 +786,7 @@ export default function WalkScene({
       {crossing && (
         <CrossingView
           phase={crossPhase} remain={crossRemain != null && signalMode === 'self' ? Math.ceil(crossRemain) : null} still={paused}
-          walking={crossing.step === 'walking'} colored={quietStart || support?.id === 'da'} sky={sky} ask={crossing.step === 'ask' && !paused} askKey={`${crossing.step}-${crossing.held ?? ''}`} onPick={pickCross}
+          walking={crossing.step === 'walking'} colored={quietStart || support?.id === 'da'} sky={sky} ask={crossing.step === 'ask' && !paused} help={crossHelp} askKey={`${crossing.step}-${crossing.held ?? ''}`} onPick={pickCross}
         />
       )}
     </div>

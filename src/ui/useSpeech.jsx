@@ -252,6 +252,9 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
     play(text, id, auto || force);
   }, [auto, play]);
 
+  /** 이 말을 다 듣는 데 걸리는 시간(어림, ms). 듣고 나서 누를 시간을 남겨 줄 때 씀 */
+  const lengthOf = useCallback((text) => splitSubtitle(text, subtitleMaxChars(textSize)).reduce((ms, chunk) => ms + chunkMs(chunk, clampRate(rate)), 0), [rate, textSize]);
+
   /** 다시 듣기 */
   const repeat = useCallback(() => {
     if (lastText) play(lastText, lastId.current);
@@ -287,7 +290,7 @@ export function SpeechProvider({ children, rate = 1, volume = 1, maxVolume = 1, 
     return () => { document.removeEventListener('visibilitychange', onVis); stopAll(); };
   }, [stopAll]);
 
-  const value = useMemo(() => ({ say, repeat, stop: stopAll, hush, unlock, lastText, subtitle, speaking }), [say, repeat, stopAll, hush, unlock, lastText, subtitle, speaking]);
+  const value = useMemo(() => ({ say, repeat, stop: stopAll, hush, unlock, lengthOf, lastText, subtitle, speaking }), [say, repeat, stopAll, hush, unlock, lengthOf, lastText, subtitle, speaking]);
   return (
     <SpeechContext.Provider value={value}>
       {children}

@@ -30,8 +30,10 @@
 .card-tap--alight .card-tap__card { right: 14%; top: 36%; }
 .card-tap__card.is-dragging { transition: none; cursor: grabbing; }
 .card-tap__card.is-flying { transition: transform .43s cubic-bezier(.4, .05, .4, 1); }
+.card-tap__card.is-glow { outline: .2em solid #fff; box-shadow: 0 0 0 .55em #ffb52e, 0 0 1.6em .7em #ffb52e; animation: card-glow 1.3s ease-in-out infinite; }
+@keyframes card-glow { 50% { box-shadow: 0 0 0 .55em rgba(255, 181, 46, .55), 0 0 .5em .45em #ffb52e; } }
 .card-tap__card:focus-visible { outline: .3em solid #ffb52e; outline-offset: .2em; }
 .card-tap__bus { position: absolute; right: 1em; top: .9em; width: 3.6em; } /* 버스 그림: '교통카드' 카드 그림(buscard)과 같은 모양 */
 .card-tap__card > span:last-child { font-size: calc(1.35em * var(--text-scale, 1)); }
-.stage--reduce-motion .card-tap__terminal::after { animation: none; }
-@media (prefers-reduced-motion: reduce) { .card-tap__terminal::after { animation: none; } .card-tap__card.is-flying { transition: none; } }
+.stage--reduce-motion .card-tap__terminal::after, .stage--reduce-motion .card-tap__card.is-glow { animation: none; }
+@media (prefers-reduced-motion: reduce) { .card-tap__terminal::after, .card-tap__card.is-glow { animation: none; } .card-tap__card.is-flying { transition: none; } }

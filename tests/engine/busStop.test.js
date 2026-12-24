@@ -136,8 +136,10 @@ test('다시 시작: 새 큐, 게임 시계 +분, 횟수 기록', () => {
   assert.equal(s.clock, before + 10);
 });
 
-test('힌트는 기록되고, 끝난 장면에서는 무시', () => {
-  let s = play(initBusStop(run, GA), { type: 'hint' }, { type: 'arrived' }, { type: 'hint' });
+test('힌트는 고르는 차례에만 기록되고, 버스를 기다리는 동안과 끝난 장면에서는 세지 않음', () => {
+  let s = play(initBusStop(run, GA), { type: 'hint' });
+  assert.equal(s.hints, 0); // 버스를 기다리는 중
+  s = play(s, { type: 'arrived' }, { type: 'hint' }, { type: 'hint' });
   assert.equal(s.hints, 2);
   s = play(s, { type: 'choose', board: false }, { type: 'departed' }, { type: 'arrived' }, { type: 'choose', board: true }, { type: 'cardTapped' });
   assert.equal(play(s, { type: 'hint' }).hints, 2);

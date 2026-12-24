@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { world } from '../../data/index.js';
 import { PRACTICE_PIC, PRACTICE_SHORT, SCENE_BRIEF_NAME, SCENE_PIC, placeOf } from '../../data/briefing.js';
 import { IMPLEMENTED_SCENES, IMPLEMENTED_FEATURES, unlockRule } from '../../data/practice.js';
@@ -26,7 +26,7 @@ const readyLevel = (t, preferred) => {
 const readyLevels = (t) => Object.keys(t.levels).map(Number).filter((lv) => readyLevel(t, lv) === lv);
 const picOf = (t) => PRACTICE_PIC[t.id] ?? 'work';
 
-export default function PracticeHome({ student, history = [], seed, studentChoice, onStart, onSwitchStudent, onCard, onOpenWorld, devButtons }) {
+export default function PracticeHome({ student, history = [], seed, studentChoice, onStart, onSwitchStudent, onCard, onOpenWorld, devButtons, hintSignal = 0 }) {
   // 오픈월드 입장 (OW2): 통합 무오류 3판 또는 선생님이 열어 줌
   const owEntry = canEnterOpenWorld({ history, support: student.level, override: student.openWorld?.override, rule: unlockRule });
   const a = student.assignment;
@@ -50,6 +50,16 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
   const speech = useSpeech();
   const say = (text) => speech.say(text, { force: true });
   const start = (t, lv) => onStart({ ...a, targetId: t.id, level: lv, cbm: false, chosen: true }, null);
+  const [lit, setLit] = useState(false); // 힌트를 누름 → '시작하기'가 반짝
+  const lastHint = useRef(hintSignal);
+  useEffect(() => {
+    if (hintSignal === lastHint.current) return;
+    lastHint.current = hintSignal;
+    if (editing) say("다 고르면 '저장하기'를 눌러요.");
+    else if (choosing) say('하고 싶은 것을 하나 눌러요.');
+    else if (!runnable) say('이 연습은 준비 중이에요. 선생님께 말해 주세요.');
+    else { setLit(true); say("'시작하기'를 눌러요."); }
+  }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // 글 대신 말로: 오늘 무엇을 하는지
     speech.say(runnable ? `오늘은 ${josa(target.name, '을/를')} 해요.` : '이 연습은 준비 중이에요. 선생님께 말해 주세요.', { id: `home.${target.id}` });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -88,7 +98,7 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
             )}
             <BigButton
               ariaLabel={`오늘의 연습 시작: ${target.name} ${target.id === 'ORI' ? '' : `${level}단계`} ${L.easy}`}
-              disabled={!runnable} onPress={() => onStart({ ...a, targetId: target.id, level }, companyId)} data-testid="start-today"
+              disabled={!runnable} reveal={lit && runnable} onPress={() => onStart({ ...a, targetId: target.id, level }, companyId)} data-testid="start-today"
             >
               시작하기<svg className="practice-home__play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500v17L20 12z" fill="currentColor" /></svg>
             </BigButton>

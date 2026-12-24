@@ -14,6 +14,7 @@ const Mark = ({ id }) => <img src={`${URL0}town/map/${markOf(id)}.webp`} alt="" 
 // 아침에 내린 곳(회사 쪽)과 길 건너편 정류장의 표지판(방면 + 노선도)을 보고 고름.
 // 실제 정류장 표지판처럼 '이 정류장 다음에 서는 곳'을 보여 줌 → 노선도에서 우리 집 정류장 찾기
 // 다 수준: 노선도에서 우리 집 정류장을 강조. 두 번 틀리면 맞는 쪽을 강조 (가·나도)
+// 힌트: 1 볼 곳 → 2 우리 집 그림이 노랗게 → 3 맞는 표지판이 반짝
 export default function OwHomeSide({ world, run, level, say, hintSignal = 0, onFinish }) {
   const trip = run.trip;
   const route = world.routes.find((r) => r.id === trip.routeId);
@@ -38,8 +39,10 @@ export default function OwHomeSide({ world, run, level, say, hintSignal = 0, onF
   const [wrong, setWrong] = useState(0);
   const [picked, setPicked] = useState(null);
   const done = picked?.correct;
-  const reveal = wrong >= 2;
-  const easy = level === 'da';
+  const [asks, setAsks] = useState(0);
+  const [press, setPress] = useState(false); // 맞게 고른 다음 힌트를 누름 → '정류장으로'가 반짝
+  const reveal = wrong >= 2 || asks >= 3;
+  const easy = level === 'da' || asks >= 2;
 
   const ask = `집에 갈 시간이에요.\n${josa(homeName, '이/가')} 있는 표지판을 눌러요.`;
   useEffect(() => { say?.(ask, { force: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -47,7 +50,9 @@ export default function OwHomeSide({ world, run, level, say, hintSignal = 0, onF
   useEffect(() => {
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
-    say?.(`위에 있는 그림과 같은 그림을 찾아요.\n${josa(homeName, '이/가')} 있는 표지판을 눌러요.`, { force: true });
+    if (done) { setPress(true); say?.("'정류장으로'를 눌러요.", { force: true }); return; }
+    const n = Math.min(asks + 1, 3); setAsks(n);
+    say?.(n === 1 ? '위에 있는 그림과 같은 그림을 찾아요.' : n === 2 ? `노란 칸이 ${josa(homeName, '이에요/예요')}.` : '반짝이는 표지판을 눌러요.', { force: true });
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function pick(side) {
@@ -63,7 +68,7 @@ export default function OwHomeSide({ world, run, level, say, hintSignal = 0, onF
 
   return (
     <OwPage title="집에 가요" pic={<CardPic img="place-home" />} aria-label="퇴근길 정류장 고르기" data-testid="ow-home-side"
-      foot={done && <BigButton ariaLabel="정류장으로 가기" data-testid="ow-side-ok" onPress={() => onFinish?.({ wrongPicks: wrong, pickedSide: true })}>정류장으로 ▶</BigButton>}>
+      foot={done && <BigButton ariaLabel="정류장으로 가기" data-testid="ow-side-ok" reveal={press} onPress={() => onFinish?.({ wrongPicks: wrong, pickedSide: true })}>정류장으로 ▶</BigButton>}>
       <p className="owp__find"><Mark id={trip.alightStopId} />{homeName}<span>찾기</span></p>
       <div className="owp__signs" role="group" aria-label="정류장 두 곳">
         {sides.map((sd) => {

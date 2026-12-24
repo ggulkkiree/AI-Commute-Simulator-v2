@@ -18,13 +18,13 @@ export const PlacePic = ({ id, className }) => <CardPic img={`place-${id}`} clas
  * 한 화면: 뒤에 그 동네(또는 회사 안) 그림, 가운데 흰 판, 판 위에 걸친 이름표
  * at = 뒤 그림이 될 곳(회사 id), room = 회사 안 그림(office 등), side = 판을 오른쪽에(왼쪽에 사람 자리), back = 왼쪽 위 되돌아가기
  */
-export function OwPage({ at = 'home', room = null, title, pic = null, tone = '', side = false, className = '', before = null, foot = null, back = null, backLabel = '동네 지도로', children, ...rest }) {
+export function OwPage({ at = 'home', room = null, title, pic = null, tone = '', side = false, className = '', before = null, foot = null, back = null, backLabel = '동네 지도로', backGlow = false, children, ...rest }) {
   const src = room ? `images/scenes/v4/${room}.webp` : `town/${districtOf(at).id}.webp`;
   return (
     <main className={`owp ${side ? 'is-side' : ''} ${tone ? `is-${tone}` : ''} ${className}`} {...rest}>
       <img className="owp__bg" src={`${URL0}${src}`} alt="" draggable="false" />
       {before}
-      {back && <div className="owp__back"><BigButton size="sub" variant="ghost" ariaLabel={backLabel} data-testid="ow-back" onPress={back}><Icon name="back" /></BigButton></div>}
+      {back && <div className="owp__back"><BigButton size="sub" variant="ghost" ariaLabel={backLabel} data-testid="ow-back" reveal={backGlow} onPress={back}><Icon name="back" /></BigButton></div>}
       <section className="owp__panel">
         {title && <h1 className="owp__title">{pic}{title}</h1>}
         {children}

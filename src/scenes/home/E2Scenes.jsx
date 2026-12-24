@@ -1,8 +1,8 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import {
   initMorning, morningReducer, morningSummary, fmt,
-  initWeatherApp, weatherAppReducer, weatherAppSummary,
-  initEntryItems, entryItemsReducer, entryItemsSummary,
+  initWeatherApp, weatherAppReducer, weatherAppSummary, weatherNext,
+  initEntryItems, entryItemsReducer, entryItemsSummary, entryNext,
 } from '../../engine/homeE2.js';
 import BigButton from '../../ui/BigButton.jsx';
 import TurnCards, { SpeakerIcon } from '../../ui/TurnCards.jsx';
@@ -41,6 +41,7 @@ export function MorningScene({ plan, routine, company, level, overslept, seed, h
   // 힌트·오답 때 엔진이 정한 정답(highlight: 행동 id·선택지 id·활동 id 목록)을 강조 (M7 결과 검토)
   const hl = s.feedback?.highlight;
   const isHl = (id) => hl === id || (Array.isArray(hl) && hl.includes(id));
+  const enough = s.phase === 'cut' && s.savedMinutes >= s.oversleptMin; // 도움이 켜졌을 때: 모자라면 줄일 준비가, 다 줄였으면 '이렇게 해요'가 반짝
 
   // 아침 준비: 나의 순서대로 하나씩 누름. 누르면 그곳으로 가서 하고, 시계가 그만큼 감 (채점은 하지 않음 — 순서가 다르면 먼저 할 일을 알려 줌)
   const acts = s.activities;
@@ -91,20 +92,20 @@ export function MorningScene({ plan, routine, company, level, overslept, seed, h
         <>
           <div className="cut-gauge" role="status" aria-label={`줄인 시간 ${s.savedMinutes}분, 필요한 시간 ${s.oversleptMin}분`}><CardPic img="late" /><span><i style={{ width: `${Math.min(100, (s.savedMinutes / s.oversleptMin) * 100)}%` }} /></span><b>{s.savedMinutes}/{s.oversleptMin}분</b></div>
           <section key={cutTry} className="shelf shelf--wide" aria-label="줄일 준비 고르기">
-            {acts.map((a) => <ItemTile key={a.activityId} id={a.activityId} name={<>{nameOf(a.activityId)}<em>{a.minutes}분</em></>} on={s.cutIds.includes(a.activityId)} mark="✕" glow={isHl(a.activityId)} off={a.locked} disabled={a.locked} aria-pressed={s.cutIds.includes(a.activityId)} onClick={() => dispatch({ type: 'TOGGLE_CUT', activityId: a.activityId })} />)}
+            {acts.map((a) => <ItemTile key={a.activityId} id={a.activityId} name={<>{nameOf(a.activityId)}<em>{a.minutes}분</em></>} on={s.cutIds.includes(a.activityId)} mark="✕" glow={!enough && isHl(a.activityId) && !s.cutIds.includes(a.activityId)} off={a.locked} disabled={a.locked} aria-pressed={s.cutIds.includes(a.activityId)} onClick={() => dispatch({ type: 'TOGGLE_CUT', activityId: a.activityId })} />)}
           </section>
-          <div className="room__go"><BigButton ariaLabel="이렇게 준비해요" onPress={() => { dispatch({ type: 'CONFIRM_CUT' }); setCutTry((n) => n + 1); }}>이렇게 해요</BigButton></div>
+          <div className="room__go"><BigButton ariaLabel="이렇게 준비해요" reveal={enough && Array.isArray(hl)} onPress={() => { dispatch({ type: 'CONFIRM_CUT' }); setCutTry((n) => n + 1); }}>이렇게 해요</BigButton></div>
         </>
       )}
       {s.phase === 'contact' && (
         <section className="say-list" aria-label={`${company?.name ?? '회사'}에 보낼 말`}>
           {s.messageChoices.map((m) => (
-            <button key={m.id} type="button" className={`say-line is-pics ${heard === m.id ? 'is-on' : ''} ${isHl(m.id) ? 'is-glow' : ''}`} aria-pressed={heard === m.id} aria-label={m.label} onClick={() => { setHeard(m.id); speech.say(m.label, { force: true }); }}>
+            <button key={m.id} type="button" className={`say-line is-pics ${heard === m.id ? 'is-on' : ''} ${isHl(m.id) && heard !== m.id ? 'is-glow' : ''}`} aria-pressed={heard === m.id} aria-label={m.label} onClick={() => { setHeard(m.id); speech.say(m.label, { force: true }); }}>
               <i className="say-line__say" aria-hidden="true"><SpeakerIcon /></i>
               {MESSAGE[m.id](s.lateMin).map(([pic, name]) => <span key={name}>{pic}<b>{name}</b></span>)}
             </button>
           ))}
-          <div className="room__go is-inline"><BigButton ariaLabel="보내기" disabled={!heard} onPress={() => dispatch({ type: 'SEND_MESSAGE', messageId: heard })}>보내기<SendIcon /></BigButton></div>
+          <div className="room__go is-inline"><BigButton ariaLabel="보내기" disabled={!heard} reveal={Boolean(heard) && isHl(heard)} onPress={() => dispatch({ type: 'SEND_MESSAGE', messageId: heard })}>보내기<SendIcon /></BigButton></div>
         </section>
       )}
     </Room>
@@ -116,6 +117,7 @@ export function WeatherAppScene({ weather, items, level, seed, hintSignal, onFin
   const [s, dispatch] = useReducer(weatherAppReducer, null, () => initWeatherApp({ weather, items, level, seed }));
   useSceneShell(s, dispatch, { hintSignal, summary: weatherAppSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: fbKey(s) });
   const glow = (id) => s.feedback?.highlight?.includes?.(id) || (s.revealed && s.correctOptionIds.includes(id));
+  const help = s.multiSelect && !s.done && (s.revealed || s.feedback?.highlight) ? weatherNext(s) : null; // 여러 개 고르기: 뺄 것 → 더 고를 것 → 다 골랐어요
   const pic = (o) => (o.itemIds.length > 1 ? { node: <span className="card-pic is-pair">{o.itemIds.map((id) => <CardPic key={id} item={id} />)}</span> } : o.itemIds.length ? { item: o.itemIds[0] } : { node: <span className="card-pic is-empty" /> });
   const name = (o) => (o.itemIds.length ? o.itemIds.map((id) => itemLabel(items.find((x) => x.id === id) ?? { id, name: id })).join(' + ') : '없어도 돼요');
   const pickOne = (id) => {
@@ -129,8 +131,8 @@ export function WeatherAppScene({ weather, items, level, seed, hintSignal, onFin
       <section className={`handy handy--sky is-${weather?.id ?? 'sunny'}`} aria-label={`날씨 앱: ${weather?.name ?? '맑음'}`}><WeatherArt id={weather?.id} /><b>{weather?.name ?? '맑음'}</b></section>
       {s.multiSelect ? (
         <>
-          <section className="shelf shelf--low" aria-label="챙길 물건 고르기">{s.options.map((o) => <ItemTile key={o.id} name={name(o)} on={s.selected.includes(o.id)} glow={glow(o.id)} aria-pressed={s.selected.includes(o.id)} onClick={() => dispatch({ type: 'TOGGLE_OPTION', optionId: o.id })}>{o.itemIds.length ? <CardPic item={o.itemIds[0]} /> : <span className="card-pic is-empty" />}</ItemTile>)}</section>
-          <div className="room__go is-corner"><BigButton ariaLabel="다 골랐어요" onPress={() => dispatch({ type: 'SUBMIT' })}>다 골랐어요 ✓</BigButton></div>
+          <section className="shelf shelf--low" aria-label="챙길 물건 고르기">{s.options.map((o) => <ItemTile key={o.id} name={name(o)} on={s.selected.includes(o.id)} glow={help?.out.includes(o.id) || help?.put.includes(o.id)} aria-pressed={s.selected.includes(o.id)} onClick={() => dispatch({ type: 'TOGGLE_OPTION', optionId: o.id })}>{o.itemIds.length ? <CardPic item={o.itemIds[0]} /> : <span className="card-pic is-empty" />}</ItemTile>)}</section>
+          <div className="room__go is-corner"><BigButton ariaLabel="다 골랐어요" reveal={help?.ok} onPress={() => dispatch({ type: 'SUBMIT' })}>다 골랐어요 ✓</BigButton></div>
         </>
       ) : <TurnCards label="무엇을 챙길까요?" disabled={s.done} glow={s.options.find((o) => glow(o.id))?.id ?? null} cards={s.options.map((o) => ({ id: o.id, ...pic(o), label: name(o) }))} onPick={pickOne} />}
     </Room>
@@ -143,19 +145,19 @@ export function EntryItemsScene({ company, weather, items, bagItems = null, leve
   const speech = useSceneShell(s, dispatch, { hintSignal, summary: entryItemsSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: fbKey(s) });
   const byId = (id) => items.find((x) => x.id === id) ?? { id, name: id };
   const toggle = (id) => { if (!s.grabbed.includes(id)) speech.say(byId(id).name, { force: true }); dispatch({ type: 'TOGGLE_ITEM', itemId: id }); };
-  const glow = (id) => (s.revealed && s.mustGrabIds?.includes(id)) || s.feedback?.highlight?.includes?.(id);
+  const help = !s.done && (s.revealed || s.feedback?.highlight) ? entryNext(s) : null; // 도로 꺼낼 물건 → 챙길 물건 → 나가요
   return (
     <Room bg="home-hall" label="현관에서 챙기기" className="room--bag room--entry">
       {/* 가방 안에 든 물건을 보여 줌 — 보이지 않는 가방으로 판단시키던 문제 (학생 검토 2026-12-09) */}
-      <OpenBag items={[...s.bagItems, ...s.grabbed].map(byId)} locked={s.bagItems} onTake={toggle} label="가방 안" data-testid="entry-bag" />
+      <OpenBag items={[...s.bagItems, ...s.grabbed].map(byId)} locked={s.bagItems} onTake={toggle} glow={help?.out} label="가방 안" data-testid="entry-bag" />
       <div className="room-signs">
         <Sign weather={weather?.id ?? 'sunny'} name={weather?.name ?? '맑음'} aria-label={`오늘 날씨 ${weather?.name ?? '맑음'}`} />
         <Sign pic={placeOf(company?.id)} name={company?.name ?? '회사'} />
       </div>
       <section className="shelf" aria-label="현관에 있는 물건">
-        {s.shelfItems.filter((it) => !s.grabbed.includes(it.id)).map((it) => <ItemTile key={it.id} id={it.id} name={itemLabel(it)} glow={glow(it.id)} aria-label={`${it.name} 챙기기`} onClick={() => toggle(it.id)} />)}
+        {s.shelfItems.filter((it) => !s.grabbed.includes(it.id)).map((it) => <ItemTile key={it.id} id={it.id} name={itemLabel(it)} glow={help?.put.includes(it.id)} aria-label={`${it.name} 챙기기`} onClick={() => toggle(it.id)} />)}
       </section>
-      <div className="room__go is-right"><BigButton ariaLabel="집에서 나가기" onPress={() => dispatch({ type: 'LEAVE_HOME' })}><CardPic img="door" />나가요</BigButton></div>
+      <div className="room__go is-right"><BigButton ariaLabel="집에서 나가기" reveal={help?.ok} onPress={() => dispatch({ type: 'LEAVE_HOME' })}><CardPic img="door" />나가요</BigButton></div>
     </Room>
   );
 }

@@ -13,6 +13,11 @@ export const SLOW_FACTOR = 1.6;
 export const MAX_DT = 100;
 export const MIN_AFTER_SPEECH = 5_000; // 안내 방송이 끝난 뒤 최소 판단 여유
 export const MIN_AFTER_RESUME = 4_000; // 멈췄다 다시 시작한 뒤 최소 여유
+export const AUTO_HELP_MS = { na: 4500, da: 3800 }; // 말이 끝나고 이만큼 가만히 있으면 도움이 저절로 한 칸 (MIN_AFTER_SPEECH보다 짧아야 다음 칸이 시간 안에 나옴)
+export const IDLE_MS = 9000; // 시간 제한 없음: 이만큼 가만히 있으면 할 수 있는 일을 말해 줌 (답이 아님, 도움으로 세지 않음)
+
+/** 저절로 나오는 도움을 기다려 주는 시간. 첫 칸만 느긋하게: 느리게 1.6배, 제한 없음 3배 (천천히 생각하는 학생에게 너무 일찍 말하지 않게) */
+export const helpDelay = (level, timing, rung = 0) => Math.round(AUTO_HELP_MS[level] * (rung > 0 ? 1 : { slow: SLOW_FACTOR, unlimited: 3 }[timing] ?? 1));
 
 export function durationFor(kind, timing = 'normal') {
   if (timing === 'unlimited') return null;
@@ -36,9 +41,9 @@ export function advance(t, dtMs) {
 
 export const pauseTimer = (t) => ({ ...t, paused: true });
 
-/** 다시 시작: 남은 시간이 너무 짧으면 최소 여유를 보장 */
+/** 다시 시작: 남은 시간이 너무 짧으면 최소 여유를 보장. 멈추는 바로 그 순간에 시간이 다 됐어도 여유를 줌 (0초에 멈춘 채 버스가 영영 안 떠나지 않게) */
 export function resumeTimer(t, minRemainingMs = MIN_AFTER_RESUME) {
-  return ensureRemaining({ ...t, paused: false }, minRemainingMs);
+  return ensureRemaining({ ...t, paused: false, done: false }, minRemainingMs);
 }
 
 /** 되묻기·힌트·카드 보기: 여러 개가 겹쳐도 모두 끝나야 다시 흐름 */

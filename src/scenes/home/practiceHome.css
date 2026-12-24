@@ -51,6 +51,7 @@
 
 /* 내가 고르기 */
 .practice-home__panel.is-choose { top: 20.5%; gap: 1em; padding-inline: 1em; }
+.stage--text-xlarge .practice-home__panel.is-choose { top: 23.8%; } /* 제목이 위 단추에 닿지 않게 */
 .practice-home__cards { display: flex; flex-wrap: wrap; justify-content: center; gap: .9em; }
 .practice-home__card { width: 8.4em; animation: home-pop .35s calc(var(--i) * .05s) cubic-bezier(.2, 1.4, .4, 1) both; }
 .practice-home__card .card-pic { border-radius: .9em; aspect-ratio: 1.18; }
@@ -59,5 +60,11 @@
 .practice-home__card.is-level { width: 11.5em; }
 .practice-home__card.is-level i { position: absolute; left: 50%; top: .8em; translate: -50% 0; display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: #fffdf8; color: #a84300; box-shadow: 0 .06em .25em rgba(20, 24, 34, .45); font-size: 2.6em; font-style: normal; font-weight: 900; line-height: 1; }
 .practice-home__card.is-level b { color: #d18a00; font-size: calc(1.5em * var(--text-scale, 1)); }
+/* 실전 출근에는 오픈월드 도장 줄이 하나 더 있음 → 그림과 사이를 줄여 아래 단추에 가리지 않게 (글자가 클수록 더) */
+.practice-home__panel:has(.ow-stamps) { top: 23%; gap: .8em; padding: 2.6em 1.4em .8em; }
+.practice-home__panel:has(.ow-stamps) .practice-home__steps:not(:is(.is-5, .is-6, .is-7, .is-8, .is-9)) { --w: 6.7em; }
+.stage--text-large .practice-home__panel:has(.ow-stamps) .practice-home__steps:not(:is(.is-5, .is-6, .is-7, .is-8, .is-9)) { --w: 6.3em; }
 .stage--text-xlarge .practice-home__go { gap: .8em; }
+.stage--text-xlarge .practice-home__panel:has(.ow-stamps) { top: 24%; gap: .7em; padding: 2.6em 1.2em .7em; }
+.stage--text-xlarge .practice-home__panel:has(.ow-stamps) .practice-home__steps:not(:is(.is-5, .is-6, .is-7, .is-8, .is-9)) { --w: 6.1em; }
 @media (prefers-reduced-motion: reduce) { .practice-home__panel, .practice-home__steps li, .practice-home__card { animation: none; } }

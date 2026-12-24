@@ -178,11 +178,12 @@ function Shell() {
   const [hubNotice, setHubNotice] = useState(null); // 허브로 돌아갈 때 읽을 말 (면접 결과)
   const [coach, setCoach] = useState(null); // 오리엔테이션 코치 (장면마다 새로)
   const [roundCut, setRoundCut] = useState(null); // 라운드 전환 카드
+  const [cutHelp, setCutHelp] = useState(null); // 단추가 하나뿐인 화면(장면 안내·한 번 더)에서 힌트를 누름 → 그 단추가 반짝
   const [brief, setBrief] = useState(null); // 장면 시작 전 안내 카드 { p, r }
   const [mission, setMission] = useState(null); // '지금 할 일' 목록 { list, index } — 걷기·정류장·버스 안
   const inBus = ['leaveHome', 'busStop', 'busRide', 'walk', 'card', 'alarm', 'bag', 'morning', 'weatherApp', 'entryItems', 'contact', 'clockIn', 'work', 'clockOut', 'homeSide'].includes(screen) && run;
 
-  const go = (next) => { guardInput(400); setScreen(next); };
+  const go = (next) => { guardInput(400); setCutHelp(null); setScreen(next); };
 
   // ── 처음 배우기: 해봇이 들어와 한마디 → 나감 → (처음 해 보는 동작이면 손이 눌러 보임) → 내 차례 (선생님 2026-12-24) ──
   const guided = Boolean(practice && world.stages.find((x) => x.id === practice.stageId)?.guided);
@@ -552,7 +553,8 @@ function Shell() {
           arrived={['clockIn', 'work'].includes(soonScene ?? screen)}
           speaking={speech.speaking}
           onRepeat={speech.repeat}
-          onHint={() => (guided && GUIDE_SCREENS.includes(screen) ? (guide.phase === 'turn' && coachStep?.ladder ? setCoach((c) => (c ? coachEscalate(c) : c)) : speech.repeat()) : inBus || screen === 'owInterview' || screen === 'owTry' ? setHintSignal((n) => n + 1) : speech.say('지금은 힌트가 없어요.', { force: true }))}
+          onHint={() => (guided && GUIDE_SCREENS.includes(screen) ? (guide.phase === 'turn' && coachStep?.ladder ? setCoach((c) => (c ? coachEscalate(c) : c)) : speech.repeat()) : inBus || ['home', 'openWorld', 'owInterview', 'owTry', 'owResult'].includes(screen) ? setHintSignal((n) => n + 1) : soon ? (setCutHelp(soon), speech.say(`'${screen === 'brief' ? '시작하기' : '한 번 더'}'를 눌러요.`, { force: true })) 
+            : ['resume', 'result'].includes(screen) ? (setCutHelp(screen), speech.say(`'${screen === 'resume' ? '이어서 하기' : '홈으로'}'를 눌러요.`, { force: true })) : speech.say('지금은 힌트가 없어요.', { force: true }))}
           onCard={() => setCardOpen(true)}
           onPause={() => { speech.stop(); setPaused(true); }}
         />
@@ -589,7 +591,7 @@ function Shell() {
           <div style={{ display: 'flex', gap: '1.25em' }}>
             <BigButton variant="ghost" ariaLabel="처음부터 하기" onPress={() => { clearCheckpoint(active.id); setResumeCp(null); go('home'); }}>처음부터</BigButton>
             <BigButton
-              ariaLabel="이어서 하기"
+              ariaLabel="이어서 하기" reveal={cutHelp === 'resume'}
               onPress={() => {
                 // 퇴근길 장면에서 멈췄는데 저장된 판이 출근길이면 집 가는 판으로 (OW8)
                 const cpStep = resumeCp.practice?.scenes?.[resumeCp.sceneIndex];
@@ -628,6 +630,7 @@ function Shell() {
       {screen === 'home' && active && (
         <PracticeHome
           student={active}
+          hintSignal={hintSignal}
           history={state.records.filter((r) => r.studentId === active?.id)}
           seed={homeSeed}
           studentChoice={choiceAllowed(active, state.device)}
@@ -648,6 +651,7 @@ function Shell() {
         <OpenWorldHub
           key={active.id}
           student={active}
+          hintSignal={hintSignal}
           ow={active.openWorld}
           quest={createDailyQuest({ studentId: active.id, ow: active.openWorld, companies: world.companies })}
           companies={world.companies}
@@ -695,12 +699,13 @@ function Shell() {
       })()}
 
       {screen === 'owResult' && owResult && active && (
-        <OwDayResult {...owResult} avatar={active?.avatar} companies={world.companies} say={speech.say} onHub={() => { setOwResult(null); setRun(null); setHubNotice(null); go('openWorld'); }} />
+        <OwDayResult {...owResult} avatar={active?.avatar} companies={world.companies} say={speech.say} hintSignal={hintSignal} onHub={() => { setOwResult(null); setRun(null); setHubNotice(null); go('openWorld'); }} />
       )}
 
       {screen === 'result' && lastResult && active && (
         <ResultScreen
           record={lastResult.record}
+          reveal={cutHelp === 'result'}
           avatar={active.avatar}
           history={state.records.filter((r) => r.studentId === active?.id)}
           onAgain={() => startPractice(lastResult.assignment, null)}
@@ -886,7 +891,7 @@ function Shell() {
           bgPosition="8% 60%"
           character={avatarUrl(active?.avatar, 'work')}
           title={`${timesText(roundCut.done)} 했어요!`}
-          actionLabel="한 번 더"
+          actionLabel="한 번 더" reveal={cutHelp === roundCut}
           onAction={() => enterScene(roundCut.p, roundCut.r)}
         >
           <ol className="cut__rounds" aria-label={`${roundCut.total}번 중 ${roundCut.done}번을 마쳤어요`}>
@@ -926,7 +931,7 @@ function Shell() {
             steps={(missionsOf(step, ctx) ?? []).map((m) => ({ ...m, pic: ownPic(m.pic, r.companyId, practice?.ow?.quest?.trainingCompanyId ?? r.companyId) }))}
             avatar={active.avatar}
             say={(text) => speech.say(text, { force: true })}
-            onStart={() => enterScene(p, r)}
+            onStart={() => enterScene(p, r)} reveal={cutHelp === brief}
           />
         );
       })()}

@@ -460,6 +460,34 @@ function packItem(state, itemId) {
   return { ...state, packed: [...state.packed, itemId], feedback };
 }
 
+/** 가방에서 아직 고칠 것: 모자란 물건 · 안 가져갈 물건 (채점과 도움의 반짝임이 같은 셈을 씀) */
+function bagCheck(s) {
+  const set = new Set(s.packed);
+  return {
+    missingEssential: s.essentialIds.filter((id) => !set.has(id)),
+    missingCompany: s.companyIds.filter((id) => !set.has(id)),
+    missingWeather: s.weatherRules.flatMap((rule) => (rule.mode === 'any'
+      ? (rule.itemIds.some((id) => set.has(id)) ? [] : rule.itemIds)
+      : rule.itemIds.filter((id) => !set.has(id)))),
+    packedDistractors: s.packed.filter((id) => s.distractorIds.includes(id)),
+    packedWrongWeather: s.packed.filter((id) => s.wrongWeatherIds.includes(id)),
+  };
+}
+
+/** 계획표 채우기(방식 B)에서 지금 놓을 것. 걷기와 버스는 바꿔 놓아도 되므로, 그 자리 것이 이미 놓였으면 남은 짝. 다 놓았으면 null */
+export function blockNext(s) {
+  const want = s.slotOrder[s.placed.findIndex((x) => x == null)] ?? null;
+  return s.placed.includes(want) ? { walk: 'bus', bus: 'walk' }[want] : want;
+}
+
+/** 도움의 마지막 칸에서 지금 누를 것: 뺄 물건 → 넣을 물건 → 다 됐으면(ok) '다 챙겼어요' */
+export function bagNext(s) {
+  const c = bagCheck(s);
+  const out = uniq([...c.packedDistractors, ...c.packedWrongWeather]);
+  const put = out.length ? [] : uniq([...c.missingEssential, ...c.missingCompany, ...c.missingWeather]);
+  return { out, put, ok: !out.length && !put.length };
+}
+
 export function bagReducer(state, action) {
   if (state.done) return state;
   if (action.type === 'ASK_HINT') {
@@ -474,19 +502,7 @@ export function bagReducer(state, action) {
       : packItem(state, action.itemId);
   }
   if (action.type === 'SUBMIT') {
-    const set = new Set(state.packed);
-    const missingEssential = state.essentialIds.filter((id) => !set.has(id));
-    const missingCompany = state.companyIds.filter((id) => !set.has(id));
-    const missingWeather = [];
-    for (const rule of state.weatherRules) {
-      if (rule.mode === 'any') {
-        if (!rule.itemIds.some((id) => set.has(id))) missingWeather.push(...rule.itemIds);
-      } else {
-        missingWeather.push(...rule.itemIds.filter((id) => !set.has(id)));
-      }
-    }
-    const packedDistractors = state.packed.filter((id) => state.distractorIds.includes(id));
-    const packedWrongWeather = state.packed.filter((id) => state.wrongWeatherIds.includes(id));
+    const { missingEssential, missingCompany, missingWeather, packedDistractors, packedWrongWeather } = bagCheck(state);
 
     const everMissingEssential = uniq([...state.everMissingEssential, ...missingEssential]);
     const everMissingCompany = uniq([...state.everMissingCompany, ...missingCompany]);

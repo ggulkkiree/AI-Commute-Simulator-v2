@@ -1,6 +1,6 @@
 import { josa } from '../../engine/korean.js';
 import { avatarUrl } from '../../ui/avatarArt.js';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import BigButton from '../../ui/BigButton.jsx';
 import { CardPic } from '../../ui/Haebot.jsx';
 import { personUrl } from '../../ui/personPic.js';
@@ -42,7 +42,7 @@ const BADGE_PIC = {
 };
 const QUEST_PIC = { first_work: <CardPic img="company" />, clean_week: <CardPic img="alarm" />, first_pay: <Money bills={3} coins={2} />, save_goal: <IconPic name="piggy" />, card_charge: <CardPic img="buscard" />, commute_home: <PlacePic id="home" /> };
 
-export default function OpenWorldHub({ student, ow, quest: baseQuest, companies, say, onBack, onDepart, onAcceptOffer, onDeclineOffer, onChargeCard, onInterview, onTry, startPlaceId = null, reduceMotion = false, paused = false, initialNotice = null }) {
+export default function OpenWorldHub({ student, ow, quest: baseQuest, companies, say, onBack, onDepart, onAcceptOffer, onDeclineOffer, onChargeCard, onInterview, onTry, startPlaceId = null, reduceMotion = false, paused = false, initialNotice = null, hintSignal = 0 }) {
   const [view, setView] = useState('hub'); // 'hub' | 'quest' | 'mail' | 'offer' | 'card' | 'badges'
   const [checked, setChecked] = useState(false);
   const [notice, setNotice] = useState(initialNotice); // 허브로 돌아올 때 대신 읽을 말 (취업 축하·면접 결과)
@@ -62,6 +62,30 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
   const transferMail = hasMail && ow.offers.every((x) => x.transfer);
   const rankName = ow.job ? RANKS.find((r) => r.rank === ow.job.rank)?.name ?? '' : '';
   const lowCard = ow.job && ow.cardBalance < CARD_RULES.fare * 2;
+  const canCharge = ow.savings >= Math.min(...CARD_RULES.chargeUnits);
+
+  // 힌트: 지금 누를 것을 말하고 그것이 반짝임. 정답이 따로 없는 고르기에서는 고를 수 있는 것이 모두 반짝임
+  const [mailSeen, setMailSeen] = useState(false); // 편지를 열어 보고 왔으면 다음 할 일로
+  const nextPress = hasMail && !checked && !mailSeen ? 'mail' : lowCard && canCharge ? 'card' : checked ? 'depart' : 'quest';
+  const goLabel = ivMode === 'skip' ? '일할래요' : ivMode === 'oral' ? '면접 보러 가요' : '일 해 보러 가요';
+  const spot = `${view}:${offerId}:${nextPress}`;
+  const [lit, setLit] = useState(null);
+  const glow = lit === spot;
+  const lastHint = useRef(hintSignal);
+  useEffect(() => {
+    if (hintSignal === lastHint.current) return;
+    lastHint.current = hintSignal;
+    setLit(spot);
+    const goBack = '화살표를 눌러서 돌아가요.';
+    say?.({
+      hub: { mail: "'우편함'을 눌러요.", card: "교통카드에 돈이 모자라요.\n'충전'을 눌러요.", quest: "'오늘 갈 곳'을 눌러요.", depart: "'출발해요'를 눌러요." }[nextPress],
+      quest: quest.kind === 'center' ? "배울 일을 고르고 '좋아요'를 눌러요." : "'좋아요'를 눌러요.",
+      mail: ow.offers.length > 1 ? '가고 싶은 곳을 하나 눌러요.' : '그림을 눌러 봐요.',
+      offer: offer?.transfer ? '둘 중에 하나를 골라요.' : `'${goLabel}'를 눌러요.`,
+      card: lowCard && canCharge ? '돈 그림을 눌러요.' : goBack,
+      badges: goBack,
+    }[view === 'offer' && !offer ? 'mail' : view], { force: true });
+  }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function tryDepart() {
     const c = canDepart(ow, quest);
@@ -77,12 +101,13 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
   useEffect(() => {
     if (view === 'hub') {
       if (notice) { say?.(notice, { force: true }); setNotice(null); }
-      else if (hasMail && !checked) say?.(transferMail ? '다른 회사에서 편지가 왔어요. 우편함을 눌러 봐요.' : '우편함에 취업 제안이 왔어요! 우편함을 눌러 봐요.');
+      else if (nextPress === 'mail') say?.(transferMail ? '다른 회사에서 편지가 왔어요. 우편함을 눌러 봐요.' : '우편함에 취업 제안이 왔어요! 우편함을 눌러 봐요.');
       else say?.(checked ? "이제 '출발해요'를 눌러요." : "'오늘 갈 곳'을 눌러 봐요.");
     }
     if (view === 'quest') sayQuest();
-    if (view === 'card') { say?.(notice ?? `교통카드에 ${ow.cardBalance}원 있어요.${lowCard ? '\n충전해요.' : ''}`, { force: true }); setNotice(null); }
+    if (view === 'card') { say?.(notice ?? `교통카드에 ${ow.cardBalance}원 있어요.${lowCard && canCharge ? '\n충전해요.' : ''}`, { force: true }); setNotice(null); }
     if (view === 'badges') say?.(`배지 ${ow.badges.filter((b) => BADGES.some((x) => x.id === b)).length}개를 모았어요. 모두 ${BADGES.length}개예요.`, { force: true });
+    if (view === 'mail') setMailSeen(true);
     if (view === 'mail') say?.(ow.offers.length > 1 ? `제안이 ${ow.offers.length}개 있어요. 하나씩 눌러 비교해 봐요.` : '제안이 왔어요. 눌러 봐요.', { force: true });
     if (view === 'offer' && offer) {
       const co = companies.find((c) => c.id === offer.companyId);
@@ -124,7 +149,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
     const center = quest.kind === 'center';
     return (
       <OwPage at={quest.placeId} title="오늘 갈 곳" className={center ? 'owp--train' : 'owp--quest'} aria-label="오늘의 출근 퀘스트" data-testid="ow-quest" back={toMap}
-        foot={<BigButton ariaLabel="퀘스트 확인했어요" data-testid="ow-quest-ok" onPress={() => { setChecked(true); setView('hub'); }}>좋아요 ✓</BigButton>}>
+        foot={<BigButton ariaLabel="퀘스트 확인했어요" data-testid="ow-quest-ok" reveal={glow} onPress={() => { setChecked(true); setView('hub'); }}>좋아요 ✓</BigButton>}>
         <div className="owp__row">
           <Fact pic={<PlacePic id={quest.placeId} />} label={quest.placeName} mark={quest.firstDay && !center ? 'star' : null} say={say} text={`오늘은 ${quest.placeName}에 가요.${quest.firstDay && !center ? ' 첫 출근이에요!' : ''}`} />
           <Fact pic={<TimePic time={quest.startTime} />} label={quest.timeText} tone={quest.afternoon ? 'pm' : ''} sub={quest.afternoon ? <em className="owp__pm" data-testid="ow-pm-badge">오후!</em> : null}
@@ -154,7 +179,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
   if (view === 'card') {
     const rides = Math.floor(ow.cardBalance / CARD_RULES.fare);
     return (
-      <OwPage title="교통카드" pic={<CardPic img="buscard" />} aria-label="교통카드 충전" data-testid="ow-card" back={toMap}>
+      <OwPage title="교통카드" pic={<CardPic img="buscard" />} aria-label="교통카드 충전" data-testid="ow-card" back={toMap} backGlow={glow && !(lowCard && canCharge)}>
         <div className="owp__row is-top">
           <Fact pic={<CardPic img="buscard" />} label={won(ow.cardBalance)} tone={lowCard ? 'bad' : ''} say={say} text={`교통카드에 ${ow.cardBalance}원 있어요.`} />
           <Fact className="owp__rides" label={`${rides}번 타요`} pic={<span className="owp__buses" aria-hidden="true">{Array.from({ length: Math.min(8, rides) }, (_, i) => <CardPic key={i} img="bus" />)}{!rides && <CardPic img="bus" className="is-off" />}</span>}
@@ -163,7 +188,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
         </div>
         <div className="owp__row" role="group" aria-label="충전할 금액">
           {CARD_RULES.chargeUnits.map((a) => (
-            <button key={a} type="button" className="owp__pay" disabled={ow.savings < a} data-testid={`ow-charge-${a}`}
+            <button key={a} type="button" className={`owp__pay ${glow && lowCard && ow.savings >= a ? 'is-press' : ''}`} disabled={ow.savings < a} data-testid={`ow-charge-${a}`}
               aria-label={`${a}원 충전하기${ow.savings < a ? ', 저축이 모자라요' : ''}`} onClick={() => charge(a)}>
               <Money bills={a / 10000} /><Icon name="up" /><b>{a / 10000}만 원</b>
             </button>
@@ -176,7 +201,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
   if (view === 'badges') {
     const n = ow.badges.filter((b) => BADGES.some((x) => x.id === b)).length;
     return (
-      <OwPage title={`내 배지 ${n}개`} pic={<CardPic img="medal" />} aria-label="배지 도감" data-testid="ow-badges" back={toMap}>
+      <OwPage title={`내 배지 ${n}개`} pic={<CardPic img="medal" />} aria-label="배지 도감" data-testid="ow-badges" back={toMap} backGlow={glow}>
         <ul className="owp__badges">
           {BADGES.map((b) => {
             const got = ow.badges.includes(b.id);
@@ -204,7 +229,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
             const more = o.wage - MIN_WAGE[WAGE_YEAR];
             return (
               <li key={o.id}>
-                <button type="button" className={`owp__offer ${pm ? 'is-pm' : ''}`} data-testid={`ow-mail-${o.companyId}`}
+                <button type="button" className={`owp__offer ${pm ? 'is-pm' : ''} ${glow ? 'is-press' : ''}`} data-testid={`ow-mail-${o.companyId}`}
                   aria-label={`${placeName(o.companyId, '')}, ${jt?.name}, ${timeWords(o.startTime)} 출근, 시급 ${o.wage}원`}
                   onClick={() => { setOfferId(o.id); setView('offer'); }}>
                   <PlacePic id={o.companyId} /><b>{placeName(o.companyId, '')}</b>
@@ -227,7 +252,7 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
       <OwPage at={offer.companyId} title={co?.name} aria-label="취업 제안" data-testid="ow-offer" back={() => setView('mail')} backLabel="다른 제안 보기"
         foot={<>
           {offer.transfer && (
-            <BigButton size="sub" variant="ghost" ariaLabel="지금 회사에 있을래요" data-testid="ow-offer-decline" onPress={() => {
+            <BigButton size="sub" variant="ghost" ariaLabel="지금 회사에 있을래요" data-testid="ow-offer-decline" reveal={glow} onPress={() => {
               onDeclineOffer?.(offer.id);
               setOfferId(null);
               setNotice('좋아요. 지금 회사에서 계속 일해요.');
@@ -235,14 +260,14 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
             }}>{ow.job && <PlacePic id={ow.job.companyId} />}그대로 있을래요</BigButton>
           )}
           {ivMode === 'skip' ? (
-            <BigButton ariaLabel="이 회사에서 일하기로 해요" data-testid="ow-offer-accept" onPress={() => {
+            <BigButton ariaLabel="이 회사에서 일하기로 해요" data-testid="ow-offer-accept" reveal={glow} onPress={() => {
               onAcceptOffer?.(offer.id);
               setNotice(`${offer.transfer ? '이직 배지를 받았어요. ' : ''}축하해요! 이제 ${co?.name}에서 일해요. 내일부터 ${timeWords(offer.startTime)}까지 출근해요. 오늘의 출근 퀘스트를 확인해요.`);
               setView('hub');
             }}>일할래요 ✓</BigButton>
           ) : (
-            <BigButton ariaLabel={ivMode === 'oral' ? '면접 보러 가기' : '직무 수행 평가 보러 가기'} data-testid="ow-offer-interview" onPress={() => onInterview?.(offer.id)}>
-              <img className="owp__face" src={personUrl(co?.contactPersonId)} alt="" />{ivMode === 'oral' ? '면접 보러 가요' : '일 해 보러 가요'}
+            <BigButton ariaLabel={ivMode === 'oral' ? '면접 보러 가기' : '직무 수행 평가 보러 가기'} data-testid="ow-offer-interview" reveal={glow} onPress={() => onInterview?.(offer.id)}>
+              <img className="owp__face" src={personUrl(co?.contactPersonId)} alt="" />{goLabel}
             </BigButton>
           )}
         </>}>
@@ -342,15 +367,15 @@ export default function OpenWorldHub({ student, ow, quest: baseQuest, companies,
 
       <div className="ow-hub__actions">
         {hasMail && (
-          <button type="button" className="ow-hub__pic is-call" onClick={() => setView('mail')} aria-label={`우편함: 취업 제안 ${ow.offers.length}개`} data-testid="ow-mail"><IconPic name="mail" /><b>우편함</b><i>{ow.offers.length}</i></button>
+          <button type="button" className={`ow-hub__pic ${nextPress === 'mail' ? 'is-call' : ''} ${glow && nextPress === 'mail' ? 'is-press' : ''}`} onClick={() => setView('mail')} aria-label={`우편함: 취업 제안 ${ow.offers.length}개`} data-testid="ow-mail"><IconPic name="mail" /><b>우편함</b><i>{ow.offers.length}</i></button>
         )}
-        <button type="button" className={`ow-hub__pic ${lowCard ? 'is-call' : ''}`} onClick={() => setView('card')} aria-label={`교통카드 충전, 잔액 ${ow.cardBalance}원`} data-testid="ow-card-open"><CardPic img="buscard" /><b>충전</b></button>
+        <button type="button" className={`ow-hub__pic ${lowCard && canCharge ? 'is-call' : ''} ${glow && nextPress === 'card' ? 'is-press' : ''}`} onClick={() => setView('card')} aria-label={`교통카드 충전, 잔액 ${ow.cardBalance}원`} data-testid="ow-card-open"><CardPic img="buscard" /><b>충전</b></button>
         <button type="button" className="ow-hub__pic" onClick={() => setView('badges')} aria-label="배지 도감" data-testid="ow-badges-open"><CardPic img="medal" /><b>배지</b></button>
-        <BigButton size={checked ? 'sub' : undefined} variant={checked ? 'ghost' : undefined} ariaLabel={checked ? '오늘의 퀘스트 다시 보기' : '오늘의 출근 퀘스트 보기'} data-testid="ow-quest-open" onPress={() => setView('quest')}>
+        <BigButton size={checked ? 'sub' : undefined} variant={checked ? 'ghost' : undefined} ariaLabel={checked ? '오늘의 퀘스트 다시 보기' : '오늘의 출근 퀘스트 보기'} data-testid="ow-quest-open" reveal={glow && nextPress === 'quest'} onPress={() => setView('quest')}>
           <PlacePic id={quest.placeId} />{checked ? '다시 보기' : '오늘 갈 곳'}
         </BigButton>
         {checked && (
-          <BigButton ariaLabel="출발 준비하기" data-testid="ow-depart" onPress={tryDepart}>출발해요 ▶</BigButton>
+          <BigButton ariaLabel="출발 준비하기" data-testid="ow-depart" reveal={glow && nextPress === 'depart'} onPress={tryDepart}>출발해요 ▶</BigButton>
         )}
       </div>
     </main>
@@ -364,10 +389,18 @@ const Dots = ({ n, max, good = false }) => <span className={`owp__dots ${good ? 
 const News = ({ pic, children, text, say, ...rest }) => <li><button type="button" aria-label={text} onClick={() => say?.(text, { force: true })} {...rest}>{pic}<b>{children}</b></button></li>;
 
 /** 하루 끝 정산 카드 (OW3): 도착 시각·조건 지켰는지·배운 것·신뢰도·새 제안 */
-export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trustBefore, trustAfter, payday = null, warning = null, fired = null, questsDone = [], newBadges = [], cardBalance = null, companies = [], say, onHub }) {
+export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trustBefore, trustAfter, payday = null, warning = null, fired = null, questsDone = [], newBadges = [], cardBalance = null, companies = [], say, onHub, hintSignal = 0 }) {
   // 하루 카드 → (그만두게 됨) 까닭 카드 → (주급날·마지막 날) 주급 카드 — 한 화면에 하나씩 (OW6)
   const steps = ['day', fired && 'fired', payday && 'pay'].filter(Boolean);
   const [step, setStep] = useState(0);
+  const [lit, setLit] = useState(-1); // 힌트를 누름 → 이 카드의 큰 단추가 반짝
+  const lastHint = useRef(hintSignal);
+  useEffect(() => {
+    if (hintSignal === lastHint.current) return;
+    lastHint.current = hintSignal;
+    setLit(step);
+    say?.('반짝이는 단추를 눌러요.', { force: true });
+  }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   const next = () => (step + 1 < steps.length ? setStep(step + 1) : onHub?.());
   const lastLabel = step + 1 < steps.length ? (steps[step + 1] === 'pay' ? '주급 받으러 가기 ▶' : '다음 ▶') : '동네로 ▶';
   const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -399,8 +432,8 @@ export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trust
     // 한 문장씩, 화면의 그림 칸을 누르면 들을 수 있는 것은 줄임
     say?.([`${head}.`, detail, homeText && `${homeText}.`, warnText, levelUp && `${lt?.name} 기술이 늘었어요!`, offer && offerText].filter(Boolean).join('\n'), { force: true });
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (steps[step] === 'pay') return <PaydayCard avatar={avatar} payday={payday} questsDone={questsDone} newBadges={newBadges} say={say} onNext={next} nextLabel={lastLabel} />;
-  if (steps[step] === 'fired') return <FiredCard fired={fired} companies={companies} say={say} onNext={next} nextLabel={lastLabel} />;
+  if (steps[step] === 'pay') return <PaydayCard avatar={avatar} payday={payday} questsDone={questsDone} newBadges={newBadges} say={say} onNext={next} nextLabel={lastLabel} reveal={lit === step} />;
+  if (steps[step] === 'fired') return <FiredCard fired={fired} companies={companies} say={say} onNext={next} nextLabel={lastLabel} reveal={lit === step} />;
   const low = cardBalance != null && cardBalance < CARD_RULES.fare * 2;
   const stars = result.workAcc != null && !(quest.kind === 'work' && !result.workedHours) ? accStars(result.workAcc) : null; // 너무 늦어서 일을 못 한 날에는 별 없음
   const news = [
@@ -412,7 +445,7 @@ export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trust
   return (
     <OwPage at={quest.placeId} side tone={result.status} title={result.status === 'onTime' ? '딱 맞게 왔어요!' : result.status === 'early' ? '너무 일찍 왔어요' : result.lateMin >= 60 ? '많이 늦었어요' : '조금 늦었어요'} aria-label="오늘 하루 정산" data-testid="ow-result"
       before={avatar && <img className="owp__me" src={avatarUrl(avatar, 'work')} alt="" draggable="false" />}
-      foot={<BigButton ariaLabel={lastLabel.replace(/[▶💰]/g, '').trim()} data-testid="ow-result-ok" onPress={next}>{lastLabel}</BigButton>}>
+      foot={<BigButton ariaLabel={lastLabel.replace(/[▶💰]/g, '').trim()} data-testid="ow-result-ok" reveal={lit === step} onPress={next}>{lastLabel}</BigButton>}>
       <div className="owp__row">
         <Fact pic={<TimePic time={result.arrival} />} label={hm(result.arrival)} mark={result.status === 'onTime' ? 'ok' : 'bad'} say={say} text={`${head}. 약속은 ${quest.timeText}까지예요.`} />
         {t && <Fact pic={<PlacePic id={t.companyId} />} label={t.name} sub={stars && <Stars n={stars} />} say={say} text={`${t.name} 일을 배웠어요.${stars ? ` 별 ${stars}개예요.` : ''}`} />}
@@ -429,7 +462,7 @@ export function OwDayResult({ avatar, quest, result, offers = [], levelUp, trust
 }
 
 /** 주급 카드 (OW6): 이번 주 일한 시간 × 시급 = 주급, 주간 평가, 다음 주 시급, 저축 */
-function PaydayCard({ avatar, payday, questsDone, newBadges = [], say, onNext, nextLabel }) {
+function PaydayCard({ avatar, payday, questsDone, newBadges = [], say, onNext, nextLabel, reveal = false }) {
   const g = payday.grade;
   const dw = payday.wageAfter - payday.wageBefore;
   const last = Boolean(payday.last); // 그만두는 날: 일한 만큼만 받고 다음 주 시급은 없음
@@ -445,7 +478,7 @@ function PaydayCard({ avatar, payday, questsDone, newBadges = [], say, onNext, n
   return (
     <OwPage side tone="onTime" title={title} pic={<Money bills={3} coins={2} />} aria-label="주급날" data-testid="ow-payday"
       before={avatar && <img className="owp__me" src={avatarUrl(avatar, 'work')} alt="" draggable="false" />}
-      foot={<BigButton ariaLabel={nextLabel.replace(/[▶💰]/g, '').trim()} data-testid="ow-pay-ok" onPress={onNext}>{nextLabel}</BigButton>}>
+      foot={<BigButton ariaLabel={nextLabel.replace(/[▶💰]/g, '').trim()} data-testid="ow-pay-ok" reveal={reveal} onPress={onNext}>{nextLabel}</BigButton>}>
       <div className="owp__row owp__sum" aria-label={`${payday.hours}시간 곱하기 시급 ${payday.wageBefore}원`}>
         <Fact pic={<CardPic img="work" />} className="is-calc" label={`${payday.hours}시간`} sub={<Dots n={g.days} max={g.days} good />} say={say} text={`이번 주에 ${payday.hours}시간 일했어요.`} />
         <b className="owp__op" aria-hidden="true">×</b>
@@ -466,14 +499,14 @@ function PaydayCard({ avatar, payday, questsDone, newBadges = [], say, onNext, n
 }
 
 /** 해고 카드 (OW6): 탓하지 않고, 왜 그랬는지와 다음에 할 일 (취업센터에서 다시 도전, 기술·저축은 그대로) */
-function FiredCard({ fired, companies, say, onNext, nextLabel = '동네로 ▶' }) {
+function FiredCard({ fired, companies, say, onNext, nextLabel = '동네로 ▶', reveal = false }) {
   const name = companies.find((c) => c.id === fired.companyId)?.name ?? '회사';
   useEffect(() => {
     say?.(`${name} 일을 그만두게 됐어요.\n괜찮아요. 배운 기술과 저축은 그대로예요.\n내일부터 취업센터에서 다시 도전해요.`, { force: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <OwPage at={fired.companyId} tone="calm" title="일을 그만두게 됐어요" aria-label="일을 그만두게 됐어요" data-testid="ow-fired"
-      foot={<BigButton ariaLabel={nextLabel.replace('▶', '').trim()} data-testid="ow-fired-ok" onPress={onNext}>{nextLabel}</BigButton>}>
+      foot={<BigButton ariaLabel={nextLabel.replace('▶', '').trim()} data-testid="ow-fired-ok" reveal={reveal} onPress={onNext}>{nextLabel}</BigButton>}>
       <div className="owp__row">
         <Fact pic={<CardPic img="alarm" />} label={`지각 ${fired.strikes}번`} sub={<Dots n={fired.strikes} max={WORK_RULES.fireAt} />} mark="bad" say={say} text={`지각이 ${fired.strikes}번 있었어요. 회사는 약속한 시간에 오는 사람과 일하고 싶어 해요.`} />
         <Fact pic={<CardPic img="medal" />} label="기술 그대로" mark="ok" say={say} text="배운 기술은 그대로예요." />

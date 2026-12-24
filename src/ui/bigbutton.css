@@ -36,8 +36,11 @@
 .big-btn--pressed.big-btn--ghost { box-shadow: 0 .08em 0 #c9ccd3; }
 .big-btn:disabled { opacity: .45; }
 
-/* 정답 위치 직접 안내: 차분한 초록 테두리 (깜빡임 없음) */
-.big-btn--reveal { outline: .22em solid #fff; box-shadow: 0 0 0 .55em var(--ok), 0 .7em 1.4em rgba(0, 0, 0, .22); }
+/* 지금 눌러야 하는 단추: 카드·물건의 반짝임과 같은 모양으로 (2026-12-24: '반짝임 = 지금 누를 것' 하나로 통일) */
+.big-btn--reveal { outline: .2em solid #fff; box-shadow: 0 0 0 .55em #ffb52e, 0 0 1.6em .7em #ffb52e; animation: big-glow 1.3s ease-in-out infinite; }
+@keyframes big-glow { 50% { box-shadow: 0 0 0 .55em rgba(255, 181, 46, .55), 0 0 .5em .45em #ffb52e; } }
+.stage--reduce-motion .big-btn--reveal { animation: none; }
+@media (prefers-reduced-motion: reduce) { .big-btn--reveal { animation: none; } }
 
 .big-btn__icon { font-size: 1.2em; line-height: 1; }
 

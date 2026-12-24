@@ -30,5 +30,5 @@ export function CardPic({ img, item, num, icon, emoji, className = '' }) {
   if (icon) return <span className={`card-pic is-drawn ${className}`}><PicIcon name={icon} /></span>;
   if (num) return <span className={`card-pic is-num ${className}`}><b>{num}</b></span>;
   if (emoji) return <span className={`card-pic is-emoji ${className}`} aria-hidden="true"><b>{emoji}</b></span>;
-  return <span className={`card-pic ${className}`}><img src={`${URL0}images/${item ? `items/${item}` : `cards/${img}`}.webp`} alt="" draggable="false" /></span>;
+  return <span className={`card-pic ${className}`}><img src={`${URL0}images/${item ? `items/${item}` : `cards/${img}`}.webp`} alt="" draggable="false" decoding="sync" /></span>; // sync: 카드와 그림이 꼭 함께 나타나게
 }

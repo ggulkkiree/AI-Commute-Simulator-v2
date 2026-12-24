@@ -7,7 +7,7 @@ import './cardTap.css';
 // - 끌었을 때는 카드와 단말기가 '겹치면' 찍힘 (손가락 위치가 아니라 카드 자리 + 여유). 빗나가면 카드가 제자리로
 // - onBeep(문장)·onMiss(문장): 소리·자막은 부르는 쪽에서 / onDone(): 찍힌 뒤 0.9초 뒤
 // - onBusy(): 카드를 만지고 있음 (해봇의 도움 시계를 다시 셈 — 천천히 끄는 동안 끼어들지 않게)
-// - spot: 해봇이 가리킬 자리(data-spot) = 카드
+// - spot: 해봇이 가리킬 자리(data-spot) = 카드 / glow: 힌트를 누르면 카드가 반짝
 export const CARD_TEXT = {
   board: { where: '앞문 · 타는 곳', ok: '승차 완료', beep: '삑, 감사합니다.' },
   alight: { where: '뒷문 · 내리는 곳', ok: '하차 완료', beep: '삑, 하차입니다.' },
@@ -17,7 +17,7 @@ const TAP_SLOP = 10; // 이만큼도 안 움직였으면 끌기가 아니라 누
 
 const overlaps = (a, b, slop = 16) => a.left < b.right + slop && a.right > b.left - slop && a.top < b.bottom + slop && a.bottom > b.top - slop;
 
-export default function CardTap({ mode = 'board', spot, disabled = false, onBeep, onDone, onMiss, onBusy }) {
+export default function CardTap({ mode = 'board', spot, disabled = false, glow = false, onBeep, onDone, onMiss, onBusy }) {
   const text = CARD_TEXT[mode];
   const [done, setDone] = useState(false);
   const [drag, setDrag] = useState(null); // { dx, dy, fly }
@@ -86,7 +86,7 @@ export default function CardTap({ mode = 'board', spot, disabled = false, onBeep
         {done ? <><b className="card-tap__check" aria-hidden="true">✓</b><b>{text.ok}</b></> : <b>카드를<br />대 주세요</b>}
       </div>
       <button
-        ref={cardRef} type="button" className={`card-tap__card ${drag ? (drag.fly ? 'is-flying' : 'is-dragging') : ''}`} data-spot={spot} data-busy={drag || done ? '' : undefined} aria-label="교통카드 찍기" disabled={disabled || undefined}
+        ref={cardRef} type="button" className={`card-tap__card ${drag ? (drag.fly ? 'is-flying' : 'is-dragging') : glow && !done ? 'is-glow' : ''}`} data-spot={spot} data-busy={drag || done ? '' : undefined} aria-label="교통카드 찍기" disabled={disabled || undefined}
         style={drag ? { transform: `translate(${drag.dx}px, ${drag.dy}px) rotate(-6deg)${drag.fly ? ' scale(.72)' : ''}` } : undefined}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { start.current = null; setDrag(null); }}
         onClick={() => { if (performance.now() - upAt.current > 500) fly(); }} /* 키보드·스위치·화면 읽어 주기 */

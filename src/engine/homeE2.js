@@ -386,6 +386,16 @@ function expandWeatherSelected(state) {
   return [...new Set(state.selected.flatMap((id) => byId.get(id)?.itemIds ?? []))];
 }
 
+/** 여러 개 고르기에서 지금 누를 것: 뺄 것 → 더 고를 것 → 다 됐으면(ok) '다 골랐어요' */
+export function weatherNext(state) {
+  const itemsOf = (id) => state.options.find((o) => o.id === id)?.itemIds ?? [];
+  const picked = expandWeatherSelected(state);
+  const out = state.selected.filter((id) => (id === 'none' ? !state.isSunny : itemsOf(id).some((x) => !state.validItemIds.includes(x))));
+  const unmet = state.weatherGroups.filter((g) => (g.mode === 'any' ? !g.itemIds.some((x) => picked.includes(x)) : !g.itemIds.every((x) => picked.includes(x))));
+  const put = out.length ? [] : state.correctOptionIds.filter((id) => !state.selected.includes(id) && unmet.some((g) => itemsOf(id).some((x) => g.itemIds.includes(x))));
+  return { out, put, ok: !out.length && !unmet.length && state.selected.length > 0 };
+}
+
 export function weatherAppReducer(state, action) {
   if (state.done) return state;
 
@@ -522,12 +532,40 @@ export function initEntryItems({ company, weather, items = [], bagItems = null, 
   };
 }
 
+/** 현관에서 아직 고칠 것: 모자란 물건 · 두고 갈 물건 (채점과 도움의 반짝임이 같은 셈을 씀) */
+function entryCheck(state) {
+  const { req, neutralIds } = state;
+  const carried = new Set([...state.bagItems, ...state.grabbed]);
+  const leftWeather = [];
+  for (const g of req.weatherGroups) {
+    if (g.mode === 'any') {
+      if (!g.itemIds.some((id) => carried.has(id))) leftWeather.push(g.itemIds[0]);
+    } else {
+      g.itemIds.forEach((id) => { if (!carried.has(id)) leftWeather.push(id); });
+    }
+  }
+  const allowed = new Set([...req.essential, ...req.company, ...req.weatherCandidateIds, ...neutralIds]);
+  return {
+    leftEss: req.essential.filter((id) => !carried.has(id)),
+    leftComp: req.company.filter((id) => !carried.has(id)),
+    leftWeather,
+    bad: state.grabbed.filter((id) => !allowed.has(id)),
+  };
+}
+
+/** 도움의 마지막 칸에서 지금 누를 것: 도로 꺼낼 물건 → 챙길 물건 → 다 됐으면(ok) '나가요' */
+export function entryNext(state) {
+  const { leftEss, leftComp, leftWeather, bad } = entryCheck(state);
+  const put = bad.length ? [] : [...leftEss, ...leftComp, ...leftWeather];
+  return { out: bad, put, ok: !bad.length && !put.length };
+}
+
 export function entryItemsReducer(state, action) {
   if (state.done) return state;
 
   if (action.type === 'ASK_HINT') {
-    const missing = state.mustGrabIds.filter((id) => !state.grabbed.includes(id));
-    return applyAskHint(state, '가방에 없는 물건을 찾아요.', missing);
+    const { out, put } = entryNext(state);
+    return applyAskHint(state, out.length ? '그건 집에 두고 가요.' : '가방에 없는 물건을 찾아요.', [...out, ...put]);
   }
 
   if (action.type === 'TOGGLE_ITEM') {
@@ -549,20 +587,7 @@ export function entryItemsReducer(state, action) {
   }
 
   if (action.type === 'LEAVE_HOME' || action.type === 'SUBMIT') {
-    const { req, neutralIds } = state;
-    const carried = new Set([...state.bagItems, ...state.grabbed]);
-    const leftEss = req.essential.filter((id) => !carried.has(id));
-    const leftComp = req.company.filter((id) => !carried.has(id));
-    const leftWeather = [];
-    for (const g of req.weatherGroups) {
-      if (g.mode === 'any') {
-        if (!g.itemIds.some((id) => carried.has(id))) leftWeather.push(g.itemIds[0]);
-      } else {
-        g.itemIds.forEach((id) => { if (!carried.has(id)) leftWeather.push(id); });
-      }
-    }
-    const allowed = new Set([...req.essential, ...req.company, ...req.weatherCandidateIds, ...neutralIds]);
-    const bad = state.grabbed.filter((id) => !allowed.has(id));
+    const { leftEss, leftComp, leftWeather, bad } = entryCheck(state);
 
     if (!leftEss.length && !leftComp.length && !leftWeather.length && !bad.length) {
       return finish(state, '다녀오겠습니다!');

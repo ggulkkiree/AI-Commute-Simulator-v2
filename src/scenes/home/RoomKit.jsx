@@ -159,14 +159,14 @@ export function ItemTile({ id, name, on = false, glow = false, off = false, no =
   );
 }
 
-/** 열린 가방: 넣은 물건이 주머니에 들어가 보임. onTake가 있으면 눌러서 꺼냄(locked는 못 꺼냄) */
-export function OpenBag({ items, locked = [], onTake, label = '가방', ...rest }) {
+/** 열린 가방: 넣은 물건이 주머니에 들어가 보임. onTake가 있으면 눌러서 꺼냄(locked는 못 꺼냄). glow = 지금 꺼내야 하는 물건 */
+export function OpenBag({ items, locked = [], onTake, glow = [], label = '가방', ...rest }) {
   return (
     <section className="open-bag" aria-label={`${label}: ${items.length ? items.map((x) => x.name).join(', ') : '비어 있어요'}`} {...rest}>
       <img src={`${URL0}images/items/open-bag.webp`} alt="" draggable="false" />
       {items.map((it, i) => (locked.includes(it.id) || !onTake
         ? <span key={it.id} className="open-bag__in" data-at={i} role="img" aria-label={it.name}><CardPic item={it.id} /></span>
-        : <button key={it.id} type="button" className="open-bag__in" data-at={i} aria-label={`${it.name} 빼기`} onClick={() => onTake(it.id)}><CardPic item={it.id} /></button>))}
+        : <button key={it.id} type="button" className={`open-bag__in ${glow.includes(it.id) ? 'is-glow' : ''}`} data-item={it.id} data-at={i} aria-label={`${it.name} 빼기`} onClick={() => onTake(it.id)}><CardPic item={it.id} /></button>))}
     </section>
   );
 }

@@ -11,7 +11,7 @@ import './myCard.css';
 // 일어나기 → 나가기 → 타는 곳 → 내 버스 번호 → 내릴 곳 → 회사. 칸을 누르면 읽어 줌
 // 퇴근길이면 집 가는 정보만: 타는 곳 → 버스 번호 → 내릴 곳 → 우리 집 (OW8 리뷰: 회사 하차 정류장을 보여 주지 않음)
 const URL0 = import.meta.env?.BASE_URL ?? '/';
-const Mark = ({ id }) => <span className="card-pic is-mark"><img src={`${URL0}town/map/${markOf(id)}.webp`} alt="" draggable="false" /></span>;
+const Mark = ({ id }) => <span className="card-pic is-mark"><img src={`${URL0}town/map/${markOf(id)}.webp`} alt="" draggable="false" decoding="sync" /></span>;
 const Clock = ({ min, img }) => <span className="mycard__clock"><ClockFace min={min} /><CardPic img={img} /></span>;
 
 function Cell({ pic, label, sub, text, say, ...rest }) {

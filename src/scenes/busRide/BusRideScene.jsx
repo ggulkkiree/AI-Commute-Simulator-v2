@@ -3,7 +3,7 @@ import { tripCompany } from '../../engine/homeTrip.js';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { initBusRide, busRideReducer, OVERSHOOT_LIMIT, rideDisplay, upcomingStopId, busRideSummary, isBusRideSavePoint, restoreBusRide } from '../../engine/sceneMachines/busRide.js';
 import { useSceneTimer } from '../../ui/useSceneTimer.js';
-import { remainingMs } from '../../engine/sceneTimer.js';
+import { remainingMs, helpDelay, IDLE_MS, MIN_AFTER_SPEECH } from '../../engine/sceneTimer.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import TimerGauge from '../../ui/TimerGauge.jsx';
 import BigButton from '../../ui/BigButton.jsx';
@@ -216,19 +216,23 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
   const rung = help.key === askKey ? help.rung : 0;
   const mine = stopName(targetId);
   const here = stopName(thisStopId);
-  const climb = (auto) => {
-    const next = Math.min(rung + 1, 3);
+  const climb = (auto, to = rung + 1) => {
+    const next = Math.min(to, 3);
     setHelp({ key: askKey, rung: next });
-    // 기다리기는 채점하지 않는 차례 → 힌트 횟수에도 넣지 않음
-    if (s.phase === 'arriving') { speech.say('버스가 아직 움직여요. 멈출 때까지 기다려요.', { force: true }); return; }
+    // 기다리기·카드 찍기·끝난 뒤는 채점하지 않는 차례 → 힌트 횟수에도 넣지 않음
+    const just = s.phase === 'arriving' ? '버스가 아직 움직여요. 멈출 때까지 기다려요.'
+      : s.phase === 'riding' && s.bell ? '벨을 눌렀어요. 버스가 설 때까지 기다려요.'
+        : s.phase === 'alightingCard' ? '카드를 눌러요.' : s.phase === 'alighted' ? '큰 단추를 눌러요.' : null;
+    if (just) { speech.say(just, { force: true }); return; }
     dispatch({ type: 'hint', auto, rung: next });
     const text = s.phase === 'doorsOpen' && s.forced ? '여기서 내려요.' // 모두 내리는 곳
       : next === 1 ? '위에 화면을 봐요. 여기는 어디예요?'
       : next === 2 ? `내릴 곳은 ${josa(mine, '이에요/예요')}. 여기는 ${josa(here, '이에요/예요')}. 같아요?`
         : s.phase === 'doorsOpen' ? (onTarget ? '내릴 곳이에요. 내려요.' : '내릴 곳이 아니에요. 계속 타요.')
-          : onTarget ? (s.bell ? '벨을 눌렀어요. 버스가 설 때까지 기다려요.' : '같아요. 벨을 눌러요.') : '달라요. 아직 기다려요.';
+          : onTarget ? '같아요. 벨을 눌러요.' : timing === 'unlimited' ? "달라요. '다음 정류장으로'를 눌러요." : '달라요. 아직 기다려요.'; // 제한 없음: 학생이 눌러야 버스가 감
     speech.say(text, { force: true });
-    guaranteeAtLeast?.(5500);
+    // 도움을 다 듣고 나서도 누를 시간. 내릴 곳이 아닌데 마지막 칸을 또 누르면 늘리지 않음: 누를 때마다 늘리면 버스가 영영 안 감 (2026-12-24)
+    if (onTarget || next > rung) guaranteeAtLeast?.(speech.lengthOf(text) + MIN_AFTER_SPEECH);
   };
   const lastHint = useRef(hintSignal);
   useEffect(() => {
@@ -238,13 +242,29 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hintSignal]);
   const autoTop = guided ? 0 : level === 'da' ? 3 : level === 'na' ? 2 : 0;
-  const needHelp = rolling && rung < autoTop && ((s.phase === 'riding' && onTarget && !s.bell) || (atDoor && !s.forced));
+  // 시간 제한 없음: 학생이 눌러야 버스가 감 → 오래 가만히 있으면 먼저 할 수 있는 일 두 가지를 말해 줌 (내릴 곳이든 아니든 같은 말)
+  // 답이 아니라서 도움으로 세지 않음: 천천히 생각하는 것은 점수를 깎지 않음. 그래도 가만히 있으면 내릴 곳은 도움 사다리, 아닌 곳은 다 수준만 답까지
+  const [toldTwo, setToldTwo] = useState(null);
+  const told = toldTwo === askKey;
+  const free = timing === 'unlimited';
+  const idle = rolling && autoTop > 0 && free && s.phase === 'riding' && !s.bell && (told ? !onTarget && autoTop >= 3 && rung < 3 : onTarget ? rung === 0 : rung < 3);
+  const needHelp = rolling && rung < autoTop && ((s.phase === 'riding' && onTarget && !s.bell && (!free || told || rung > 0)) || (atDoor && !s.forced));
   useEffect(() => {
     if (!needHelp || paused || speech.speaking) return undefined;
-    const t = setTimeout(() => climb(true), level === 'da' ? 3800 : 4500);
+    const t = setTimeout(() => climb(true), helpDelay(level, timing, told ? 1 : rung));
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needHelp, askKey, rung, paused, speech.speaking]);
+  useEffect(() => {
+    if (!idle || paused || speech.speaking) return undefined;
+    const t = setTimeout(() => {
+      if (told) { climb(true, 3); return; }
+      setToldTwo(askKey);
+      speech.say("내릴 곳이면 벨을 눌러요. 아니면 '다음 정류장으로'를 눌러요.", { force: true });
+    }, IDLE_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idle, askKey, toldTwo, rung, paused, speech.speaking]);
 
   const canBell = rolling && s.phase === 'riding' && !s.bell && !paused;
   const [early, setEarly] = useState(0);
@@ -271,7 +291,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
         bg={`/${outsideOf(s.atStopId).src}`} bgPosition={`${Math.round((outsideOf(s.atStopId).x ?? .5) * 100)}% 60%`}
         character={avatarUrl(avatar, 'work')} sky={sky}
         title={ok ? (summary.forced ? '여기서 내렸어요' : '잘 내렸어요!') : st === 'early' ? '조금 일찍 내렸어요' : '내릴 곳을 지났어요'}
-        actionLabel={ok ? '다음' : '걸어가요'} onAction={finish}
+        actionLabel={ok ? '다음' : '걸어가요'} onAction={finish} reveal={rung > 0}
       >
         <div className="stop-marks">
           {!ok && <StopMark id={targetId} name={mine} label="내릴 곳" />}
@@ -308,7 +328,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
       <div className="bus-ride__controls">
         {rolling && !guided && s.phase === 'riding' && !s.bell && <TimerGauge timer={timer} label="이번 정류장 도착까지" />}
         {rolling && !guided && s.phase === 'riding' && timing === 'unlimited' && !s.bell && !paused && (
-          <BigButton variant="ghost" ariaLabel="다음 정류장으로" onPress={() => dispatch({ type: 'segmentDone' })}>다음 정류장으로 ▶</BigButton>
+          <BigButton variant="ghost" ariaLabel="다음 정류장으로" reveal={rung >= 3 && !onTarget} onPress={() => dispatch({ type: 'segmentDone' })}>다음 정류장으로 ▶</BigButton>
         )}
       </div>
       {waitTurn && !paused && <TurnCards label="어떻게 할까요?" cards={WAIT_CARDS[place === 'strap' ? 'strap' : 'seat']} onPick={pickWait} glow={rung >= 2 ? 'stay' : null} />}
@@ -335,6 +355,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
         <CardTap
           mode="alight"
           spot="door-card"
+          glow={rung >= 1}
           disabled={paused}
           onBeep={(t) => speech.say(t, { force: true })}
           onMiss={(msg) => speech.say(msg, { force: true })}

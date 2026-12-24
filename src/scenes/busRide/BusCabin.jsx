@@ -32,7 +32,7 @@ export default function BusCabin({ viewRef, moving = false, seat = 'stand', sky 
     const w = swing.current;
     let tilt = null;
     if (w) {
-      if (v != null) { if (!w.on) { w.on = true; w.ride.cruise(v); } w.ride.step(v, dt); }
+      if (v != null) { if (!w.on) { w.on = true; w.ride.cruise(v); } w.ride.step(v, dt); } else if (!sec && w.on) { w.on = false; w.ride.reset(w.warp.straps, w.warp.people, 7); } // sec 0 = 움직임 줄이기: 기울어진 채 멈추지 않게
       tilt = w.ride.out;
       w.warp.render(tilt, pos);
     }

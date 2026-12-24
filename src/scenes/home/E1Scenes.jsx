@@ -2,7 +2,7 @@ import { useEffect, useReducer, useState } from 'react';
 import {
   initCard, cardReducer, cardSummary, fmt,
   initAlarm, alarmReducer, alarmSummary,
-  initBag, bagReducer, bagSummary,
+  initBag, bagReducer, bagSummary, bagNext, blockNext,
 } from '../../engine/homeE1.js';
 import { josa } from '../../engine/korean.js';
 import { placeOf } from '../../data/briefing.js';
@@ -60,7 +60,7 @@ export function CardBScene({ plan, routine, company, level, seed, hintSignal, on
   const [s, dispatch] = useReducer(cardReducer, null, () => initCard({ plan, routine, method: 'B', level, seed }));
   const cur = s.placed.findIndex((x) => x == null);
   const speech = useSceneShell(s, dispatch, { hintSignal, summary: cardSummary, onFinish, onSceneState, text: s.feedback, sayKey: s.wrongAttempts,
-    hintText: (st) => (st.revealed ? '반짝이는 그림을 눌러요.' : '일어난 다음 할 일을 차례로 골라요.') });
+    hintText: (st) => (st.timelineReady ? "'좋아요'를 눌러요." : st.revealed ? '반짝이는 그림을 눌러요.' : '일어난 다음 할 일을 차례로 골라요.') });
   useEffect(() => { speech.say('일어나서 무엇부터 할까요?', { id: 'cardB.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (s.timelineReady && !s.done) speech.say(`${fmt(s.correctWake)}에 일어나면 돼요.`, { force: true }); }, [s.timelineReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const minutes = (id) => s.blocks.find((b) => b.id === id)?.minutes;
@@ -70,6 +70,7 @@ export function CardBScene({ plan, routine, company, level, seed, hintSignal, on
     return cardReducer(s, act).placed[cur] === id;
   };
   const left = s.blocks.filter((b) => !s.placed.includes(b.id));
+  const answer = s.timelineReady ? null : blockNext(s);
   return (
     <Room bg="room-evening" label="출근 계획 세우기" className="room--card">
       <PlanBoard company={company}>
@@ -78,15 +79,15 @@ export function CardBScene({ plan, routine, company, level, seed, hintSignal, on
           const id = s.placed[i];
           return (
             <li key={slot} className={`plan__slot ${id ? 'is-filled' : ''} ${i === cur ? 'is-now' : ''}`} aria-label={id ? `${BLOCK[id].name} ${minutes(id)}분` : `${i + 1}번째 빈 칸`}>
-              {id ? <CardPic {...BLOCK[id]} /> : <span className="plan__hole">{s.revealed && i === cur ? <CardPic {...BLOCK[slot]} /> : i + 1}</span>}<b>{id ? `${minutes(id)}분` : ' '}</b>
+              {id ? <CardPic {...BLOCK[id]} /> : <span className="plan__hole">{s.revealed && i === cur ? <CardPic {...BLOCK[answer]} /> : i + 1}</span>}<b>{id ? `${minutes(id)}분` : ' '}</b>
             </li>
           );
         })}
         <PlanStop pic={placeOf(company?.id)} name="회사" min={plan.startTime} />
       </PlanBoard>
       {s.timelineReady
-        ? <div className="room__go"><BigButton ariaLabel="시간표 확인" onPress={() => dispatch({ type: 'CONFIRM_TIMELINE' })}>좋아요!</BigButton></div>
-        : <TurnCards label="다음 할 일 고르기" glow={s.revealed ? s.slotOrder[cur] : null} cards={left.map((b) => ({ id: b.id, ...BLOCK[b.id], label: `${BLOCK[b.id].name} ${b.minutes}분` }))} onPick={put} />}
+        ? <div className="room__go"><BigButton ariaLabel="시간표 확인" reveal={Boolean(s.hintTarget)} onPress={() => dispatch({ type: 'CONFIRM_TIMELINE' })}>좋아요!</BigButton></div>
+        : <TurnCards label="다음 할 일 고르기" glow={s.revealed ? answer : null} cards={left.map((b) => ({ id: b.id, ...BLOCK[b.id], label: `${BLOCK[b.id].name} ${b.minutes}분` }))} onPick={put} />}
     </Room>
   );
 }
@@ -201,24 +202,28 @@ export function AlarmScene({ plan, correctWake, level, seed, hintSignal, onFinis
 export function BagScene({ items, company, weather, level, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(bagReducer, null, () => initBag({ items, company, weather, level, seed }));
   const speech = useSceneShell(s, dispatch, { hintSignal, summary: bagSummary, onFinish, onSceneState, text: s.feedback, sayKey: s.wrongAttempts,
-    hintText: (st) => (st.revealed ? '반짝이는 물건을 넣어요.' : st.asks <= 1 ? '위의 날씨와 회사를 봐요.' : '회사 물건과 날씨 물건을 넣어요.') }); // 도움 사다리
+    hintText: (st) => { // 도움 사다리: 볼 곳 → 구체적으로 → 지금 누를 것이 반짝임 (잘못 넣은 것부터 빼기)
+      const n = bagNext(st);
+      if (st.revealed) return n.ok ? '반짝이는 단추를 눌러요.' : '반짝이는 그림을 눌러요.';
+      return st.asks <= 1 ? '위의 날씨와 회사를 봐요.' : n.out.length ? '안 가져가는 물건이 있어요.' : '회사 물건과 날씨 물건을 넣어요.';
+    } });
   useEffect(() => { speech.say('내일 가져갈 물건을 가방에 넣어요.', { id: 'bag.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const required = new Set([...s.essentialIds, ...s.companyIds, ...s.weatherReqIds]);
+  const help = s.revealed && !s.done ? bagNext(s) : null;
   const byId = (id) => s.pool.find((x) => x.id === id);
   // 넣는 물건의 이름을 말해 줌 (글을 안 읽어도 무엇인지 알게)
   const toggle = (id) => { if (!s.packed.includes(id)) speech.say(byId(id)?.name ?? '', { force: true }); dispatch({ type: 'TOGGLE_ITEM', itemId: id }); };
   return (
     <Room bg="room-evening" label="가방 챙기기" className="room--bag">
-      <OpenBag items={s.packed.map(byId).filter(Boolean)} onTake={toggle} />
+      <OpenBag items={s.packed.map(byId).filter(Boolean)} onTake={toggle} glow={help?.out} />
       <div className="room-signs">
         <Sign weather={weather?.id ?? 'sunny'} name={weather?.name ?? '맑음'} glow={s.hintTarget === 'banner'} aria-label={`내일 날씨 ${weather?.name ?? '맑음'}`} />
         <Sign pic={placeOf(company.id)} name={company.name} glow={s.hintTarget === 'banner'} />
         {s.hintTarget && s.companyIds.map((id) => <span key={id} className="room-sign is-need"><CardPic item={id} /></span>)}
       </div>
       <section className="shelf" aria-label="방에 있는 물건">
-        {s.pool.filter((it) => !s.packed.includes(it.id)).map((it) => <ItemTile key={it.id} id={it.id} name={itemLabel(it)} glow={s.revealed && required.has(it.id)} aria-label={`${it.name} 가방에 넣기`} onClick={() => toggle(it.id)} />)}
+        {s.pool.filter((it) => !s.packed.includes(it.id)).map((it) => <ItemTile key={it.id} id={it.id} name={itemLabel(it)} glow={help?.put.includes(it.id)} aria-label={`${it.name} 가방에 넣기`} onClick={() => toggle(it.id)} />)}
       </section>
-      <div className="room__go is-right"><BigButton ariaLabel="다 챙겼어요" onPress={() => dispatch({ type: 'SUBMIT' })}>다 챙겼어요 ✓</BigButton></div>
+      <div className="room__go is-right"><BigButton ariaLabel="다 챙겼어요" reveal={help?.ok} onPress={() => dispatch({ type: 'SUBMIT' })}>다 챙겼어요 ✓</BigButton></div>
     </Room>
   );
 }

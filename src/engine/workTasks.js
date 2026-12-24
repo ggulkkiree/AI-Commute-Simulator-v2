@@ -640,20 +640,23 @@ function handleSubmitRound(state) {
 
 // 힌트 — 도움 사다리 (선생님 QA 2026-12-09: 정답부터 알려 주지 않기)
 //   같은 할 일에서 누를 때마다 1칸 볼 곳(말로만) → 2칸 구체적으로(고를 것만 반짝) → 3칸 정답(놓을 곳까지 반짝)
+//   빵 담기는 2칸 = 주문서에서 볼 줄(look), 3칸 = 담을 빵. 다 담았으면 2칸부터 '다 담았어요'
 //   할 일이 바뀌면(맞게 놓음·다음 라운드) 다시 1칸부터. 힌트 횟수 제한(maxHints)은 3칸(정답)에만 씀
 //   1·2칸은 hintAsks로 따로 세어 채점의 도움 횟수에 넣음. 가 수준(maxHints 0)은 힌트 없음
 function handleHint(state) {
   if (state.phase !== 'working') return state;
-  const limitHit = (s) => ({ ...s, events: [...s.events, { type: 'hintLimit' }] });
+  const limitHit = (s, hint = null) => ({ ...s, events: [...s.events, { type: 'hintLimit', hint }] });
   if (state.maxHints === 0) return limitHit(state);
 
   const hint = currentHint(state);
   const key = JSON.stringify(hint);
   const rung = key === state.hintKey ? Math.min((state.hintRung ?? 0) + 1, 3) : 1;
-  if (rung === 3 && state.hintsUsed >= state.maxHints) return limitHit(state);
-  const partial = rung === 1 ? null
-    : rung === 2 ? (state.kind === 'sequence' ? { slotId: hint?.slotId } : state.kind === 'countPack' ? (hint?.typeId ? { typeId: hint.typeId, required: hint.required, actual: hint.actual } : null) : (hint ? { itemId: hint.itemId } : null))
-      : hint;
+  // 2칸에서 보여 줄 것: 정답이 아니라 볼 곳
+  const clue = state.kind === 'sequence' ? { slotId: hint?.slotId }
+    : state.kind === 'countPack' ? (hint?.typeId ? { typeId: hint.typeId, required: hint.required, actual: hint.actual, look: true } : hint)
+      : hint ? { itemId: hint.itemId } : null;
+  if (rung === 3 && state.hintsUsed >= state.maxHints) return { ...limitHit(state, hint), activeHint: state.target?.alwaysShowHint ? hint : clue }; // 정답 힌트를 다 썼으면 2칸을 다시 (도움으로 또 세지 않음)
+  const partial = rung === 1 ? null : rung === 2 ? clue : hint;
   return {
     ...state,
     hintKey: key,

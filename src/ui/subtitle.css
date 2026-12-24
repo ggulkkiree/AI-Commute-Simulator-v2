@@ -42,7 +42,8 @@
 .subtitle__wave--on i:nth-child(3) { animation-delay: .3s; }
 @keyframes subtitle-wave { 50% { height: 1em; } }
 
-.stage--text-large .subtitle__box, .stage--text-xlarge .subtitle__box { max-width: 94%; padding: .1em .8em; }
-.stage--text-large .subtitle__text { line-height: 1.1; }
-.stage--text-xlarge .subtitle__box { padding-block: 0; }
-.stage--text-xlarge .subtitle__text { -webkit-line-clamp: 3; line-height: 1; }
+/* 큰 글자: 두 줄까지 들어가고(말은 한 문장씩, 44자 이하), 한 줄일 때도 바탕이 글자에 붙지 않게 */
+.stage--text-large .subtitle__box, .stage--text-xlarge .subtitle__box { max-width: 94%; padding: .5em 1.1em; }
+.stage--text-large .subtitle__text { line-height: 1.2; }
+.stage--text-xlarge .subtitle__box { padding-block: .4em; }
+.stage--text-xlarge .subtitle__text { line-height: 1.15; }

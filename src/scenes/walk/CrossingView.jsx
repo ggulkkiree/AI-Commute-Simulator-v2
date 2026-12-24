@@ -10,7 +10,7 @@ import './crossingView.css';
 const URL0 = import.meta.env.BASE_URL;
 const CARS = [['near', 0, 0], ['far', .7, 1], ['near', 1.9, 2], ['far', 2.6, 0]]; // [차선, 늦게 오는 초, 색]
 
-export default function CrossingView({ phase = 'red', remain = null, ask = false, askKey = '', walking = false, still = false, colored = false, sky = null, onPick }) {
+export default function CrossingView({ phase = 'red', remain = null, ask = false, askKey = '', walking = false, still = false, colored = false, sky = null, help = 0, onPick }) {
   const go = phase !== 'red';
   return (
     <section className={`crossing is-${phase} ${walking ? 'is-walking' : ''} ${still ? 'is-still' : ''}`} aria-label="횡단보도 앞">
@@ -29,7 +29,7 @@ export default function CrossingView({ phase = 'red', remain = null, ask = false
       <WeatherFall id={sky} part="lines" /> {/* 신호등 불빛은 또렷하게: 어두운 하늘빛은 신호등 뒤에 */}
       {ask && (
         <TurnCards
-          key={askKey} className="is-wide" label="기다릴까요, 건널까요?" onPick={onPick}
+          key={askKey} className="is-wide" label="기다릴까요, 건널까요?" onPick={onPick} glow={help >= 2 ? (phase === 'green' ? 'go' : 'wait') : null}
           // 손바닥 = 기다려요, 화살표 = 가요. 처음 배우기·다 수준은 신호등과 같은 색으로 (짝 맞추기 단서)
           cards={[{ id: 'wait', img: 'wait', label: '기다려요', spot: 'cross-wait', mark: 'wait', tone: colored ? 'red' : '' }, { id: 'go', img: 'cross', label: '건너요', spot: 'cross-go', mark: 'go', tone: colored ? 'green' : '' }]}
         />

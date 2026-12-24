@@ -9,7 +9,7 @@ import './cutscene.css';
 // - backdrop: 그림 대신 화면 가득 보여 줄 것 (걷기 = 실제 지도, 잘못 탄 버스 = 낯선 버스 안)
 export default function CutScene({
   bg, bgPosition = 'center', backdrop = null, character, characterAlt = '나', characterStyle,
-  title, body, actionLabel, onAction, children, ariaLabel, className = '', sky = null,
+  title, body, actionLabel, onAction, children, ariaLabel, className = '', sky = null, reveal = false,
 }) {
   const atStop = !backdrop && bg?.includes('/stop-empty'); // 정류장 그림: 찻길이 아니라 왼쪽 인도에 섬
   return (
@@ -20,7 +20,7 @@ export default function CutScene({
         <h1 className="cut__title">{title}</h1>
         {body && <p className="cut__body">{body}</p>}
         {children}
-        {actionLabel && <BigButton className="cut__go" ariaLabel={actionLabel} onPress={onAction}>{actionLabel}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500v17L20 12z" fill="currentColor" /></svg></BigButton>}
+        {actionLabel && <BigButton className="cut__go" ariaLabel={actionLabel} reveal={reveal} onPress={onAction}>{actionLabel}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500v17L20 12z" fill="currentColor" /></svg></BigButton>}
       </div>
     </section>
   );

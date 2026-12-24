@@ -309,6 +309,22 @@ describe('busStop 돌발 사건 확장', () => {
     assert.equal(evaluateLowBalanceChoice('sneak').grade, 'critical');
   });
 
+  it('14-1. 돌발 사건에서 힌트: 도움으로 세고, 세 번째(정답이 반짝임)부터 정답을 보여 준 것으로 적음', () => {
+    const run = applyIncidents(WORLD, makeRun({
+      incidents: ['card-low-balance'],
+      busQueue: [{ routeId: 'r200', direction: 'out', number: '200', headsign: '공단', busType: 'trunk', arrivalMinute: 470, target: true }],
+    }));
+    let s = dispatchAll(initBusStop(run), [{ type: 'arrived' }, { type: 'choose', board: true }, { type: 'cardTapped' }]);
+    assert.equal(s.phase, 'lowBalance');
+    s = dispatchAll(s, [{ type: 'hint', rung: 1 }, { type: 'hint', rung: 2 }]);
+    assert.equal(s.hints, 2);
+    assert.equal(s.revealed, false);
+    s = busStopReducer(s, { type: 'hint', rung: 3 });
+    assert.equal(s.hints, 3);
+    assert.equal(s.revealed, true);
+    assert.equal(s.phase, 'lowBalance'); // 힌트가 대신 골라 주지는 않음
+  });
+
   it('15. 잔액 부족 사건이어도 잘못 탄 버스에서 카드 찍으면 기존대로 wrongBus가 된다', () => {
     const run = applyIncidents(WORLD, makeRun({ incidents: ['card-low-balance'] }));
     const s = dispatchAll(initBusStop(run), [

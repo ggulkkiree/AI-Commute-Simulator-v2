@@ -1,10 +1,11 @@
 import { avatarUrl } from '../../ui/avatarArt.js';
 import { tripCompany } from '../../engine/homeTrip.js';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { initBusStop, busStopReducer, currentBus, upcomingBuses, busStopSummary, isBusStopSavePoint, restoreBusStop } from '../../engine/sceneMachines/busStop.js';
+import { initBusStop, busStopReducer, currentBus, shouldBoard, upcomingBuses, busStopSummary, isBusStopSavePoint, restoreBusStop } from '../../engine/sceneMachines/busStop.js';
 import { queueAfterMiss } from '../../engine/runBuilder.js';
 import { makeIndex, routesAtStop, formatArsId, towardLabel } from '../../engine/routes.js';
 import { useSceneTimer } from '../../ui/useSceneTimer.js';
+import { helpDelay, IDLE_MS, MIN_AFTER_SPEECH } from '../../engine/sceneTimer.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import TimerGauge from '../../ui/TimerGauge.jsx';
 import BigButton from '../../ui/BigButton.jsx';
@@ -109,6 +110,10 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
   const tell = news[0] ?? null;
   const sayNews = () => speech.say(NEWS[tell].say(world.routes.find((r) => r.id === company.routeId)?.number ?? '', run.lateStartMin), { force: true });
   useEffect(() => { if (tell && !paused) sayNews(); }, [tell, paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 도움 사다리(hintRung)가 없는 차례(오늘 생긴 일·만원 버스·잔액 부족·비·카드 찍기)에서 힌트를 누른 횟수
+  const turnKey = `${s.restarts}-${s.index}-${s.phase}-${tell}`;
+  const [nudge, setNudge] = useState({ key: null, n: 0 });
+  const nudged = nudge.key === turnKey ? nudge.n : 0;
 
   // 버스가 다가오기 → 도착 (잠시 쉬기·해봇 차례·오늘 생긴 일을 듣는 동안에는 기다림)
   const waiting = paused || hold || tell != null;
@@ -160,8 +165,9 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
   useEffect(() => { if (hold) asked.current = true; else if (asked.current && !paused) setKnown(true); }, [hold, paused]);
 
   // 돌발 사건 안내 음성 (M8)
+  const sayFull = () => speech.say(`사람이 너무 많아 못 타요. 다음 ${world.routes.find((r) => r.id === company.routeId)?.number ?? ''}번 버스를 기다려요.`, { force: true });
   useEffect(() => {
-    if (s.phase === 'crowdedFull') speech.say(`사람이 너무 많아 못 타요. 다음 ${world.routes.find((r) => r.id === company.routeId)?.number ?? ''}번 버스를 기다려요.`, { force: true });
+    if (s.phase === 'crowdedFull') sayFull();
     if (s.phase === 'lowBalance') speech.say('교통카드에 돈이 모자라요. 어떻게 할까요?', { force: true });
     if (s.phase === 'rainStart') speech.say('갑자기 비가 와요! 어떻게 할까요?', { force: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -191,15 +197,30 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
     return () => clearTimeout(t);
   }, [s.phase, paused]);
 
-  // 힌트 (상단 바)
+  // 힌트 (상단 바): 누를 때마다 지금 할 일에 맞는 말. 마지막 칸은 그것이 반짝임
   const lastHint = useRef(hintSignal);
   useEffect(() => {
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
-    if (tell) { sayNews(); return; }
-    dispatch({ type: 'hint' });
-    // 정차 중이면 사다리 칸 말은 아래 효과가 함. 버스가 오는 중이면 기다리는 법만
-    if (s.phase === 'approaching') speech.say('버스 앞의 번호를 봐요.', { force: true });
+    const n = nudged + 1;
+    setNudge({ key: turnKey, n });
+    const say = (text) => speech.say(text, { force: true });
+    if (tell) sayNews();
+    else if (s.phase === 'crowdedFull') sayFull();
+    else if (s.phase === 'boardingCard') say('카드를 눌러요.');
+    else if (s.phase === 'wrongBus') say("'돌아가요'를 눌러요.");
+    else if (s.phase === 'missed') say("'기다려요'를 눌러요.");
+    else if (s.phase === 'lowBalance' || s.phase === 'rainStart') { // 볼 곳 → 구체적으로 → 정답
+      dispatch({ type: 'hint', rung: n });
+      say(n >= 3 ? '반짝이는 그림을 눌러요.'
+        : s.phase === 'lowBalance' ? (n === 1 ? '카드에 돈이 모자라요. 어떻게 할까요?' : '카드에 돈을 더 넣어야 해요.')
+          : n === 1 ? '비를 안 맞으려면 어떻게 할까요?' : s.hasUmbrella ? '가방에 우산이 있어요.' : '우산이 없어요. 지붕을 찾아요.');
+    } else {
+      dispatch({ type: 'hint' });
+      // 정차 중이면 사다리 칸 말은 아래 효과가 함 (마지막 칸에서 또 누르면 같은 말을 다시). 버스가 오는 중이면 기다리는 법만
+      if (s.phase === 'approaching') say(far ? '버스를 기다려요.' : '버스 앞의 번호를 봐요.');
+      else if (['dwelling', 'confirming'].includes(s.phase) && (s.hintRung ?? 0) >= 3) sayRung(3);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hintSignal]);
 
@@ -210,27 +231,42 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
   });
 
   // ── 도움 사다리 (최소→최대 촉구, 선생님 QA 2026-12-09: "정답 알려 주면 애들이 뭘 배우겠어") ──
-  // 한 칸 올라가면 그 칸의 말을 하고, 버스가 바로 떠나지 않게 5초는 남겨 둠
+  // 한 칸 올라가면 그 칸의 말을 하고, 말을 다 들은 다음에도 고를 시간을 남겨 둠
+  const redo = s.phase === 'confirming' && Boolean(s.confirmFor) !== shouldBoard(bus); // 되묻기 창에서 아닌 것을 골랐음 → '다시 봐요'
+  const sayRung = (r) => {
+    const mine = world.routes.find((x) => x.id === company.routeId)?.number;
+    const same = Boolean(bus.target);
+    const text = bus.crowded ? ['버스 안을 봐요. 탈 수 있을까요?', '사람이 가득 찼어요. 탈 수 있을까요?', "가득 차서 못 타요. '보내요'를 눌러요."][r - 1] // 내 버스여도 만원이면 보내는 것이 정답
+      : r === 1 ? '버스 앞 숫자를 봐요. 몇 번이에요?'
+      : r === 2 ? `내 버스는 ${mine}번이에요. 이 버스는 ${bus.number}번이에요. 같아요?`
+        : `${same ? '같아요.' : '달라요.'} '${redo ? '다시 봐요' : same ? '타요' : '보내요'}'를 눌러요.`;
+    speech.say(text, { force: true });
+    guaranteeAtLeast?.(speech.lengthOf(text) + MIN_AFTER_SPEECH);
+  };
   useEffect(() => {
     const r = s.hintRung ?? 0;
     if (guided || !bus || r === 0 || !['dwelling', 'confirming'].includes(s.phase)) return;
-    const mine = world.routes.find((x) => x.id === company.routeId)?.number;
-    const same = Boolean(bus.target);
-    const msg = r === 1 ? '버스 앞 숫자를 봐요. 몇 번이에요?'
-      : r === 2 ? `내 버스는 ${mine}번이에요. 이 버스는 ${bus.number}번이에요. 같아요?`
-        : same ? "같아요. '타요'를 눌러요." : "달라요. '보내요'를 눌러요.";
-    speech.say(msg, { force: true });
-    guaranteeAtLeast?.(5000);
+    sayRung(r);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.hintRung, s.index, s.restarts]);
   // 나·다: 기다려도 못 고르면 저절로 한 칸씩 (나 = 비교까지, 다 = 정답까지). 가 = 힌트 버튼을 눌러야만
   const autoTop = guided ? 0 : level === 'da' ? 3 : level === 'na' ? 2 : 0;
+  // 시간 제한 없음에서는 먼저 할 수 있는 일 두 가지만 말해 줌 (답이 아니라서 도움으로 세지 않음)
+  const busKey = `${s.restarts}-${s.index}`;
+  const [toldTwo, setToldTwo] = useState(null);
   useEffect(() => {
-    if (paused || s.phase !== 'dwelling' || (s.hintRung ?? 0) >= autoTop) return undefined;
-    const t = setTimeout(() => dispatch({ type: 'hint', auto: true }), level === 'da' ? 4500 : 5500);
+    const r = s.hintRung ?? 0;
+    if (paused || speech.speaking || s.phase !== 'dwelling' || r >= autoTop) return undefined;
+    const told = toldTwo === busKey;
+    const plain = timing === 'unlimited' && r === 0 && !told;
+    const t = setTimeout(() => {
+      if (!plain) { dispatch({ type: 'hint', auto: true }); return; }
+      setToldTwo(busKey);
+      speech.say("내 버스면 '타요', 아니면 '보내요'를 눌러요.", { force: true });
+    }, plain ? IDLE_MS : helpDelay(level, timing, told ? 1 : r));
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.phase, s.hintRung, s.index, s.restarts, paused, autoTop]);
+  }, [s.phase, s.hintRung, busKey, toldTwo, paused, autoTop, speech.speaking]);
 
   // 처음 배우기(guided): 스스로 고르게 두 카드를 다 열어 두고, 틀리게 고르면 카드가 한 번 흔들리고 다시 보게 함 + 해봇이 한 칸 더 도와줌 (선생님 QA 2026-12-09)
   const choose = (board) => {
@@ -259,7 +295,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
         backdrop={wrong ? <div className="bus-stop__inside"><img src="/town/haessal-dong.webp" alt="" draggable="false" /><WeatherFall id={sky} glass /><img src="/images/scenes/v4/bus-cabin.webp" alt="다른 버스 안" draggable="false" /></div> : null}
         character={avatarUrl(avatar, 'work')} sky={sky}
         title={wrong ? '다른 버스를 탔어요' : '내 버스가 갔어요'}
-        actionLabel={wrong ? '돌아가요' : '기다려요'}
+        actionLabel={wrong ? '돌아가요' : '기다려요'} reveal={nudged > 0}
         onAction={() => {
           guardInput(400);
           const add = wrong ? WRONG_BUS_RETURN_MIN : 0;
@@ -318,7 +354,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
       {showCards && (
         <>
           <div className="bus-stop__gauge"><TimerGauge timer={timer} label="버스가 서 있는 시간" /></div>
-          <TurnCards className="is-left" label="내 버스일까요?" cards={CHOICE_CARDS} glow={rung >= 3 ? (bus.target ? 'board' : 'pass') : null} onPick={(id) => choose(id === 'board')} />
+          <TurnCards className="is-left" label="내 버스일까요?" cards={CHOICE_CARDS} glow={rung >= 3 ? (shouldBoard(bus) ? 'board' : 'pass') : null} onPick={(id) => choose(id === 'board')} />
         </>
       )}
 
@@ -327,8 +363,8 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
           <p className="bus-stop__confirm-title">{s.confirmFor ? '정말 탈까요?' : '정말 보낼까요?'}</p>
           <Plates mine={companyRoute.number} other={bus?.number} />
           <div className="bus-stop__buttons" data-spot="bus-choice">
-            <BigButton variant="ghost" ariaLabel="다시 볼래요" onPress={() => { speech.hush(); dispatch({ type: 'confirmAnswer', keep: false }); }}><CardPic img="number" />다시 봐요</BigButton>
-            <BigButton variant="ghost" ariaLabel={s.confirmFor ? '네, 타요' : '네, 보내요'} onPress={() => { speech.hush(); dispatch({ type: 'confirmAnswer', keep: true }); }}><CardPic img={s.confirmFor ? 'board' : 'leave'} />{s.confirmFor ? '타요' : '보내요'}</BigButton>
+            <BigButton variant="ghost" ariaLabel="다시 볼래요" reveal={rung >= 3 && redo} onPress={() => { speech.hush(); dispatch({ type: 'confirmAnswer', keep: false }); }}><CardPic img="number" />다시 봐요</BigButton>
+            <BigButton variant="ghost" ariaLabel={s.confirmFor ? '네, 타요' : '네, 보내요'} reveal={rung >= 3 && !redo} onPress={() => { speech.hush(); dispatch({ type: 'confirmAnswer', keep: true }); }}><CardPic img={s.confirmFor ? 'board' : 'leave'} />{s.confirmFor ? '타요' : '보내요'}</BigButton>
           </div>
         </div>
       )}
@@ -336,7 +372,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
       {tell && (
         <>
           <p className="bus-stop__alert">{NEWS[tell].node ?? <CardPic {...NEWS[tell].pic} />}<b>{NEWS[tell].title}</b></p>
-          <TurnCards label={NEWS[tell].title} cards={[{ id: `news-${tell}`, ...NEWS[tell].card }]} onPick={() => setNews((n) => n.slice(1))} disabled={paused} />
+          <TurnCards label={NEWS[tell].title} glow={nudged ? `news-${tell}` : null} cards={[{ id: `news-${tell}`, ...NEWS[tell].card }]} onPick={() => setNews((n) => n.slice(1))} disabled={paused} />
         </>
       )}
 
@@ -345,13 +381,13 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
       {s.phase === 'crowdedFull' && (
         <>
           <p className="bus-stop__alert"><CardPic img="full" /><b>사람이 가득 찼어요</b></p>
-          <TurnCards label="만원 버스" cards={[{ id: 'next', img: 'nextbus', label: '다음 버스', aria: '다음 버스 기다리기', mark: 'wait' }]} onPick={() => dispatch({ type: 'crowdedOk' })} />
+          <TurnCards label="만원 버스" glow={nudged ? 'next' : null} cards={[{ id: 'next', img: 'nextbus', label: '다음 버스', aria: '다음 버스 기다리기', mark: 'wait' }]} onPick={() => dispatch({ type: 'crowdedOk' })} />
         </>
       )}
       {s.phase === 'lowBalance' && (
         <>
           <p className="bus-stop__alert is-bad"><CardPic item="transit-card" /><b>돈이 모자라요</b></p>
-          <TurnCards label="잔액 부족" glow={(s.lowBalance?.wrongTries ?? 0) >= 2 ? 'getOffCharge' : null}
+          <TurnCards label="잔액 부족" glow={nudged >= 3 || (s.lowBalance?.wrongTries ?? 0) >= 2 ? 'getOffCharge' : null}
             cards={LOW_BALANCE_CHOICES.map((c) => ({ id: c.id, ...LOW_PIC[c.id], aria: c.label, say: c.label }))}
             onPick={(id) => { dispatch({ type: 'lowBalanceChoice', choice: id }); return evaluateLowBalanceChoice(id).ok; }} />
         </>
@@ -359,7 +395,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
       {s.phase === 'rainStart' && (
         <>
           <p className="bus-stop__alert"><WeatherArt id="rain" /><b>비가 와요</b></p>
-          <TurnCards label="갑자기 비" glow={(s.rain?.wrongTries ?? 0) >= 2 ? (s.hasUmbrella ? 'openUmbrella' : 'waitUnderShelter') : null}
+          <TurnCards label="갑자기 비" glow={nudged >= 3 || (s.rain?.wrongTries ?? 0) >= 2 ? (s.hasUmbrella ? 'openUmbrella' : 'waitUnderShelter') : null}
             cards={getRainChoices(s.hasUmbrella).map((c) => ({ id: c.id, ...RAIN_PIC[c.id], aria: c.label, say: c.label }))}
             onPick={(id) => { dispatch({ type: 'rainChoice', choice: id }); return evaluateRainChoice(id, s.hasUmbrella).ok; }} />
         </>
@@ -370,6 +406,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
         <CardTap
           mode="board"
           spot="card"
+          glow={nudged > 0}
           disabled={paused}
           onBeep={(t) => speech.say(s.cardLowBalance && !s.lowBalanceResolved && !s.boardingWrong ? '삐삐. 잔액이 부족합니다.' : t, { force: true })}
           onMiss={(msg) => speech.say(msg, { force: true })}

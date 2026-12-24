@@ -23,7 +23,7 @@
 .turn__say:active { transform: scale(.92); }
 .turn__say:focus-visible { outline: .25em solid #ffb52e; outline-offset: .1em; }
 /* 손바닥·화살표 표시: 그림 오른쪽 위에 크게 */
-.turn__mark { position: absolute; right: -.75em; top: -.9em; width: 4.7em; height: 4.7em; box-sizing: border-box; padding: .55em; border-radius: 50%; background: #33404d; border: .3em solid #fffdf8; box-shadow: 0 .25em .7em rgba(20, 24, 34, .4); }
+.turn__mark { position: absolute; z-index: 1; right: -.75em; top: -.9em; width: 4.7em; height: 4.7em; box-sizing: border-box; padding: .55em; border-radius: 50%; background: #33404d; border: .3em solid #fffdf8; box-shadow: 0 .25em .7em rgba(20, 24, 34, .4); }
 .turn__mark svg { display: block; width: 100%; height: 100%; }
 .turn__mark.is-red { background: #dc2f33; }
 .turn__mark.is-green { background: #17935a; }
@@ -33,7 +33,9 @@
 .turn__card.is-off { opacity: .45; filter: saturate(.5); }
 .turn__card.is-no { animation: turn-no .6s ease both; }
 @keyframes turn-no { 20% { transform: translateX(-.55em) rotate(-2deg); } 45% { transform: translateX(.45em) rotate(1.6deg); } 70% { transform: translateX(-.25em); } }
-.turn__card.is-glow::after { content: ''; position: absolute; inset: -.45em; border-radius: 1.75em; border: .38em solid #ffb52e; box-shadow: 0 0 1.4em #ffb52e; animation: turn-glow 1.3s ease-in-out infinite; pointer-events: none; }
-@keyframes turn-glow { 50% { opacity: .45; } }
+/* 힌트 3칸: '지금 눌러요' 빛 — 큰 단추(.big-btn--reveal)와 같은 두께 */
+.turn__card.is-glow::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 .2em #fff, 0 0 0 .6em #ffb52e, 0 0 1.6em .75em #ffb52e; animation: turn-glow 1.3s ease-in-out infinite; pointer-events: none; }
+@keyframes turn-glow { 50% { box-shadow: 0 0 0 .2em #fff, 0 0 0 .6em rgba(255, 181, 46, .6), 0 0 .5em .5em #ffb52e; } }
 .stage--reduce-motion .turn__card.is-no { outline: .3em dashed #8a94a8; }
-@media (prefers-reduced-motion: reduce) { .turn__card.is-no { outline: .3em dashed #8a94a8; } }
+.stage--reduce-motion .turn__card.is-glow::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .turn__card.is-no { outline: .3em dashed #8a94a8; } .turn__card.is-glow::after { animation: none; } }

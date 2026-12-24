@@ -156,7 +156,7 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
     : last?.type === 'roundDone' ? '잘했어요! 하나 더 해요.'
       : last?.type === 'error' || (last?.type === 'submitRound' && !last.ok) ? workMsg(s, errCode)
         : last?.type === 'hint' ? hintLine(s, last)
-          : last?.type === 'hintLimit' ? (s.maxHints === 0 ? '이번 일은 스스로 해 봐요.' : '힌트를 다 썼어요.') : null;
+          : last?.type === 'hintLimit' ? (s.maxHints === 0 ? '이번 일은 스스로 해 봐요.' : hintLine(s, { rung: 2, hint: last.hint })) : null;
   useSceneShell(s, dispatch, { hintSignal, hintAction: { type: 'hint' }, summary: workSummary, onFinish, onSceneState, done, text, sayKey: s.events.length, endMs: 2300 });
   const speech = useSpeech();
   const HOW = { countPack: '주문서대로 빵을 담아요.', sequence: clean ? '차례대로 청소해요.' : '차례대로 넣어요.', sortByType: '같은 종류끼리 놓아요.', sortByLabel: lookOf(s)[1], sortWithReject: onlyDamage(s) ? '찌그러진 상자는 따로 놓아요.' : '스티커가 같은 칸에 놓아요.' };
@@ -199,11 +199,11 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
             <p key={c.typeId} className={hint?.typeId === c.typeId && hintGap !== 0 ? 'is-glow' : ''} aria-label={`${c.label} ${c.count}개`}>{Array.from({ length: c.count }, (_, i) => <CardPic key={i} {...breadPic(c.typeId)} />)}<b>{c.count}</b></p>
           ))}</section>
           <section className="wp-box" aria-label="포장 상자">{inBox.map((it) => (
-            <button key={it.id} type="button" className={hint?.typeId === it.typeId && hintGap < 0 ? 'is-glow' : ''} aria-label={`${it.label} 빼기`} onClick={() => dispatch({ type: 'remove', itemId: it.id })}><CardPic {...breadPic(it.typeId)} /></button>
+            <button key={it.id} type="button" className={!hint?.look && hint?.typeId === it.typeId && hintGap < 0 ? 'is-glow' : ''} aria-label={`${it.label} 빼기`} onClick={() => dispatch({ type: 'remove', itemId: it.id })}><CardPic {...breadPic(it.typeId)} /></button>
           ))}</section>
           <section className="shelf shelf--low" aria-label="진열대">{[...new Map(s.items.map((it) => [it.typeId, it.label])).entries()].map(([typeId, label]) => {
             const one = free.find((it) => it.typeId === typeId);
-            return <ItemTile key={typeId} name={label} off={!one} disabled={!one} glow={hint?.typeId === typeId && hintGap > 0} aria-label={`${label} 담기`} onClick={() => dispatch({ type: 'place', itemId: one.id, slotId: 'box' })}><CardPic {...breadPic(typeId)} /></ItemTile>;
+            return <ItemTile key={typeId} name={label} off={!one} disabled={!one} glow={!hint?.look && hint?.typeId === typeId && hintGap > 0} aria-label={`${label} 담기`} onClick={() => dispatch({ type: 'place', itemId: one.id, slotId: 'box' })}><CardPic {...breadPic(typeId)} /></ItemTile>;
           })}</section>
           <div className="room__go is-corner"><BigButton ariaLabel="포장 끝" disabled={inBox.length === 0} reveal={hint?.action === 'submitRound'} onPress={() => dispatch({ type: 'submitRound' })}>다 담았어요 ✓</BigButton></div>
         </>
@@ -229,7 +229,7 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
 
       {sorting && now && (
         <>
-          <div className="wp-now"><span className="wp-pile" aria-hidden="true">{free.slice(1, 5).map((it) => <i key={it.id} />)}</span><div key={now.id} className="wp-thing">{thing(now)}{s.kind === 'sortByType' && <b>{now.name}</b>}</div></div>
+          <div className="wp-now"><span className="wp-pile" aria-hidden="true">{free.slice(1, 5).map((it) => <i key={it.id} />)}</span><div key={now.id} className={`wp-thing ${hint?.itemId === now.id ? 'is-glow' : ''}`}>{thing(now)}{s.kind === 'sortByType' && <b>{now.name}</b>}</div></div>
           <TurnCards key={now.id} label="어디에 놓을까요?" glow={hint?.slotId ?? null} cards={s.slots.map((sl) => ({ id: sl.id, ...bin(sl), label: binName(sl), aria: `${sl.label} 칸` }))} onPick={(id) => act({ type: 'place', itemId: now.id, slotId: id })} />
         </>
       )}

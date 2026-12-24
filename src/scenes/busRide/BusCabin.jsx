@@ -11,7 +11,11 @@ import './busCabin.css';
 //   WebGL이 없거나 '움직임 줄이기'면 멈춘 그림(img)을 그대로 씀
 // - seat: 'stand' = 통로에 서서 / 'sit' = 오른쪽 창가에 앉아서 (선생님 2026-12-24: 의자가 그림과 따로 떠 있던 것을 앉은 눈높이 그림으로)
 const URL0 = import.meta.env.BASE_URL;
-const K = .7; // 창밖은 조금 작게 그려 가볍게
+// 창밖 그림의 크기: 보이는 크기에 맞춰 또렷하게(큰 화면일수록 크게), 버벅이는 컴퓨터에서는 작게 그려 가볍게
+const SMALL = .7;
+const SLOW_SEC = 1 / 36; // 한 장 그리는 사이가 이보다 길면 버벅이는 것
+let slow = false; // 한 번 버벅였으면 앱을 다시 열 때까지 작게
+const sharpness = (el) => (slow ? SMALL : Math.min(1, Math.max(SMALL, ((el?.clientWidth ?? 0) * (window.devicePixelRatio || 1)) / CAM.w)));
 const cache = new Map();
 function picture(url) {
   if (!cache.has(url)) { const im = new Image(); im.src = url; cache.set(url, im); }
@@ -26,8 +30,23 @@ export default function BusCabin({ viewRef, moving = false, seat = 'stand', sky 
   const swing = useRef(null); // { ride: 흔들림 계산, warp: 그리는 것 }
   const [live, setLive] = useState(false);
   const last = useRef(null);
+  const frames = useRef({ n: 0, sec: 0 });
+  const fit = () => { // 창밖 캔버스를 알맞은 크기로 (크기가 바뀌면 그림이 지워지므로 다시 그림)
+    const c = canvasRef.current; if (!c) return;
+    const w = Math.round(CAM.w * sharpness(c));
+    if (c.width === w) return;
+    c.width = w; c.height = Math.round((w * CAM.h) / CAM.w);
+    if (last.current) draw(...last.current);
+  };
+  const watch = (dt) => { // 달리는 동안 45장마다: 버벅이면 작게
+    const f = frames.current; f.n += 1; f.sec += dt;
+    if (f.n < 45) return;
+    if (!slow && f.sec / f.n > SLOW_SEC) { slow = true; fit(); }
+    f.n = 0; f.sec = 0;
+  };
   const draw = (pos, items, sec = 0, v = null, dt = 0) => {
     last.current = [pos, items, sec];
+    if (v > 0 && dt > 0) watch(dt);
     const ctx = canvasRef.current?.getContext('2d');
     const w = swing.current;
     let tilt = null;
@@ -66,6 +85,7 @@ export default function BusCabin({ viewRef, moving = false, seat = 'stand', sky 
     };
   }, [seat]);
   const seatRef = useRef(seat); seatRef.current = seat;
+  useEffect(() => { fit(); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (last.current) draw(...last.current); }, [seat]); // eslint-disable-line react-hooks/exhaustive-deps
   useImperativeHandle(viewRef, () => ({ draw, kick: (power) => swing.current?.ride.kick(power) }), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // 그림이 늦게 오면 다시 그림
@@ -76,7 +96,7 @@ export default function BusCabin({ viewRef, moving = false, seat = 'stand', sky 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className={`cabin is-${seat} ${moving ? 'is-moving' : ''} ${live ? 'is-live' : ''}`}>
-      <canvas ref={canvasRef} className="cabin__out" width={Math.round(CAM.w * K)} height={Math.round(CAM.h * K)} aria-hidden="true" />
+      <canvas ref={canvasRef} className="cabin__out" width={Math.round(CAM.w * SMALL)} height={Math.round(CAM.h * SMALL)} aria-hidden="true" />
       <WeatherFall id={sky} glass />
       <img className="cabin__in" src={`${URL0}images/scenes/v4/${seat === 'sit' ? 'bus-seat' : 'bus-cabin'}.webp`} alt={seat === 'sit' ? '버스 창가 자리에 앉아 있어요. 창밖으로 거리가 지나가요' : '버스 안. 창밖으로 거리가 지나가요'} draggable="false" />
       <span ref={warpRef} className="cabin__live" aria-hidden="true" />
@@ -102,7 +122,8 @@ const FAR = 400;
 function paint(ctx, pos, items, sec, view = CAM, tilt = null) {
   // 버스가 기울면(앞뒤·좌우) 창밖이 그만큼 어긋나 보임
   cam = tilt ? { ...view, vy: view.vy + view.f * (tilt[1] - tilt[0] * .25), vx: view.vx + view.f * tilt[2] * .35 } : view;
-  ctx.setTransform(K, 0, 0, K, 0, 0);
+  const k0 = ctx.canvas.width / view.w;
+  ctx.setTransform(k0, 0, 0, k0, 0, 0);
   // 하늘·구름·먼 산
   const sky = ctx.createLinearGradient(0, 0, 0, cam.vy);
   sky.addColorStop(0, '#5eb4f0'); sky.addColorStop(1, '#dff1fb');

@@ -5,14 +5,14 @@ import {
   initEntryItems, entryItemsReducer, entryItemsSummary,
 } from '../../engine/homeE2.js';
 import BigButton from '../../ui/BigButton.jsx';
-import TurnCards from '../../ui/TurnCards.jsx';
+import TurnCards, { SpeakerIcon } from '../../ui/TurnCards.jsx';
 import { CardPic } from '../../ui/Haebot.jsx';
 import { avatarUrl } from '../../ui/avatarArt.js';
 import { preload } from '../../ui/preload.js';
 import { josa } from '../../engine/korean.js';
 import { placeOf } from '../../data/briefing.js';
 import { useAppState } from '../../storage/useAppState.jsx';
-import { Room, useSceneShell, ClockFace, AlarmClock, Sign, WeatherArt, WindowWeather, ItemTile, OpenBag, itemLabel } from './RoomKit.jsx';
+import { Room, useSceneShell, ClockFace, AlarmClock, Sign, WeatherArt, WindowWeather, ItemTile, OpenBag, SendIcon, itemLabel, minutesPic } from './RoomKit.jsx';
 
 // E2 아침 준비 장면 (M7 → 2026-12-24 그림으로 다시): 일어나기·아침 준비(늦잠 날 대처 포함) → 날씨 → 현관 준비물
 // 엔진: src/engine/homeE2.js (Antigravity 작성, 테스트 16개) — feedback은 { tone, text }
@@ -25,6 +25,13 @@ const DO_MS = 1700;
 const fbKey = (s) => `${s.wrongAttempts}:${s.asks}`;
 
 const STRATEGY = { rush: { img: 'late', label: '빨리 준비해요' }, normal: { img: 'mug', label: '천천히 해요' }, notify: { img: 'phone', label: '회사에 알려요' }, ignore: { img: 'walk', label: '그냥 가요' }, absent: { img: 'home', label: '안 가요' } };
+
+// 회사에 보낼 말을 그림으로 (빠진 것은 ?): 왜 · 얼마나 늦는지
+const MESSAGE = {
+  proper: (min) => [[<CardPic img="wakeup" />, '늦잠'], [minutesPic(min), `${min}분 늦게`]],
+  incomplete: () => [[<CardPic img="late" />, '늦어요'], [<span className="card-pic is-hole">?</span>, '몇 분?']],
+  absent: () => [[<CardPic img="home" />, '안 가요']],
+};
 
 /** 아침: 알람 끄고 일어나기 → 준비를 하나씩 / 늦잠 날: 줄일 준비 고르기 또는 회사에 연락 */
 export function MorningScene({ plan, routine, company, level, overslept, seed, hintSignal, onFinish, onSceneState }) {
@@ -59,10 +66,11 @@ export function MorningScene({ plan, routine, company, level, overslept, seed, h
   const [cutTry, setCutTry] = useState(0);
   const [heard, setHeard] = useState(null);
   const place = now ? ROUTINE[now] : null;
+  const dressed = !acts.some((a) => a.activityId === 'dress') || did.includes('dress') || now === 'dress' || s.phase === 'done'; // 옷 입기 전에는 잠옷
   const bg = place?.bg ?? (s.phase === 'wake' ? 'room-wake' : 'room-morning');
   return (
     <Room key={bg} bg={bg} label="아침 준비" className={`room--morning ${now ? 'is-doing' : ''}`}>
-      {!['wake', 'cut', 'contact'].includes(s.phase) && !(place && place.x == null) && <img className={`room__me ${place?.cut ? 'is-cut' : place?.sit ? 'is-sit' : ''}`} style={{ left: `${place?.x ?? 91}%` }} src={avatarUrl(active?.avatar, 'work')} alt="나" draggable="false" />}
+      {!['wake', 'cut', 'contact'].includes(s.phase) && !(place && place.x == null) && <img className={`room__me ${place?.cut ? 'is-cut' : place?.sit ? 'is-sit' : ''}`} style={{ left: `${place?.x ?? 91}%` }} src={avatarUrl(active?.avatar, dressed ? 'work' : 'sleep')} alt="나" draggable="false" />}
       {place?.sit && <img className="room__front" src={`${import.meta.env.BASE_URL}images/scenes/v4/do-breakfast-front.webp`} alt="" draggable="false" />}
       {s.phase === 'wake'
         ? <div className="room-wake" role="img" aria-label={`알람이 울려요. 지금 ${fmt(clock)}`}><AlarmClock min={clock} ringing /></div>
@@ -90,7 +98,12 @@ export function MorningScene({ plan, routine, company, level, overslept, seed, h
       )}
       {s.phase === 'contact' && (
         <section className="say-list" aria-label={`${company?.name ?? '회사'}에 보낼 말`}>
-          {s.messageChoices.map((m) => <button key={m.id} type="button" className={`say-line ${heard === m.id ? 'is-on' : ''} ${isHl(m.id) ? 'is-glow' : ''}`} aria-pressed={heard === m.id} onClick={() => { setHeard(m.id); speech.say(m.label, { force: true }); }}>{m.label}</button>)}
+          {s.messageChoices.map((m) => (
+            <button key={m.id} type="button" className={`say-line is-pics ${heard === m.id ? 'is-on' : ''} ${isHl(m.id) ? 'is-glow' : ''}`} aria-pressed={heard === m.id} aria-label={m.label} onClick={() => { setHeard(m.id); speech.say(m.label, { force: true }); }}>
+              <i className="say-line__say" aria-hidden="true"><SpeakerIcon /></i>
+              {MESSAGE[m.id](s.lateMin).map(([pic, name]) => <span key={name}>{pic}<b>{name}</b></span>)}
+            </button>
+          ))}
           <div className="room__go is-inline"><BigButton ariaLabel="보내기" disabled={!heard} onPress={() => dispatch({ type: 'SEND_MESSAGE', messageId: heard })}>보내기<SendIcon /></BigButton></div>
         </section>
       )}

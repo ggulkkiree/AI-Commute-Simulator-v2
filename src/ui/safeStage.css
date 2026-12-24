@@ -1,0 +1,3 @@
+/* 장면이 멈췄을 때 (SafeStage): 그림 파일이 없어도 보이는 단순한 화면 */
+.oops { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6em; background: linear-gradient(#bfe3f7, #fff6e2 72%); }
+.oops__bot { width: 15em; }

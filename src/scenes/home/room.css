@@ -127,6 +127,9 @@
 .shelf--wide { left: var(--l); top: 13.2em; gap: 1em; }
 .shelf--wide .tile { width: 8.6em; }
 .room--morning .shelf--wide { left: calc(var(--l) + 11em); flex-wrap: nowrap; }
+.room--morning .say-line.is-pics > span { display: flex; align-items: center; justify-content: center; gap: .9em; }
+.room--morning .say-line.is-pics .card-pic { width: 5.2em; margin: 0; }
+.room--morning .say-line.is-pics b { margin: 0; font-size: calc(1.35em * var(--text-scale, 1)); white-space: nowrap; }
 .room--morning .shelf--wide .tile { flex: 1 1 0; min-width: 0; max-width: 9.4em; }
 .tile em { display: block; font-style: normal; font-size: 1.15em; line-height: 1.15; color: #b45309; }
 .shelf--low { left: var(--l); right: 14.5em; top: auto; bottom: 14.8%; align-items: flex-end; }

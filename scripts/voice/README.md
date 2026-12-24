@@ -22,6 +22,10 @@ For many missing lines, run four parts at the same time in four windows
 together), then once `--limit 0` to write the manifest. Collect the lines again
 only after the manifest is written.
 
+Files for lines the game no longer says stay in the folder until they are
+removed. On 2026-12-24 the 2,787 unused files (85 MB) were deleted: every entry
+in `manifest.json` is now a line in `lines.json`.
+
 ## Chunks and sentences
 
 A subtitle chunk plays its own file if there is one. Otherwise the player looks
@@ -51,7 +55,7 @@ The generator loads the ONNX model and F1 style once, with language `ko`, speed
 the first 12 hex characters of SHA-1 of the UTF-8 **key**. It probes MP3 support
 in soundfile/libsndfile, then OGG/Vorbis, then uses standard-library 16-bit WAV.
 The model leaves about half a second of silence on both sides; new files keep
-0.1 s before and 0.3 s after the speech (files made in early December still have the long silence).
+0.1 s before and 0.3 s after the speech.
 The selected format is printed. Peak normalization targets -1 dBFS before lossy
 encoding. The model stays outside the repo.
 
@@ -74,7 +78,8 @@ The player checks the pack only for the student's `sensory.voice: 'ai'`
 recordings keep their priority. A missing manifest/key, network failure or
 audio playback failure falls back to the device voice. Muting and on-demand
 speech keep their existing behavior. Reload the app after generating a pack:
-the manifest is fetched once per page load, with a 3-second network timeout.
+the manifest is fetched once per page load. If it takes longer than 3 seconds the
+current line uses the device voice and the pack is used as soon as it arrives.
 
 ## Capture missing chunks
 

@@ -14,16 +14,18 @@ import { voiceParts, voiceKey } from './voicePack.js';
 const SpeechContext = createContext(null);
 const DEV_MUTE = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('mute');
 let packPromise;
+let packTries = 0;
+/** 목소리 목록. 3초 안에 못 받으면 지금 말만 기기 목소리로 하고, 목록은 계속 받아서 다음 말부터 씀 (느린 컴퓨터에서 그 판 내내 기기 목소리로만 나오던 것) */
 function loadVoicePack() {
-  packPromise ??= Promise.resolve().then(async () => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3000);
-    try {
-      const response = await fetch(`${import.meta.env.BASE_URL}voice/f1/manifest.json`, { signal: controller.signal });
-      return response.ok ? await response.json() : null;
-    } finally { clearTimeout(timer); }
-  })
-    .catch(() => null);
+  if (packPromise) return packPromise;
+  packTries += 1;
+  const request = Promise.resolve().then(async () => {
+    const response = await fetch(`${import.meta.env.BASE_URL}voice/f1/manifest.json`);
+    return response.ok ? await response.json() : null;
+  });
+  const late = new Promise((resolve) => { setTimeout(() => resolve(null), 3000); });
+  packPromise = Promise.race([request, late]).catch(() => null);
+  request.then((pack) => { packPromise = Promise.resolve(pack); }, () => { if (packTries < 5) packPromise = undefined; }); // 연결이 끊겼으면 다음 말에서 다시 받아 봄
   return packPromise;
 }
 

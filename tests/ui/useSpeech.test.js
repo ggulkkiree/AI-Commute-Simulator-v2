@@ -14,7 +14,7 @@ const { code } = await transform(`${source}\nglobalThis.mount = SpeechProvider;`
   define: { 'import.meta.env.DEV': 'true', 'import.meta.env.BASE_URL': '"/commute/"' },
 });
 
-function harness({ files = {}, voices = true, search = '', fetchError = false, fetchPromise = null, ...settings } = {}) {
+function harness({ files = {}, voices = true, search = '', fetchError = false, fetchErrors = 0, fetchPromise = null, ...settings } = {}) {
   let api;
   let timerId = 0;
   let fetches = 0;
@@ -49,7 +49,7 @@ function harness({ files = {}, voices = true, search = '', fetchError = false, f
     fetch: async (url) => {
       fetches += 1;
       assert.equal(url, '/commute/voice/f1/manifest.json');
-      if (fetchError) throw new Error('offline');
+      if (fetchError || fetches <= fetchErrors) throw new Error('offline');
       if (fetchPromise) return fetchPromise;
       return { ok: true, json: async () => ({ files }) };
     },
@@ -72,6 +72,10 @@ function harness({ files = {}, voices = true, search = '', fetchError = false, f
       await new Promise(setImmediate);
       for (const [id, timer] of [...timers]) if (timer.ms === 0) { timers.delete(id); timer.fn(); }
       await new Promise(setImmediate);
+    },
+    async pass(ms) { // 그만큼 시간이 지남
+      for (const [id, timer] of [...timers]) if (timer.ms === ms) { timers.delete(id); timer.fn(); }
+      await this.flush();
     },
     close() { cleanups.forEach((fn) => fn?.()); },
   };
@@ -186,6 +190,34 @@ test('id-based recordings keep priority and can fall back to F1', async () => {
     await h.flush();
     assert.equal(h.played[1].src, '/commute/voice/f1/123456abcdef.mp3');
     assert.equal(h.spoken.length, 0);
+  } finally { h.close(); }
+});
+
+test('목소리 목록을 늦게 받아도 다음 말부터는 준비된 목소리로', async () => {
+  let resolveFetch;
+  const h = harness({ files, fetchPromise: new Promise((resolve) => { resolveFetch = resolve; }) });
+  try {
+    h.api.say(chunks[0]);
+    await h.pass(3000); // 3초가 지나도 못 받음 → 지금 말만 기기 목소리
+    assert.equal(h.played.length, 0);
+    assert.equal(h.spoken.length, 1);
+    resolveFetch({ ok: true, json: async () => ({ files }) });
+    await h.flush();
+    h.api.say(chunks[1]);
+    await h.flush();
+    assert.equal(h.played[0].src, '/commute/voice/f1/abcdef123456.ogg');
+    assert.equal(h.fetches, 1);
+  } finally { h.close(); }
+});
+
+test('목소리 목록을 받다가 연결이 끊기면 다음 말에서 다시 받음', async () => {
+  const h = harness({ files, fetchErrors: 1 });
+  try {
+    await h.flush(); // 처음 켤 때 한 번 실패
+    h.api.say(chunks[0]);
+    await h.flush();
+    assert.equal(h.played[0].src, '/commute/voice/f1/123456abcdef.mp3');
+    assert.equal(h.fetches, 2);
   } finally { h.close(); }
 });
 

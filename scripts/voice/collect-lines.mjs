@@ -185,6 +185,7 @@ await attempt('scene lines with names and numbers', async () => {
   const { defaultStudents, routineTotal, ROUTINE_ACTIVITIES } = await import('../../src/engine/records.js');
   const { timeWords, hoursText } = await import('../../src/engine/openWorld.js');
   const { createOralInterview } = await import('../../src/engine/interview.js');
+  const { REASON_PHRASES } = await import('../../src/engine/contact.js');
   const { createWorkTask } = await import('../../src/engine/workTasks.js');
   const { TIDY_STEPS, initClockIn, initClockOut } = await import('../../src/engine/workplace.js');
   const { DISTRICTS, CITY_PLACES, rideOptions } = await import('../../src/engine/cityWorld.js');
@@ -230,7 +231,7 @@ await attempt('scene lines with names and numbers', async () => {
   }
   for (const p of people) say(`${josa(p, '이/가')} 질문해요.`, `${p}의 질문을 다시 봐요.`, `${p}에게 보내요.`, `${josa(p, '을/를')} 찾아요.`, `${josa(p, '을/를')} 골라요.`, `${josa(p, '을/를')} 눌러요.`);
   for (const m of lateMinutes) say(`${m}분쯤 늦어요.`, `${m}분을 골라요.`);
-  say('한 시간 넘게 늦어요.');
+  say('한 시간 넘게 늦어요.', '왜 늦었어요?', ...Object.keys(REASON_PHRASES).map((reason) => `${reason}.`));
 
   // 전날 준비 · 아침 준비 · 내 카드의 시각. 일어날 시각과 준비 시간은 학생마다 달라서 5분마다 모두, 나갈 시각은 기본 학생들 것만
   for (const m of range(5 * 60, 11 * 60 + 55, 5)) say(`${formatClock(m)}에 일어나요.`, `${formatClock(m)} 시계를 찾아요.`, `알람을 ${formatClock(m)}에 맞춰요.`);

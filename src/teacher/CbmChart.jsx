@@ -22,6 +22,11 @@ export default function CbmChart({ student, records, onPlan }) {
   const weak = useMemo(() => weakAreas(records, { lastN: 5 }), [records]);
   const targets = targetsOf(world.practice).filter((t) => /^E[1-8]$/.test(t.id));
   const areaName = (id) => world.rubric.areas.find((a) => a.id === id)?.name ?? id;
+  const saveCsv = () => downloadCsv(recordsToCsv(records, {
+    studentName: student.nickname,
+    targetName: (id) => { const t = targetsOf(world.practice).find((x) => x.id === id); return t ? `${targets.includes(t) ? `${id} ` : ''}${t.name}` : id; },
+    companyName: (id) => world.companies.find((c) => c.id === id)?.name ?? id,
+  }), `연습기록_${student.nickname}.csv`);
 
   const { points, baseline, aimLine, trend, phases, decision } = series;
   const maxI = Math.max(10, points.length + 1, aimLine?.to.i ?? 0);
@@ -145,10 +150,7 @@ export default function CbmChart({ student, records, onPlan }) {
               ))}
             </ul>
           ) : <p className="settings__help">아직 채점된 기록이 없어요.</p>}
-          <button type="button" className="cbm__csv" disabled={!records.length}
-            onClick={() => downloadCsv(recordsToCsv(records, { studentName: student.nickname }), `연습기록_${student.nickname}.csv`)}>
-            기록 CSV 내려받기 (엑셀)
-          </button>
+          <button type="button" className="cbm__csv" disabled={!records.length} onClick={saveCsv}>기록 CSV 내려받기 (엑셀)</button>
         </section>
       </div>
     </div>

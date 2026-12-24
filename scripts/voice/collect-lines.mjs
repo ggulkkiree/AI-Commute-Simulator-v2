@@ -28,6 +28,17 @@ async function* files(dir) {
 // 들려주지 않는 글: 화면 낭독용 이름, 카드·단추에 쓰인 글. (스피커로 들려주는 카드 이름은 아래에서 따로 넣음)
 const NOT_SPOKEN = new Set(['aria-label', 'ariaLabel', 'aria', 'alt', 'title', 'label', 'actionLabel', 'placeholder']);
 const isText = (node) => node?.type === 'Literal' || node?.type === 'TemplateLiteral';
+const ANY = '\u0001'; // 자료에서 오는 값의 자리
+/** 이 자리에 올 수 있는 글: 조건에 따라 고르는 정해진 글이면 그 글들, 아니면 ANY */
+function choicesOf(node) {
+  if (node?.type === 'Literal' && ['string', 'number'].includes(typeof node.value)) return [String(node.value)];
+  if (node?.type === 'ConditionalExpression') return [...new Set([...choicesOf(node.consequent), ...choicesOf(node.alternate)])];
+  if (node?.type === 'TemplateLiteral') {
+    const all = node.quasis.reduce((out, q, i) => out.flatMap((head) => (i ? choicesOf(node.expressions[i - 1]) : ['']).map((mid) => head + mid + q.value.cooked)), ['']);
+    return all.length <= 200 ? all : [node.quasis.map((q) => q.value.cooked).join(ANY)];
+  }
+  return [ANY];
+}
 function walk(node) {
   if (!node || typeof node !== 'object') return;
   if (node.type === 'Property') {
@@ -37,10 +48,10 @@ function walk(node) {
   }
   if (node.type === 'Literal' && looksSpoken(node.value)) add(node.value, 'static');
   if (node.type === 'TemplateLiteral') {
-    // 값이 끼어드는 자리는 표시로 바꾸고 문장마다 나눔 → 값이 없는 문장은 늘 같은 말
-    const text = node.quasis.map((q) => q.value.cooked).join('\u0001');
-    if (!node.expressions.length) { if (looksSpoken(text)) add(text, 'static'); }
-    else text.split('\n').flatMap(splitSentences).filter((s) => !s.includes('\u0001') && looksSpoken(s)).forEach((s) => add(s, 'static'));
+    // 문장마다 나눔 → 자료에서 오는 값이 없는 문장은 늘 같은 말. 조건에 따라 고르는 말("'타요'를" / "'보내요'를")은 모두 펼침
+    const all = choicesOf(node);
+    if (!node.expressions.length) { if (looksSpoken(all[0])) add(all[0], 'static'); }
+    else new Set(all.flatMap((text) => text.split('\n')).flatMap(splitSentences)).forEach((s) => { if (!s.includes(ANY) && looksSpoken(s)) add(s, 'static'); });
   }
   for (const value of Object.values(node)) {
     if (Array.isArray(value)) value.forEach(walk);

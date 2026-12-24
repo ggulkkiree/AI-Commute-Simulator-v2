@@ -250,6 +250,12 @@ test('recordsToCsv: BOM, CRLF, 한글 지원수준, O/X 및 null 점수 처리',
   );
 });
 
+test('recordsToCsv: 연습과 회사는 화면에 쓰는 이름으로 (선생님 화면이 넘겨 줌)', () => {
+  const csv = recordsToCsv([rec({ at: BASE_UTC, targetId: 'E4' })], { targetName: (id) => `${id} 정류장`, companyName: () => '햇살 베이커리' });
+  assert.ok(csv.split('\r\n')[1].includes(',E4 정류장,2,'));
+  assert.ok(csv.split('\r\n')[1].includes(',햇살 베이커리,'));
+});
+
 test('recordsToCsv: 쉼표·큰따옴표·줄바꿈 포함 값 CSV 이스케이프', () => {
   const csv = recordsToCsv(
     [rec({ at: BASE_UTC, support: 'da', companyId: '해빛, "빵집"\n본점' })],

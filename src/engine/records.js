@@ -313,6 +313,13 @@ export function updateOpenWorld(state, studentId, fn) {
   };
 }
 
+/** 새 학생의 이름 '학생 6': 이미 있는 이름이면 다음 번호 */
+export function newNickname(students) {
+  let n = students.length + 1;
+  while (students.some((s) => s.nickname.trim() === `학생 ${n}`)) n += 1;
+  return `학생 ${n}`;
+}
+
 /** 학생 추가 */
 export function addStudent(state, nickname, now = 0) {
   let n = state.students.length + 1;

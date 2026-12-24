@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDefaultState, migrate, routineTotal, updateStudent, addStudent, SCHEMA_VERSION, makeBackup, readBackup, backupFileName } from '../../src/engine/records.js';
+import { createDefaultState, migrate, routineTotal, updateStudent, addStudent, newNickname, removeStudents, SCHEMA_VERSION, makeBackup, readBackup, backupFileName } from '../../src/engine/records.js';
 import { AVATAR_PRESETS, AVATAR_PARTS } from '../../src/engine/avatar.js';
 import { avatarSvg, avatarUrl } from '../../src/ui/avatarArt.js';
 import { planCommute, tryPlanCommute } from '../../src/engine/commutePlan.js';
@@ -283,4 +283,13 @@ test('학생별 내가 고르기: 교실 설정 따르기·이 학생만 켜기�
   const m = migrate({ ...s0, students: [{ ...s0.students[0], choice: 'weird' }, { ...s0.students[1], choice: undefined }] }).state;
   assert.equal(m.students[0].choice, 'class');
   assert.equal(m.students[1].choice, 'class');
+});
+
+test('새 학생의 이름은 있는 이름과 겹치지 않는다 (가운데 학생을 지운 뒤에도)', () => {
+  const all = createDefaultState();
+  assert.equal(newNickname(all.students), '학생 6');
+  const four = removeStudents(all, ['s02']).state;
+  assert.equal(newNickname(four.students), '학생 6');
+  const again = addStudent(four, newNickname(four.students));
+  assert.equal(new Set(again.students.map((s) => s.nickname)).size, 5);
 });

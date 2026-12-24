@@ -68,7 +68,7 @@ export const haessalDongTutorial = {
 
   // 그리기용 차도 (사각형). dir: 차가 다니는 방향 표시
   roads: [
-    { id: 'haessal-daero', name: '햇살대로', x: 0, y: 425, w: 1600, h: 120, lanes: 4, sidewalk: 66 },
+    { id: 'haessal-daero', name: '햇살대로', x: 0, y: 425, w: 1600, h: 120, lanes: 4, sidewalk: 66, towardWest: '시청 방면', towardEast: '중앙시장 방면' },
     { id: 'haessal-ro', name: '햇살로', x: 735, y: 0, w: 110, h: 900, lanes: 2, sidewalk: 70 },
   ],
 

@@ -284,7 +284,8 @@ export function workLogToCsv(log = [], { studentName = '', companyName = (id) =>
   return `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`;
 }
 
-export function recordsToCsv(records = [], { studentName = '' } = {}) {
+/** 연습 기록 → 엑셀. targetName·companyName: 화면에 쓰는 이름으로 */
+export function recordsToCsv(records = [], { studentName = '', targetName = (id) => id, companyName = (id) => id } = {}) {
   const sorted = [...(records || [])].filter(Boolean).sort((a, b) => a.at - b.at);
   const rows = [CSV_HEADERS];
   for (const r of sorted) {
@@ -294,10 +295,10 @@ export function recordsToCsv(records = [], { studentName = '' } = {}) {
       formatDate(kst),
       formatTime(kst),
       studentName ?? '',
-      r.targetId ?? '',
+      targetName(r.targetId) ?? '',
       r.level ?? '',
       SUPPORT_LABELS[r.support] ?? r.support ?? '',
-      r.companyId ?? '',
+      companyName(r.companyId) ?? '',
       r.total ?? '',
       r.errorFree ? 'O' : 'X',
       r.cbm ? 'O' : 'X',

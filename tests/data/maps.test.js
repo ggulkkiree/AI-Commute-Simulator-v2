@@ -95,6 +95,16 @@ test('회사 동네 지도(E6): 무결성, 교차로 4개 이상, 내린 정류�
   }
 });
 
+test('큰길 화살표의 방면은 그 길 정류장 표지판과 같은 말 (우측 통행: 아래쪽 정류장 = 오른쪽 방향)', () => {
+  for (const map of [haessalDong, haessalDongTutorial, bakeryStreet, libraryStreet]) {
+    const main = map.roads.find((r) => r.towardWest || r.towardEast);
+    for (const [stopId, nodeId] of Object.entries(map.places.stops)) {
+      const below = map.nodes.find((n) => n.id === nodeId).y > main.y;
+      assert.equal(below ? main.towardEast : main.towardWest, world.stops.find((s) => s.id === stopId).toward, `${map.name}: ${stopId}`);
+    }
+  }
+});
+
 test('지도: 정류장 이름표가 건물 이름을 가리지 않는다 (비슷한 이름의 가게를 글자로 가릴 수 있어야 함)', () => {
   for (const map of [haessalDong, haessalDongTutorial, bakeryStreet, libraryStreet]) {
     const main = map.roads.find((r) => r.towardWest || r.towardEast) ?? map.roads.find((r) => r.w > r.h);

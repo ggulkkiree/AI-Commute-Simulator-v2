@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { coach } from '../../src/data/orientationCoach.js';
+import { coach, coachOf } from '../../src/data/orientationCoach.js';
+import { world } from '../../src/data/index.js';
+import { applyCustom } from '../../src/engine/customData.js';
+import { buildRun } from '../../src/engine/runBuilder.js';
+import { coachNames, lookAlikes, stepCards } from '../../src/engine/coach.js';
 
 // 해봇 대본과 장면의 약속 (2026-12-24): 대본이 가리키는 자리(data-spot)·이벤트를 장면 코드가 진짜로 내놓는지 소스에서 확인
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -70,6 +74,32 @@ test('맞는 카드는 하나, 모든 수준에서 둘 이상 고를 수 있다'
   for (const s of steps.filter((x) => x.cards)) {
     assert.equal(s.cards.filter((c) => c.ok).length, 1, s.id);
     assert.ok(s.cards.filter((c) => !c.min).length >= 2, s.id);
+  }
+});
+
+test('해봇이 말하는 버스 번호와 내릴 곳은 진짜 판과 같다 — 선생님이 이름을 바꿔도', () => {
+  const student = { level: 'na', routine: [] };
+  const play = (w) => { const run = buildRun(w, { stageId: 'ORI', student, seed: 1 }); return { run, script: coachOf(coachNames(w, run)) }; };
+  assert.equal(play(world).script, coach); // 안 바꿨으면 적어 둔 대본 그대로 (준비된 목소리로 나옴)
+  const mine = applyCustom(world, { routes: { r200: { number: '79' }, r510: { number: '165' } }, stops: { 'central-market-a': { name: '객사' }, 'central-market-b': { name: '객사' } } });
+  const { run, script } = play(mine);
+  const all = JSON.stringify(script);
+  assert.equal(run.plan.busNumber, '79');
+  assert.ok(!/200|중앙시장/.test(all), all.match(/.{0,20}(200|중앙시장).{0,10}/)?.[0]);
+  const ask = script.busStop.find((s) => s.id === 'stop-1');
+  assert.equal(ask.message, '내 버스는 79번이에요. 79를 찾아요!');
+  assert.deepEqual(stepCards(ask, 'ga').map((c) => c.id), ['165', '79', '89', '70']);
+  assert.equal(ask.cards.find((c) => c.ok).num, '79');
+  assert.ok(script.busRide.some((s) => s.message === '객사에서 내려요. 벨은 이렇게 눌러요.'));
+  assert.equal(script.walk, coach.walk);
+});
+
+test('헷갈리는 번호 카드: 내 번호와도, 서로도 겹치지 않는다', () => {
+  assert.deepEqual(lookAlikes('200', ['510']), ['300', '201']);
+  for (const num of ['1', '9', '10', '99', '79-1', '마을7', '1000', '가나']) {
+    const list = lookAlikes(num, ['510']);
+    assert.equal(new Set([num, '510', ...list]).size, 4, num);
+    assert.ok(list.every((x) => !/^0/.test(x)), num);
   }
 });
 

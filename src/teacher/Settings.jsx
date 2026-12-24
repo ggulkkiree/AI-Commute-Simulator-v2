@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppState } from '../storage/useAppState.jsx';
-import { ROUTINE_ACTIVITIES, routineTotal } from '../engine/records.js';
+import { ROUTINE_ACTIVITIES, routineTotal, newNickname } from '../engine/records.js';
 import { setOpenWorldOverride } from '../engine/openWorld.js';
 import { supportLevels, speechRateOf } from '../data/supportLevels.js';
 import BigButton from '../ui/BigButton.jsx';
@@ -236,7 +236,7 @@ export default function Settings({ onClose, onBusy }) {
               {x.nickname}
             </button>
           ))}
-          <button type="button" className="settings__student settings__student--add" onClick={() => addStudent(`학생 ${state.students.length + 1}`)} aria-label="학생 추가">
+          <button type="button" className="settings__student settings__student--add" onClick={() => addStudent(newNickname(state.students))} aria-label="학생 추가">
             + 학생 추가
           </button>
           <button type="button" className="settings__student settings__student--remove" aria-pressed={multi}

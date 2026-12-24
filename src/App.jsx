@@ -4,11 +4,11 @@ import { supportLevels, speechRateOf } from './data/supportLevels.js';
 import { IMPLEMENTED_SCENES } from './data/practice.js';
 import { goalOf, briefOf, briefStrip, ownPic } from './data/briefing.js';
 import { missionsOf, missionAdvance, missionAdvanceState } from './data/missions.js';
-import { coach as coachScript } from './data/orientationCoach.js';
+import { coachOf } from './data/orientationCoach.js';
 import { OW_STAGE, JOB_TYPES } from './data/openWorld.js';
 import { WALK_MAPS } from './data/world/maps/ids.js';
 import { cardTimes } from './engine/cardTimes.js';
-import { initCoach, currentStep, coachEvent, stepMessage, stepTarget, stepCards, ladderDelay, coachEscalate } from './engine/coach.js';
+import { initCoach, currentStep, coachEvent, coachNames, stepMessage, stepTarget, stepCards, ladderDelay, coachEscalate } from './engine/coach.js';
 import { tryPlanCommute } from './engine/commutePlan.js';
 import { sceneClock, afterWalk, lateAtWork } from './engine/dayClock.js';
 import { homeTripOf, buildHomeRun, tripCompany, evaluateHomeTrip } from './engine/homeTrip.js';
@@ -63,6 +63,8 @@ function relocationOf(run, company) {
   }
   return null;
 }
+/** 처음 배우기: 이 판·이 장면의 해봇 대본 */
+const coachFor = (r, scene) => initCoach(coachOf(coachNames(world, r))[scene] ?? []);
 /** 'H:MM' → 분 */
 const minutesOf = (text) => { const [h, m] = text.split(':').map(Number); return h * 60 + m; };
 
@@ -256,7 +258,7 @@ function Shell() {
       go('brief');
       return;
     }
-    setCoach(st?.guided ? initCoach(coachScript[step.scene] ?? []) : null);
+    setCoach(st?.guided ? coachFor(r, step.scene) : null);
     { const list = st?.guided ? null : missionsOf(step, runCtx(r, step, p)); setMission(list ? { list, index: 0 } : null); }
     setRestore(null);
     const at = sceneClock(p, r); // 앞 장면에서 흐른 시각 그대로 (engine/dayClock.js)
@@ -387,7 +389,7 @@ function Shell() {
     setRun(cpRun);
     if (p) {
       // 오리엔테이션이면 그 장면의 코치를, 아니면 '지금 할 일'을 처음부터 다시
-      if (world.stages.find((x) => x.id === p.stageId)?.guided) setCoach(initCoach(coachScript[cp.scene] ?? []));
+      if (world.stages.find((x) => x.id === p.stageId)?.guided) setCoach(coachFor(cpRun, cp.scene));
       else { const list = missionsOf(step, runCtx(cpRun, step, p)); setMission(list ? { list, index: 0 } : null); }
       // 걸린 시간에는 쉬었던 시간(저장 후 다시 열기까지)을 넣지 않음
       setPractice({ ...p, sceneTurns: undefined, startedAt: Date.now() - Math.max(0, (cp.savedAt ?? Date.now()) - p.startedAt) });

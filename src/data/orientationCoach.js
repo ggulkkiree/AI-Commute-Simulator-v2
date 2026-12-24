@@ -18,6 +18,8 @@
  * - escalateOn + ladder: 도움 사다리. 못 하고 시간이 지나면 한 칸씩, 틀리게 고르면 마지막 바로 앞 칸(비교)으로.
  *     칸마다 { after(초), message, bot, pic, glow, point, target }. point = 손이 답을 가리킴 (마지막 칸)
  */
+import { josa } from '../engine/korean.js';
+
 const spot = (name) => `[data-spot="${name}"]`;
 
 /** 결과 화면에서 돌아볼 그림 (images/cards) — 기록에 남는 내 차례(skill이 있는 단계)마다 하나 */
@@ -26,7 +28,10 @@ export const TURN_PIC = {
   'ride-0': 'seat', 'ride-3': 'bell', 'ride-4': 'sit', 'ride-5': 'getoff', 'ride-6': 'buscard',
 };
 
-export const coach = {
+/** 대본 속 이름: 탈 버스 번호(num), 함께 내는 다른 번호(others: 모두에게 · 나부터 · 가부터), 내릴 정류장(stop) */
+const NAMES = { num: '200', others: ['510', '300', '201'], stop: '중앙시장' };
+
+const script = ({ num, others, stop }) => ({
   // 우리 집 현관: 인사 → 버스에 필요한 것 고르기 → 문 열기
   leaveHome: [
     {
@@ -86,17 +91,17 @@ export const coach = {
   // 정류장: 내 버스 번호 찾기 → 다른 버스 보내기 → 내 버스 타기 → 카드 찍기
   busStop: [
     {
-      id: 'stop-1', when: 'busStop:sign', hold: true, bot: 'talk', num: '200', message: '내 버스는 200번이에요. 200을 찾아요!', skill: '내 버스 번호 알기',
+      id: 'stop-1', when: 'busStop:sign', hold: true, bot: 'talk', num, message: `내 버스는 ${num}번이에요. ${josa(num, '을/를')} 찾아요!`, skill: '내 버스 번호 알기',
       cards: [
-        { id: '510', num: '510', label: '' },
-        { id: '200', num: '200', label: '', ok: true },
-        { id: '300', num: '300', label: '', min: 'na' },
-        { id: '201', num: '201', label: '', min: 'ga' },
+        { id: others[0], num: others[0], label: '' },
+        { id: num, num, label: '', ok: true },
+        { id: others[1], num: others[1], label: '', min: 'na' },
+        { id: others[2], num: others[2], label: '', min: 'ga' },
       ],
       advance: { event: 'pick:ok' }, escalateOn: ['pick:no'],
       ladder: [
-        { bot: 'talk', num: '200', message: '200! 똑같은 숫자를 골라요.' },
-        { point: true, target: spot('pick-200'), message: '이거예요. 200을 눌러요.' },
+        { bot: 'talk', num, message: `${num}! 똑같은 숫자를 골라요.` },
+        { point: true, target: spot(`pick-${num}`), message: `이거예요. ${josa(num, '을/를')} 눌러요.` },
       ],
     },
     // 정답을 바로 알려 주지 않기 (선생님 QA 2026-12-09): 스스로 고르게 두고 → 볼 곳 → 비교 → 마지막에 정답
@@ -105,7 +110,7 @@ export const coach = {
       advance: { event: 'busStop:passed' }, escalateOn: ['busStop:wrongChoice'],
       ladder: [
         { glow: true, target: spot('bus-led'), message: '버스 앞 숫자를 봐요.' },
-        { bot: 'talk', num: '200', message: '내 버스는 200번이에요. 숫자가 같아요?' },
+        { bot: 'talk', num, message: `내 버스는 ${num}번이에요. 숫자가 같아요?` },
         { point: true, target: spot('btn-pass'), message: '숫자가 달라요. 보내요.' },
       ],
     },
@@ -114,7 +119,7 @@ export const coach = {
       advance: { event: 'busStop:boarding' }, escalateOn: ['busStop:wrongChoice'],
       ladder: [
         { glow: true, target: spot('bus-led'), message: '버스 앞 숫자를 봐요.' },
-        { bot: 'talk', num: '200', message: '내 버스는 200번이에요. 숫자가 같아요?' },
+        { bot: 'talk', num, message: `내 버스는 ${num}번이에요. 숫자가 같아요?` },
         { point: true, target: spot('btn-board'), message: '숫자가 같아요. 타요!' },
       ],
     },
@@ -136,7 +141,7 @@ export const coach = {
       ],
     },
     {
-      id: 'ride-1', when: 'busRide:riding', bot: 'point', pic: 'bell', message: '중앙시장에서 내려요. 벨은 이렇게 눌러요.',
+      id: 'ride-1', when: 'busRide:riding', bot: 'point', pic: 'bell', message: `${stop}에서 내려요. 벨은 이렇게 눌러요.`,
       target: spot('bell'), demo: true, show: true, advance: { event: 'guide:shown' },
     },
     {
@@ -144,7 +149,7 @@ export const coach = {
       advance: { event: 'busRide:bellPressed' },
       ladder: [
         { after: 9, glow: true, target: spot('ride-led'), message: '여기는 어디예요? 내릴 곳이에요?' },
-        { bot: 'talk', pic: 'getoff', message: '중앙시장이에요. 여기서 내려요!' },
+        { bot: 'talk', pic: 'getoff', message: `${josa(stop, '이에요/예요')}. 여기서 내려요!` },
         { point: true, target: spot('bell'), message: '빨간 벨을 눌러요.' },
       ],
     },
@@ -160,7 +165,7 @@ export const coach = {
       id: 'ride-5', when: 'busRide:stopped', skill: '내리기',
       advance: { event: 'busRide:alighting' }, escalateOn: ['busRide:wrongChoice'],
       ladder: [
-        { bot: 'talk', pic: 'getoff', message: '중앙시장이에요. 내릴까요, 계속 탈까요?' },
+        { bot: 'talk', pic: 'getoff', message: `${josa(stop, '이에요/예요')}. 내릴까요, 계속 탈까요?` },
         { point: true, target: spot('btn-alight'), message: '내릴 곳이에요. 내려요.' },
       ],
     },
@@ -170,4 +175,13 @@ export const coach = {
       ladder: [{ glow: true, message: '내릴 때도 카드를 찍어요.' }, { point: true, message: '카드를 눌러요.' }],
     },
   ],
-};
+});
+
+export const coach = script(NAMES);
+
+/** 선생님이 버스 번호나 정류장 이름을 바꿨으면 그 이름으로 말하는 대본 (names: engine/coach.js coachNames) */
+export function coachOf(names) {
+  if (JSON.stringify(names) === JSON.stringify(NAMES)) return coach;
+  const { busStop, busRide } = script(names);
+  return { ...coach, busStop, busRide };
+}

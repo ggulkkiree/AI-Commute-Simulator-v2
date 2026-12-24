@@ -7,6 +7,7 @@ import { MAPS, blockedEdgeFor, isRelocated, walkMapOf } from '../../src/scenes/w
 import { WALK_MAPS } from '../../src/data/world/maps/ids.js';
 import { haessalDongRelocated } from '../../src/data/world/maps/haessalDongRelocated.js';
 import { world } from '../../src/data/index.js';
+import { applyCustom } from '../../src/engine/customData.js';
 
 const files = (dir, ok) => readdirSync(dir, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? files(path.posix.join(dir, x.name), ok) : ok.test(x.name) ? [path.posix.join(dir, x.name)] : []));
 const importsOf = (f) => [...readFileSync(f, 'utf8').matchAll(/^(?:import|export)\s+(?:[^'"]*?from\s+)?['"](\.[^'"]+)['"]/gm)].map((m) => path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1])));
@@ -40,6 +41,21 @@ test('걷기 지도: id 목록이 진짜 지도와 같고, 판마다 맞는 지�
   assert.equal(walkMapOf(world, { company, step: alight, relocation }).id, 'bakery-street');
   const renamed = walkMapOf(world, { company: { ...company, name: '우리 빵집' }, step: alight });
   assert.deepEqual(renamed.buildings.filter((b) => b.company).map((b) => b.name), ['우리 빵집']);
+  assert.equal(renamed.nodes.find((n) => n.id === 'bakeryGate').hint, '오른쪽 골목으로 들어가면 우리 빵집이에요.');
+  assert.equal(renamed.nodes.find((n) => n.id === renamed.places.company).label, '우리 빵집');
+});
+
+test('선생님이 정류장 이름을 바꾸면 지도의 큰길 화살표도 같은 이름, 안 바꾸면 지도를 새로 만들지 않음', () => {
+  const company = world.companies.find((c) => c.id === 'sunshine-bakery');
+  const home = { scene: 'walk', params: { from: 'home' } };
+  for (const step of [home, { scene: 'walk', params: { map: 'haessal-dong-tutorial' } }, { scene: 'walk', params: { from: 'alight' } }]) assert.ok(Object.values(MAPS).includes(walkMapOf(world, { company, step })));
+  const mine = applyCustom(world, { stops: { 'central-market-a': { name: '객사' }, 'central-market-b': { name: '객사' }, 'home-front-b': { toward: '전주역 방면' } } });
+  const arrows = (args) => { const r = walkMapOf(mine, { company, ...args }).roads.find((x) => x.towardEast); return [r.towardWest, r.towardEast]; };
+  assert.deepEqual(arrows({ step: home }), ['전주역 방면', '객사 방면']);
+  assert.deepEqual(arrows({ step: home, relocation: { fromStopId: 'home-front-a', toStopId: 'community-center-a' } }), ['전주역 방면', '객사 방면']);
+  assert.deepEqual(arrows({ step: { scene: 'walk', params: { from: 'alight' } } }), ['객사 방면', '햇살마을 방면']);
+  const moved = applyCustom(world, { stops: { 'bakery-front-a': { name: '한옥마을' }, 'bakery-front-b': { name: '한옥마을' } } });
+  assert.equal(walkMapOf(moved, { company, step: { scene: 'walk', params: { from: 'alight' } } }).name, '한옥마을');
 });
 
 test('공사 사건은 그 동네 지도의 길만 막음', () => {

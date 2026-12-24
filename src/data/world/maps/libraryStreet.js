@@ -5,7 +5,7 @@
 //           독서로(세로, 2차로)   x 440~520   책마루길(세로, 2차로) x 1020~1100
 // 교차로    i1 독서로×숲속길  i2 책마루길×숲속길  i3 독서로×푸른대로  i4 책마루길×푸른대로
 // 인도      도로 가장자리에서 22 떨어진 선 (인도 띠 폭 44).
-// 우측 통행: 푸른대로 남쪽 인도 = 동쪽(햇살마을 방면) 하차 정류장 alightA, 북쪽 인도 = 맞은편 alightB.
+// 우측 통행: 푸른대로 남쪽 인도 = 동쪽(별빛역 방면) 하차 정류장 alightA, 북쪽 인도 = 맞은편(햇살동 방면) alightB.
 // 경로: alightA → i4 큰길 횡단보도 1회 횡단 → 책마루길 북쪽 이동 → 숲속길로 꺾어 푸른 도서관 도착.
 // 신호: 큰길 교차로(i3·i4)만 보행 신호(큰길·작은 길 offset 15초 차이). i1·i2는 무신호 횡단보도.
 
@@ -80,7 +80,7 @@ export const libraryStreet = {
   ],
 
   roads: [
-    { id: 'pureun-daero', name: '푸른대로', x: 0, y: 540, w: 1600, h: 100, lanes: 4, sidewalk: 44, towardWest: '시청 방면', towardEast: '햇살마을 방면' },
+    { id: 'pureun-daero', name: '푸른대로', x: 0, y: 540, w: 1600, h: 100, lanes: 4, sidewalk: 44, towardWest: '햇살동 방면', towardEast: '별빛역 방면' }, // 정류장 표지판과 같은 말 (tests/data/maps.test.js)
     { id: 'supsok-gil', name: '숲속길', x: 0, y: 210, w: 1600, h: 60, lanes: 2, sidewalk: 44 },
     { id: 'dokseo-ro', name: '독서로', x: 440, y: 0, w: 80, h: 900, lanes: 2, sidewalk: 44 },
     { id: 'chaekmaru-gil', name: '책마루길', x: 1020, y: 0, w: 80, h: 900, lanes: 2, sidewalk: 44 },
@@ -108,8 +108,8 @@ export const libraryStreet = {
     start: 'alightA',
     company: 'company',
     stops: {
-      'blue-library-a': 'alightA', // 남쪽 인도: 햇살마을 방면 (하차)
-      'blue-library-b': 'alightB', // 북쪽 인도: 시청 방면 (맞은편)
+      'blue-library-a': 'alightA', // 남쪽 인도: 별빛역 방면 (하차)
+      'blue-library-b': 'alightB', // 북쪽 인도: 햇살동 방면 (맞은편)
     },
   },
 };

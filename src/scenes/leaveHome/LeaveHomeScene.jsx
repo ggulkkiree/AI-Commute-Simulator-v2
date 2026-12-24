@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import { guardInput } from '../../ui/inputGuard.js';
 import TurnCards from '../../ui/TurnCards.jsx';
+import OutsideStage from '../street3d/OutsideStage.jsx';
 import './leaveHome.css';
 
 // 처음 배우기의 첫 장면: 우리 집 현관 (선생님 2026-12-23: '튜토리얼을 더 리얼하게', 2026-12-24: '글씨 대신 플레이로, 선택을 많이')
-// 버스를 탈 때 무엇이 있어야 하는지 그림 카드에서 고르고 → 문을 열면 우리 동네가 보이고 → 밖으로
+// 버스를 탈 때 무엇이 있어야 하는지 그림 카드에서 고르고 → 문을 열면 아파트 복도 난간 너머로 찻길과 동네가 내려다보이고 → 걸어서 밖으로
+// (2026-12-25 선생님 QA '문 밖이 바로 한옥마을이라서 웃김, 원근감이 없음' → 현관 그림의 문을 뚫고 그 뒤에 3D 바깥. 못 쓰는 컴퓨터는 예전 그림 = flat)
 const URL0 = import.meta.env.BASE_URL;
-const OUT_MS = 2300;
+const OUT_MS = 2900; // street3d/outside.js OUT_MS와 같은 값
 const ITEMS = {
   card: { id: 'card', img: 'buscard', label: '교통카드', spot: 'home-card' },
   mug: { id: 'mug', img: 'mug', label: '컵' },
@@ -20,6 +22,9 @@ export default function LeaveHomeScene({ level = 'na', clock = 480, paused = fal
   const speech = useSpeech();
   const [card, setCard] = useState(false);
   const [open, setOpen] = useState(false);
+  const [flat, setFlat] = useState(false);
+  const inside = useRef(null);
+  const walk = (m, door) => { const el = inside.current; if (el) { el.style.transform = m ? `scale(${door / (door - m)})` : ''; el.style.opacity = m > 2.6 ? Math.max(0, 1 - (m - 2.6) / .4) : ''; } }; // 걸어간 만큼 문이 다가옴
   const live = useRef({}); live.current = { onCoachEvent, onFinish };
   const emit = (ev) => live.current.onCoachEvent?.(ev);
   const timers = useRef([]);
@@ -49,7 +54,9 @@ export default function LeaveHomeScene({ level = 'na', clock = 480, paused = fal
 
   const min = ((Math.round(clock) % 720) + 720) % 720;
   return (
-    <section className={`leave-home ${open ? 'is-open' : ''}`} aria-label="우리 집 현관">
+    <section className={`leave-home ${open ? 'is-open' : ''} ${flat ? '' : 'is-3d'}`} aria-label="우리 집 현관">
+      {!flat && <OutsideStage kind="home" open={open} still={paused} onWalk={walk} onFlat={() => setFlat(true)} />}
+      <div className="leave-home__inside" ref={inside}>
       <img className="leave-home__room" src={`${URL0}images/scenes/v4/home-hall.webp`} alt="" draggable="false" />
       <svg className="leave-home__clock" viewBox="0 0 200 200" aria-hidden="true">
         <circle cx="104" cy="106" r="86" fill="#000" opacity=".12" /><circle cx="100" cy="100" r="84" fill="#fffdf7" stroke="#8a5f3c" strokeWidth="13" />
@@ -58,10 +65,11 @@ export default function LeaveHomeScene({ level = 'na', clock = 480, paused = fal
       </svg>
       <div className="leave-home__mirror" aria-hidden="true" />
       <div className="leave-home__frame">
-        <img className="leave-home__street" src={`${URL0}town/haessal-dong.webp`} alt="" draggable="false" />
+        {flat && <img className="leave-home__street" src={`${URL0}town/haessal-dong.webp`} alt="" draggable="false" />}
         <button type="button" className="leave-home__door" data-testid="home-door" aria-label="현관문 열기" disabled={open} onClick={door}>
           <img src={`${URL0}images/scenes/v4/home-door.webp`} alt="" draggable="false" /><span className="leave-home__grip" data-spot="home-door" aria-hidden="true" />
         </button>
+      </div>
       </div>
       {!card && !paused && <TurnCards label="무엇이 있어야 할까요?" cards={(CHOICES[level] ?? CHOICES.na).map((k) => ITEMS[k])} onPick={pick} />}
       {card && <img className="leave-home__got" src={`${URL0}images/cards/card.webp`} alt="챙긴 교통카드" draggable="false" />}

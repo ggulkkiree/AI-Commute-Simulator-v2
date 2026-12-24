@@ -1,6 +1,8 @@
 /* 버스 안에서 보는 화면: 뒤 = 움직이는 거리, 앞 = 창문을 뚫은 버스 안 그림 */
 .cabin { position: absolute; inset: 0; overflow: hidden; background: #dff1fb; }
 .cabin__out, .cabin__in { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; pointer-events: none; }
+.cabin__out.is-solid { opacity: 0; transition: opacity .2s; }
+.cabin__out.is-solid.is-ready { opacity: 1; }
 /* 흔들림(cabinWarp.js)이 켜져도 그림 자리가 안 바뀌게 같은 배율·같은 중심 */
 .cabin__in { transform-origin: 52.3% 39.3%; transform: scale(1.04); }
 .cabin.is-sit .cabin__in { transform-origin: 43.5% 31.2%; }

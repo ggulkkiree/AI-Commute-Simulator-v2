@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { world } from '../data/index.js';
 import { supportLevels } from '../data/supportLevels.js';
 import { briefOf, ownPic } from '../data/briefing.js';
@@ -12,6 +12,7 @@ import BriefScene from '../ui/BriefScene.jsx';
 import WeatherFall from '../ui/WeatherFall.jsx';
 import LeaveHomeScene from './leaveHome/LeaveHomeScene.jsx';
 import BusStopScene from './busStop/BusStopScene.jsx';
+import { warmBus } from './bus3d/BusStage.jsx';
 import BusRideScene from './busRide/BusRideScene.jsx';
 import MapView from './walk/MapView.jsx';
 import WalkScene from './walk/WalkScene.jsx';
@@ -49,6 +50,10 @@ export default function PlayScene({
   // 정류장 장면용 run: 사건(지연·만원·잔액 부족·갑자기 비)을 버스 큐에 반영 + 이번 판에 챙긴 물건(우산 여부) — M8
   const stopRun = useMemo(() => applyIncidents(world, { ...run, packedItemIds: thisRound('entryItems')?.grabbedItems ?? [] }), [run, practice?.summaries, step?.round]); // eslint-disable-line react-hooks/exhaustive-deps
   const map = useMemo(() => walkMapOf(world, { company, step, relocation }), [company, step, relocation?.toStopId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { // 정류장이 있는 판이면 3D 버스를 미리 받아 둠
+    if (practice?.scenes?.some((x) => x.scene === 'busStop')) warmBus([...new Set((run.busQueue ?? []).map((b) => b.busType))]);
+  }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (screen === 'brief') {
     const { p, r } = brief;

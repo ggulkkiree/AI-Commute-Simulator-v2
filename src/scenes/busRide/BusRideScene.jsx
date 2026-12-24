@@ -316,7 +316,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
       )}
       {rolling && (inCabin
         ? <BusCabin viewRef={cabinRef} moving={(s.phase === 'riding' || waitTurn) && !paused} seat={place === 'strap' ? 'stand' : 'sit'} sky={sky} />
-        : <BusDoor mode="alight" near={s.phase === 'alightingCard'} outside={outsideOf(s.atStopId)} sky={sky} />)}
+        : <BusDoor mode="alight" near={s.phase === 'alightingCard'} outside={outsideOf(s.atStopId)} stopId={s.atStopId} sky={sky} />)}
 
       {/* 버스 안 전광판 */}
       {rolling && (

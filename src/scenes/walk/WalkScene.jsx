@@ -23,7 +23,7 @@ import { useReducedMotion } from '../../ui/useReducedMotion.js';
 import { josa } from '../../engine/korean.js';
 import { signalStates, crossingDecision, showRedRemain } from '../../engine/signals.js';
 import SignalWidget from './SignalWidget.jsx';
-import CrossingView from './CrossingView.jsx';
+import CrossingView, { warmCrossing } from './CrossingView.jsx';
 import CamMap from './CamMap.jsx';
 import { WALK_VIEW } from '../../data/walkView.js';
 import { placeOf } from '../../data/briefing.js';
@@ -44,7 +44,8 @@ const OFF_PATH = 170;        // 손가락이 길에서 이만큼 떨어지면 �
 const OFF_PATH_COOLDOWN = 6000;
 const URL0 = import.meta.env.BASE_URL;
 // 횡단보도 앞 1인칭 화면 (선생님 2026-12-24: '플레이로 한 장면 한 장면에', '학생의 선택을 많이'): 신호 있는 횡단보도에 닿으면 [기다려요]/[건너요]
-const CROSS_WALK_MS = 2500;   // 걸어서 건너는 시간
+const CROSS_WALK_MS = 3400;   // 걸어서 건너는 시간 (street3d/crossing.js WALK_MS와 같은 값)
+const CARS_STOP_SEC = 2.8;    // 초록불이 되기 이만큼 전부터 차들이 정지선에 섬
 const CROSS_RED_MS = 2800;    // 처음 배우기: 기다리기를 고르면 이만큼 뒤 초록불
 const CROSS_WAIT_SEC = 4;     // 연습: 기다리기를 고르면 남은 빨간불을 이만큼으로 줄여 줌 (턴제처럼)
 const CROSS_LOOK_MS = 3000;   // 신호 스스로 지키기: 이만큼 뒤 다시 고름 (불이 바뀌었는지 스스로 봄)
@@ -118,7 +119,8 @@ export default function WalkScene({
   const [walked, setWalked] = useState(0);
   const [done, setDone] = useState(false);
   const camOn = mode === 'tap' && !WALK_3D && Boolean(avatar); // 화면 가득 따라가는 지도 (끌며 걷기는 지도 전체가 보이게 그대로)
-  useEffect(() => preload('images/scenes/v4/crossing.webp', 'images/scenes/v4/car-0.webp', 'images/scenes/v4/car-1.webp', 'images/scenes/v4/car-2.webp', 'images/cards/wait.webp', 'images/cards/cross.webp'), []);
+  useEffect(() => { warmCrossing(); }, []); // 횡단보도의 3D 길과 차
+  useEffect(() => preload('images/cards/wait.webp', 'images/cards/cross.webp'), []);
 
   const posRef = useRef(pos);
   const cameRef = useRef(null);
@@ -800,6 +802,7 @@ export default function WalkScene({
       {crossing && (
         <CrossingView
           phase={crossPhase} remain={crossRemain != null && signalMode === 'self' ? Math.ceil(crossRemain) : null} still={paused}
+          soon={crossPhase === 'red' && (quietStart ? crossing.step === 'waiting' : crossRemain != null && crossRemain <= CARS_STOP_SEC)}
           walking={crossing.step === 'walking'} colored={quietStart || support?.id === 'da'} sky={sky} ask={crossing.step === 'ask' && !paused} help={crossHelp} askKey={`${crossing.step}-${crossing.held ?? ''}`} onPick={pickCross}
         />
       )}

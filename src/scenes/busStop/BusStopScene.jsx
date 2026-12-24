@@ -16,6 +16,8 @@ import CardTap from '../../ui/CardTap.jsx';
 import TurnCards from '../../ui/TurnCards.jsx';
 import Plates, { MyNumber } from '../../ui/Plates.jsx';
 import BusDoor from '../busRide/BusDoor.jsx';
+import BusStage, { APPROACH_MS as COME_MS, LED_BOX } from '../bus3d/BusStage.jsx';
+import { DEPART_MS as GO_MS } from '../bus3d/road.js';
 import { LOW_BALANCE_CHOICES, evaluateLowBalanceChoice, evaluateRainChoice, getRainChoices } from '../../engine/incidents.js';
 import { CardPic } from '../../ui/Haebot.jsx';
 import { WeatherArt } from '../home/RoomKit.jsx';
@@ -27,9 +29,11 @@ import './busStop.css';
 // - paused = 시간·누름이 모두 멈춤(해봇이 말하는 동안 포함) / hold = 학생이 고를 때까지 시간만 기다려 줌
 // - RunSpec의 버스 큐가 이 장면의 진실 (도착 안내 전광판도 같은 큐를 보여 줌)
 // - 전광판: 번호 + 종점, 버스 몸통 앞부분에 노선 종류 색
+// - 버스는 블렌더로 만든 3D 모형이 길을 따라 굴러옴 (bus3d/, 선생님 2026-12-25). 3D를 못 쓰는 컴퓨터에서는 예전 그림 버스(flat)
 // - 가나다: 가=강조 없음 / 나=번호판 강조·되묻기 / 다=내 버스 번호판을 늘 보여 줌·천천히 안내
 const URL0 = import.meta.env.BASE_URL;
-const APPROACH_MS = 2700;
+const APPROACH_MS = 2700;    // 그림 버스일 때 (3D는 road.js)
+const LOAD_MS = 5000;        // 3D 버스를 이만큼 기다려 보고 안 되면 그림 버스로
 const WAIT_MS = 2400;  // 버스가 올 때까지 시계가 흘러가는 시간 (아무리 멀어도 이만큼)
 const DEPART_MS = 900;
 const NEAR_MS = 950;   // 문이 열리는 것을 보고 → 단말기 앞으로
@@ -117,7 +121,9 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
   const nudged = nudge.key === turnKey ? nudge.n : 0;
 
   // 버스가 다가오기 → 도착 (잠시 쉬기·해봇 차례·오늘 생긴 일을 듣는 동안에는 기다림)
-  const waiting = paused || hold || tell != null;
+  const [flat, setFlat] = useState(null); // null 받는 중 / false 3D 버스 / true 그림 버스
+  useEffect(() => { const t = setTimeout(() => setFlat((x) => x ?? true), LOAD_MS); return () => clearTimeout(t); }, []);
+  const waiting = paused || hold || tell != null || flat === null;
   // 아직 몇 분 남았으면 먼저 시계와 도착 안내가 흘러가고(12분 후 → 11분 후 …), 그다음 버스가 보임. 처음 배우기는 바로 옴
   const gap = bus ? bus.arrivalMinute - s.clock : 0;
   const far = s.phase === 'approaching' && !guided && gap > 1;
@@ -132,7 +138,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
     if (s.phase !== 'approaching' || waiting || far) return undefined;
     const say = () => speech.say(guided ? '버스가 와요!' : '버스가 와요. 번호판을 봐요.');
     const early = guided ? setTimeout(say, 200) : say(); // 처음 배우기: 해봇이 막 들어오려는 참이면 말하지 않음
-    const t = setTimeout(() => dispatch({ type: 'arrived' }), APPROACH_MS);
+    const t = setTimeout(() => dispatch({ type: 'arrived' }), flat ? APPROACH_MS : COME_MS);
     return () => { clearTimeout(early); clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.phase, s.index, s.restarts, waiting, far]);
@@ -182,7 +188,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
   // 떠나기 → 다음 버스
   useEffect(() => {
     if (s.phase !== 'departing' || paused) return undefined;
-    const t = setTimeout(() => dispatch({ type: 'departed' }), DEPART_MS);
+    const t = setTimeout(() => dispatch({ type: 'departed' }), flat ? DEPART_MS : GO_MS);
     return () => clearTimeout(t);
   }, [s.phase, paused]);
 
@@ -316,7 +322,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
         {/* 빈 정류장 길 + 멀리서 다가오는 버스 (노선 종류마다 색이 다름, 2026-12-23) */}
         <img className="bus-stop__bg" src={`${URL0}images/scenes/v4/stop-empty.webp`} alt="" draggable="false" />
         <WeatherFall id={sky} part="tint" />
-        {bus && <div className="bus-stop__bus">
+        {bus && flat && <div className="bus-stop__bus">
         <img src={`${URL0}images/scenes/v4/bus-${bus.busType}.webp`} alt="정류장으로 들어오는 버스" draggable="false" />
         {bus.crowded && <Crowd />}
         <div data-spot="bus-led" className={`bus-stop__led ${emphasize ? 'is-emphasized' : ''}`} aria-live="polite" aria-label={bus ? `버스 전광판: ${bus.number}번, ${bus.headsign}` : ''}>
@@ -325,6 +331,12 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
         </div>
         </div>}
       </div>
+      {flat !== true && <BusStage bus={bus} act={s.phase === 'rainStart' || (s.phase === 'approaching' && (waiting || far)) ? 'hide' : s.phase === 'approaching' ? 'come' : s.phase === 'departing' ? 'go' : 'stand'} actKey={`${s.restarts}-${s.index}`} sky={sky} onFlat={(x) => setFlat((now) => (now === true ? now : x))} />}
+      {flat === false && bus && ['dwelling', 'confirming', 'crowdedFull'].includes(s.phase) && (
+        <div data-spot="bus-led" className={`bus-stop__led is-3d ${emphasize ? 'is-emphasized' : ''}`} style={LED_BOX} aria-live="polite" aria-label={`버스 전광판: ${bus.number}번, ${bus.headsign}`}>
+          <span className="bus-stop__led-num">{bus.number}</span><span className="bus-stop__led-dest">{bus.headsign}</span>
+        </div>
+      )}
 
       {/* 정류장 표지판 */}
       <aside className="bus-stop__sign" aria-label="정류장 표지판" data-spot="stop-sign">

@@ -25,6 +25,7 @@ import '../ui/plates.css';
 import '../scenes/busRide/busDoor.css';
 import '../scenes/home/room.css';
 import '../scenes/busStop/busStop.css';
+import '../scenes/bus3d/busStage.css';
 import '../scenes/busRide/busCabin.css';
 import '../scenes/busRide/busRide.css';
 import '../scenes/walk/mapView.css';

@@ -6,6 +6,7 @@ import './busCabin.css';
 
 // 버스 안에서 보는 화면 (선생님 2026-12-23: '버스 타고 갈 때 전처럼 버스 내부에서 보는 걸로')
 // - 버스 안 그림의 창문을 뚫고, 그 뒤에서 거리가 실제 원근으로 지나감 (출근 연습·오픈월드가 함께 씀)
+// - 거리는 3D (street3d/ride.js, 선생님 2026-12-25 '다른 것들도 평면으로 지나가고'). 못 쓰거나 아직 못 받았으면 아래 paint()의 그림 거리
 // - 부르는 쪽이 view.current.draw(pos, items, sec, 빠르기, 지난 시간)으로 버스가 온 거리를 알려 줌
 // - 흔들림(2026-12-24): 빠르기 → C++(wasm)로 버스·손잡이·승객·내 머리의 움직임 계산 → three.js로 버스 안 그림을 흔듦(cabinWarp.js).
 //   WebGL이 없거나 '움직임 줄이기'면 멈춘 그림(img)을 그대로 씀
@@ -14,6 +15,7 @@ const URL0 = import.meta.env.BASE_URL;
 // 창밖 그림의 크기: 보이는 크기에 맞춰 또렷하게(큰 화면일수록 크게), 버벅이는 컴퓨터에서는 작게 그려 가볍게
 const SMALL = .7;
 const SLOW_SEC = 1 / 36; // 한 장 그리는 사이가 이보다 길면 버벅이는 것
+const WEAK_SEC = 1 / 10;
 let slow = false; // 한 번 버벅였으면 앱을 다시 열 때까지 작게
 const sharpness = (el) => (slow ? SMALL : Math.min(1, Math.max(SMALL, ((el?.clientWidth ?? 0) * (window.devicePixelRatio || 1)) / CAM.w)));
 const cache = new Map();
@@ -26,6 +28,9 @@ const ready = (im) => im.complete && im.naturalWidth > 0;
 
 export default function BusCabin({ viewRef, moving = false, seat = 'stand', sky = null, children }) {
   const canvasRef = useRef(null);
+  const solidRef = useRef(null); // 3D 거리 캔버스
+  const solid = useRef(null);
+  const [deep, setDeep] = useState(false); // 3D 거리가 준비됨
   const warpRef = useRef(null); // three.js 캔버스 자리
   const swing = useRef(null); // { ride: 흔들림 계산, warp: 그리는 것 }
   const [live, setLive] = useState(false);
@@ -35,13 +40,13 @@ export default function BusCabin({ viewRef, moving = false, seat = 'stand', sky 
     const c = canvasRef.current; if (!c) return;
     const w = Math.round(CAM.w * sharpness(c));
     if (c.width === w) return;
-    c.width = w; c.height = Math.round((w * CAM.h) / CAM.w);
+    c.width = w; c.height = Math.round((w * CAM.h) / CAM.w); solid.current?.size(w, c.height);
     if (last.current) draw(...last.current);
   };
   const watch = (dt) => { // 달리는 동안 45장마다: 버벅이면 작게
     const f = frames.current; f.n += 1; f.sec += dt;
     if (f.n < 45) return;
-    if (!slow && f.sec / f.n > SLOW_SEC) { slow = true; fit(); }
+    if (!slow && f.sec / f.n > SLOW_SEC) { slow = true; fit(); } else if (slow && solid.current && f.sec / f.n > WEAK_SEC) { solid.current.dispose(); solid.current = null; setDeep(false); import('../street3d/stage.js').then((m) => m.setWeak()); } // 작게 그려도 버벅이면 그림 거리로
     f.n = 0; f.sec = 0;
   };
   const draw = (pos, items, sec = 0, v = null, dt = 0) => {
@@ -55,8 +60,22 @@ export default function BusCabin({ viewRef, moving = false, seat = 'stand', sky 
       tilt = w.ride.out;
       w.warp.render(tilt, pos);
     }
-    if (ctx) paint(ctx, pos, items, sec, seatRef.current === 'sit' ? SEAT_CAM : CAM, tilt);
+    const cam = seatRef.current === 'sit' ? SEAT_CAM : CAM;
+    if (solid.current) solid.current.draw(pos, items, sec, cam, tilt); else if (ctx) paint(ctx, pos, items, sec, cam, tilt);
   };
+  useEffect(() => { // 3D 거리 준비
+    let off = false; const el = solidRef.current;
+    const lost = () => { solid.current?.dispose(); solid.current = null; setDeep(false); };
+    el.addEventListener('webglcontextlost', lost);
+    import('../street3d/ride.js').then(async ({ makeRide }) => {
+      const r = await makeRide(el, { rain: sky === 'rain' });
+      if (off) { r.dispose(); return; }
+      const c = canvasRef.current; r.size(c.width, c.height); solid.current = r;
+      if (last.current) draw(...last.current);
+      setDeep(true);
+    }).catch(() => { solid.current = null; });
+    return () => { off = true; el.removeEventListener('webglcontextlost', lost); solid.current?.dispose(); solid.current = null; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // 흔들림 준비 (three.js와 C++ 계산기를 그때 받아 옴)
     const box = warpRef.current;
     if (!box || box.closest('.stage--reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
@@ -97,6 +116,7 @@ export default function BusCabin({ viewRef, moving = false, seat = 'stand', sky 
   return (
     <div className={`cabin is-${seat} ${moving ? 'is-moving' : ''} ${live ? 'is-live' : ''}`}>
       <canvas ref={canvasRef} className="cabin__out" width={Math.round(CAM.w * SMALL)} height={Math.round(CAM.h * SMALL)} aria-hidden="true" />
+      <canvas ref={solidRef} className={`cabin__out is-solid ${deep ? 'is-ready' : ''}`} aria-hidden="true" />
       <WeatherFall id={sky} glass />
       <img className="cabin__in" src={`${URL0}images/scenes/v4/${seat === 'sit' ? 'bus-seat' : 'bus-cabin'}.webp`} alt={seat === 'sit' ? '버스 창가 자리에 앉아 있어요. 창밖으로 거리가 지나가요' : '버스 안. 창밖으로 거리가 지나가요'} draggable="false" />
       <span ref={warpRef} className="cabin__live" aria-hidden="true" />

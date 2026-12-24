@@ -281,7 +281,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
 
   return (
     <section className={`bus-stop bus-stop--${s.phase}`} aria-label="정류장">
-      <div className={`bus-stop__pov ${s.phase === 'approaching' ? (waiting ? 'is-waiting' : 'is-approaching') : ''} ${s.phase === 'departing' ? 'is-departing' : ''}`} key={`${s.restarts}-${s.index}`}>
+      <div className={`bus-stop__pov ${s.phase === 'rainStart' || (s.phase === 'approaching' && waiting) ? 'is-waiting' : s.phase === 'approaching' ? 'is-approaching' : ''} ${s.phase === 'departing' ? 'is-departing' : ''}`} key={`${s.restarts}-${s.index}`}>
         {/* 빈 정류장 길 + 멀리서 다가오는 버스 (노선 종류마다 색이 다름, 2026-12-23) */}
         <img className="bus-stop__bg" src="/images/scenes/v4/stop-empty.webp" alt="" draggable="false" />
         {bus && <div className="bus-stop__bus">

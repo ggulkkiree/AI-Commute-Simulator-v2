@@ -178,6 +178,11 @@ function stop(ctx, it, z) {
     quad(ctx, '#a8713f', [project(5.2, .5, a + .8), project(5.2, .5, b - .8), project(4.7, .5, b - .8), project(4.7, .5, a + .8)]);
     post(5.6, b); post(3.9, b); post(5.6, a); post(3.9, a);
     quad(ctx, '#59616a', [project(3.4, 2.5, a - .4), project(3.4, 2.5, b + .4), project(4.7, 3.3, b), project(4.7, 3.3, a)]);
+    // 기와 골·용마루·처마 끝 (창밖을 스칠 때 빈 판처럼 보이지 않게)
+    const roof = (t, d) => project(3.4 + 1.3 * t, 2.5 + .8 * t, d);
+    for (let d = a; d < b; d += .6) quad(ctx, '#727b85', [roof(.04, d), roof(.04, d + .2), roof(.96, d + .2), roof(.96, d)]);
+    quad(ctx, '#3f464e', [roof(.93, a), roof(.93, b), roof(1.04, b), roof(1.04, a)]);
+    quad(ctx, '#e4ddcf', [project(3.4, 2.5, a - .4), project(3.4, 2.5, b + .4), project(3.4, 2.36, b + .4), project(3.4, 2.36, a - .4)]);
     quad(ctx, '#7c6248', [project(3.4, 2.5, a - .4), project(6.1, 2.5, a - .4), project(4.7, 3.3, a)]);
   }
   if (z < 2.4) return;

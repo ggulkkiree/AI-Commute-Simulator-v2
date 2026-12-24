@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPressGate } from './inputGuard.js';
 import { CardPic } from './Haebot.jsx';
 import { useSpeech } from './useSpeech.jsx';
+import { sfx } from './sfx.js';
 import './turnCards.css';
 
 // 내 차례: 큰 그림 카드 2~5장에서 하나를 고름 (선생님 2026-12-24: '글씨 대신 플레이로, 학생의 선택을 많이, 턴제 느낌으로')
@@ -34,6 +35,7 @@ export default function TurnCards({ cards, onPick, glow = null, label = '골라�
     if (disabled || picked || !accept()) return;
     speech.hush(); // 골랐으면 앞의 말은 그침
     const ok = onPick?.(id);
+    sfx.play(ok === false ? 'no' : ok === true ? 'good' : 'pop'); // 맞고 틀림이 없는 고르기는 '퐁'만
     if (ok === false) {
       setNo((x) => ({ id, n: (x?.n ?? 0) + 1 }));
       clearTimeout(timer.current);

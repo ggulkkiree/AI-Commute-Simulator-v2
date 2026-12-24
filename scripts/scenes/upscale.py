@@ -1,5 +1,6 @@
 # 배경 그림을 크고 또렷하게 (2026-12-24). 내려받는 도구 없이 numpy와 Pillow만 씀
 #   python scripts/scenes/upscale.py public        (이미 큰 그림은 건너뜀. 배경 그림을 새로 만들었으면 맨 끝에 한 번)
+#   python scripts/scenes/upscale.py fronts        (거리의 건물 앞모습 public/town/front — 걸어가며 바로 옆에서 보므로 2.4배, 2026-12-25)
 # 큰 화면에서 그림이 늘어나 흐려 보이던 것: 키운 다음 선을 따라 매끈하게 섞고(계단 없앰), 둘레의 밝기 범위 안에서만 또렷하게(흰 테두리 없음)
 import os
 import sys
@@ -74,8 +75,22 @@ def job(args):
     return f'{name}: {im.size} -> {size}, {os.path.getsize(path) // 1024}KB'
 
 
+def front(path):  # 바탕이 투명한 그림: 색은 가장자리 밖으로 번지게 채운 뒤 키우고(어두운 테두리 없음), 투명도는 따로 키움
+    im = Image.open(path).convert('RGBA')
+    if im.width > 600 or im.height > 560: return f'{os.path.basename(path)}: 그대로 {im.size}'
+    a = arr(im); rgb, alpha = a[..., :3], a[..., 3:] / 255; w = (alpha > .92).astype(np.float32); fill = rgb * w; done = w > 0
+    for s in (1.2, 3, 8, 20): near = blur(w, s); est = blur(rgb * w, s) / np.maximum(near, 1e-3); new = ~done & (near > .03); fill = np.where(new, est, fill); done = done | new
+    k = 2.4 if im.width > 200 else 3.4; big = up(fill, k); al = np.clip((up(np.repeat(alpha * 255, 3, axis=2), k, .8, 1)[..., 0] / 255 - .5) * 1.7 + .5, 0, 1) * 255
+    Image.fromarray(np.uint8(np.dstack([big, al]) + .5), 'RGBA').save(path, 'WEBP', quality=84, method=6)
+    return f'{os.path.basename(path)}: {im.size} -> {big.shape[1]}x{big.shape[0]}, {os.path.getsize(path) // 1024}KB'
+
+
 if __name__ == '__main__':
     root = sys.argv[1]
+    if root == 'fronts':
+        with ProcessPoolExecutor(4) as pool:
+            for line in pool.map(front, [os.path.join('public/town/front', f) for f in sorted(os.listdir('public/town/front'))]): print(line, flush=True)
+        sys.exit()
     out = sys.argv[2] if len(sys.argv) > 2 else root
     with ProcessPoolExecutor(4) as pool:
         for line in pool.map(job, [(root, j, out) for j in JOBS]):

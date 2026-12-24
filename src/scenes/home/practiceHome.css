@@ -3,7 +3,7 @@
 .practice-home__me { position: absolute; left: 2%; width: 34%; top: 17.5%; bottom: 0; display: flex; flex-direction: column; align-items: center; }
 .practice-home__hello { position: relative; z-index: 1; flex: none; max-width: 100%; margin: 0; padding: .35em 1.3em .4em; border-radius: 1em; background: #fffdf8; box-shadow: 0 .2em .8em rgba(91, 52, 18, .2); font-size: calc(1.5em * var(--text-scale, 1)); font-weight: 900; }
 .practice-home__hello::after { content: ''; position: absolute; left: 50%; bottom: -.5em; margin-left: -.5em; border: .5em solid transparent; border-top-color: #fffdf8; border-bottom: 0; } /* 말풍선 꼬리 */
-.practice-home__who { flex: 1; min-height: 0; max-width: 100%; margin-top: .5em; object-fit: contain; object-position: bottom; }
+.practice-home__who { flex: 1; min-height: 0; max-width: 100%; margin-top: .5em; object-fit: contain; object-position: bottom; transform-origin: 50% 100%; animation: breathe 2.8s ease-in-out infinite; }
 .practice-home__me-btns { flex: none; display: flex; justify-content: center; gap: .8em; max-width: 100%; margin: .3em 0 .7em; }
 .practice-home__me-btns .big-btn__label { white-space: nowrap; }
 .practice-home__icon { width: 1.35em; height: 1.35em; margin-right: .35em; vertical-align: -.3em; }

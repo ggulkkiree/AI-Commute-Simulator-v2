@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import WeatherFall, { GlassSky } from '../../ui/WeatherFall.jsx';
 import OutsideStage from '../street3d/OutsideStage.jsx';
+import { sfx } from '../../ui/sfx.js';
 import './busDoor.css';
 
 // 버스 문 앞 (튜토리얼을 더 실감 나게, 선생님 2026-12-23 / 제미나이 그림 2026-12-24): 문이 스르륵 열리고, 단말기에 카드를 찍음
@@ -22,6 +23,7 @@ export default function BusDoor({ mode = 'alight', busType = 'trunk', outside = 
   const [show, setShow] = useState(false); // 붙자마자 닫힌 모습 → 열림
   useEffect(() => { const t = setTimeout(() => setShow(true), 60); return () => clearTimeout(t); }, []);
   const [flat, setFlat] = useState(false);
+  useEffect(() => { if (open && show) sfx.play('door'); }, [open, show]);
   const board = mode === 'board';
   const gap = <div className="bus-door__gap">{!board && <>{stopId && !flat ? <OutsideStage kind="stop" stopId={stopId} sky={sky} className="bus-door__3d" onFlat={() => setFlat(true)} /> : <Street view={outside} />}<WeatherFall id={sky} /></>}<span className="bus-door__leaf is-l" /><span className="bus-door__leaf is-r" /></div>;
   const art = <img className="bus-door__art" src={`${URL0}images/scenes/v4/${board ? 'bus-front' : 'bus-rear'}.webp`} alt={board ? '열린 앞문. 기사님과 카드 단말기가 보여요' : '버스 안 뒷문과 카드 단말기'} draggable="false" />;

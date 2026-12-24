@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { sfx } from '../../ui/sfx.js';
 import { APPROACH_MS, BUS, busMoment, CAM, project, SETTLED_MS, WALL } from './road.js';
 import './busStage.css';
 
@@ -75,6 +76,17 @@ export default function BusStage({ bus, act, actKey, sky = null, onFlat }) {
     return () => { dead = true; };
   }, [ready, bus?.number, bus?.headsign, bus?.busType, bus?.crowded]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (world.current) world.current.dirty = true; }, [act, actKey]);
+  useEffect(() => { // 멀리서 오는 엔진 소리 → 끼익 서고 → 떠남
+    if (act === 'hide') { sfx.loop('engine', 0); return undefined; }
+    if (act === 'stand') { sfx.loop('engine', .22); return undefined; }
+    const come = act === 'come'; const t0 = performance.now(); const long = come ? 5400 : 2700; let braked = false;
+    const t = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / long); sfx.loop('engine', come ? .05 + .6 * k * k * (k > .82 ? 1 - (k - .82) * 3.4 : 1) : .35 + .5 * Math.sin(Math.min(1, k * 1.25) * Math.PI) * (1 - k * .5));
+      if (come && k > .80 && !braked) { braked = true; sfx.play('brake'); } if (k >= 1) { clearInterval(t); if (!come) sfx.loop('engine', 0); }
+    }, 90);
+    return () => clearInterval(t);
+  }, [act, actKey]);
+  useEffect(() => () => sfx.loop('engine', 0), []);
 
   return <canvas ref={ref} className="bus-stage" aria-hidden="true" />;
 }

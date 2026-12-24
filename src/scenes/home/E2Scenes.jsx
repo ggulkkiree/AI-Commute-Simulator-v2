@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useState } from 'react';
+import { sfx } from '../../ui/sfx.js';
 import {
   initMorning, morningReducer, morningSummary, fmt,
   initWeatherApp, weatherAppReducer, weatherAppSummary, weatherNext,
@@ -13,7 +14,7 @@ import { usePaused } from '../../ui/pausedContext.js';
 import { josa } from '../../engine/korean.js';
 import { placeOf } from '../../data/briefing.js';
 import { useAppState } from '../../storage/useAppState.jsx';
-import { Room, useSceneShell, ClockFace, AlarmClock, Sign, WeatherArt, WindowWeather, ItemTile, OpenBag, SendIcon, itemLabel, minutesPic } from './RoomKit.jsx';
+import { Room, useSceneShell, ClockFace, AlarmClock, Sign, WeatherArt, ItemTile, OpenBag, SendIcon, itemLabel, minutesPic } from './RoomKit.jsx';
 
 // E2 아침 준비 장면 (M7 → 2026-12-24 그림으로 다시): 일어나기·아침 준비(늦잠 날 대처 포함) → 날씨 → 현관 준비물
 // 엔진: src/engine/homeE2.js (Antigravity 작성, 테스트 16개) — feedback은 { tone, text }
@@ -35,7 +36,7 @@ const MESSAGE = {
 };
 
 /** 아침: 알람 끄고 일어나기 → 준비를 하나씩 / 늦잠 날: 줄일 준비 고르기 또는 회사에 연락 */
-export function MorningScene({ plan, routine, company, level, overslept, seed, hintSignal, onFinish, onSceneState }) {
+export function MorningScene({ plan, routine, company, weather, level, overslept, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(morningReducer, null, () => initMorning({ plan, routine, company, level, overslept, seed }));
   const speech = useSceneShell(s, dispatch, { hintSignal, summary: morningSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: fbKey(s) });
   const { active } = useAppState();
@@ -48,13 +49,14 @@ export function MorningScene({ plan, routine, company, level, overslept, seed, h
   const acts = s.activities;
   const [did, setDid] = useState([]);
   const [now, setNow] = useState(null);
+  const [slips, setSlips] = useState(0); // 지금 할 준비를 두고 다른 것을 고른 횟수
   const next = acts.find((a) => !did.includes(a.activityId));
   const [going, setGoing] = useState(null); // 방금 고른 것 (곧 그곳으로 감)
   const paused = usePaused();
   useEffect(() => { preload(...new Set(acts.map((a) => `images/scenes/v4/${ROUTINE[a.activityId]?.bg ?? 'room-morning'}.webp`)), 'images/scenes/v4/do-breakfast-front.webp'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const doIt = (id) => {
-    if (id !== next?.activityId) { speech.say(`먼저 ${josa(nameOf(next.activityId), '을/를')} 해요.`, { force: true }); return false; }
-    speech.say(nameOf(id), { force: true });
+    if (id !== next?.activityId) { speech.say(`먼저 ${josa(nameOf(next.activityId), '을/를')} 해요.`, { force: true }); setSlips((n) => n + 1); return false; }
+    speech.say(nameOf(id), { force: true }); setSlips(0);
     setGoing(id);
     return true;
   };
@@ -66,6 +68,11 @@ export function MorningScene({ plan, routine, company, level, overslept, seed, h
     return () => clearTimeout(t);
   }, [going, now, paused]);
   useEffect(() => { if (s.phase === 'routine' && !next && !now) dispatch({ type: 'FINISH_ROUTINE' }); }, [s.phase, next, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (now) sfx.play({ wash: 'wash', shower: 'shower', dress: 'dress', breakfast: 'eat', medicine: 'drop', bag: 'zip' }[now] ?? 'whoosh'); }, [now]);
+  useEffect(() => { // 자명종: 일어날 때까지 따르릉
+    if (s.phase !== 'wake' || paused) return undefined;
+    sfx.play('alarm'); const t = setInterval(() => sfx.play('alarm'), 1700); return () => clearInterval(t);
+  }, [s.phase, paused]);
   const spent = acts.filter((a) => did.includes(a.activityId) || now === a.activityId).reduce((n, a) => n + a.minutes, 0);
   const clock = s.phase === 'routine' || s.phase === 'done' ? Math.min(s.currentMin + (s.phase === 'routine' ? spent : 0), Math.max(s.currentMin, s.leaveMin)) : s.currentMin;
   const rest = acts.filter((a) => !did.includes(a.activityId));
@@ -78,7 +85,7 @@ export function MorningScene({ plan, routine, company, level, overslept, seed, h
   const dressed = !acts.some((a) => a.activityId === 'dress') || did.includes('dress') || now === 'dress' || s.phase === 'done'; // 옷 입기 전에는 잠옷
   const bg = place?.bg ?? (s.phase === 'wake' ? 'room-wake' : 'room-morning');
   return (
-    <Room key={bg} bg={bg} label="아침 준비" className={`room--morning ${now ? 'is-doing' : ''}`}>
+    <Room key={bg} bg={bg} sky={weather?.id} label="아침 준비" className={`room--morning ${now ? 'is-doing' : ''}`}>
       {!['wake', 'cut', 'contact'].includes(s.phase) && !(place && place.x == null) && <img className={`room__me ${place?.cut ? 'is-cut' : place?.sit ? 'is-sit' : ''}`} style={{ left: `${place?.x ?? 91}%` }} src={avatarUrl(active?.avatar, dressed ? 'work' : 'sleep')} alt="나" draggable="false" />}
       {place?.sit && <img className="room__front" src={`${import.meta.env.BASE_URL}images/scenes/v4/do-breakfast-front.webp`} alt="" draggable="false" />}
       {s.phase === 'wake'
@@ -93,7 +100,7 @@ export function MorningScene({ plan, routine, company, level, overslept, seed, h
 
       {s.phase === 'wake' && <TurnCards label="알람이 울려요" glow={isHl('WAKE_UP') ? 'up' : null} cards={[{ id: 'more', item: 'pillow', label: '더 자요', aria: '알람 5분 더 자기' }, { id: 'up', img: 'wakeup', label: '일어나요', aria: '알람 끄고 일어나기' }]}
         onPick={(id) => { dispatch({ type: id === 'up' ? 'WAKE_UP' : 'SNOOZE' }); return id === 'up'; }} />}
-      {s.phase === 'routine' && !now && rest.length > 0 && <TurnCards label="다음에 할 준비" glow={isHl('FINISH_ROUTINE') || level === 'da' ? next?.activityId : null} cards={cards.map((a) => ({ id: a.activityId, item: a.activityId, label: nameOf(a.activityId) }))} onPick={doIt} />}
+      {s.phase === 'routine' && !now && rest.length > 0 && <TurnCards label="다음에 할 준비" glow={isHl('FINISH_ROUTINE') || level === 'da' || slips >= (level === 'na' ? 2 : 3) ? next?.activityId : null} cards={cards.map((a) => ({ id: a.activityId, item: a.activityId, label: nameOf(a.activityId) }))} onPick={doIt} />}
       {(s.phase === 'decide' || s.phase === 'decide_late') && <TurnCards key={s.phase} label="어떻게 할까요?" glow={s.strategyChoices.find((c) => isHl(c.id))?.id ?? null} cards={s.strategyChoices.map((c) => ({ id: c.id, ...STRATEGY[c.id], aria: c.label }))}
         onPick={(id) => { dispatch({ type: 'CHOOSE_STRATEGY', choiceId: id }); return id === (s.phase === 'decide' ? 'rush' : 'notify'); }} />}
       {s.phase === 'cut' && (
@@ -134,8 +141,7 @@ export function WeatherAppScene({ weather, items, level, seed, hintSignal, onFin
     return weatherAppReducer(weatherAppReducer(s, act), { type: 'SUBMIT' }).done;
   };
   return (
-    <Room bg="room-morning" label="오늘 날씨" className="room--weather">
-      <WindowWeather id={weather?.id} />
+    <Room bg="room-morning" sky={weather?.id} label="오늘 날씨" className="room--weather">
       <section className={`handy handy--sky is-${weather?.id ?? 'sunny'}`} aria-label={`날씨 앱: ${weather?.name ?? '맑음'}`}><WeatherArt id={weather?.id} /><b>{weather?.name ?? '맑음'}</b></section>
       {s.multiSelect ? (
         <>
@@ -152,18 +158,19 @@ export function EntryItemsScene({ company, weather, items, bagItems = null, leve
   const [s, dispatch] = useReducer(entryItemsReducer, null, () => initEntryItems({ company, weather, items, bagItems, level, seed }));
   const speech = useSceneShell(s, dispatch, { hintSignal, summary: entryItemsSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: fbKey(s) });
   const byId = (id) => items.find((x) => x.id === id) ?? { id, name: id };
-  const toggle = (id) => { if (!s.grabbed.includes(id)) speech.say(byId(id).name, { force: true }); dispatch({ type: 'TOGGLE_ITEM', itemId: id }); };
+  const worn = (id) => s.neutralIds.includes(id); // 장화: 가방에 넣지 않고 신음 → 고르면 그 자리에서 ✓
+  const toggle = (id) => { if (!s.grabbed.includes(id)) speech.say(byId(id).name, { force: true }); sfx.play(s.grabbed.includes(id) ? 'drop' : 'pop'); dispatch({ type: 'TOGGLE_ITEM', itemId: id }); };
   const help = !s.done && (s.revealed || s.feedback?.highlight) ? entryNext(s) : null; // 도로 꺼낼 물건 → 챙길 물건 → 나가요
   return (
     <Room bg="home-hall" label="현관에서 챙기기" className="room--bag room--entry">
       {/* 가방 안에 든 물건을 보여 줌 — 보이지 않는 가방으로 판단시키던 문제 (학생 검토 2026-12-09) */}
-      <OpenBag items={[...s.bagItems, ...s.grabbed].map(byId)} locked={s.bagItems} onTake={toggle} glow={help?.out} label="가방 안" data-testid="entry-bag" />
+      <OpenBag items={[...s.bagItems, ...s.grabbed.filter((id) => !worn(id))].map(byId)} locked={s.bagItems} onTake={toggle} glow={help?.out} label="가방 안" data-testid="entry-bag" />
       <div className="room-signs">
         <Sign weather={weather?.id ?? 'sunny'} name={weather?.name ?? '맑음'} aria-label={`오늘 날씨 ${weather?.name ?? '맑음'}`} />
         <Sign pic={placeOf(company?.id)} name={company?.name ?? '회사'} />
       </div>
       <section className="shelf" aria-label="현관에 있는 물건">
-        {s.shelfItems.filter((it) => !s.grabbed.includes(it.id)).map((it) => <ItemTile key={it.id} id={it.id} name={itemLabel(it)} glow={help?.put.includes(it.id)} aria-label={`${it.name} 챙기기`} onClick={() => toggle(it.id)} />)}
+        {s.shelfItems.filter((it) => worn(it.id) || !s.grabbed.includes(it.id)).map((it) => <ItemTile key={it.id} id={it.id} name={itemLabel(it)} on={s.grabbed.includes(it.id)} glow={help?.put.includes(it.id)} aria-label={worn(it.id) ? `${it.name} 신기` : `${it.name} 챙기기`} aria-pressed={worn(it.id) ? s.grabbed.includes(it.id) : undefined} onClick={() => toggle(it.id)} />)}
       </section>
       <div className="room__go is-right"><BigButton ariaLabel="집에서 나가기" reveal={help?.ok} onPress={() => dispatch({ type: 'LEAVE_HOME' })}><CardPic img="door" />나가요</BigButton></div>
     </Room>

@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TextureLoader,
+  BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TextureLoader,
 } from 'three';
 import FRONTS from './fronts.json';
 import { dice } from './traffic.js';
@@ -9,6 +9,38 @@ import { dice } from './traffic.js';
 // - 땅은 그림 파일 없이 그려서 만듦. 색은 정류장 그림(stop-empty.webp)에서 잰 것
 // 자리: x = 오른쪽, y = 위, 멀어질수록 z가 작아짐(three.js) — 여기 함수들은 멀어지는 거리 d를 받음
 const URL0 = import.meta.env?.BASE_URL ?? '/';
+/** 나무 그림 아래쪽을 땅에 묻는 만큼(키의 비율): tree 그림의 흙 동그라미는 위에서 본 것이라 눈높이에서는 공처럼 보임 → 묻고, 흙은 바닥에 따로 놓음 */
+const SINK = { tree: .17, fringe: .015 };
+/** 건물의 옆벽 [벽 왼쪽, 벽 오른쪽 (그림 너비의 비율), 벽 높이 (그림 키의 비율), 벽 모양, 벽 색, 벽 위: 1 = 뒤로 낮아지는 지붕, 2 = 앞쪽에만 선 탑] */
+const WALLS = {
+  apartment: [.02, .98, .74, 'flats', '#e9dec6'], villa: [.02, .98, .82, 'flats', '#a5523b'], cityhall: [.02, .98, .52, 'flats', '#d8c6a0'], bank: [.05, .95, .74, 'flats', '#e6d39c'], public: [.03, .92, .62, 'flats', '#8e979f'],
+  bakery: [.14, .92, .52, 'hanok', '#f3e8d6', 1], hanok: [.11, .93, .52, 'hanok', '#f3e8d6', 1], hanok2: [.11, .93, .80, 'hanok', '#f3e8d6', 1], library: [.11, .93, .50, 'hanok', '#f3e8d6', 1],
+  cafe: [.10, .90, .58, 'shop', '#efe2ca', 1], community: [.03, .95, .56, 'shop', '#efeee9', 1], laundry: [.05, .76, .62, 'shop', '#a7d2e4', 1], shop: [.08, .90, .62, 'shop', '#efa58b', 1], pharmacy: [.02, .98, .66, 'shop', '#a6d6ea'], store: [.03, .97, .56, 'shop', '#a8d8c5'],
+  factory: [0, .98, .48, 'brick', '#ad5140', 1], church: [.04, .96, .40, 'brick', '#b0604a', 2],
+};
+const TOWER = 2.8; // 탑의 두께(m)
+const tone = (hex, k) => `#${new Color(hex).multiplyScalar(k).getHexString()}`;
+/** 옆벽 그림: 가로 w × 세로 h (m) */
+function wallPicture(style, color, w, h) {
+  const P = Math.min(64, 640 / Math.max(w, h)); const c = document.createElement('canvas'); c.width = Math.round(w * P); c.height = Math.round(h * P); const g = c.getContext('2d'); g.scale(P, P); const r = dice(Math.round(w * 31 + h * 7));
+  const box = (x, y, a, b, f) => { g.fillStyle = f; g.fillRect(x, y, a, b); };
+  const pane = (x, y, a, b, frame) => { box(x - .1, y - .1, a + .2, b + .2, frame); const l = g.createLinearGradient(x, y, x + a, y + b); l.addColorStop(0, '#8fb4c4'); l.addColorStop(.5, '#5d8294'); l.addColorStop(1, '#7ea5b6'); g.fillStyle = l; g.fillRect(x, y, a, b); box(x + a / 2 - .035, y, .07, b, frame); box(x - .16, y + b + .08, a + .32, .1, tone(frame, .86)); };
+  box(0, 0, w, h, color);
+  if (style === 'brick' || color === '#a5523b') for (let y = 0; y < h; y += .24) { box(0, y, w, .03, tone(color, .8)); for (let x = (Math.round(y / .24) % 2) * .25; x < w; x += .5) { box(x, y, .03, .24, tone(color, .82)); if (r() > .8) box(x + .03, y + .03, .47, .21, tone(color, .9)); } }
+  if (style === 'flats') {
+    const n = Math.max(1, Math.round(h / 3)); const f = h / n;
+    for (let i = 0; i < n; i += 1) { box(0, i * f, w, .14, tone(color, .88)); const y = i * f + f * .30; pane(w * .24 - .6, y, 1.2, 1.2, '#efe9dc'); pane(w * .72 - .45, y + .1, .9, .95, '#efe9dc'); }
+    box(w * .49, 0, .12, h, tone(color, .72)); box(0, h - .7, w, .7, tone(color, .74));
+  } else if (style === 'hanok') {
+    const wood = '#7a4a2b'; const n = Math.max(1, Math.round(h / 2.9)); const f = h / n;
+    for (let i = 0; i < n; i += 1) { box(0, i * f, w, .26, wood); box(0, i * f + f * .52, w, .16, wood); }
+    for (const x of [0, w / 3 - .1, (w * 2) / 3 - .1, w - .26]) box(x, 0, .26, h, wood);
+    for (let i = 0; i < n; i += 1) { const x = w / 2 - .62; const y = i * f + .5; box(x, y, 1.24, f * .52 - .56, '#5d3820'); box(x + .09, y + .09, 1.06, f * .52 - .74, '#f0dfbf'); for (let k = 1; k < 5; k += 1) box(x + .09 + k * .21, y, .035, f * .52 - .56, '#5d3820'); }
+    box(0, h - .5, w, .5, '#b7afa3'); for (let x = .4; x < w; x += .8) box(x, h - .5, .03, .5, '#938b80'); box(0, h - .26, w, .025, '#938b80');
+  } else if (style === 'shop') { pane(w * .3 - .7, h * .30, 1.4, 1.15, '#fbf8ef'); box(w * .68, h * .42, .95, .72, '#dfe2e2'); g.strokeStyle = '#8f989c'; g.lineWidth = .05; g.beginPath(); g.arc(w * .68 + .4, h * .42 + .36, .25, 0, 7); g.stroke(); box(0, h - .55, w, .55, tone(color, .74)); } else pane(w / 2 - .6, h * .34, 1.2, 1.5, '#e8dfce');
+  const eave = g.createLinearGradient(0, 0, 0, 1.3); eave.addColorStop(0, 'rgba(38,28,30,.42)'); eave.addColorStop(1, 'rgba(38,28,30,0)'); g.fillStyle = eave; g.fillRect(0, 0, w, 1.3);
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
+}
 
 function tile(size, draw, meters) {
   const c = document.createElement('canvas'); c.width = size; c.height = size;
@@ -44,7 +76,7 @@ export function makeKit() {
   const mat = (key) => { mats[key] ??= own(new MeshBasicMaterial({ map: own(TILES[key]()) })); return mats[key]; };
   /** 땅 위의 네모: 왼쪽 x0 ~ 오른쪽 x1, 가까운 d0 ~ 먼 d1 (m) */
   const flat = (key, x0, x1, d0, d1, y = 0, { turn = false, color = null, meters = null } = {}) => {
-    const g = own(new BufferGeometry()); const m = color ? own(new MeshBasicMaterial({ color })) : mat(key); const k = color ? 1 : meters ?? m.map.userData.meters;
+    const g = own(new BufferGeometry()); const m = color ? (mats[`c-${color}`] ??= own(new MeshBasicMaterial({ color }))) : mat(key); const k = color ? 1 : meters ?? m.map.userData.meters;
     // 멀리 뻗은 땅은 잘게 나눔 (안개와 그림 자리가 비뚤어지지 않게)
     const nx = Math.max(1, Math.ceil((x1 - x0) / 24)); const nd = Math.max(1, Math.ceil((d1 - d0) / 24)); const pos = []; const uv = []; const idx = [];
     for (let i = 0; i <= nd; i += 1) for (let j = 0; j <= nx; j += 1) { const x = x0 + ((x1 - x0) * j) / nx; const d = d0 + ((d1 - d0) * i) / nd; pos.push(x, y, -d); uv.push(...(turn ? [d / k, x / k] : [x / k, d / k])); }
@@ -63,27 +95,39 @@ export function makeKit() {
     return new Mesh(g, mats.solid);
   };
   /** 건물: 앞모습 그림 + 뒤로 depth(m)만큼 두께. 앞이 +z를 봄, 바닥 가운데가 0 */
-  const building = (name, width, depth = 7) => {
+  const building = (name, width, depth = 7, { both = false } = {}) => {
     const f = FRONTS[name]; const k = width / f.w; const height = f.h * k; const group = new Group();
-    const front = new Mesh(own(new PlaneGeometry(width, height)), own(new MeshBasicMaterial({ map: picture(`town/front/${name}.webp`), transparent: true, alphaTest: .35 })));
+    mats[`f-${name}`] ??= own(new MeshBasicMaterial({ map: picture(`town/front/${name}.webp`), transparent: true, alphaTest: .35 }));
+    const front = new Mesh(own(new PlaneGeometry(width, height)), mats[`f-${name}`]);
     front.position.y = height / 2; group.add(front);
-    const v = []; const col = []; const at = ([x, y]) => [(x - f.w / 2) * k, (f.h - y) * k]; const n = f.p.length;
+    if (both) { const back = new Mesh(front.geometry, front.material); back.position.set(0, height / 2, -depth); back.rotation.y = Math.PI; group.add(back); }
+    const wall = WALLS[name]; const tall = wall ? wall[2] * height : 0; const [wl, wr] = wall ? [(wall[0] - .5) * width, (wall[1] - .5) * width] : [0, 0];
+    if (wall) for (const [x, turn] of [[wl - .025, -1], [wr + .025, 1]]) { // 옆벽
+      const key = `w-${name}-${depth.toFixed(1)}-${tall.toFixed(1)}`; mats[key] ??= own(new MeshBasicMaterial({ map: own(wallPicture(wall[3], wall[4], depth, tall)), color: '#e6e0de' }));
+      const m = new Mesh(own(new PlaneGeometry(depth, tall)), mats[key]); m.position.set(x, tall / 2, -depth / 2); m.rotation.y = (turn * Math.PI) / 2; group.add(m);
+    }
+    // 벽 높이까지는 벽 너비로만 뒤로 뻗고(화분·간판이 길게 늘어나지 않게), 지붕은 뒤로 갈수록 낮아짐
+    const v = []; const col = []; const n = f.p.length;
+    const at = ([x, y]) => { const X = (x - f.w / 2) * k; const Y = (f.h - y) * k; return wall && Y < tall ? [Math.min(wr, Math.max(wl, X)), Y] : [X, Y]; };
+    const rear = ([x, y]) => (y <= tall || !wall?.[5] ? [x, y, -depth] : wall[5] === 2 ? [x, y, -TOWER] : [x, tall + (y - tall) * .12, -depth]);
     for (let i = 0; i < n; i += 1) {
       const a = at(f.p[i]); const b = at(f.p[(i + 1) % n]); const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       const up = Math.abs(b[0] - a[0]) / len;                    // 1 = 지붕처럼 누운 면, 0 = 벽처럼 선 면
-      const c = new Color(`#${f.c[i]}`).multiplyScalar(.52 + .34 * up); const z0 = -.03; const z1 = -depth;
-      for (const [p, z] of [[a, z0], [b, z0], [b, z1], [a, z0], [b, z1], [a, z1]]) { v.push(p[0], p[1], z); col.push(c.r, c.g, c.b); }
+      const c = new Color(`#${f.c[i]}`).multiplyScalar(.52 + .34 * up); const z0 = -.03;
+      const a2 = rear(a); const b2 = rear(b);
+      for (const [p, z] of [[a, z0], [b, z0], [b2, b2[2]], [a, z0], [b2, b2[2]], [a2, a2[2]]]) { v.push(p[0], p[1], z); col.push(c.r, c.g, c.b); }
     }
     const g = own(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Float32Array(v), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
     mats.side ??= own(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
-    group.add(new Mesh(g, mats.side)); group.userData = { width, height, depth };
+    group.add(new Mesh(g, mats.side)); group.userData = { width, height, depth, tall };
     return group;
   };
   /** 나무: 서로 엇갈린 그림 두 장 (어느 쪽에서 봐도 납작하지 않게). near = 나를 보는 한 장만 */
   const tree = (name, height, { cross = false } = {}) => {
     const f = FRONTS[name]; const w = (height * f.w) / f.h; const group = new Group();
     mats[`t-${name}`] ??= own(new MeshBasicMaterial({ map: picture(`town/front/${name}.webp`), transparent: true, alphaTest: .4, side: DoubleSide }));
-    for (let i = 0; i < (cross ? 2 : 1); i += 1) { const m = new Mesh(own(new PlaneGeometry(w, height)), mats[`t-${name}`]); m.position.y = height / 2; m.rotation.y = (i * Math.PI) / 2; group.add(m); }
+    for (let i = 0; i < (cross ? 2 : 1); i += 1) { const m = new Mesh(own(new PlaneGeometry(w, height)), mats[`t-${name}`]); m.position.y = height * (.5 - (SINK[name] ?? 0)); m.rotation.y = (i * Math.PI) / 2; group.add(m); }
+    if (SINK[name] > .05) { mats.soil ??= own(new MeshBasicMaterial({ color: '#8f6f4c' })); const soil = new Mesh(own(new CircleGeometry(w * .20, 28)), mats.soil); soil.rotation.x = -Math.PI / 2; soil.position.y = .012; group.add(soil); }
     group.add(shade(w * .62, w * .36, .30));
     return group;
   };

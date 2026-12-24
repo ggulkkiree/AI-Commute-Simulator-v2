@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { sfx } from '../../ui/sfx.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import { guardInput } from '../../ui/inputGuard.js';
 import TurnCards from '../../ui/TurnCards.jsx';
@@ -43,7 +44,7 @@ export default function LeaveHomeScene({ level = 'na', clock = 480, paused = fal
     if (paused || open) return;
     if (!card) { speech.say('교통카드부터 챙겨요.', { force: true }); return; }
     if (!packed.current) return;
-    setOpen(true); emit('home:door');
+    setOpen(true); sfx.play('open'); emit('home:door');
     speech.say('다녀오겠습니다!', { force: true });
   };
   useEffect(() => { // 문이 열리고 밖으로 (잠시 쉬는 동안에는 기다림)

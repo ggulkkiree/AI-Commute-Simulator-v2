@@ -9,6 +9,7 @@ import OpenWorldStamps from '../../ui/OpenWorldStamps.jsx';
 import { BotSprite, CardPic } from '../../ui/Haebot.jsx';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import { avatarUrl } from '../../ui/avatarArt.js';
+import { sfx } from '../../ui/sfx.js';
 import './result.css';
 
 // 학생 결과 화면 (선생님 2026-12-24 '글씨 줄이고 그림으로'): 오늘 해낸 일을 그림으로 돌아봄
@@ -32,6 +33,7 @@ export default function ResultScreen({ record, history = [], avatar, onAgain, on
   const party = record.targetId === 'ORI' || record.errorFree || record.total === 100;
   const say = (text) => speech.say(text, { force: true });
 
+  useEffect(() => { const t = setTimeout(() => sfx.play(party ? 'party' : 'star'), 180); return () => clearTimeout(t); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     speech.say([fb.title, fb.good, fb.next].filter(Boolean).map((x) => (/[.!?]$/.test(x) ? x : `${x}.`)).join('\n'));
     return () => speech.hush?.(); // 버튼을 빨리 눌러도 다음 화면까지 음성·자막이 남지 않게

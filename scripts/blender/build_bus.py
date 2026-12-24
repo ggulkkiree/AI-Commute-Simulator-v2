@@ -620,12 +620,12 @@ wall(-1, plan(np.array([DOOR_F[1]]))[1][0] + .04, plan(np.array([DOOR_M[0]]))[1]
 wall(-1, plan(np.array([DOOR_M[1]]))[1][0] + .04, L / 2 - .3)
 
 
-def seat(x, y, z, two=False, color='#3d6fb8'):
+def seat(x, y, z, two=False, color='#2f4f97'):
     w = .86 if two else .44
     ins.box((w, .43, .10), (x, y, z + .42), 'inside', .04, color)
     ins.box((w, .09, .56), (x, y + .23, z + .72), 'inside', .04, color, rot=(-9, 0, 0))
     for k in ((-.21, .21) if two else (0,)):
-        ins.box((.30, .07, .15), (x + k, y + .262, z + .97), 'inside', .035, '#f1b93c', rot=(-9, 0, 0))
+        ins.box((.34, .05, .06), (x + k, y + .262, z + 1.0), 'inside', .024, '#3a3f46', rot=(-9, 0, 0))   # 등받이 위 손잡이 (버스 안 그림과 같은 짙은 색)
     ins.box((w * .7, .30, .36), (x, y, z + .2), 'inside', .03, '#8d9296')
 
 
@@ -671,20 +671,20 @@ ins.tube([(steer @ Vector((0, 0, 0)))[:], (steer @ Vector((0, 0, .32)))[:]], .03
 DX, DY = .66, FY + 1.34
 ins.box((.50, .50, .12), (DX, DY, .92), 'inside', .05, '#2c4f86')
 ins.box((.48, .12, .74), (DX, DY + .27, 1.28), 'inside', .055, '#2c4f86', rot=(-8, 0, 0))
-SKIN, SHIRT, VEST, HAIR = '#f0c39c', '#dfeaf5', '#27406b', '#2e2521'
+SKIN, SHIRT, HAIR = '#eebd95', '#9fc3e8', '#2a2321'                # 버스에 타면 보이는 기사님(bus-front.webp)과 같은 하늘색 반팔 셔츠, 짧은 검은 머리
 ins.ball(.2, (DX, DY + .03, 1.20), 'inside', (1.02, .72, 1.42), SHIRT)
-ins.ball(.2, (DX, DY + .015, 1.19), 'inside', (1.04, .735, 1.28), VEST)
-ins.ball(.055, (DX, DY - .135, 1.30), 'inside', (.55, .35, 1.7), '#c23b3b')
+for s in (-1, 1):                                          # 깃
+    ins.box((.075, .02, .05), (DX + s * .045, DY - .118, 1.455), 'inside', .008, '#b9d6f2', rot=(0, s * 24, 0))
 ins.tube([(DX, DY, 1.42), (DX, DY - .01, 1.54)], .055, 'inside', SKIN, 10)
 ins.ball(.125, (DX, DY - .02, 1.645), 'inside', (.92, .96, 1.10), SKIN, 24)
-ins.ball(.130, (DX, DY + .012, 1.672), 'inside', (.96, .96, 1.06), HAIR, 24)
-ins.lathe([(.0, .125), (.075, .120), (.118, .095), (.128, .055), (.126, .012), (.0, .010)], 'inside', (DX, DY - .005, 1.70), 28, VEST, 'Z')
-ins.box((.20, .12, .016), (DX, DY - .135, 1.712), 'inside', .007, '#141a26', rot=(10, 0, 0))
+ins.ball(.131, (DX, DY + .022, 1.688), 'inside', (.98, .96, 1.04), HAIR, 24)
+ins.ball(.10, (DX - .012, DY - .055, 1.752), 'inside', (1.12, .80, .52), HAIR, 20)
 for s in (-1, 1):
     ins.ball(.0125, (DX + s * .043, DY - .136, 1.655), 'inside', (1, .6, 1.25), '#241a16', 10)
     ins.ball(.022, (DX + s * .062, DY - .122, 1.607), 'inside', (1, .35, .7), '#eea38a', 10)
-    ins.tube([(DX + s * .19, DY + .02, 1.36), (DX + s * .26, DY - .13, 1.21), (DX + s * .19, DY - .40, 1.27)], .048, 'inside', SHIRT, 10)
-    ins.ball(.052, (DX + s * .185, DY - .435, 1.285), 'inside', (1, 1, 1), '#ffffff', 12)
+    ins.tube([(DX + s * .19, DY + .02, 1.36), (DX + s * .235, DY - .06, 1.27)], .058, 'inside', SHIRT, 12)
+    ins.tube([(DX + s * .235, DY - .06, 1.27), (DX + s * .26, DY - .14, 1.21), (DX + s * .19, DY - .40, 1.27)], .040, 'inside', SKIN, 10)
+    ins.ball(.048, (DX + s * .185, DY - .435, 1.285), 'inside', (1, 1, 1), SKIN, 12)
 ins.tube([(DX - .035, DY - .140, 1.598), (DX - .012, DY - .146, 1.590), (DX + .012, DY - .146, 1.590), (DX + .035, DY - .140, 1.598)], .006, 'inside', '#8c3b32', 6)
 
 # ── 문 ──

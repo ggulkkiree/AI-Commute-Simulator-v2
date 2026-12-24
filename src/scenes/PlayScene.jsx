@@ -16,9 +16,11 @@ import { warmBus } from './bus3d/BusStage.jsx';
 import BusRideScene from './busRide/BusRideScene.jsx';
 import MapView from './walk/MapView.jsx';
 import WalkScene from './walk/WalkScene.jsx';
+import { warmTown } from './walk/StreetWalk.jsx';
 import { blockedEdgeFor, isRelocated, walkMapOf } from './walk/runMap.js';
 import { CardScene, CardBScene, CardCScene, AlarmScene, BagScene } from './home/E1Scenes.jsx';
 import { MorningScene, WeatherAppScene, EntryItemsScene } from './home/E2Scenes.jsx';
+import { WindowWeather } from './home/RoomKit.jsx';
 import { ContactScene } from './home/ContactScene.jsx';
 import { ClockInScene, WorkScene, ClockOutScene } from './work/WorkplaceScenes.jsx';
 import OwHomeSide from './openWorld/OwHomeSide.jsx';
@@ -51,7 +53,8 @@ export default function PlayScene({
   const stopRun = useMemo(() => applyIncidents(world, { ...run, packedItemIds: thisRound('entryItems')?.grabbedItems ?? [] }), [run, practice?.summaries, step?.round]); // eslint-disable-line react-hooks/exhaustive-deps
   const map = useMemo(() => walkMapOf(world, { company, step, relocation }), [company, step, relocation?.toStopId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { // 정류장이 있는 판이면 3D 버스를 미리 받아 둠
+  useEffect(() => { // 걷는 판이면 3D 거리를, 정류장이 있는 판이면 3D 버스를 미리 받아 둠
+    if (practice?.scenes?.some((x) => x.scene === 'walk')) warmTown();
     if (practice?.scenes?.some((x) => x.scene === 'busStop')) warmBus([...new Set((run.busQueue ?? []).map((b) => b.busType))]);
   }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -77,7 +80,7 @@ export default function PlayScene({
     }
     return (
       <BriefScene
-        key={`brief-${p.index}`} map={picture} sky={sky} brief={b} avatar={avatar} say={(text) => say(text, { force: true })} onStart={onStart} reveal={briefReveal}
+        key={`brief-${p.index}`} map={picture} over={/\/room-(morning|wake)/.test(b.bg ?? '') ? <WindowWeather id={sky} art={/room-\w+/.exec(b.bg)[0]} /> : null} sky={sky} brief={b} avatar={avatar} say={(text) => say(text, { force: true })} onStart={onStart} reveal={briefReveal}
         steps={(missionsOf(next, briefCtx) ?? []).map((m) => ({ ...m, pic: ownPic(m.pic, r.companyId, p.ow?.quest?.trainingCompanyId ?? r.companyId) }))}
       />
     );
@@ -145,7 +148,7 @@ export default function PlayScene({
     case 'bag': return <BagScene key={key} {...seat('bag')} items={world.items} company={withItems(company)} weather={weather} />;
 
     // E2 아침 준비 (M7)
-    case 'morning': return <MorningScene key={key} {...seat('morning')} plan={run.plan} routine={routine} company={company} overslept={run.incidents?.includes('oversleep')} />;
+    case 'morning': return <MorningScene key={key} {...seat('morning')} plan={run.plan} routine={routine} company={company} weather={weather} overslept={run.incidents?.includes('oversleep')} />;
     case 'weatherApp': return <WeatherAppScene key={key} {...seat('weather')} weather={weather} items={world.items} />;
     case 'entryItems': return <EntryItemsScene key={key} {...seat('entry')} company={withItems(company)} weather={weather} items={world.items} bagItems={lastOf('bag')?.packedItems ?? null} /* 앞에서 챙긴 가방을 이어서 (학생 검토 2026-12-09) */ />;
 

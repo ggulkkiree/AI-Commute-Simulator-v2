@@ -1,6 +1,7 @@
 import { avatarUrl } from '../../ui/avatarArt.js';
 import { tripCompany } from '../../engine/homeTrip.js';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { sfx } from '../../ui/sfx.js';
 import { initBusRide, busRideReducer, OVERSHOOT_LIMIT, rideDisplay, upcomingStopId, busRideSummary, isBusRideSavePoint, restoreBusRide } from '../../engine/sceneMachines/busRide.js';
 import { useSceneTimer } from '../../ui/useSceneTimer.js';
 import { remainingMs, helpDelay, IDLE_MS, MIN_AFTER_SPEECH } from '../../engine/sceneTimer.js';
@@ -23,8 +24,8 @@ import './busRide.css';
 // 버스 안 장면 (1인칭: 버스 안 시야)
 // - 내 차례(그림 카드, 선생님 2026-12-24): 자리 고르기 → 하차벨 누를 때 정하기 → 멈출 때까지 기다리기 → 내리기 / 계속 타기
 // - 앞 정류장을 떠나면 전광판·방송: "이번 정류장 ○○ / 다음 정류장 △△"
-// - 이번 정류장이 내릴 곳이면 도착 전에 하차벨 → "띵동" + 정차 표시등
-// - 버스가 감속(내리기 꺼짐) → 완전히 서면 문 열림 → 뒷문 카드 "삑, 하차입니다" → 내림
+// - 이번 정류장이 내릴 곳이면 도착 전에 하차벨 → 딩동 소리 + 정차 표시등
+// - 버스가 감속(내리기 꺼짐) → 완전히 서면 문 열림 → 뒷문 카드 삑 소리, "하차입니다" → 내림
 // - 제한 없음 타이밍이면 '다음 정류장으로' 버튼으로 진행
 // - paused = 다 멈춤(해봇이 말하는 동안 포함) / hold = 버스는 달리지만 학생이 할 때까지 시간만 기다려 줌
 const URL0 = import.meta.env.BASE_URL;
@@ -278,7 +279,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
     if (!canBell) return;
     if (guided && !onTarget) { setEarly((n) => n + 1); speech.say(`아직이에요. ${mine}에서 눌러요.`, { force: true }); return; } // 처음 배우기: 잘못 눌러도 서지 않음
     dispatch({ type: 'bell' });
-    speech.say('띵동. 이번 정류장에 서요.', { force: true });
+    sfx.play('bell'); speech.say('이번 정류장에 서요.', { force: true });
   };
 
   // 결과 컷

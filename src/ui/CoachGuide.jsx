@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { sfx } from './sfx.js';
 import { BotHand, BotSprite, CardPic } from './Haebot.jsx';
 import { isInputGuarded } from './inputGuard.js';
 import './coachGuide.css';
@@ -78,6 +79,7 @@ export default function CoachGuide({ step, phase, message, target, onSkip, onEve
 
 /** 해냈을 때 반짝: 혼자 해내면 크게, 도움을 받았으면 조용히 (강한 칭찬은 혼자 해냈을 때만) */
 export function Praise({ n, strong }) {
+  useEffect(() => { if (n) sfx.play('star'); }, [n]);
   if (!n) return null;
   return (
     <div className={`praise ${strong ? 'is-strong' : ''}`} key={n} aria-hidden="true">

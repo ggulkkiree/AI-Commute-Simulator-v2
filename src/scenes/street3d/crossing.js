@@ -17,7 +17,7 @@ export const loadCrossing = () => loadCars();
 
 const STAND = new Path2D('M12 2.2a2.6 2.6 0 1 1 0 5.200 2.600 2.600 0 0 1 0-5.200zM8.600 8.600h6.800c.900 0 1.500.700 1.500 1.500v5.400h-1.900v6.500h-2.300v-6h-1.400v6H9v-6.500H7.100v-5.400c0-.800.600-1.500 1.500-1.500z');
 const STEP = new Path2D('M13.200 2.200a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5zM10.200 8.300l3.500.300 2 2.900 2.600 1-.700 1.800-3.300-1.200-1-1.300-.700 3.200 2.500 2.700.900 4.300h-2.300l-.800-3.400-2.900-2.700-1 3.200-3.300 3-1.500-1.500 2.800-2.700 1.500-5.500-1.600 1-.600 2.400-1.900-.500.800-3.400z');
-function signalFace() { // 작은 신호등 얼굴 (빨강 = 서 있는 사람, 초록 = 걷는 사람)
+export function signalFace() { // 작은 신호등 얼굴 (빨강 = 서 있는 사람, 초록 = 걷는 사람)
   const c = document.createElement('canvas'); c.width = 96; c.height = 220; const g = c.getContext('2d'); const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace;
   return { t, show(go) {
     g.fillStyle = '#191c1e'; g.fillRect(0, 0, 96, 220);

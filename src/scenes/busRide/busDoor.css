@@ -18,8 +18,10 @@
 .bus-door__out.is-plain { inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 3% 50%; } /* 문은 늘 보도 쪽으로 */
 
 /* 문짝: 닫힘 → 양옆으로 열림 (다 열리면 그림 속 접힌 문이 보임) */
-.bus-door__leaf { position: absolute; top: 0; bottom: 0; width: 50.2%; border: .8em solid #2b3038; background: linear-gradient(115deg, rgba(190, 220, 232, .55) 38%, rgba(235, 247, 252, .8) 39% 47%, rgba(190, 220, 232, .55) 48%); transition: transform 1s cubic-bezier(.45, .05, .3, 1); }
-.bus-door__leaf::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 24%; background: #59616d; border-top: .5em solid #2b3038; }
+.bus-door__leaf { position: absolute; top: 0; bottom: 0; width: 50.2%; border: .7em solid #24282f; border-image: linear-gradient(100deg, #3d444e, #1d2127 35%, #343a43 70%, #1a1d22) 1; background: linear-gradient(115deg, rgba(178, 208, 220, .42) 30%, rgba(238, 248, 252, .74) 31% 38%, rgba(178, 208, 220, .42) 39% 58%, rgba(228, 243, 249, .6) 59% 62%, rgba(178, 208, 220, .42) 63%); box-shadow: inset 0 0 0 .14em rgba(255, 255, 255, .22), inset .5em 0 1.4em rgba(20, 26, 34, .28); transition: transform 1s cubic-bezier(.45, .05, .3, 1); }
+.bus-door__leaf::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 23%; border-top: .42em solid #20242a; background: linear-gradient(90deg, rgba(0, 0, 0, .34), rgba(255, 255, 255, .07) 45%, rgba(0, 0, 0, .3)), repeating-linear-gradient(180deg, #4b525c 0 1.05em, #3a4049 1.05em 1.2em, #59616c 1.2em 1.3em); box-shadow: inset 0 0 0 .22em #2d333b; } /* 아래쪽 철판: 골이 진 판 */
+.bus-door__leaf::before { content: ''; position: absolute; top: 30%; bottom: 30%; width: .55em; border-radius: .3em; background: linear-gradient(90deg, #a87400, #f3c03c 45%, #b98207); box-shadow: 0 .1em .4em rgba(0, 0, 0, .45); } /* 노란 손잡이 */
+.bus-door__leaf.is-l::before { right: 1em; } .bus-door__leaf.is-r::before { left: 1em; }
 .bus-door__leaf.is-l { left: 0; }
 .bus-door__leaf.is-r { right: 0; }
 .bus-door.is-open .bus-door__leaf.is-l { transform: translateX(-94%); }

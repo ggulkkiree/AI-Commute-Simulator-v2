@@ -5,6 +5,16 @@ import { josa } from '../engine/korean.js';
 // 정답은 말하지 않는다: '내 버스면 타요, 아니면 보내요'처럼 할 일만 (어느 버스가 맞는지는 학생이 판단)
 // redo: 이 이벤트가 오면 이 단계로 되돌아감 (다른 버스를 탔다가 돌아온 때)
 // done: 이 단계를 끝내는 장면 이벤트들. 뒤 단계의 이벤트가 먼저 오면 앞 단계도 함께 끝난 것으로 본다(예: 횡단보도가 없는 길)
+// 맞추기·넣기·고르기처럼 판단하는 할 일 (사람 눈 QA 2026-12-25: 시각이 틀렸는데 '시각 ✓'가 붙어 있었음)
+//   sure(s): 맞은 것으로 끝났는지. 아니면 다음 할 일로 넘어가되 ✓ 는 하지 않음 (맞았는지 미리 알려 주지도 않음)
+//   again(s): 방금 '다시 해 봐요'를 들었을 때 다시 할 일인지 → 그 할 일로 되돌아감
+const finished = (s) => Boolean(s.done);
+/** 날씨 물건을 두 가지 넘게 챙기는 날에만 '다 골랐어요' 단추가 있음 (engine/homeE2.js 의 multiSelect 와 같은 셈) */
+const severalThings = (weather, level) => {
+  const need = (weather?.effects ?? []).filter((e) => e.type === 'requireItem' && e.itemIds?.length);
+  const all = new Set(need.filter((e) => e.mode !== 'any').flatMap((e) => e.itemIds)).size;
+  return level !== 'da' && (all >= 2 || (all >= 1 && need.some((e) => e.mode === 'any')));
+};
 
 // 할 일마다 그림(images/cards)과 한 낱말 — 시작 그림과 왼쪽 타임라인에 씀. 글을 못 읽어도 그림으로 따라가게 (선생님 2026-12-24)
 const SHOW = {
@@ -70,8 +80,8 @@ function listOf(step, ctx) {
       }
       if (p.timePlan === 'C') {
         return [
-          { id: 'bus', text: '지도 앱에서 버스 번호 찾기', when: (s) => s.selectedBus != null || s.step !== 'read' },
-          { id: 'time', text: '모두 몇 분 걸리는지 찾기', when: (s) => s.selectedTravel != null || s.step !== 'read' },
+          { id: 'bus', text: '지도 앱에서 버스 번호 찾기', when: (s) => s.selectedBus != null || s.step !== 'read', sure: (s) => s.step !== 'read', again: (s) => s.step === 'read' && !s.mapBusCorrect },
+          { id: 'time', text: '모두 몇 분 걸리는지 찾기', when: (s) => s.selectedTravel != null || s.step !== 'read', sure: (s) => s.step !== 'read', again: (s) => s.step === 'read' && !s.mapTravelCorrect },
           { id: 'leave', text: level && level !== 'ga' ? "지도 앱의 '나갈 시각'과 같은 시각 고르기" : '집에서 나갈 시각 고르기', when: (s) => s.done },
         ];
       }
@@ -82,15 +92,15 @@ function listOf(step, ctx) {
       ];
     case 'alarm':
       return [
-        { id: 'time', text: '오전·오후와 시·분 맞추기', when: (s, s0) => s.done || s.hour12 !== s0.hour12 || s.minute !== s0.minute || s.isPM !== s0.isPM },
-        { id: 'on', text: "알람이 '켜짐'인지 확인하기", after: 3000, when: (s) => s.done },
+        { id: 'time', text: '오전·오후와 시·분 맞추기', when: (s, s0) => s.done || s.hour12 !== s0.hour12 || s.minute !== s0.minute || s.isPM !== s0.isPM, sure: finished, again: (s) => s.enabled },
+        { id: 'on', text: "알람이 '켜짐'인지 확인하기", after: 3000, when: finished, sure: finished, again: (s) => !s.enabled },
         { id: 'save', text: "'저장' 누르기", when: (s) => s.done },
       ];
     case 'bag':
       return [
-        { id: 'pack', text: '회사에 가져갈 물건을 눌러 가방에 넣기', when: (s) => s.done || s.packed?.length > 0 },
-        { id: 'check', text: '빠진 것이 없는지 다시 보기', after: 3000, when: (s) => s.done },
-        { id: 'ok', text: "'다 챙겼어요' 누르기", when: (s) => s.done },
+        { id: 'pack', text: '회사에 가져갈 물건을 눌러 가방에 넣기', when: (s) => s.done || s.packed?.length > 0, sure: finished, again: (s) => !s.packed.some((id) => s.distractorIds.includes(id) || s.wrongWeatherIds.includes(id)) },
+        { id: 'check', text: '빠진 것이 없는지 다시 보기', after: 3000, when: finished, sure: finished, again: () => true }, // 안 가져갈 물건이 들어 있음
+        { id: 'ok', text: "'다 챙겼어요' 누르기", when: finished },
       ];
     case 'morning':
       return [
@@ -100,14 +110,16 @@ function listOf(step, ctx) {
     case 'weatherApp':
       return [
         { id: 'look', text: '오늘 날씨 보기', after: 3000, when: (s) => s.done || s.selected?.length > 0 },
-        { id: 'pick', text: '날씨에 맞게 챙길 것 고르기', when: (s) => s.done || s.selected?.length > 0 },
-        { id: 'ok', text: "'다 골랐어요' 누르기", when: (s) => s.done },
+        ...(severalThings(ctx.weather, level) ? [
+          { id: 'pick', text: '날씨에 맞게 챙길 것 고르기', when: (s) => s.done || s.selected?.length > 0, sure: finished, again: () => true },
+          { id: 'ok', text: "'다 골랐어요' 누르기", when: finished },
+        ] : [{ id: 'pick', text: '날씨에 맞게 챙길 것 고르기', when: finished }]), // 하나만 고르면 될 때는 누르는 것이 곧 답
       ];
     case 'entryItems':
       return [
-        { id: 'grab', text: '오늘 필요한 물건 챙기기', when: (s) => s.done || s.grabbed?.length > 0 },
-        { id: 'check', text: '빠진 것이 없는지 다시 보기', after: 3000, when: (s) => s.done },
-        { id: 'go', text: "'나가요' 누르기", when: (s) => s.done },
+        { id: 'grab', text: '오늘 필요한 물건 챙기기', when: (s) => s.done || s.grabbed?.length > 0, sure: finished, again: (s) => s.feedback?.highlight?.length > 0 }, // 빠진 물건이 있음
+        { id: 'check', text: '빠진 것이 없는지 다시 보기', after: 3000, when: finished, sure: finished, again: () => true },
+        { id: 'go', text: "'나가요' 누르기", when: finished },
       ];
     case 'contact':
       return [
@@ -151,6 +163,14 @@ export function missionAdvanceState(missions, index, s, s0) {
   }
   return index;
 }
+
+/** '다시 해 봐요'를 들었을 때: 다시 할 일로 (정해 둔 것이 없으면 그대로) */
+export function missionAgain(missions, index, s) {
+  const k = missions?.findIndex((m) => m.again?.(s)) ?? -1;
+  return k >= 0 ? Math.min(k, index) : index;
+}
+/** 지나왔지만 맞았는지 아직 모르는 할 일 (✓ 하지 않음) */
+export const unsureOf = (missions, s) => (missions && s ? missions.filter((m) => m.sure && !m.sure(s)).map((m) => m.id) : []);
 
 /** 이벤트가 오면 지금 단계(index)를 앞으로 — 같은 단계나 뒤 단계의 이벤트만 반영 (앞 단계 이벤트가 다시 와도 되돌아가지 않음. redo만 되돌림) */
 export function missionAdvance(missions, index, ev) {

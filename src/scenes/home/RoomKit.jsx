@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { CardPic } from '../../ui/Haebot.jsx';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import { usePaused } from '../../ui/pausedContext.js';
+import { sfx } from '../../ui/sfx.js';
 import { formatClock } from '../../engine/clock.js';
 import './room.css';
 
@@ -9,37 +10,48 @@ import './room.css';
 // 화면 가득한 방 그림 앞에서 → 그림(시계·물건·날씨)을 보고 → 큰 그림 카드를 눌러 고른다. 글은 한두 낱말만, 설명은 말과 자막으로
 const URL0 = import.meta.env?.BASE_URL ?? '/';
 
-/** back = 그림 대신 뒤에 놓을 것 (버스 안 창가 자리처럼 살아 있는 배경) */
-export function Room({ bg, back = null, label, className = '', children }) {
+/** back = 그림 대신 뒤에 놓을 것 (버스 안 창가 자리처럼 살아 있는 배경) · sky = 오늘 날씨 (창문이 있는 그림이면 창밖에 보임) */
+export function Room({ bg, back = null, sky = null, label, className = '', children }) {
   return (
     <main className={`room ${className}`} aria-label={label}>
       {back ?? <img className="room__bg" src={`${URL0}images/scenes/v4/${bg}.webp`} alt="" draggable="false" />}
+      <WindowWeather id={sky} art={bg} />
       {children}
     </main>
   );
 }
 
-/** 창밖 날씨: 아침 방 그림(room-morning)의 창유리 두 장에만 그리고, 방 전체도 그 날씨의 빛으로 */
-const PANES = ['M1185 60 1303 38V426L1212 418 1210 375 1185 360Z', 'M1347 24 1533 0 1548 100 1565 200 1600 285V380L1585 375 1530 325 1500 298 1478 312 1445 370V385L1500 402 1480 425 1450 440 1347 432Z'];
+/** 창밖 날씨: 집 그림의 창유리 자리에만 그리고, 방 전체도 그 날씨의 빛으로 (비 오는 날 아침인데 창밖이 맑던 것, 사람 눈 QA 2026-12-25)
+ *  at = 창문이 있는 네모 [왼쪽, 위, 너비, 높이], glass = 유리 (1600×900 그림에서 잰 자리 — 커튼·화분·전등은 비켜 감) */
+const WINDOWS = {
+  'room-morning': { at: [1160, 0, 440, 470], glass: ['M1185 60 1303 38V426L1212 418 1210 375 1185 360Z', 'M1347 24 1533 0 1548 100 1565 200 1600 285V380L1585 375 1530 325 1500 298 1478 312 1445 370V385L1500 402 1480 425 1450 440 1347 432Z'] },
+  'room-wake': { at: [1118, 0, 482, 470], glass: ['M1158 28 1338 13V452L1222 447 1216 398 1184 374 1150 374 1124 398V216L1140 140 1155 50Z', 'M1368 9 1522 0 1526 60 1532 110 1545 185 1568 245 1596 288 1560 318 1552 299 1540 295 1526 311 1516 335 1492 352 1474 380 1472 391 1490 399 1488 447 1465 447 1450 424 1436 446 1412 452 1416 462 1368 461Z'] },
+  'do-wash': { at: [0, 60, 170, 430], glass: ['M20 70 151 98V474L76 478 74 440 66 415 74 398 60 378 40 378 20 392Z'] },
+  'do-shower': { at: [0, 170, 120, 340], glass: ['M8 177 104 200V452L100 470V498L8 505Z'] },
+  'do-dress': { at: [1310, 25, 290, 375], glass: ['M1328 66 1424 50V204L1325 216Z', 'M1465 43 1530 33 1540 90 1552 140 1567 190 1464 200Z', 'M1322 226 1424 218V392L1338 393 1334 366 1322 352Z', 'M1464 214 1570 203 1583 236 1590 262 1588 300 1580 340 1570 393 1542 392 1536 374 1492 373 1484 392H1464Z'] },
+  'do-breakfast': { at: [140, 45, 365, 305], glass: ['M194 52 317 65 319 312 288 312 284 290 262 268 232 266 222 280 196 262 180 268 170 290 150 296 146 262 164 222 182 160 190 100Z', 'M339 67 496 84V262L482 250 468 252 454 244 448 262 428 270 430 300 412 300 398 312 380 304 362 320V340H341Z'] },
+};
 const SKY = { rain: ['#6d8098', '#a9b8c8', .9], snow: ['#b9c6d6', '#f3f7fb', .93], dust: ['#c9ab6a', '#e8d9b0', .88], cold: ['#9cc9ee', '#eef8ff', .62], hot: ['#ff9b45', '#ffe08a', .5] };
-export function WindowWeather({ id }) {
+export function WindowWeather({ id, art }) {
   const sky = SKY[id];
-  if (!sky) return null;
+  const win = WINDOWS[art];
+  if (!sky || !win) return null;
+  const [x0, y0, w, h] = win.at; const k = Math.max(w / 440, h / 470); // 아래 그림들은 room-morning 창문 크기로 그려 두고, 다른 창문에는 옮겨 맞춤
   const spots = Array.from({ length: 34 }, (_, i) => [1170 + ((i * 131) % 430), (i * 89) % 460, .7 + ((i * 7) % 5) / 7]);
   return (
     <>
       <span className={`room__light is-${id}`} aria-hidden="true" />
       <svg className="room__window" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
-        <defs><linearGradient id="win-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={sky[0]} /><stop offset="1" stopColor={sky[1]} /></linearGradient><clipPath id="win-panes">{PANES.map((d) => <path key={d} d={d} />)}</clipPath></defs>
-        <g clipPath="url(#win-panes)">
+        <defs><linearGradient id="win-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={sky[0]} /><stop offset="1" stopColor={sky[1]} /></linearGradient><clipPath id="win-panes">{win.glass.map((d) => <path key={d} d={d} />)}</clipPath></defs>
+        <g clipPath="url(#win-panes)"><g transform={`translate(${x0} ${y0}) scale(${k}) translate(-1160 0)`}>
           <rect x="1160" y="0" width="440" height="470" fill="url(#win-sky)" opacity={sky[2]} />
-          {id === 'hot' && <circle cx="1440" cy="120" r="74" fill="#fff3b0" stroke="#ff7a2a" strokeWidth="12" />}
+          {id === 'hot' && <circle cx={1160 + (w / k) * .64} cy="120" r={Math.min(74, (w / k) * .24)} fill="#fff3b0" stroke="#ff7a2a" strokeWidth="12" />}
           {['rain', 'snow', 'dust'].includes(id) && <g fill={id === 'dust' ? '#b8954f' : id === 'rain' ? '#56677e' : '#dfe8f1'} opacity=".7"><ellipse cx="1240" cy="52" rx="120" ry="46" /><ellipse cx="1440" cy="40" rx="150" ry="58" /><ellipse cx="1560" cy="84" rx="90" ry="40" /></g>}
           {id === 'rain' && <g className="win-fall" stroke="#e3f1ff" strokeWidth="5" strokeLinecap="round">{[0, -460].map((o) => spots.map(([x, y, k]) => <path key={`${o}-${x}-${y}`} d={`M${x} ${y + o}l${-9 * k} ${44 * k}`} opacity={k} />))}</g>}
           {id === 'snow' && <g className="win-fall is-slow" fill="#fff">{[0, -460].map((o) => spots.map(([x, y, k]) => <circle key={`${o}-${x}-${y}`} cx={x} cy={y + o} r={7 * k} />))}</g>}
           {id === 'cold' && <g stroke="#fff" strokeWidth="6" strokeLinecap="round" opacity=".95">{[[1225, 100, 34], [1380, 90, 44], [1500, 250, 38], [1390, 350, 30], [1262, 340, 32]].map(([x, y, r]) => [0, 60, 120].map((a) => <path key={`${x}-${a}`} d={`M${x} ${y - r}V${y + r}`} transform={`rotate(${a} ${x} ${y})`} />))}</g>}
           {id === 'dust' && <g className="wx-sway" stroke="#a88545" strokeWidth="9" strokeLinecap="round" fill="none" opacity=".75">{[150, 220, 290].map((y) => <path key={y} d={`M1190 ${y}c50-34 90 34 140 0s90 34 140 0 90 34 140 0`} />)}</g>}
-        </g>
+        </g></g>
       </svg>
     </>
   );
@@ -61,6 +73,8 @@ export function useSceneShell(state, dispatch, { hintSignal, hintAction = { type
     lastHint.current = hintSignal;
     dispatch(typeof hintAction === 'function' ? hintAction() : hintAction);
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (done) sfx.play('good'); }, [done]);
+  useEffect(() => { if (state.wrongAttempts > 0) sfx.play('no'); }, [state.wrongAttempts]);
   const finished = useRef(false);
   const paused = usePaused(); // 쉬는 동안에는 다음 장면으로 넘어가지 않음
   useEffect(() => {

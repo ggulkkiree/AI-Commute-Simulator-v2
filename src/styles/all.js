@@ -31,6 +31,7 @@ import '../scenes/busRide/busRide.css';
 import '../scenes/walk/mapView.css';
 import '../scenes/walk/crossingView.css';
 import '../scenes/walk/camMap.css';
+import '../scenes/walk/streetWalk.css';
 import '../scenes/walk/walkScene.css';
 import '../ui/openWorldStamps.css';
 import '../scenes/home/practiceHome.css';

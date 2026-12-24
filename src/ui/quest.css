@@ -31,7 +31,7 @@
 @keyframes quest-pop { from { transform: scale(.8); } }
 .quest__steps li.is-now b { color: #a84300; }
 .quest__steps li.is-next button { opacity: .62; }
-.quest__steps li.is-done button { opacity: .8; }
+.quest__steps li:is(.is-done, .is-past) button { opacity: .8; }
 .quest__steps i { right: .05em; top: -.3em; width: 1.75em; height: 1.75em; animation: quest-pop .4s cubic-bezier(.2, 1.6, .4, 1); }
 .quest__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

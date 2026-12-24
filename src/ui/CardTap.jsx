@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { isInputGuarded } from './inputGuard.js';
+import { sfx } from './sfx.js';
 import './cardTap.css';
 
 // 교통카드 찍기 (2026-12-24: 글 안내 대신 카드 하나만 — 누르면 단말기로 날아가고, 끌어서 대도 됨)
-// - mode: 'board'(앞문·타는 곳: "삑, 감사합니다") | 'alight'(뒷문·내리는 곳: "삑, 하차입니다")
+// - mode: 'board'(앞문·타는 곳: 삑 소리 + "감사합니다") | 'alight'(뒷문·내리는 곳: 삑 소리 + "하차입니다")
 // - 끌었을 때는 카드와 단말기가 '겹치면' 찍힘 (손가락 위치가 아니라 카드 자리 + 여유). 빗나가면 카드가 제자리로
 // - onBeep(문장)·onMiss(문장): 소리·자막은 부르는 쪽에서 / onDone(): 찍힌 뒤 0.9초 뒤
 // - onBusy(): 카드를 만지고 있음 (해봇의 도움 시계를 다시 셈 — 천천히 끄는 동안 끼어들지 않게)
 // - deny: 찍었지만 안 됨(잔액 부족) → 초록 ✓ 대신 빨간 ✕
 // - spot: 해봇이 가리킬 자리(data-spot) = 카드 / glow: 힌트를 누르면 카드가 반짝
 export const CARD_TEXT = {
-  board: { where: '앞문 · 타는 곳', ok: '승차 완료', beep: '삑, 감사합니다.' },
-  alight: { where: '뒷문 · 내리는 곳', ok: '하차 완료', beep: '삑, 하차입니다.' },
+  board: { where: '앞문 · 타는 곳', ok: '승차 완료', beep: '감사합니다.' },
+  alight: { where: '뒷문 · 내리는 곳', ok: '하차 완료', beep: '하차입니다.' },
 };
 const FLY_MS = 430;
 const TAP_SLOP = 10; // 이만큼도 안 움직였으면 끌기가 아니라 누르기
@@ -31,7 +32,7 @@ export default function CardTap({ mode = 'board', spot, disabled = false, glow =
   const busy = () => { if (performance.now() - busyAt.current > 900) { busyAt.current = performance.now(); onBusy?.(); } };
 
   const succeed = () => {
-    setDone(true);
+    setDone(true); sfx.play(deny ? 'cardNo' : 'card');
     onBeep?.(text.beep);
   };
   // 날아가는 중·찍힌 뒤: 잠시 쉬기 중에는 그 자리에서 기다림

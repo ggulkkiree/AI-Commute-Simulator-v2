@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
+import { sfx } from '../../ui/sfx.js';
 import {
   initCard, cardReducer, cardSummary, fmt,
   initAlarm, alarmReducer, alarmSummary,
@@ -212,18 +213,19 @@ export function BagScene({ items, company, weather, level, seed, hintSignal, onF
   useEffect(() => { speech.say('내일 가져갈 물건을 가방에 넣어요.'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const help = s.revealed && !s.done ? bagNext(s) : null;
   const byId = (id) => s.pool.find((x) => x.id === id);
+  const worn = (id) => s.neutralIds.includes(id); // 장화: 가방에 넣지 않고 신음 → 고르면 그 자리에서 ✓
   // 넣는 물건의 이름을 말해 줌 (글을 안 읽어도 무엇인지 알게)
-  const toggle = (id) => { if (!s.packed.includes(id)) speech.say(byId(id)?.name ?? '', { force: true }); dispatch({ type: 'TOGGLE_ITEM', itemId: id }); };
+  const toggle = (id) => { if (!s.packed.includes(id)) speech.say(byId(id)?.name ?? '', { force: true }); sfx.play(s.packed.includes(id) ? 'drop' : 'pop'); dispatch({ type: 'TOGGLE_ITEM', itemId: id }); };
   return (
     <Room bg="room-evening" label="가방 챙기기" className="room--bag">
-      <OpenBag items={s.packed.map(byId).filter(Boolean)} onTake={toggle} glow={help?.out} />
+      <OpenBag items={s.packed.filter((id) => !worn(id)).map(byId).filter(Boolean)} onTake={toggle} glow={help?.out} />
       <div className="room-signs">
         <Sign weather={weather?.id ?? 'sunny'} name={weather?.name ?? '맑음'} glow={s.hintTarget === 'banner'} aria-label={`내일 날씨 ${weather?.name ?? '맑음'}`} />
         <Sign pic={placeOf(company.id)} name={company.name} glow={s.hintTarget === 'banner'} />
         {s.hintTarget && s.companyIds.map((id) => <span key={id} className="room-sign is-need"><CardPic item={id} /></span>)}
       </div>
       <section className="shelf" aria-label="방에 있는 물건">
-        {s.pool.filter((it) => !s.packed.includes(it.id)).map((it) => <ItemTile key={it.id} id={it.id} name={itemLabel(it)} glow={help?.put.includes(it.id)} aria-label={`${it.name} 가방에 넣기`} onClick={() => toggle(it.id)} />)}
+        {s.pool.filter((it) => worn(it.id) || !s.packed.includes(it.id)).map((it) => <ItemTile key={it.id} id={it.id} name={itemLabel(it)} on={s.packed.includes(it.id)} glow={help?.put.includes(it.id)} aria-label={worn(it.id) ? `${it.name} 신기` : `${it.name} 가방에 넣기`} aria-pressed={worn(it.id) ? s.packed.includes(it.id) : undefined} onClick={() => toggle(it.id)} />)}
       </section>
       <div className="room__go is-right"><BigButton ariaLabel="다 챙겼어요" reveal={help?.ok} onPress={() => dispatch({ type: 'SUBMIT' })}>다 챙겼어요 ✓</BigButton></div>
     </Room>

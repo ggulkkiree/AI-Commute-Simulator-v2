@@ -22,6 +22,7 @@ import { LOW_BALANCE_CHOICES, evaluateLowBalanceChoice, evaluateRainChoice, getR
 import { CardPic } from '../../ui/Haebot.jsx';
 import { WeatherArt } from '../home/RoomKit.jsx';
 import WeatherFall from '../../ui/WeatherFall.jsx';
+import { useLoop } from '../../ui/sfx.js';
 import './busStop.css';
 
 // 정류장 장면 (기획서 9장 절충안: 판단하는 순간은 1인칭, 결과는 캐릭터 컷)
@@ -289,6 +290,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
   const noMoney = s.cardLowBalance && !s.lowBalanceResolved && !s.boardingWrong; // 카드를 찍으면 '잔액 부족'
   const showCards = s.phase === 'dwelling' && !paused;
   const sky = s.phase === 'rainStart' || s.rain?.choice ? 'rain' : guided ? null : run.weatherId; // 바깥 날씨 (갑자기 온 비가 먼저)
+  const outside = !paused && !['boardingCard', 'boarded'].includes(s.phase); useLoop('birds', outside && sky !== 'rain' ? 1 : 0); useLoop('road', outside ? .2 : 0); useLoop('rain', outside && sky === 'rain' ? 1 : 0);
   const rung = s.hintRung ?? 0; // 도움 사다리 칸 (0 스스로 / 1 번호 보기 / 2 비교 / 3 정답)
   const emphasize = (support.emphasize || rung >= 1) && !guided && (s.phase === 'dwelling' || s.phase === 'confirming');
   const showMine = (guided || support.compareCard || rung >= 2) && ['approaching', 'dwelling', 'departing'].includes(s.phase);

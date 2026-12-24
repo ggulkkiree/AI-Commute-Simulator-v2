@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { missionsOf, missionAdvance, missionAdvanceState } from '../../src/data/missions.js';
+import { missionsOf, missionAdvance, missionAdvanceState, missionAgain, unsureOf } from '../../src/data/missions.js';
+import { initAlarm, alarmReducer, initBag, bagReducer } from '../../src/engine/homeE1.js';
+import { initWeatherApp, initEntryItems, entryItemsReducer } from '../../src/engine/homeE2.js';
+import { world } from '../../src/data/index.js';
 
 const ctx = { plan: { busNumber: '200' }, company: { name: '햇살 베이커리' }, boardStop: { name: '햇살아파트' }, alightStop: { name: '시장 앞' } };
 
@@ -26,6 +29,50 @@ test('알람: 처음 값에서 바꾸면 1번 ✓ (맞았는지는 알려 주지
   const s0 = { hour12: 7, minute: 0, isPM: false, enabled: false };
   assert.equal(missionAdvanceState(m, 0, s0, s0), 0);
   assert.equal(missionAdvanceState(m, 0, { ...s0, minute: 5 }, s0), 1);
+});
+
+// 사람 눈 QA 2026-12-25: 시각이 틀리고 알람이 꺼져 있는데 '시각 ✓ 켜짐 ✓'로 보였음
+test('판단하는 할 일은 정말 끝났을 때만 ✓, 틀렸다고 들으면 그 할 일로 되돌아간다', () => {
+  const m = missionsOf({ scene: 'alarm' }, ctx);
+  let s = { ...initAlarm({ correctWake: 450, level: 'na', seed: 3 }), enabled: true };
+  s = alarmReducer(alarmReducer(s, { type: 'SET_TIME', minutes: 480 }), { type: 'SAVE' });
+  assert.equal(s.done, false);
+  assert.deepEqual(unsureOf(m, s), ['time', 'on'], '틀린 동안에는 ✓ 하지 않음');
+  assert.equal(missionAgain(m, 2, s), 0, '시각이 틀림 → 시각부터');
+  s = alarmReducer({ ...s, enabled: false }, { type: 'SAVE' });
+  assert.equal(missionAgain(m, 2, s), 1, '꺼져 있음 → 켜짐부터');
+  s = alarmReducer(alarmReducer({ ...s, enabled: true }, { type: 'SET_TIME', minutes: 450 }), { type: 'SAVE' });
+  assert.equal(s.done, true);
+  assert.deepEqual(unsureOf(m, s), []);
+  assert.equal(missionAdvanceState(m, 0, s, s), 3);
+});
+
+test('가방·현관: 빠진 것이 있으면 넣기로, 안 가져갈 것만 있으면 다시 보기로', () => {
+  const company = world.companies.find((c) => c.id === 'haessal-bakery') ?? world.companies[0]; const weather = world.weather.find((w) => w.id === 'rain');
+  const bag = missionsOf({ scene: 'bag' }, ctx);
+  let b = initBag({ items: world.items, company, weather, level: 'na', seed: 5 });
+  b = bagReducer(bagReducer(b, { type: 'TOGGLE_ITEM', itemId: 'phone' }), { type: 'SUBMIT' });
+  assert.equal(missionAgain(bag, 2, b), 0);
+  const extra = b.pool.find((x) => b.distractorIds.includes(x.id)).id;
+  b = bagReducer(bagReducer(b, { type: 'TOGGLE_ITEM', itemId: extra }), { type: 'SUBMIT' });
+  assert.equal(missionAgain(bag, 2, b), 1);
+  const hall = missionsOf({ scene: 'entryItems' }, ctx);
+  let e = entryItemsReducer(initEntryItems({ company, weather, items: world.items, level: 'na', seed: 5 }), { type: 'LEAVE_HOME' });
+  assert.equal(missionAgain(hall, 2, e), 0);
+  for (const id of e.mustGrabIds) e = entryItemsReducer(e, { type: 'TOGGLE_ITEM', itemId: id });
+  e = entryItemsReducer(entryItemsReducer(e, { type: 'TOGGLE_ITEM', itemId: e.shelfItems.find((x) => x.distractor).id }), { type: 'LEAVE_HOME' });
+  assert.equal(e.done, false);
+  assert.equal(missionAgain(hall, 2, e), 1);
+});
+
+test("날씨 보기: '다 골랐어요' 단추가 있는 날에만 그 할 일이 있다", () => {
+  const two = { id: 'x', effects: [{ type: 'requireItem', itemIds: ['umbrella'], mode: 'all' }, { type: 'requireItem', itemIds: ['water', 'fan'], mode: 'any' }] };
+  for (const level of ['ga', 'na', 'da']) {
+    for (const weather of [...world.weather, two]) {
+      const ids = missionsOf({ scene: 'weatherApp' }, { ...ctx, weather, level }).map((x) => x.id);
+      assert.equal(ids.includes('ok'), initWeatherApp({ weather, items: world.items, level }).multiSelect, `${weather.id} ${level}`);
+    }
+  }
 });
 
 test('출근 카드 방식 B·C는 다른 할 일', () => {

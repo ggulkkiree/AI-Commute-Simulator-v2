@@ -3,7 +3,8 @@
 @keyframes cut-in { from { opacity: 0; } }
 .cut__bg { position: absolute; inset: 0; background-size: cover; }
 .cut__bg::after { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(rgba(29, 24, 16, 0), rgba(29, 24, 16, .34)); pointer-events: none; }
-.cut__who { position: absolute; left: 41%; bottom: 13%; height: 68%; user-select: none; filter: drop-shadow(0 .5em .7em rgba(20, 24, 34, .4)); animation: cut-who .5s cubic-bezier(.2, 1.2, .4, 1); }
+.cut__who { position: absolute; left: 41%; bottom: 13%; height: 68%; user-select: none; filter: drop-shadow(0 .5em .7em rgba(20, 24, 34, .4)); transform-origin: 50% 100%; animation: cut-who .5s cubic-bezier(.2, 1.2, .4, 1), breathe 2.8s .55s ease-in-out infinite; }
+@keyframes breathe { 50% { scale: 1.007 .986; } } /* 서 있는 캐릭터가 숨 쉬듯 (방·홈도 함께 씀) */
 .cut.is-stop .cut__who { left: 8%; bottom: 15%; height: 60%; }
 @keyframes cut-who { from { transform: translateY(2.5em); opacity: 0; } }
 

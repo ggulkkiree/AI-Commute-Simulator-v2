@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import TurnCards from '../../ui/TurnCards.jsx';
 import { Standing, Walking } from './SignalWidget.jsx';
 import WeatherFall from '../../ui/WeatherFall.jsx';
+import { sfx, useLoop } from '../../ui/sfx.js';
 import './crossingView.css';
 
 // 횡단보도 앞에 선 1인칭 화면 (선생님 2026-12-24: '한 장면 한 장면에 녹여내서', '턴제 느낌으로')
@@ -28,7 +29,7 @@ export default function CrossingView({ phase = 'red', remain = null, soon = fals
     const late = setTimeout(() => setFlat((x) => x ?? true), LOAD_MS);
     const calm = Boolean(el.closest('.stage--reduce-motion')) || matchMedia('(prefers-reduced-motion: reduce)').matches;
     loadTools().then(async (t) => {
-      const v = await t.makeCrossing(el, { rain: sky === 'rain', calm, floorLight: colored, go: live.current.hold, onWeak: () => setFlat(true) });
+      const v = await t.makeCrossing(el, { rain: sky === 'rain' || sky === 'snow', calm, floorLight: colored, go: live.current.hold, onWeak: () => setFlat(true) });
       if (dead) { v.dispose(); return; }
       view.current = v; v.set(live.current); setPole(t.poleAt()); setFlat((x) => x ?? false);
       if (import.meta.env.DEV) window.__cross3d = v;
@@ -36,12 +37,18 @@ export default function CrossingView({ phase = 'red', remain = null, soon = fals
     return () => { dead = true; clearTimeout(late); view.current?.dispose(); view.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { view.current?.set({ go, hold: go || soon, walking, still }); }, [go, soon, walking, still]);
+  useLoop('road', still ? 0 : go ? .25 : .95); useLoop('rain', sky === 'rain' ? 1 : 0);
+  useEffect(() => { // 초록불 동안 삐빅삐빅, 건너는 동안 발걸음
+    if (!go || still) return undefined;
+    sfx.play('signal'); const a = setInterval(() => sfx.play('signal'), 900); let n = 0; const b = walking ? setInterval(() => { n += 1; sfx.play('step', { n }); }, 330) : 0;
+    return () => { clearInterval(a); clearInterval(b); };
+  }, [go, still, walking]);
 
   return (
-    <section className={`crossing is-${phase} ${flat ? '' : 'is-3d'} ${walking ? 'is-walking' : ''} ${still ? 'is-still' : ''}`} aria-label="횡단보도 앞">
+    <section className={`crossing is-${phase} ${flat ? '' : 'is-3d'} ${flat === null ? 'is-loading' : ''} ${walking ? 'is-walking' : ''} ${still ? 'is-still' : ''}`} aria-label="횡단보도 앞">
       <div className="crossing__view">
         {flat ? <img className="crossing__bg" src={`${URL0}images/scenes/v4/crossing.webp`} alt="" draggable="false" /> : <canvas ref={canvas} className={`crossing__stage ${flat === false ? 'is-ready' : ''}`} aria-hidden="true" />}
-        <WeatherFall id={sky} part="tint" />
+        {flat ? <WeatherFall id={sky} part="tint" /> : <i className={`street-light is-${sky}`} aria-hidden="true" />}
         {!flat && pole && ( // 멀리 있는 신호등 → 크게 비춘 창
           <svg className="crossing__zoom" viewBox="0 0 1280 720" aria-hidden="true">
             <path d={`M${pole[0] + 20} ${pole[1] - 34} L918 122 V300 L${pole[0] + 20} ${pole[1] + 36} Z`} /><rect x={pole[0] - 23} y={pole[1] - 42} width="46" height="84" rx="10" />

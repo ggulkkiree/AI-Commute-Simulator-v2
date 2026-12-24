@@ -24,12 +24,13 @@ import { josa } from '../../engine/korean.js';
 import { signalStates, crossingDecision, showRedRemain } from '../../engine/signals.js';
 import SignalWidget from './SignalWidget.jsx';
 import CrossingView, { warmCrossing } from './CrossingView.jsx';
-import CamMap from './CamMap.jsx';
+import StreetWalk from './StreetWalk.jsx';
 import { WALK_VIEW } from '../../data/walkView.js';
 import { placeOf } from '../../data/briefing.js';
 import { preload } from '../../ui/preload.js';
 import CarLayer from './CarLayer.jsx';
 import { planTraffic, decideCross, clearFor } from '../../engine/street.js';
+import { sfx, useLoop } from '../../ui/sfx.js';
 import './walkScene.css';
 
 // 동네 걷기 장면 (기획서 10장, M4)
@@ -40,6 +41,8 @@ import './walkScene.css';
 // 보행 신호(signalMode): off=판단 없음 / auto=빨간불이면 자동으로 멈췄다가 초록불에 다시 걸음 / self=빨간불에 들어가려 하면 한 걸음 뒤로 + 기록
 //   이미 건너는 중이면 신호가 바뀌어도 끝까지 건넘(진입만 판단)
 const SPEED = 220;           // 지도 단위/초
+const STREET_SPEED = 92;     // 거리에서 걸을 때: 1초에 8m쯤 (가볍게 뛰는 빠르기)
+const STREET_STEP = 21;      // 발을 바꾸는 거리
 const OFF_PATH = 170;        // 손가락이 길에서 이만큼 떨어지면 안내
 const OFF_PATH_COOLDOWN = 6000;
 const URL0 = import.meta.env.BASE_URL;
@@ -50,6 +53,8 @@ const CROSS_RED_MS = 2800;    // 처음 배우기: 기다리기를 고르면 이
 const CROSS_WAIT_SEC = 4;     // 연습: 기다리기를 고르면 남은 빨간불을 이만큼으로 줄여 줌 (턴제처럼)
 const CROSS_LOOK_MS = 3000;   // 신호 스스로 지키기: 이만큼 뒤 다시 고름 (불이 바뀌었는지 스스로 봄)
 const CAR_CLEAR_SEC = 2.5;    // 힌트: 차가 이만큼 안 올 때만 건널 곳이 반짝임 (보고 누를 시간)
+const LOST_SAY = 3;           // 더 가까워지지 않고 이만큼 맴돌면 가는 쪽을 다시 말함
+const LOST_SHOW = 5;          // 그래도 맴돌면 발자국 길을 보여 줌
 
 // 횡단보도가 건너는 도로 이름 (가운데 점이 들어 있는 도로)
 function roadCrossed(map, g, e) {
@@ -133,6 +138,13 @@ export default function WalkScene({
   const streetNotedRef = useRef({});    // 차·공사 기록 중복 방지 (3초)
   const lastNodeRef = useRef(startNode);
   const hintSaidRef = useRef(null);
+  const nearestRef = useRef(Infinity); // 지금까지 갈 곳에 가장 가까이 간 거리
+  const lostRef = useRef(0);           // 더 가까워지지 않고 맴돈 횟수
+  const showWayRef = useRef(() => {});
+  const streetRef = useRef(false);     // 지금 거리에서 걷는 중 (지도가 아니라)
+  const [street, setStreet] = useState(false);
+  const firstLook = useMemo(() => initialHeading(g, startNode, targetNode), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { nearestRef.current = shortestPath(gRoute, posRef.current.node ?? startNode, targetNode)?.length ?? Infinity; lostRef.current = 0; }, [gRoute, targetNode]); // eslint-disable-line react-hooks/exhaustive-deps
   const offPathAtRef = useRef(-Infinity); // 장면 시간(초) 기준
   const svgRef = useRef(null);
   const api3dRef = useRef(null); // 3D 지도: 화면 좌표 → 지도 좌표
@@ -428,7 +440,14 @@ export default function WalkScene({
       hintSaidRef.current = id; // 같은 교차점에서 서성여도 한 번만
       speech.say(hint);
     }
-  }, [g, guide, speech, stopAtNode, targetNode, targetStop, targetStopId, beforeNotice, noticeNode]);
+    // 나·다 수준: 같은 데서 맴돌면 가는 쪽을 다시 말하고, 그래도 맴돌면 발자국 길 (45번을 오가도 아무 도움이 없던 것, 사람 눈 QA 2026-12-25)
+    const left = shortestPath(gRoute, id, targetNode)?.length ?? Infinity;
+    if (left < nearestRef.current - 1) { nearestRef.current = left; lostRef.current = 0; return; }
+    lostRef.current += 1;
+    if (quietStart || !['na', 'da'].includes(support?.id)) return;
+    if (lostRef.current === LOST_SAY) speech.say(hint ?? `'가야 할 곳' 그림을 봐요. 지도에서 ${josa(goalName, '을/를')} 찾아봐요.`, { force: true });
+    else if (lostRef.current === LOST_SHOW) showWayRef.current();
+  }, [g, gRoute, guide, speech, stopAtNode, targetNode, targetStop, targetStopId, beforeNotice, noticeNode]);
 
   // 걷기 고리 (손가락을 대고 있거나 누른 곳으로 가는 동안만)
   // Keep gameplay movement/timing in reduced motion; only the view's decorative motion stops.
@@ -438,7 +457,7 @@ export default function WalkScene({
     const tick = (t) => {
       const dt = Math.max(0, Math.min(0.1, (t - last) / 1000)); // rAF 시각과 now() 기준이 달라 첫 프레임이 음수일 수 있음
       last = t;
-      const step = SPEED * dt;
+      const step = (streetRef.current ? STREET_SPEED : SPEED) * dt;
       if (!(signalMode === 'auto' && crossingRef.current?.step === 'ask')) sceneTRef.current += dt; // 자동 멈춤 단계: 횡단보도에서 고르는 동안에는 신호도 기다려 줌 (내 차례)
       if (sceneTRef.current > 25 && !cueRef.current) { cueRef.current = true; setCueOn(true); }
       statesRef.current = signalStates(map, sceneTRef.current);
@@ -522,6 +541,13 @@ export default function WalkScene({
   const hintRungRef = useRef(0);
   const [hintReveal, setHintReveal] = useState(false);
   const lastHint = useRef(hintSignal); // 앞 장면(또는 앞 학생)이 누른 힌트는 세지 않음
+  const showWay = () => { // 도움의 마지막 칸: 발자국 길 / 맞는 정류장 색 표시
+    statsRef.current.revealed = true;
+    setHintReveal(true);
+    if (chooseSide) { cueRef.current = true; setCueOn(true); }
+    speech.say(carNear ? '차가 와요. 지나가면 건너요.' : '주황색 발자국을 따라가요.', { force: true });
+  };
+  showWayRef.current = showWay;
   useEffect(() => {
     if (hintSignal === lastHint.current) return;
     lastHint.current = hintSignal;
@@ -550,12 +576,7 @@ export default function WalkScene({
         speech.say(`지도에서 ${targetStop?.toward ?? '같은 방면'} 정류장을 찾아가요.`, { force: true });
       } else if (next) speech.say(next, { force: true });
       else speech.say(`주황색 동그라미가 ${josa(goalName, '이에요/예요')}. 인도를 따라가요.`, { force: true });
-    } else {
-      statsRef.current.revealed = true;
-      setHintReveal(true);
-      if (chooseSide) { cueRef.current = true; setCueOn(true); }
-      speech.say(carNear ? '차가 와요. 지나가면 건너요.' : '주황색 발자국을 따라가요.', { force: true });
-    }
+    } else showWay();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hintSignal]);
 
@@ -631,6 +652,11 @@ export default function WalkScene({
   }, [g, guide, pos, targetNode, done, hintReveal]);
 
   const character = pointOf(g, pos);
+  // 소리: 발걸음·새소리·찻길·비 (횡단보도 앞에서는 CrossingView가)
+  const stepNo = Math.floor(walked / (street ? STREET_STEP : 34)); const outdoors = !crossing && !paused;
+  useEffect(() => { if (stepNo > 0 && !pos.node) sfx.play('step', { n: stepNo }); }, [stepNo]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (done) sfx.play('good'); }, [done]);
+  useLoop('birds', outdoors && sky !== 'rain' ? 1 : 0); useLoop('road', outdoors ? .3 : 0); useLoop('rain', outdoors && sky === 'rain' ? 1 : 0);
   const dir = pos.node ? { x: 0, y: 1 } : { x: g.node.get(pos.to).x - g.node.get(pos.from).x, y: g.node.get(pos.to).y - g.node.get(pos.from).y };
   // 길 건너편 고르기(E3 Lv.2, M6 검토): 목적지 동그라미를 숨기고 정류장 방면을 보고 스스로 고름
   //   나·다 = 방면 글자를 크게, 가 = 기본 표지만
@@ -715,18 +741,21 @@ export default function WalkScene({
               tapsInside={!GROUND}
             />
           </Suspense>
-        ) : camOn ? <CamMap
+        ) : camOn ? <StreetWalk
+          calm={reducedMotion} start={firstLook} goal={{ stop: companyGoal || secret ? null : targetStop?.id, building: companyGoal ? map.buildings?.find((x) => x.company)?.id : null }}
+          traffic={trafficPlan ? { plan: trafficPlan, tRef: sceneTRef, showDanger: support?.id !== 'ga' } : null} still={paused} cheer={done}
+          onReady={(on) => { streetRef.current = on; setStreet(on); }}
           map={map} stops={stops} view={quietStart ? WALK_VIEW.guided : WALK_VIEW.practice}
-          character={character} avatar={avatar} dir={dir} moving={!pos.node && !done} stepN={reducedMotion ? 0 : Math.floor(walked / 34)}
+          character={character} avatar={avatar} dir={dir} moving={!pos.node && !done} stepN={reducedMotion ? 0 : Math.floor(walked / (street ? STREET_STEP : 34))}
           signalState={sigStates} targetNodeId={secret ? null : targetNode} stopStyle={stopStyle} footsteps={footsteps}
           tapNodes={tapNodes} nextNodeId={nextTap} onTapNode={onTapNode}
           blocked={blockedEdgeId ? [blockedEdgeId] : []} nearCrosswalks={nearSignals.map((x) => x.id)}
           mini={!quietStart} miniTarget={secret ? null : { ...g.node.get(targetNode), img: companyGoal ? placeOf(companyGoal.id) : 'stop' }}
-          goal={goalBox} sky={sky}
+          goalBox={goalBox} sky={sky}
           childKey={`${paused || done}`}
         >
           {trafficPlan && <CarLayer map={map} plan={trafficPlan} tRef={sceneTRef} paused={paused || done} showDanger={support?.id !== 'ga'} />}
-        </CamMap> : <MapView
+        </StreetWalk> : <MapView
           map={map}
           stops={stops}
           svgRef={svgRef}
@@ -794,9 +823,9 @@ export default function WalkScene({
             statsRef.current.modeSwitches += 1;
             setMode((m) => (m === 'tap' ? 'drag' : 'tap'));
           }}
-          aria-label={mode === 'tap' ? '지금은 누르며 걷기. 끌며 걷기로 바꾸기' : '지금은 끌며 걷기. 누르며 걷기로 바꾸기'}
+          aria-label={mode === 'tap' ? '지금은 누르며 걷기. 지도 전체를 보며 끌며 걷기로 바꾸기' : '지금은 끌며 걷기. 거리에서 누르며 걷기로 바꾸기'}
         >
-          <PicIcon name={mode === 'tap' ? 'drag' : 'press'} /><span>{mode === 'tap' ? '끌어서 걷기' : '눌러서 걷기'}</span>
+          <PicIcon name={mode === 'tap' ? 'drag' : 'press'} /><span>{mode !== 'tap' ? '거리 보기' : street ? '지도 보기' : '끌어서 걷기'}</span>
         </button>}
       </aside>
       {crossing && (

@@ -17,8 +17,8 @@ const SKIP = new Set(['onTapNode', 'children']); // onTapNode는 늘 같은 함�
 const StillMap = memo(function StillMap({ childKey, ...p }) { return <MapView {...p} />; }, (p, n) => Object.keys({ ...p, ...n }).every((k) => SKIP.has(k) || same(p[k], n[k])));
 
 /** 비 오는 날에 쓰는 우산: 대는 몸 뒤, 지붕은 머리 위 (준비물 그림의 노란 우산과 같은 색) */
-const UmbrellaPole = () => <svg className="cam-map__umb" viewBox="0 0 300 400" aria-hidden="true"><path d="M162-60 205 258a17 17 0 0 0 33-5" fill="none" stroke="#7a4a22" strokeWidth="11" strokeLinecap="round" /></svg>;
-const UmbrellaTop = () => (
+export const UmbrellaPole = () => <svg className="cam-map__umb" viewBox="0 0 300 400" aria-hidden="true"><path d="M162-60 205 258a17 17 0 0 0 33-5" fill="none" stroke="#7a4a22" strokeWidth="11" strokeLinecap="round" /></svg>;
+export const UmbrellaTop = () => (
   <svg className="cam-map__umb" viewBox="0 0 300 400" aria-hidden="true">
     <path d="M160-106v24" stroke="#7a4a22" strokeWidth="11" strokeLinecap="round" />
     <path d="M-42 62C-34-36 62-84 160-84S354-36 362 62q-33.700-28-67.300 0q-33.700-28-67.400 0q-33.600-28-67.300 0q-33.700-28-67.300 0q-33.700-28-67.400 0q-33.600-28-67.300 0z" fill="#f7cb4d" />
@@ -26,6 +26,18 @@ const UmbrellaTop = () => (
     <path d="M-42 62C-34-36 62-84 160-84S354-36 362 62q-33.700-28-67.300 0q-33.700-28-67.400 0q-33.600-28-67.300 0q-33.700-28-67.300 0q-33.700-28-67.400 0q-33.600-28-67.300 0z" fill="none" stroke="#8a5f14" strokeWidth="7" strokeLinejoin="round" />
   </svg>
 );
+
+/** 작은 지도: 동네 전체에서 나와 갈 곳 */
+export function MiniMap({ map, stops, targetNodeId, blocked, character, target = null }) {
+  const { w, h } = map.size;
+  return (
+    <div className="cam-map__mini" aria-hidden="true">
+      <StillMap map={map} stops={stops} targetNodeId={targetNodeId} blocked={blocked} />
+      <i style={{ left: `${(character.x / w) * 100}%`, top: `${(character.y / h) * 100}%` }} />
+      {target && <img src={`${URL0}images/cards/${target.img}.webp`} alt="" style={{ left: `${(target.x / w) * 100}%`, top: `${(target.y / h) * 100}%` }} />}
+    </div>
+  );
+}
 
 export default function CamMap({ map, view, character, avatar, dir = { x: 0, y: 1 }, stepN = 0, moving = false, onTapNode, children, childKey, mini = false, miniTarget = null, goal = null, sky = null, ...rest }) {
   const tap = useRef(onTapNode); tap.current = onTapNode;
@@ -52,13 +64,7 @@ export default function CamMap({ map, view, character, avatar, dir = { x: 0, y: 
         </span>
       </div>
       <WeatherFall id={sky} />
-      {mini && ( // 작은 지도: 동네 전체에서 나와 갈 곳
-        <div className="cam-map__mini" aria-hidden="true">
-          <StillMap map={map} stops={rest.stops} targetNodeId={rest.targetNodeId} blocked={rest.blocked} />
-          <i style={{ left: `${(character.x / w) * 100}%`, top: `${(character.y / h) * 100}%` }} />
-          {miniTarget && <img src={`${URL0}images/cards/${miniTarget.img}.webp`} alt="" style={{ left: `${(miniTarget.x / w) * 100}%`, top: `${(miniTarget.y / h) * 100}%` }} />}
-        </div>
-      )}
+      {mini && <MiniMap map={map} stops={rest.stops} targetNodeId={rest.targetNodeId} blocked={rest.blocked} character={character} target={miniTarget} />}
     </div>
   );
 }

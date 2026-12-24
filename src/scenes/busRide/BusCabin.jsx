@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { CAM, FRONTS, SEAT_CAM, project as projectWith, visible } from '../../engine/busView.js';
 import { loadRidePhysics } from '../../engine/ridePhysics.js';
 import WeatherFall from '../../ui/WeatherFall.jsx';
+import { sfx, useLoop } from '../../ui/sfx.js';
 import './busCabin.css';
 
 // 버스 안에서 보는 화면 (선생님 2026-12-23: '버스 타고 갈 때 전처럼 버스 내부에서 보는 걸로')
@@ -36,6 +37,7 @@ export default function BusCabin({ viewRef, moving = false, seat = 'stand', sky 
   const [live, setLive] = useState(false);
   const last = useRef(null);
   const frames = useRef({ n: 0, sec: 0 });
+  useLoop('rain', sky === 'rain' ? .8 : 0); useEffect(() => () => sfx.loop('engine', 0), []);
   const fit = () => { // 창밖 캔버스를 알맞은 크기로 (크기가 바뀌면 그림이 지워지므로 다시 그림)
     const c = canvasRef.current; if (!c) return;
     const w = Math.round(CAM.w * sharpness(c));
@@ -52,6 +54,7 @@ export default function BusCabin({ viewRef, moving = false, seat = 'stand', sky 
   const draw = (pos, items, sec = 0, v = null, dt = 0) => {
     last.current = [pos, items, sec];
     if (v > 0 && dt > 0) watch(dt);
+    sfx.loop('engine', v > 0 ? .28 + (.5 * v) / 11 : .2); // 달리는 빠르기만큼
     const ctx = canvasRef.current?.getContext('2d');
     const w = swing.current;
     let tilt = null;

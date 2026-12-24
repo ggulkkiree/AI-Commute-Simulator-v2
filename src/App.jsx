@@ -3,7 +3,7 @@ import { world } from './data/index.js';
 import { supportLevels, speechRateOf } from './data/supportLevels.js';
 import { IMPLEMENTED_SCENES } from './data/practice.js';
 import { goalOf, briefOf, briefStrip, ownPic } from './data/briefing.js';
-import { missionsOf, missionAdvance, missionAdvanceState } from './data/missions.js';
+import { missionsOf, missionAdvance, missionAdvanceState, missionAgain, unsureOf } from './data/missions.js';
 import { coachOf } from './data/orientationCoach.js';
 import { OW_STAGE, JOB_TYPES } from './data/openWorld.js';
 import { WALK_MAPS } from './data/world/maps/ids.js';
@@ -38,6 +38,7 @@ import QuestTimeline from './ui/QuestTimeline.jsx';
 import MyCard from './ui/MyCard.jsx';
 import TownBackdrop from './ui/TownBackdrop.jsx';
 import { SpeechProvider, useSpeech } from './ui/useSpeech.jsx';
+import { sfx } from './ui/sfx.js';
 import { useGuide } from './ui/useGuide.js';
 import { useIdleClose } from './ui/useIdleClose.js';
 import { usePageHidden } from './ui/usePageHidden.js';
@@ -171,6 +172,18 @@ function Shell() {
     window.addEventListener('keydown', stop, true); window.addEventListener('click', stop, true);
     return () => { window.removeEventListener('keydown', stop, true); window.removeEventListener('click', stop, true); };
   }, [guide.busy, frozen]);
+  // 효과음: 처음 누를 때 켜고(브라우저 규칙), 단추를 누를 때마다 톡. 선생님 설정 화면에서는 나지 않음
+  useEffect(() => {
+    const press = (e) => {
+      sfx.unlock(); const b = e.target.closest?.('button, [role="button"]');
+      if (b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !b.closest('.settings, .gate')) sfx.play('tap');
+    };
+    const key = (e) => { if (e.key === 'Enter' || e.key === ' ') press(e); };
+    window.addEventListener('pointerdown', press, true); window.addEventListener('keydown', key, true);
+    return () => { window.removeEventListener('pointerdown', press, true); window.removeEventListener('keydown', key, true); };
+  }, []);
+  const sfxVolume = (active?.sensory.sfxVolume ?? .7) * (state?.device.maxVolume ?? 1);
+  useEffect(() => { sfx.set({ volume: sfxVolume, duck: speech.speaking, hold: paused || settingsOpen }); }, [sfxVolume, speech.speaking, paused, settingsOpen]);
   // 선택 장면(집 준비·연락·회사): 장면 상태를 보고 '지금 할 일' ✓ (s0 = 장면 첫 상태)
   // 읽기 단계(after): 그 할 일이 떠 있고 시간이 지나면 다음으로 (잠시 쉬기 중에는 멈춤)
   useEffect(() => {
@@ -183,8 +196,10 @@ function Shell() {
   const onSceneState = useCallback((s) => setMission((m) => {
     if (!m || !s) return m;
     const s0 = m.s0 ?? s;
-    const index = missionAdvanceState(m.list, m.index, s, s0);
-    return index === m.index && m.s0 ? m : { ...m, s0, index };
+    const again = (s.wrongAttempts ?? 0) > (s0.wrongAttempts ?? 0); // 방금 '다시 해 봐요'를 들음 → 그 할 일로 되돌아감
+    const index = again ? missionAgain(m.list, m.index, s) : missionAdvanceState(m.list, m.index, s, s0);
+    const unsure = unsureOf(m.list, s);
+    return !again && m.s0 && index === m.index && String(unsure) === String(m.unsure) ? m : { ...m, s0: again ? s : s0, index, unsure };
   }), []);
   // 판 정보 → 안내 카드·할 일 목록에 쓰는 이름들
   // 오픈월드 취업센터 훈련: 할 일·안내 카드에 '배우는 일' 이름 (센터의 '직무 훈련' 대신)
@@ -192,7 +207,7 @@ function Shell() {
     const trainCo = step?.params?.training ? world.companies.find((x) => x.id === p?.ow?.quest?.trainingCompanyId) : null;
     const co = trainCo ? { ...trainCo, job: JOB_TYPES[step.params.training]?.name ?? trainCo.job } : tripCompany(world, r); // 퇴근길이면 집 가는 길 (OW8)
     return {
-      plan: r?.plan, company: co, level: active?.level,
+      plan: r?.plan, company: co, level: active?.level, weather: world.weather.find((x) => x.id === r?.weatherId),
       boardStop: world.stops.find((x) => x.id === co?.boardStopId),
       alightStop: world.stops.find((x) => x.id === co?.alightStopId),
       person: world.people.find((x) => x.id === co?.contactPersonId),
@@ -247,7 +262,7 @@ function Shell() {
       setPractice(np); setGameClock(null);
       saveCheckpoint(active.id, { runSpec: r, scene: step.scene, sceneIndex: p.index, sceneState: null, clock: sceneClock(np, r), practice: np }); // 여기서 멈춰도 새 라운드의 판으로 이어지게
       setRoundCut({ p: np, r, done: step.round - 1, next: step.round, total: p.rounds });
-      go('roundCut'); speech.say(`${timesText(step.round - 1)} 했어요. 한 번 더 해요.`);
+      go('roundCut'); sfx.play('star'); speech.say(`${timesText(step.round - 1)} 했어요. 한 번 더 해요.`);
       return;
     }
     const st = world.stages.find((x) => x.id === p.stageId);
@@ -456,7 +471,8 @@ function Shell() {
   const soon = screen === 'brief' ? brief : screen === 'roundCut' ? roundCut : null;
   const soonScene = soon?.p.scenes[soon.p.index]?.scene;
   const briefClock = soon?.r && !practice?.ow ? sceneClock(soon.p, soon.r) : null;
-  const awayBrief = ['contact', 'clockIn', 'work', 'clockOut', 'homeSide'].includes(soonScene); // 집 밖 장면만 연습할 때는 집에서 일어난 시각을 보여 주지 않음
+  // 집 밖 장면만 연습할 때는 집에서 일어난 시각을, 전날 저녁에는 내일 일어날 시각을 '지금'으로 보여 주지 않음 (밤인데 '지금 7:30'이던 것, 사람 눈 QA 2026-12-25)
+  const awayBrief = ['card', 'alarm', 'bag', 'contact', 'clockIn', 'work', 'clockOut', 'homeSide'].includes(soonScene);
   const afterWork = Boolean(run?.trip) || ['clockOut', 'homeSide'].includes(soonScene ?? screen); // 일이 끝난 뒤에는 '출근 9:00'을 보여 주지 않음
 
   const inGameRef = useRef(inGame);
@@ -605,7 +621,7 @@ function Shell() {
       {!guided && practice && QUEST_SCREENS.includes(screen) && (() => {
         const strip = briefStrip(practice.scenes, practice.index);
         const own = (x) => ({ ...x, pic: ownPic(x.pic, runCompany?.id, practice.ow?.quest?.trainingCompanyId ?? runCompany?.id) }); // 회사 건물과 일은 그 회사 그림으로
-        return <QuestTimeline strip={strip.map(own)} goal={own(goalOf(strip, Boolean(run?.trip)))} missions={screen === 'brief' ? [] : (mission?.list ?? []).map(own)} index={mission?.index ?? 0} onSay={(t) => speech.say(t, { force: true })} />;
+        return <QuestTimeline strip={strip.map(own)} goal={own(goalOf(strip, Boolean(run?.trip)))} missions={screen === 'brief' ? [] : (mission?.list ?? []).map(own)} index={mission?.index ?? 0} unsure={mission?.unsure} onSay={(t) => speech.say(t, { force: true })} />;
       })()}
       {guided && coachStep && GUIDE_SCREENS.includes(screen) && !paused && !cardOpen && (
         <CoachGuide step={coachStep} phase={guide.phase} message={coachMsg} target={stepTarget(coachStep, active?.level)}

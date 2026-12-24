@@ -21,7 +21,6 @@ import './settings.css';
 
 // 선생님 설정 (M2): 학생별 가/나/다, 나의 아침 루틴, 감각 설정, 타이밍 여유
 // 교사 키패드·숫자 조절 버튼은 연타 방지를 짧게(100ms) — M2 검토
-const SHOW_SFX_VOLUME = false; // 효과음 재생이 생기면 true (아래 '효과음 크기' 주석)
 const TIMING_LABEL ={ normal: '보통', slow: '느리게', unlimited: '제한 없음' };
 
 /** 별명 칸: 쓰는 동안에는 쓴 그대로 보이고(띄어쓰기·다 지우기도 됨), 저장은 다듬은 말로. 비워 두고 나가면 전의 별명으로 */
@@ -341,13 +340,10 @@ export default function Settings({ onClose, onBusy }) {
             <label className="settings__range">음성 크기 {Math.round(s.sensory.voiceVolume * 100)}%
               <input type="range" min="0" max="1" step="0.1" value={s.sensory.voiceVolume} onChange={(e) => updateStudent(s.id, { sensory: { voiceVolume: Number(e.target.value) } })} />
             </label>
-            {/* 효과음 크기 조절은 숨김 (DESIGN.md 9장): 지금 앱에는 효과음 재생이 없어(useSpeech.jsx는 음성만, vol = 음성 크기) 움직여도 바뀌는 게 없음.
-                저장값 sensory.sfxVolume(records.js DEFAULT_SENSORY 0.7)은 그대로 두고, 효과음을 넣을 때 이 조절을 다시 보이게 함 */}
-            {SHOW_SFX_VOLUME && (
-              <label className="settings__range">효과음 크기 {Math.round(s.sensory.sfxVolume * 100)}%
-                <input type="range" min="0" max="1" step="0.1" value={s.sensory.sfxVolume} onChange={(e) => updateStudent(s.id, { sensory: { sfxVolume: Number(e.target.value) } })} />
-              </label>
-            )}
+            {/* 효과음 (ui/sfx.js, 2026-12-25): 버스·문·카드·발걸음 소리. 소리에 예민한 학생은 0으로 */}
+            <label className="settings__range">효과음 크기 {Math.round(s.sensory.sfxVolume * 100)}%
+              <input type="range" min="0" max="1" step="0.1" value={s.sensory.sfxVolume} onChange={(e) => updateStudent(s.id, { sensory: { sfxVolume: Number(e.target.value) } })} />
+            </label>
           </section>
 
           <section>

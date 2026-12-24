@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
+import { sfx } from '../../ui/sfx.js';
 import PlaceChoice, { StillCabin } from '../busRide/PlaceChoice.jsx';
 import { initContact, contactReducer, contactSummary, lateFromIncidents, lateWhy } from '../../engine/contact.js';
 import BigButton from '../../ui/BigButton.jsx';
@@ -70,6 +71,7 @@ function ContactChat({ company, person, incidents, stop = null, walkLateMin = 0,
   const noNeed = !s.needsContact && s.phase === 'pickContact' && s.activeHint; // 안 늦는 날에는 연락할 사람을 찾으라고 하지 않음
   const msg = revealSkip ? '반짝이는 그림을 눌러요.' : noNeed ? (level === 'ga' && s.hints <= 1 ? '시계를 봐요. 늦을까요?' : '안 늦어요. 연락해야 할까요?') : (s.activeHint?.message ?? s.feedback?.message);
   useEffect(() => { if (msg) sayNow(msg); }, [msg, s.needless, s.wrongTarget, s.wrongReason, s.wrongEta, s.hints]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (s.phase !== 'reply') return undefined; sfx.play('send'); const t = setTimeout(() => sfx.play('reply'), 620); return () => clearTimeout(t); }, [s.phase]);
   useEffect(() => { // 답장도 읽어 줌
     if (!s.replyMessage) return undefined;
     const t = setTimeout(() => sayNow(s.replyMessage), 1300);

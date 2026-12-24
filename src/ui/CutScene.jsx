@@ -1,18 +1,20 @@
 import BigButton from './BigButton.jsx';
+import { PictureSky } from './WeatherFall.jsx';
 import './cutscene.css';
 
 // 장면 사이 그림 (기획서 9장 절충안 → 2026-12-24 밝게 다시): 화면 가득한 그림 앞에 내가 서고, 아래 흰 판에 그림과 큰 버튼 하나
 // - 글은 제목 한 줄(판 위 이름표)이면 충분하게. body는 꼭 필요할 때만
 // - 자막 자리(아래 13%)는 비워 둠. 장면이 바뀔 때는 짧은 페이드(움직임 줄이기면 바로)
+// - sky: 오늘 날씨 (비·눈이면 바깥 그림에 내리고, 버스 안 그림은 창밖에만)
 // - backdrop: 그림 대신 화면 가득 보여 줄 것 (걷기 = 실제 지도, 잘못 탄 버스 = 낯선 버스 안)
 export default function CutScene({
   bg, bgPosition = 'center', backdrop = null, character, characterAlt = '나', characterStyle,
-  title, body, actionLabel, onAction, children, ariaLabel, className = '',
+  title, body, actionLabel, onAction, children, ariaLabel, className = '', sky = null,
 }) {
   const atStop = !backdrop && bg?.includes('/stop-empty'); // 정류장 그림: 찻길이 아니라 왼쪽 인도에 섬
   return (
     <section className={`cut ${atStop ? 'is-stop' : ''} ${className}`} aria-label={ariaLabel ?? (typeof title === 'string' ? title : undefined)}>
-      <div className="cut__bg" style={backdrop ? undefined : { backgroundImage: bg ? `url('${bg}')` : undefined, backgroundPosition: bgPosition }}>{backdrop}</div>
+      <div className="cut__bg" style={backdrop ? undefined : { backgroundImage: bg ? `url('${bg}')` : undefined, backgroundPosition: bgPosition }}>{backdrop ?? <PictureSky bg={bg} id={sky} />}</div>
       {character && <img className="cut__who" src={character} alt={characterAlt} style={characterStyle} draggable="false" />}
       <div className="cut__dock">
         <h1 className="cut__title">{title}</h1>

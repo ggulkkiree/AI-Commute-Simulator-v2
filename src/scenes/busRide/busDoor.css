@@ -15,10 +15,6 @@
 .bus-door__out { position: absolute; bottom: -44%; max-width: none; }
 .bus-door__out.is-plain { inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 3% 50%; } /* 문은 늘 보도 쪽으로 */
 
-/* 비·눈 오는 날: 양옆 유리창도 어둡게 (그림 속 창문 자리) */
-.bus-door__panes { position: absolute; inset: 0; pointer-events: none; clip-path: polygon(0 17%, 7.2% 17%, 7.2% 52%, 8.8% 52%, 8.8% 17%, 35.6% 17%, 35.6% 52%, 75.4% 52%, 75.4% 17%, 100% 17%, 100% 52%, 0 52%); }
-.bus-door__panes > .fall { height: 52%; }
-
 /* 문짝: 닫힘 → 양옆으로 열림 (다 열리면 그림 속 접힌 문이 보임) */
 .bus-door__leaf { position: absolute; top: 0; bottom: 0; width: 50.2%; border: .8em solid #2b3038; background: linear-gradient(115deg, rgba(190, 220, 232, .55) 38%, rgba(235, 247, 252, .8) 39% 47%, rgba(190, 220, 232, .55) 48%); transition: transform 1s cubic-bezier(.45, .05, .3, 1); }
 .bus-door__leaf::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 24%; background: #59616d; border-top: .5em solid #2b3038; }

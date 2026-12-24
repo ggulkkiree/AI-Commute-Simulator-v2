@@ -127,9 +127,9 @@ export function WeatherAppScene({ weather, items, level, seed, hintSignal, onFin
 /** 현관 준비물: 가방 속을 보고, 빠진 물건을 집어 들고 나가기 */
 export function EntryItemsScene({ company, weather, items, bagItems = null, level, seed, hintSignal, onFinish, onSceneState }) {
   const [s, dispatch] = useReducer(entryItemsReducer, null, () => initEntryItems({ company, weather, items, bagItems, level, seed }));
-  useSceneShell(s, dispatch, { hintSignal, summary: entryItemsSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: fbKey(s) });
+  const speech = useSceneShell(s, dispatch, { hintSignal, summary: entryItemsSummary, onFinish, onSceneState, text: s.feedback?.text, sayKey: fbKey(s) });
   const byId = (id) => items.find((x) => x.id === id) ?? { id, name: id };
-  const toggle = (id) => dispatch({ type: 'TOGGLE_ITEM', itemId: id });
+  const toggle = (id) => { if (!s.grabbed.includes(id)) speech.say(byId(id).name, { force: true }); dispatch({ type: 'TOGGLE_ITEM', itemId: id }); };
   const glow = (id) => (s.revealed && s.mustGrabIds?.includes(id)) || s.feedback?.highlight?.includes?.(id);
   return (
     <Room bg="home-hall" label="현관에서 챙기기" className="room--bag room--entry">

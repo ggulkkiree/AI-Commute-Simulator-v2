@@ -205,7 +205,8 @@ export function BagScene({ items, company, weather, level, seed, hintSignal, onF
   useEffect(() => { speech.say('내일 가져갈 물건을 가방에 넣어요.', { id: 'bag.start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const required = new Set([...s.essentialIds, ...s.companyIds, ...s.weatherReqIds]);
   const byId = (id) => s.pool.find((x) => x.id === id);
-  const toggle = (id) => dispatch({ type: 'TOGGLE_ITEM', itemId: id });
+  // 넣는 물건의 이름을 말해 줌 (글을 안 읽어도 무엇인지 알게)
+  const toggle = (id) => { if (!s.packed.includes(id)) speech.say(byId(id)?.name ?? '', { force: true }); dispatch({ type: 'TOGGLE_ITEM', itemId: id }); };
   return (
     <Room bg="room-evening" label="가방 챙기기" className="room--bag">
       <OpenBag items={s.packed.map(byId).filter(Boolean)} onTake={toggle} />

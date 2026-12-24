@@ -10,6 +10,8 @@ import Spotlight from './ui/Spotlight.jsx';
 import CoachGuide, { Praise } from './ui/CoachGuide.jsx';
 import { useGuide } from './ui/useGuide.js';
 import { usePageHidden } from './ui/usePageHidden.js';
+import { preload } from './ui/preload.js';
+import WeatherFall from './ui/WeatherFall.jsx';
 import { SpeechProvider, useSpeech } from './ui/useSpeech.jsx';
 import { guardInput } from './ui/inputGuard.js';
 import { AppStateProvider, useAppState } from './storage/useAppState.jsx';
@@ -253,6 +255,14 @@ function Shell() {
       placed: Boolean(p?.summaries?.some((x) => x.scene === 'contact' && x.summary?.place && (x.round ?? 1) === (step?.round ?? 1))), // 연락하면서 이미 앉았는지
     };
   };
+  // 다음 안내 카드의 배경을 미리 불러 둠 (빈 초록 화면이 잠깐 보이지 않게)
+  const nextStep = practice && run && !guided ? practice.scenes?.[practice.index + 1] ?? null : null;
+  useEffect(() => {
+    if (screen === 'home') preload('images/scenes/v4/room-evening.webp', 'images/scenes/v4/room-wake.webp', 'images/scenes/v4/stop-empty.webp');
+    if (!nextStep || nextStep.scene === 'walk') return; // 걷기는 그림 대신 지도
+    const { bg } = briefOf(nextStep, runCtx(run, nextStep, practice));
+    if (bg) preload(bg.replace(/^\//, ''));
+  }, [screen, practice?.index]); // eslint-disable-line react-hooks/exhaustive-deps
   // 도움 사다리: 내 차례에 스스로 못 하고 시간이 지나면 한 칸 더 도와줌 (잠시 쉬기·해봇이 말하는 동안에는 세지 않음)
   const ladderWait = guided && coach && guide.phase === 'turn' ? ladderDelay(coach, active?.level) : null;
   useEffect(() => {
@@ -903,6 +913,7 @@ function Shell() {
             <div className="brief__map" aria-label="걸어갈 지도">
               <MapView map={walkMap} stops={world.stops} character={me} characterImg={avatarUrl(active.avatar, 'portrait')}
                 targetNodeId={step.params?.chooseSide ? null : goalId} view={briefMapView(me, at(goalId) ?? me)} />
+              <WeatherFall id={sky} />
             </div>
           );
         }
@@ -910,6 +921,7 @@ function Shell() {
           <BriefScene
             key={`brief-${p.index}`}
             map={map}
+            sky={sky}
             brief={b}
             steps={(missionsOf(step, ctx) ?? []).map((m) => ({ ...m, pic: ownPic(m.pic, r.companyId, practice?.ow?.quest?.trainingCompanyId ?? r.companyId) }))}
             avatar={active.avatar}

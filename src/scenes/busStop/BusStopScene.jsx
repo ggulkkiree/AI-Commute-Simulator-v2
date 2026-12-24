@@ -110,7 +110,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
   const coachRef = useRef(onCoachEvent); coachRef.current = onCoachEvent;
   useEffect(() => {
     coachRef.current?.('busStop:sign');
-    preload('images/scenes/v4/bus-front.webp', 'images/scenes/v4/bus-aisle.webp', 'images/scenes/v4/bus-seat.webp', 'images/scenes/v4/bus-cabin.webp'); // 곧 나올 앞문·버스 안
+    preload('images/scenes/v4/bus-front.webp', 'images/scenes/v4/bus-front-glass.webp', 'images/scenes/v4/bus-aisle.webp', 'images/scenes/v4/bus-aisle-glass.webp', 'images/scenes/v4/bus-seat.webp', 'images/scenes/v4/bus-cabin.webp'); // 곧 나올 앞문·버스 안
   }, []);
   useEffect(() => {
     const emit = (ev) => coachRef.current?.(ev);
@@ -275,8 +275,8 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
     return (
       <CutScene
         bg="/images/scenes/v4/stop-empty.webp" bgPosition="8% 60%"
-        backdrop={wrong ? <div className="bus-stop__inside"><img src="/town/haessal-dong.webp" alt="" draggable="false" /><img src="/images/scenes/v4/bus-cabin.webp" alt="다른 버스 안" draggable="false" /></div> : null}
-        character={avatarUrl(avatar, 'work')}
+        backdrop={wrong ? <div className="bus-stop__inside"><img src="/town/haessal-dong.webp" alt="" draggable="false" /><WeatherFall id={sky} glass /><img src="/images/scenes/v4/bus-cabin.webp" alt="다른 버스 안" draggable="false" /></div> : null}
+        character={avatarUrl(avatar, 'work')} sky={sky}
         title={wrong ? '다른 버스를 탔어요' : '내 버스가 갔어요'}
         actionLabel={wrong ? '돌아가요' : '기다려요'}
         onAction={() => {
@@ -384,7 +384,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
         </>
       )}
 
-      {['boardingCard', 'lowBalance', 'boarded'].includes(s.phase) && <BusDoor mode="board" busType={bus?.busType} near={reader >= 1} deny={s.phase === 'lowBalance'} />}
+      {['boardingCard', 'lowBalance', 'boarded'].includes(s.phase) && <BusDoor mode="board" busType={bus?.busType} near={reader >= 1} deny={s.phase === 'lowBalance'} sky={sky} />}
       {s.phase === 'boardingCard' && reader === 2 && (
         <CardTap
           mode="board"

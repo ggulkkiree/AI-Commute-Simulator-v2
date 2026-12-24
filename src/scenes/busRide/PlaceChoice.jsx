@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import TurnCards from '../../ui/TurnCards.jsx';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import BusCabin from './BusCabin.jsx';
+import { GlassSky } from '../../ui/WeatherFall.jsx';
 import { SEE, addStop, createRoad, extendRoad, sceneryOf } from '../../engine/busView.js';
 import './busRide.css';
 
@@ -16,7 +17,7 @@ const PLACES = {
 };
 
 /** guided = 처음 배우기(해봇이 말함), onUnsafe = 안 잡고 서기를 고름, onPicked = 고른 순간, onPlaced(자리) = 앉거나 잡음 */
-export default function PlaceChoice({ level, paused = false, guided = false, hintSignal = 0, onUnsafe, onPicked, onPlaced }) {
+export default function PlaceChoice({ level, paused = false, guided = false, hintSignal = 0, sky = null, onUnsafe, onPicked, onPlaced }) {
   const speech = useSpeech();
   const [going, setGoing] = useState(null); // 고른 자리로 다가가는 중
   const asked = useRef(false);
@@ -48,7 +49,10 @@ export default function PlaceChoice({ level, paused = false, guided = false, hin
   return (
     <>
       <div className={`bus-ride__aisle ${going ? `is-to-${going}` : ''}`}>
-        <img src={`${URL0}images/scenes/v4/bus-aisle.webp`} alt="버스 안 통로. 빈자리와 손잡이가 있어요" draggable="false" />
+        <div className="bus-ride__aisle-view">
+          <img src={`${URL0}images/scenes/v4/bus-aisle.webp`} alt="버스 안 통로. 빈자리와 손잡이가 있어요" draggable="false" />
+          <GlassSky art="bus-aisle" id={sky} />
+        </div>
       </div>
       {!going && !paused && <TurnCards label="어디로 갈까요?" cards={(level === 'da' ? ['seat', 'strap'] : ['aisle', 'seat', 'strap']).map((k) => PLACES[k])} onPick={pick} />}
     </>

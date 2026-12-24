@@ -2,10 +2,11 @@
 
 /* ── 자리 고르기: 버스에 막 올라탄 눈 → 고른 자리로 다가감 ── */
 .bus-ride__aisle { position: absolute; inset: 0; overflow: hidden; animation: aisle-in .5s ease-out; }
-.bus-ride__aisle img { width: 100%; height: 100%; object-fit: cover; user-select: none; transition: transform .8s cubic-bezier(.5, .05, .3, 1), opacity .8s ease-in; }
+.bus-ride__aisle img { width: 100%; height: 100%; object-fit: cover; user-select: none; }
+.bus-ride__aisle-view { position: absolute; inset: 0; transition: transform .8s cubic-bezier(.5, .05, .3, 1), opacity .8s ease-in; }
 @keyframes aisle-in { from { opacity: 0; transform: scale(.96); } }
-.bus-ride__aisle.is-to-seat img { transform-origin: 27% 70%; transform: scale(2.1); opacity: .25; }
-.bus-ride__aisle.is-to-strap img { transform-origin: 72% 18%; transform: scale(1.9); opacity: .25; }
+.bus-ride__aisle.is-to-seat .bus-ride__aisle-view { transform-origin: 27% 70%; transform: scale(2.1); opacity: .25; }
+.bus-ride__aisle.is-to-strap .bus-ride__aisle-view { transform-origin: 72% 18%; transform: scale(1.9); opacity: .25; }
 
 /* ── 버스 안 전광판: 앞유리 위에 달린 검은 판 (그림 + 이름) ── */
 .bus-ride__board {
@@ -59,5 +60,5 @@
 /* ── 문이 열리면(뒷문 앞): 전광판은 내릴 곳 그림 옆으로 (그림 짝 맞추기) ── */
 .bus-ride--doorsOpen .bus-ride__board { left: 14.6%; transform: none; min-width: 0; }
 .bus-ride--alightingCard .bus-ride__board { display: none; }
-@media (prefers-reduced-motion: reduce) { .bus-ride__aisle img { transition: none; } .bus-ride__board.is-look, .bus-ride__goal.is-look, .bus-ride__bell.is-call::after { animation: none; } }
-.stage--reduce-motion .bus-ride__aisle img { transition: none; }
+@media (prefers-reduced-motion: reduce) { .bus-ride__aisle-view { transition: none; } .bus-ride__board.is-look, .bus-ride__goal.is-look, .bus-ride__bell.is-call::after { animation: none; } }
+.stage--reduce-motion .bus-ride__aisle-view { transition: none; }

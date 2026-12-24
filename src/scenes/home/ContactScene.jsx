@@ -37,7 +37,7 @@ export function ContactScene({ boardStop = null, sky = null, ...props }) {
   const choosing = Boolean(stop) && !place;
   useEffect(() => { if (choosing) onSceneState?.({ phase: 'place' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (choosing) {
-    return <main className="room" aria-label="버스 안"><PlaceChoice level={level} paused={paused} hintSignal={hintSignal} onUnsafe={() => { unsafe.current += 1; }} onPlaced={setPlace} /></main>;
+    return <main className="room" aria-label="버스 안"><PlaceChoice level={level} paused={paused} hintSignal={hintSignal} sky={sky} onUnsafe={() => { unsafe.current += 1; }} onPlaced={setPlace} /></main>;
   }
   return <ContactChat {...props} back={place ? <StillCabin place={place} stop={boardStop} sky={sky} /> : null} onFinish={(sm) => onFinish?.(place ? { ...sm, place, unsafe: unsafe.current } : sm)} />;
 }

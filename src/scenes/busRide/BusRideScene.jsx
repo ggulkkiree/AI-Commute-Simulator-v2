@@ -14,7 +14,7 @@ import BusCabin from './BusCabin.jsx';
 import PlaceChoice from './PlaceChoice.jsx';
 import BusDoor from './BusDoor.jsx';
 import { useStreet } from './useStreet.js';
-import { markOf, outsideOf } from '../../engine/busView.js';
+import { FRONTS, markOf, outsideOf } from '../../engine/busView.js';
 import { guardInput } from '../../ui/inputGuard.js';
 import { preload } from '../../ui/preload.js';
 import { josa, countWord } from '../../engine/korean.js';
@@ -28,7 +28,7 @@ import './busRide.css';
 // - 제한 없음 타이밍이면 '다음 정류장으로' 버튼으로 진행
 // - paused = 다 멈춤(해봇이 말하는 동안 포함) / hold = 버스는 달리지만 학생이 할 때까지 시간만 기다려 줌
 const URL0 = import.meta.env.BASE_URL;
-const PASS_MS = 2200; // 안 서고 정류장을 지나가는 동안 (서는 시간은 useStreet의 stopMs)
+const ARRIVE_MAX_MS = 9000; // 창밖 그림이 멈춰 버린 컴퓨터에서도 이만큼 지나면 넘어감
 const SOON_MS = 1200; // 지나갈 정류장이 이만큼 전부터 창밖에 보임
 const EARLY_WALK_MIN = 6;
 const OVERSHOT_WALK_MIN = 8;
@@ -74,7 +74,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
   const rolling = Boolean(place);
   useEffect(() => { // 자리·창밖·뒷문·벨 그림을 미리 (앉는 순간 빈 화면이 보이지 않게)
     emit(startPlace ? 'busRide:placed' : 'busRide:place');
-    preload('images/scenes/v4/bus-seat.webp', 'images/scenes/v4/bus-cabin.webp', 'images/scenes/v4/bus-cabin-plate.webp', 'images/scenes/v4/bus-cabin-straps.webp', 'images/scenes/v4/bus-rear.webp', 'images/scenes/v4/bus-rear-glass.webp', 'images/haebot/bell-off.webp', 'images/haebot/bell-on.webp');
+    preload('images/scenes/v4/bus-seat.webp', 'images/scenes/v4/bus-cabin.webp', 'images/scenes/v4/bus-cabin-plate.webp', 'images/scenes/v4/bus-cabin-straps.webp', 'images/scenes/v4/bus-rear.webp', 'images/scenes/v4/bus-rear-glass.webp', 'images/haebot/bell-off.webp', 'images/haebot/bell-on.webp', ...FRONTS.map((name) => `town/front/${name}.webp`));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 이어하기 저장 지점: 정류장을 떠나 달리기 시작할 때
@@ -162,7 +162,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
   const arriving = s.phase === 'arriving' && !waitTurn;
   const lastLeg = thisIndex === s.stopIds.length - 1 || thisIndex - s.stopIds.indexOf(targetId) >= OVERSHOOT_LIMIT; // 종점이거나 너무 지나쳐서, 벨을 안 눌러도 서는 곳
   const stops = s.bell || lastLeg;
-  const { cabinRef, stopMs } = useStreet({
+  const { cabinRef, arrived } = useStreet({
     rootRef, start: { id: s.departedStopId, name: stopName(s.departedStopId) }, next: { id: thisStopId, name: stopName(thisStopId), goal: onTarget },
     running: rolling && (s.phase === 'riding' || waitTurn), arriving, stops,
     soon: rolling && s.phase === 'riding' && !stops && (remainingMs(timer) ?? Infinity) < SOON_MS,
@@ -170,12 +170,17 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
   });
   const inCabin = rolling && (s.phase === 'riding' || s.phase === 'arriving');
 
-  // 감속 → 완전 정차
+  // 감속 → 완전 정차 (안 서는 곳은 지나감): 창밖의 버스가 정말 선 다음에 문이 열리게 물어보며 기다림
   useEffect(() => {
     if (!arriving || paused) return undefined;
-    if (!s.bell) speech.say(lastLeg ? `${stopName(s.atStopId)}에 서요.` : s.atStopId === targetId ? `${stopName(s.atStopId)}. 벨을 안 눌러서 그냥 지나가요.` : `${stopName(s.atStopId)}, 지나가요.`, { force: lastLeg || s.atStopId === targetId });
-    const t = setTimeout(() => dispatch({ type: 'stopped' }), stops ? stopMs() : PASS_MS);
-    return () => clearTimeout(t);
+    if (!s.bell && !arrived()) speech.say(lastLeg ? `${stopName(s.atStopId)}에 서요.` : s.atStopId === targetId ? `${stopName(s.atStopId)}. 벨을 안 눌러서 그냥 지나가요.` : `${stopName(s.atStopId)}, 지나가요.`, { force: lastLeg || s.atStopId === targetId });
+    const latest = performance.now() + ARRIVE_MAX_MS;
+    const t = setInterval(() => {
+      if (!arrived() && performance.now() < latest) return;
+      clearInterval(t);
+      dispatch({ type: 'stopped' });
+    }, 60);
+    return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [arriving, s.atStopId, paused]);
 
@@ -294,7 +299,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
           <p className="bus-ride__row"><span className="bus-ride__label">{s.phase === 'riding' ? '이번 정류장' : s.phase !== 'arriving' ? '도착' : s.bell || lastLeg ? '곧 서요' : '지나가요'}</span></p>
           <p className="bus-ride__row is-this"><img src={`${URL0}town/map/${markOf(thisStopId)}.webp`} alt="" draggable="false" /><b className="bus-ride__this">{here}</b></p>
           {inCabin && s.bell && <p className="bus-ride__row bus-ride__stop" aria-label="하차 표시등 켜짐"><img src={`${URL0}images/haebot/bell-on.webp`} alt="" draggable="false" />서요!</p>}
-          {s.phase === 'riding' && !guided && !s.bell && <p className="bus-ride__row bus-ride__row--next"><span className="bus-ride__label">다음 정류장</span><span>{display?.display.nextStop ?? '종점'}</span></p>}
+          {s.phase === 'riding' && !guided && !s.bell && <p className="bus-ride__row bus-ride__row--next">{display?.display.nextStop ? <><span className="bus-ride__label">다음 정류장</span><span>{display.display.nextStop}</span></> : <span className="bus-ride__label">종점이에요</span>}</p>}
         </div>
       )}
 

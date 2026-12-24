@@ -38,32 +38,13 @@ const CHOICE_CARDS = [
   { id: 'pass', img: 'leave', label: '보내요', aria: '이 버스 보내기', spot: 'btn-pass' },
 ];
 // 돌발 사건 고르기 그림 (긴 설명은 스피커로)
-/** 만원 버스: 앞 유리 너머로 서 있는 사람들 (버스 그림 784×674의 앞 유리 자리) */
-const FOLK = [
-  [212, 226, 27, '#33261f', '#c99a7a', '#5d6b86'], [288, 214, 27, '#574036', '#d0a383', '#8a5b52'], [366, 222, 28, '#2b2624', '#c4967a', '#5b7a68'], [450, 214, 27, '#6b5a4d', '#d0a383', '#6d6480'], [530, 222, 28, '#2f2723', '#c99a7a', '#8a7650'], [606, 214, 27, '#4a3830', '#cfa081', '#54708a'], [674, 228, 26, '#33261f', '#c4967a', '#7b5a6a'],
-  [250, 278, 33, '#2b2624', '#d6a98a', '#74613f'], [334, 270, 33, '#4d3a30', '#cda081', '#4d6480'], [416, 280, 34, '#33261f', '#d8ab8c', '#7d4f4a'], [500, 270, 33, '#2f2723', '#cda081', '#4f7263'], [584, 280, 34, '#5a463b', '#d6a98a', '#665d7c'], [656, 274, 32, '#2b2624', '#cda081', '#806b45'],
-];
-function Crowd() {
-  return (
-    <svg className="bus-stop__crowd" viewBox="0 0 784 674" role="img" aria-label="사람이 가득 찬 버스 안">
-      <clipPath id="bus-glass"><path d="M172 142q268-14 536-2 9 122 14 236-12 10-30 11-250 10-512-4-14-1-16-14-6-118 8-227z" /></clipPath>
-      <g clipPath="url(#bus-glass)">
-        <rect x="150" y="120" width="590" height="280" fill="#3d4a5c" />
-        {FOLK.map(([x, y, r, hair, skin, wear], i) => (
-          <g key={i}>
-            <path d={`M${x - r * 1.7} ${y + r * 4.6}q0-${r * 3.3} ${r * 1.7}-${r * 3.3}t${r * 1.7} ${r * 3.3}z`} fill={wear} />
-            <circle cx={x} cy={y - r * .16} r={r * 1.08} fill={hair} />
-            <ellipse cx={x} cy={y + r * .22} rx={r * .78} ry={r * .84} fill={skin} />
-            <path d={`M${x - r * .86} ${y - r * .02}q${r * .5}-${r * .72} ${r * 1.72}-${r * .2}q-${r * .1}-${r * .72}-${r * .86}-${r * .74}t-${r * .86} ${r * .94}z`} fill={hair} />
-            <g fill="#3a2c26"><circle cx={x - r * .3} cy={y + r * .26} r={r * .085} /><circle cx={x + r * .3} cy={y + r * .26} r={r * .085} /></g>
-          </g>
-        ))}
-        <rect x="150" y="120" width="590" height="280" fill="rgba(28, 38, 54, .3)" />
-        <path d="M210 120h90L190 400H90zM520 120h46L450 400h-46z" fill="rgba(255, 255, 255, .1)" />
-      </g>
-    </svg>
-  );
-}
+/** 만원 버스: 앞 유리 너머로 꽉 찬 사람들 (버스 그림 784×674의 앞 유리 자리에만 보임) */
+const Crowd = () => (
+  <svg className="bus-stop__crowd" viewBox="0 0 784 674" role="img" aria-label="사람이 가득 찬 버스 안">
+    <clipPath id="bus-glass"><path d="M172 142q268-14 536-2 9 122 14 236-12 10-30 11-250 10-512-4-14-1-16-14-6-118 8-227z" /></clipPath>
+    <image href="/images/scenes/v4/bus-crowd.webp" x="150" y="122" width="590" height="280" preserveAspectRatio="xMidYMid slice" clipPath="url(#bus-glass)" />
+  </svg>
+);
 const LOW_PIC = { getOffCharge: { img: 'charge', label: '충전하기' }, cash: { img: 'cash', label: '현금 내기' }, sneak: { img: 'sneak', label: '그냥 타기' } };
 const RAIN_PIC = { openUmbrella: { img: 'openumbrella', label: '우산 쓰기' }, waitUnderShelter: { img: 'shelter', label: '지붕 아래' }, walkInRain: { img: 'wet', label: '걸어가기' }, goHome: { img: 'backhome', label: '집에 가기' } };
 // 돌발 사건에서 틀렸을 때 안내 (탓하지 않는 말투)

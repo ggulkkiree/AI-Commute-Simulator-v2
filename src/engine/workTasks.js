@@ -301,12 +301,12 @@ function buildSortWithRejectRound(level, rng, round) {
   const slots =
     level === 'da'
       ? [
-          { id: 'normal', label: '정상' },
-          { id: 'check', label: '확인 필요', isReject: true },
+          { id: 'normal', label: '괜찮아요' },
+          { id: 'check', label: '이상해요', isReject: true },
         ]
       : [
           ...REGIONS.map((r) => ({ id: r.id, label: r.label })),
-          { id: 'check', label: '확인 필요', isReject: true },
+          { id: 'check', label: '이상해요', isReject: true },
         ];
 
   const rawBoxes = [];

@@ -150,7 +150,7 @@ function ContactChat({ company, person, incidents, stop = null, walkLateMin = 0,
               : composing && (
                 <div className="chat__parts">{['who', 'reason', 'eta'].map((k) => (
                   <button key={k} type="button" className={ask === k ? 'is-now' : ''} aria-label={`${ASK[k]} ${chosen(k) ?? '아직 안 골랐어요'}`} onClick={() => setAsk(k)}>
-                    {chosen(k) ? pictureOf(partPic[k](chosen(k))) : <span className="card-pic is-hole">?</span>}
+                    {chosen(k) ? pictureOf(partPic[k](chosen(k))) : <span className="card-pic is-hole"><i>?</i></span>}
                   </button>
                 ))}</div>
               )}

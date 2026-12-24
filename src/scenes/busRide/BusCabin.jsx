@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { CAM, SEAT_CAM, project as projectWith, visible } from '../../engine/busView.js';
+import { CAM, FRONTS, SEAT_CAM, project as projectWith, visible } from '../../engine/busView.js';
 import { loadRidePhysics } from '../../engine/ridePhysics.js';
 import WeatherFall from '../../ui/WeatherFall.jsx';
 import './busCabin.css';
@@ -12,7 +12,6 @@ import './busCabin.css';
 // - seat: 'stand' = 통로에 서서 / 'sit' = 오른쪽 창가에 앉아서 (선생님 2026-12-24: 의자가 그림과 따로 떠 있던 것을 앉은 눈높이 그림으로)
 const URL0 = import.meta.env.BASE_URL;
 const K = .7; // 창밖은 조금 작게 그려 가볍게
-const PICS = ['apartment', 'bakery', 'bank', 'cafe', 'church', 'cityhall', 'community', 'factory', 'fringe', 'gate', 'hanok', 'hanok2', 'laundry', 'library', 'market', 'park', 'pavilion', 'pharmacy', 'public', 'shop', 'station', 'store', 'tree', 'villa'];
 const cache = new Map();
 function picture(url) {
   if (!cache.has(url)) { const im = new Image(); im.src = url; cache.set(url, im); }
@@ -68,7 +67,7 @@ export default function BusCabin({ viewRef, moving = false, seat = 'stand', sky 
   useEffect(() => { if (last.current) draw(...last.current); }, [seat]); // eslint-disable-line react-hooks/exhaustive-deps
   useImperativeHandle(viewRef, () => ({ draw, kick: (power) => swing.current?.ride.kick(power) }), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // 그림이 늦게 오면 다시 그림
-    const list = [...PICS.map(pic), picture(`${URL0}images/scenes/v4/car.svg`)].filter((im) => !ready(im));
+    const list = [...FRONTS.map(pic), picture(`${URL0}images/scenes/v4/car.svg`)].filter((im) => !ready(im));
     const again = () => { if (last.current) draw(...last.current); };
     list.forEach((im) => im.addEventListener('load', again));
     return () => list.forEach((im) => im.removeEventListener('load', again));
@@ -225,12 +224,25 @@ function stop(ctx, it, z) {
   ctx.fillRect(x - .13 * k, y - 2.5 * k, .07 * k, .06 * k); ctx.fillRect(x + .06 * k, y - 2.5 * k, .07 * k, .06 * k);
   ctx.fillStyle = it.goal ? '#d95f00' : '#1f5fc4'; ctx.fillRect(x - .13 * k, y - 2.77 * k, .26 * k, .14 * k);
   // 이름판 (뒤에 있는 건물의 지붕·간판을 가리지 않게 낮게)
-  ctx.font = `900 ${.28 * k}px "Pretendard", "Noto Sans KR", sans-serif`;
-  const w = Math.max(1.5 * k, ctx.measureText(it.name).width + .4 * k);
+  const w = Math.max(1.5 * k, nameWidth(ctx, it.name) * .28 * k + .4 * k);
   ctx.fillStyle = '#fff'; round(ctx, x - w / 2 - .05 * k, y - 2.13 * k, w + .1 * k, .7 * k, .16 * k);
   ctx.fillStyle = it.goal ? '#d95f00' : '#1f5fc4'; round(ctx, x - w / 2, y - 2.08 * k, w, .6 * k, .13 * k);
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(it.name, x, y - 1.77 * k);
+  ctx.save();
+  ctx.translate(x, y - 1.77 * k); ctx.scale(.28 * k / SIGN, .28 * k / SIGN);
+  ctx.font = SIGN_FONT; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(it.name, 0, 0);
+  ctx.restore();
+}
+// 이름판 글자: 한 크기로 정해 두고 늘이고 줄여 그림 (프레임마다 글꼴을 새로 고르고 너비를 재면 느린 컴퓨터가 버벅임)
+const SIGN = 40;
+const SIGN_FONT = `900 ${SIGN}px "Pretendard", "Noto Sans KR", sans-serif`;
+const widths = new Map();
+function nameWidth(ctx, name) {
+  if (widths.has(name)) return widths.get(name);
+  ctx.font = SIGN_FONT;
+  const w = ctx.measureText(name).width / SIGN;
+  if (document.fonts?.status !== 'loading') widths.set(name, w);
+  return w;
 }
 function round(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
 function river(ctx, it, pos) {
@@ -238,7 +250,7 @@ function river(ctx, it, pos) {
   if (b <= a) return;
   for (const [x1, x2] of [[2.85, 160], [-160, -8.65]]) {
     flat(ctx, '#6cbfe0', x1, x2, a, b);
-    for (let i = 0; i < 6; i += 1) { const z = it.z + 2 + i * 3.4 - pos; if (z > a) flat(ctx, 'rgba(255,255,255,.4)', x1 > 0 ? 6 + i * 3 : -20 - i * 4, x1 > 0 ? 9 + i * 4 : -14 - i * 3, z, z + .25); }
+    for (let i = 0; i < 6; i += 1) { const z = it.z + 2 + i * 3.4 - pos; if (z > a && z < b) flat(ctx, 'rgba(255,255,255,.4)', x1 > 0 ? 6 + i * 3 : -20 - i * 4, x1 > 0 ? 9 + i * 4 : -14 - i * 3, z, z + .25); }
   }
   for (const x of [2.95, -8.75]) { // 다리 난간
     quad(ctx, '#e8e2d6', [project(x, .85, a), project(x, 1.05, a), project(x, 1.05, b), project(x, .85, b)]);

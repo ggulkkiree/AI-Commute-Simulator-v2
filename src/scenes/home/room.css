@@ -240,7 +240,8 @@
 .chat__parts .card-pic { border-radius: .8em; }
 .chat__parts .card-pic:not(.is-hole) { animation: room-pop .4s cubic-bezier(.2, 1.5, .4, 1); }
 .chat__parts .is-now .card-pic { box-shadow: 0 0 0 .28em #ff8a1f; }
-.card-pic.is-hole { display: grid; place-items: center; background: #fff8dd; font-size: 1em; font-weight: 900; color: #a8946b; }
+.card-pic.is-hole { display: grid; place-items: center; container-type: inline-size; background: #fff8dd; color: #a8946b; }
+.card-pic.is-hole i { font-size: 62cqw; font-style: normal; font-weight: 900; line-height: 1; }
 .bubble { padding: .6em .85em !important; border-radius: 1.2em; font-size: calc(1.05em * var(--text-scale, 1)); font-weight: 700; line-height: 1.4; }
 .bubble--me { align-self: flex-end; max-width: 94%; background: #ffe36b; }
 .bubble--them { align-self: flex-start; max-width: 90%; background: #fff; box-shadow: 0 .15em .5em rgba(20, 24, 34, .16); animation: room-pop .4s cubic-bezier(.2, 1.5, .4, 1); }

@@ -12,6 +12,7 @@
   transform-origin: left center;
   border-radius: inherit;
   background: #8fb0ff; /* 차분한 파랑, 빨강 금지 */
+  transition: transform .1s linear; /* 타이머가 80ms마다 알려 주는 것을 부드럽게 이음 */
 }
 .timer-gauge__paused {
   position: absolute;

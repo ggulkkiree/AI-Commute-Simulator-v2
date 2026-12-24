@@ -12,7 +12,7 @@ export const MARK_AHEAD = 15.5; // 그때 큰 창에 꽉 차게 보이는 건물
 export const SEE = 130; // 보이는 거리
 
 /** 정류장을 알아보는 그림: 글을 못 읽어도 '내릴 곳'과 '이번 정류장', 창밖의 건물을 짝 맞출 수 있게 (2026-12-24) */
-const MARKS = [[/^home-front/, 'apartment'], [/^central-market/, 'gate'], [/^village/, 'hanok2'], [/^villa/, 'villa'], [/^bakery/, 'bakery'], [/^blue-library/, 'library'], [/^byeolbit-park/, 'park'], [/^byeolbit-station/, 'station'], [/^byeolbit/, 'cafe'], [/^haessal-park/, 'pavilion'], [/^metro/, 'public'], [/^industrial/, 'factory'], [/^pharmacy/, 'pharmacy'], [/^community/, 'community'], [/^city/, 'cityhall']];
+const MARKS = [[/^home-front/, 'apartment'], [/^central-market/, 'gate'], [/^village/, 'village'], [/^villa/, 'villa'], [/^bakery/, 'bakery'], [/^blue-library/, 'library'], [/^byeolbit-park/, 'park'], [/^byeolbit-station/, 'station'], [/^byeolbit/, 'cafe'], [/^haessal-park/, 'pavilion'], [/^metro/, 'public'], [/^industrial/, 'factory'], [/^pharmacy/, 'pharmacy'], [/^community/, 'community'], [/^city/, 'cityhall']];
 export const markOf = (stopId = '') => MARKS.find(([re]) => re.test(stopId ?? ''))?.[1] ?? 'shop';
 
 // 정류장 둘레 풍경: 알아보는 그림은 그 정류장에만 나오게, 여기에는 어디에나 있는 건물만 (전주 풍경, 2026-12-23)
@@ -35,6 +35,8 @@ function around(stopId) {
 }
 /** 그 정류장 둘레의 흔한 건물들 (알아보는 건물은 markOf: 정류장마다 한 번만 세움) */
 export const wayOf = (stopId = '') => around(stopId ?? '');
+/** 창밖에 나올 수 있는 그림 모두 (public/town/front). 버스가 떠나기 전에 미리 받아 둠 */
+export const FRONTS = [...new Set([...MARKS.map(([, name]) => name), 'shop', 'tree', ...[HOME, MARKET, HANOK, BAKERY, LAKE, WORKS, TOWN, FIELD].flat().filter(Boolean)])];
 
 const WIDE = 10; // 건물 한 채 폭
 const GAP = 1.4;
@@ -117,8 +119,9 @@ export function buildTrack(stops, lengths, isCountry = () => false) {
     addStop(road, at[i], s.name, i === stops.length - 1);
     if (i < stops.length - 1 && isCountry(i)) { // 멀리 가는 길은 다리로 강을 건넘
       const z = at[i] + (at[i + 1] - at[i]) * .5 + 6;
-      road.items = road.items.filter((it) => it.z > z + 22 || it.z + (it.w ?? 0) < z);
-      road.items.push({ kind: 'river', x: 0, z, len: 22 });
+      const len = Math.min(22, at[i + 1] - 4 - z); // 다음 정류장에는 닿지 않게
+      road.items = road.items.filter((it) => it.z > z + len || it.z + (it.w ?? 0) < z);
+      road.items.push({ kind: 'river', x: 0, z, len });
     }
   });
   return { at, items: road.items };
@@ -136,6 +139,18 @@ export function nextSpeed(v, { stopping, moving, dt, stopSec = 1.8 }) {
 }
 /** 지금 빠르기에서 stopSec 규칙으로 설 때까지 더 가는 거리 */
 export const stopDistance = (v, stopSec = 1.8) => (v * v * stopSec) / (2 * CRUISE);
+const STEP = 1 / 60;
+/** 버스를 dt초만큼 몲. halt = 설 자리(m, 없으면 계속 달림). 한 번에 많이 지나가는 느린 컴퓨터에서도 같은 자리에 서게 잘게 나눔 */
+export function drive(bus, dt, stopSec) {
+  for (let rest = dt; rest > 1e-6; rest -= STEP) {
+    const h = Math.min(STEP, rest);
+    if (bus.halt != null && bus.halt - bus.pos <= stopDistance(bus.v, stopSec)) bus.brake = true;
+    const v0 = bus.v;
+    bus.v = nextSpeed(v0, { stopping: bus.brake, moving: true, dt: h, stopSec });
+    bus.pos += ((v0 + bus.v) / 2) * h;
+  }
+  return bus;
+}
 
 /** 그 정류장에서 문이 열리면 보이는 밖: 동네 그림과 그 앞에 설 가게 자리(그림 속 x). 모르는 곳은 빈 정류장 거리 */
 const OUTSIDE = {

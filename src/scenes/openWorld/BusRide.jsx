@@ -23,43 +23,46 @@ export default function BusRide({ ride, level = 'na', reduceMotion = false, paus
   const cabinRef = useRef(null);
   const clock = useRef(0);
   const live = useRef({});
-  live.current = { paused, bell, say };
+  live.current = { paused, bell, say, calm: reduceMotion };
   const lastLeg = leg === last - 1;
   const [track] = useState(() => buildTrack(ride.stops, ride.minutes.map((m) => rideSeconds(m) * SPEED), (i) => ride.minutes[i] >= 5)); // 멀리 가는 구간은 들판과 강
 
   useEffect(() => {
-    live.current.say?.(`${ride.number}번 버스를 탔어요. ${josa(ride.stops[last].name, '으로/로')} 가요.`, { force: true });
+    const goal = ride.stops[last].name;
+    live.current.say?.(`${ride.number}번 버스를 탔어요. ${last === 1 ? `${goal}에서 내려요. 벨을 눌러요.` : `${josa(goal, '으로/로')} 가요.`}`, { force: true }); // 바로 다음이 내릴 곳이면 벨 이야기까지
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let raf = 0;
     let prev = performance.now();
     let t = 0;
-    let told = leg === 0;
+    let told = leg === 0; // 첫 구간은 '탔어요' 말이 아직 나오는 중
     let went = false;
     const sec = rideSeconds(ride.minutes[leg]);
     const from = track.at[leg];
     const to = track.at[leg + 1];
     const wait = leg === 0 ? 1.2 : STOP_SEC;
     const at = { x: from };
-    const put = (x, dt = 0) => { // 빠르기 = 온 거리 ÷ 지난 시간 (쉬는 중이면 dt 0)
-      const v = dt > 0 && !reduceMotion ? Math.max(0, (x - at.x) / dt) : null;
+    const put = (x, dt = 0) => { // 빠르기 = 온 거리 ÷ 지난 시간
+      const { calm } = live.current;
+      const v = dt > 0 && !calm ? Math.max(0, (x - at.x) / dt) : null;
       at.x = x;
-      cabinRef.current?.draw(x, track.items, reduceMotion ? 0 : clock.current, v, dt);
+      cabinRef.current?.draw(x, track.items, calm ? 0 : clock.current, v, dt);
     };
     put(from);
     const frame = (now) => {
       const dt = Math.min(1, (now - prev) / 1000); // 화면이 뜸하게 그려져도(느린 컴퓨터) 버스 시간은 그대로
       prev = now;
-      if (!live.current.paused) { t += dt; clock.current += dt; }
+      if (live.current.paused) { raf = requestAnimationFrame(frame); return; } // 쉬는 중: 그림은 그대로
+      t += dt; clock.current += dt;
       const p = Math.min(1, Math.max(0, (t - wait) / sec));
-      if (!went && p > 0) { went = true; setRunning(true); if (reduceMotion) put((from + to) / 2); } // 떠났으면 지난 정류장이 창밖에 남아 있지 않게
+      if (!went && p > 0) { went = true; setRunning(true); if (live.current.calm) put((from + to) / 2); } // 떠났으면 지난 정류장이 창밖에 남아 있지 않게
       if (!told && t > wait) { // 진짜 버스처럼 떠날 때 다음 정류장 안내
         told = true;
         live.current.say?.(lastLeg ? `이번 정류장은 ${ride.stops[leg + 1].name}. 내릴 곳이에요. 벨을 눌러요.` : `이번 정류장은 ${ride.stops[leg + 1].name}.`, { force: true });
       }
       const ease = p < .5 ? 2 * p * p : 1 - ((-2 * p + 2) ** 2) / 2;
-      if (!reduceMotion) put(from + (to - from) * ease, live.current.paused ? 0 : dt);
+      if (!live.current.calm) put(from + (to - from) * ease, dt);
       if (p >= 1) {
         put(to);
         setRunning(false);

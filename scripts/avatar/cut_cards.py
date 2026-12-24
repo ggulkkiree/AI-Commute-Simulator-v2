@@ -27,12 +27,13 @@ SHEETS = {
     'n_cards14': ('nohold', 'lost', 'roadwork', 'timetable', 'ontime', 'shelter', 'backhome', 'wet', 'cross'),
     'n_cards15': ('greet-library', 'greet-cafe', 'greet-mart', 'greet-laundry', 'greet-clean', 'greet-logistics', 'put-badge', 'gloves-off', 'wash-cups'),
     'n_cards16': ('fruits', 'veggies', 'snacks', 'drinks', 'tops', 'trousers', 'socks', 'outerwear', 'buscard'),
+    'n_cards17': ('box-ok', 'box-bad', 'idcard', 'wait', 'casual', 'call', 'stay-home', 'sneak-late', 'arms-crossed'),
     'n_cards18': ('any', 'teacher-says', 'dunno', 'hide', 'blame', 'endure', 'tell-sick', 'tell-mistake', 'danger-stop'),
     'n_items3': ('apron', 'boots', 'coat', 'medicine', 'phone', 'pillow', 'shower', 'wash', 'work-gloves'),
     'n_items2': ('doll', 'snack', 'game', 'mask', 'fan', 'umbrella', 'transit-card', 'name-tag', 'water'),
 }
 BLUE = ('buscard', 'transit-card')  # 교통카드는 어디서나 같은 진한 파랑 (단말기에 대는 카드·충전 그림과 같은 색)
-TRIM = {'bell': (.07, .03, .83, .79), 'medal': (.11, .07, .89, .85), 'idcard': (0, 0, .885, .885)}  # 구석에 남은 것 잘라 내기
+TRIM = {'bell': (.07, .03, .83, .79), 'medal': (.11, .07, .89, .85)}  # 구석에 남은 것 잘라 내기
 
 
 def runs(on):

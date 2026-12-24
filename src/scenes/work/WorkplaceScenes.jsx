@@ -21,8 +21,8 @@ import './work.css';
 // 엔진: engine/workplace.js·workTasks.js (Antigravity 작성). 모든 조작은 '누르기'(끌기 없음 — 태블릿·다 수준 공통)
 
 const GREET = {
-  'in-polite': { img: 'greet', label: '안녕하세요' }, 'in-leave': { img: 'bye', label: '먼저 갈게요' }, 'in-casual': { icon: 'hand', label: '나 왔어!' }, 'in-ignore': { img: 'work', label: '그냥 일해요' },
-  'out-polite': { img: 'bye', label: '내일 뵙겠습니다' }, 'out-morning': { img: 'greet', label: '안녕하세요' }, 'out-casual': { icon: 'hand', label: '나 먼저 갈게' }, 'out-silent': { img: 'door', label: '그냥 나가요' },
+  'in-polite': { img: 'greet', label: '안녕하세요' }, 'in-leave': { img: 'bye', label: '먼저 갈게요' }, 'in-casual': { img: 'casual', label: '나 왔어!' }, 'in-ignore': { img: 'work', label: '그냥 일해요' },
+  'out-polite': { img: 'bye', label: '내일 뵙겠습니다' }, 'out-morning': { img: 'greet', label: '안녕하세요' }, 'out-casual': { img: 'casual', label: '나 먼저 갈게' }, 'out-silent': { img: 'door', label: '그냥 나가요' },
 };
 /** 회사 앞: 나와 담당자가 마주 섬 */
 function Meet({ person, avatar, talk }) {
@@ -182,8 +182,8 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
       : <BoxArt color={REGION_COLOR[it.region]} mark={REGION_MARK[it.region]} name={it.regionLabel} damaged={it.damaged} />);
   const bin = (sl) => (s.kind === 'sortByType' ? WORK_PIC(sl.label, sl.icon)
     : s.kind === 'sortByLabel' ? { node: <span className="card-pic is-shelf" style={{ '--c': sl.color ? SHELF_COLOR[sl.color] : '#7d8798' }}><i /><i /><i />{sl.range && <b>{sl.range[0]}<br />~{sl.range[1]}</b>}</span> }
-      : sl.isReject ? { node: <span className="card-pic is-bin is-reject"><b>!</b></span> } : { node: <span className="card-pic is-bin" style={{ '--c': REGION_COLOR[sl.id] ?? '#5a86c4' }}>{REGION_MARK[sl.id] ? <PicIcon name={REGION_MARK[sl.id]} /> : <b>✓</b>}</span> });
-  const binName = (sl) => (s.kind === 'sortByLabel' ? (sl.color ? sl.label.split(' ')[0] : '책장') : sl.isReject ? '확인' : sl.label);
+      : sl.isReject ? { img: 'box-bad' } : !REGION_MARK[sl.id] ? { img: 'box-ok' } : { node: <span className="card-pic is-bin" style={{ '--c': REGION_COLOR[sl.id] }}><PicIcon name={REGION_MARK[sl.id]} /></span> });
+  const binName = (sl) => (s.kind === 'sortByLabel' ? (sl.color ? sl.label.split(' ')[0] : '책장') : sl.label);
 
   return (
     <Room bg={workRoomOf(company.id)} label={`${company.name} 일하기`} className={`room--table room--work is-${s.kind}`}>

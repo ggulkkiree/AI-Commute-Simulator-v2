@@ -131,10 +131,6 @@ export async function saveState(state) {
   }
 }
 
-export function storageStatus() {
-  return { persistent };
-}
-
 /** 망가진 원본 사본 목록: [{ key, savedAt, size, inMemory? }] (오래된 것부터) */
 export function listCorruptCopies() {
   const list = [];

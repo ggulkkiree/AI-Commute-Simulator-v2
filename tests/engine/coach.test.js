@@ -1,21 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initCoach, currentStep, coachEvent, coachTap, coachHolds, stepMessage, stepCards, ladderDelay, coachEscalate } from '../../src/engine/coach.js';
+import { initCoach, currentStep, coachEvent, stepMessage, stepCards, ladderDelay, coachEscalate } from '../../src/engine/coach.js';
 import { coach } from '../../src/data/orientationCoach.js';
 
 const steps = [
-  { id: 'a', target: 'x', message: 'A', advance: { tap: true }, block: true },
-  { id: 'b', target: 'y', message: 'B', advance: { event: 'walk:dragStart' }, block: false },
-  { id: 'c', when: 'walk:nearCrossing', target: 'z', message: 'C', advance: { event: 'walk:crossed' }, block: false },
+  { id: 'a', target: 'x', message: 'A', advance: { event: 'ok' } },
+  { id: 'b', target: 'y', message: 'B', advance: { event: 'walk:dragStart' } },
+  { id: 'c', when: 'walk:nearCrossing', target: 'z', message: 'C', advance: { event: 'walk:crossed' } },
 ];
 
-test('누르면 다음, 이벤트가 오면 다음, when 단계는 그 이벤트까지 숨어 기다림', () => {
+test('이벤트가 오면 다음, when 단계는 그 이벤트까지 숨어 기다림', () => {
   let c = initCoach(steps);
   assert.equal(currentStep(c).id, 'a');
-  assert.equal(coachHolds(c), true);           // block 단계 → 장면 멈춤
-  c = coachTap(c);
+  c = coachEvent(c, 'ok');
   assert.equal(currentStep(c).id, 'b');
-  assert.equal(coachHolds(c), false);
   c = coachEvent(c, 'walk:tapNode');           // 누르며 걷기로도 통과
   assert.equal(currentStep(c), null);          // c는 nearCrossing 기다림
   c = coachEvent(c, 'walk:nearCrossing');
@@ -24,21 +22,20 @@ test('누르면 다음, 이벤트가 오면 다음, when 단계는 그 이벤트
   assert.equal(c.done, true);
 });
 
-test('when 이벤트가 먼저 와 있었으면 바로 보임, 누름이 필요 없는 단계에서 탭은 무시', () => {
+test('when 이벤트가 먼저 와 있었으면 바로 보임', () => {
   let c = initCoach(steps);
   c = coachEvent(c, 'walk:nearCrossing');      // 미리 봄
-  c = coachTap(c); c = coachEvent(c, 'walk:dragStart');
+  c = coachEvent(coachEvent(c, 'ok'), 'walk:dragStart');
   assert.equal(currentStep(c).id, 'c');
-  assert.equal(coachTap(c), c);
 });
 
 test('정류장 갈래: 오답 버스가 먼저 오면 보내기 단계, 정답 버스면 타기 단계로 건너뜀', () => {
   const br = [
-    { id: 's1', message: '표지', advance: { tap: true }, block: true },
+    { id: 's1', message: '표지', advance: { event: 'ok' } },
     { id: 'wrong', when: 'busStop:wrongBusDwelling', message: '보내요', advance: { event: 'busStop:approaching' } },
     { id: 'right', when: 'busStop:targetBusDwelling', message: '타요', advance: { event: 'busStop:boarded' } },
   ];
-  let c = coachTap(initCoach(br));
+  let c = coachEvent(initCoach(br), 'ok');
   c = coachEvent(c, 'busStop:targetBusDwelling');   // 오답 버스 없이 바로 정답 버스
   assert.equal(currentStep(c).id, 'right');
   c = coachEvent(c, 'busStop:boarded');

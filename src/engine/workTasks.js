@@ -426,17 +426,6 @@ function completeRound(state, updates) {
     };
   }
 
-  if (!state.autoAdvance) {
-    return {
-      ...state,
-      ...updates,
-      completedRounds,
-      phase: 'roundDone',
-      activeHint: null,
-      events,
-    };
-  }
-
   const nextRound = state.round + 1;
   const nextData = buildRound(state.companyId, state.level, state.seed, nextRound);
   return {
@@ -456,7 +445,7 @@ export function createWorkTask(companyId, options = {}) {
   const taskDef = TASKS[companyId];
   if (!taskDef) throw new Error(`알 수 없는 회사입니다: ${companyId}`);
 
-  const { level = 'na', seed = 1, rounds, autoAdvance = true, timing = 'normal' } = options;
+  const { level = 'na', seed = 1, rounds, timing = 'normal' } = options;
   const levelCfg = taskDef.levels[level];
   if (!levelCfg) throw new Error(`알 수 없는 지원 수준입니다: ${level}`);
 
@@ -491,7 +480,6 @@ export function createWorkTask(companyId, options = {}) {
     inputMode: levelCfg.inputMode,
     maxHints: levelCfg.maxHints,
     activeHint: roundData.activeHint,
-    autoAdvance,
   };
 }
 
@@ -718,19 +706,6 @@ function handleTimeUp(state) {
   };
 }
 
-function handleNextRound(state) {
-  if (state.phase !== 'roundDone') return state;
-  const nextRound = state.round + 1;
-  const nextData = buildRound(state.companyId, state.level, state.seed, nextRound);
-  return {
-    ...state,
-    ...nextData,
-    round: nextRound,
-    placed: {},
-    phase: 'working',
-  };
-}
-
 // 순수 상태 전이 리듀서
 export function workReducer(state, action) {
   if (!action || typeof action.type !== 'string') return state;
@@ -750,8 +725,6 @@ export function workReducer(state, action) {
       return handleTick(state, action);
     case 'timeUp':
       return handleTimeUp(state);
-    case 'nextRound':
-      return handleNextRound(state);
     default:
       return state;
   }

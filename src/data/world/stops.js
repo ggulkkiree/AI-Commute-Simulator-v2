@@ -19,8 +19,6 @@ function terminal(id, { name, district, arsId, landmark, hasBit = true }) {
   return { id, name, district, arsId, toward: null, side: 'T', pairStopId: null, landmark, hasBit, isTerminal: true, imageKey: 'stop-default', map: null };
 }
 
-export const HOME_STOP_IDS = { A: 'home-front-a', B: 'home-front-b' };
-
 export const stops = [
   // 200번 노선 (시청 ↔ 햇살마을)
   terminal('city-hall-terminal', { name: '시청', district: 'city-hall', arsId: '11001', landmark: '시청 광장' }),

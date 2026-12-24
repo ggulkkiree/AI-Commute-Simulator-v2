@@ -150,7 +150,3 @@ export function distanceToPath(g, pos, finger) {
   return best;
 }
 
-/** 지금 횡단보도 위에 있나 (건너는 중이면 신호와 상관없이 끝까지) */
-export function onCrosswalk(g, pos) {
-  return !pos.node && g.edge.get(pos.edgeId)?.kind === 'crosswalk';
-}

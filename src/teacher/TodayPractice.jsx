@@ -1,7 +1,7 @@
 import { world } from '../data/index.js';
 import { IMPLEMENTED_SCENES, IMPLEMENTED_FEATURES, unlockRule } from '../data/practice.js';
 import { stageIdOf, stageStatus, targetsOf } from '../engine/practice.js';
-import { unlockProgress } from '../engine/scoring.js';
+import { unlockProgress } from '../engine/unlock.js';
 import { supportLevels } from '../data/supportLevels.js';
 
 // 선생님 '오늘 연습' 배정 카드 (M5 계획·검토: 3번 눌러 10초 안에)

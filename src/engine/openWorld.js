@@ -1,13 +1,13 @@
 // 오픈월드(M11) 학생 상태 — 순수 함수만. 저장은 records.js 학생 자리 안 openWorld (schemaVersion 2)
 // 계획: docs/v3/GOAL.md M11, reviews/M11-plan-review.md, M11-plan-claude-notes.md
 import { clamp } from './clamp.js';
-import { unlockProgress } from './scoring.js';
+import { unlockProgress } from './unlock.js';
 import { JOB_CENTER_ID, JOB_TYPES, TRAINING_JOBS, OW_JOBS, MIN_WAGE, WAGE_YEAR, AFTERNOON_FROM, EARLY_OK_MIN, TRANSFER_FROM_RANK, CARD_RULES } from '../data/openWorld.js';
 import { applyWorkDay, settleQuests, weekPay } from './workLife.js';
-import { normalizeWorkLog, workEntry } from './workLog.js';
+import { normalizeWorkLog, workAccuracy, workEntry } from './workLog.js';
 
 export const OW_OVERRIDES = ['auto', 'open', 'lock']; // 선생님: 자동(통합 무오류 3회) / 강제 열기 / 잠금
-export const OW_PHASES = ['unemployed', 'employed']; // 취업 전(취업센터로 출근) / 취업 후(회사로 출근)
+ // 취업 전(취업센터로 출근) / 취업 후(회사로 출근)
 export const OFFER_TIERS = ['entry', 'mid', 'top'];
 export const QUEST_STATES = ['pending', 'active', 'done'];
 export const MAX_OFFERS = 3;
@@ -169,12 +169,6 @@ export function canEnterOpenWorld({ history = [], support, override = 'auto', ru
 /** 하루 시드: 같은 날 다시 하기는 시도 번호가 달라 버스 순서·사건을 외울 수 없음 */
 export const makeDailySeed = (studentId, day, attempt) => `ow-${studentId}-d${day}-t${attempt}`;
 
-/** 하루 시작: 새 날이면 day+1·attempt 1, 다시 하기면 같은 날 attempt+1 */
-export function startDay(ow, { retry = false } = {}) {
-  const o = normalizeOpenWorld(ow);
-  return retry && o.day > 0 ? { ...o, attempt: o.attempt + 1 } : { ...o, day: o.day + 1, attempt: 1 };
-}
-
 /** '13:00' → '오후 1시', '09:30' → '오전 9시 30분' (말과 글 모두에 씀) */
 /** 일한 시간: 3.75 → '3시간 45분' (소수점은 학생이 알기 어려움) */
 export function hoursText(hours) {
@@ -271,11 +265,7 @@ export function evaluateDay({ quest, arrival, work = null }) {
   const lateMin = Math.max(0, diff);
   const fullMin = (quest.workHours || 0) * 60;
   const workedHours = Math.max(0, Math.round((fullMin - lateMin) / 15) / 4);
-  let workAcc = null;
-  if (work) {
-    const done = work.rounds ? Math.min(1, (work.completedRounds ?? 0) / work.rounds) : 1;
-    workAcc = Math.round(Math.max(0, done * (1 - Math.min(5, work.wrongPlacements ?? 0) * 0.1) - (work.timedOut ? 0.1 : 0)) * 100);
-  }
+  const workAcc = work ? workAccuracy(work) : null;
   return { arrival: Math.round(arrival), startMin, diff, status, lateMin, earlyMin: Math.max(0, -diff), workedHours, workAcc, missedCondition: status !== 'onTime' };
 }
 

@@ -14,7 +14,6 @@ import './teacherGate.css';
 // 보안 장치가 아니라 장난 방지. 저장소를 지우면 풀림
 let lockState = loadLock(browserLockStorages(), Date.now());
 const setLock = (next) => { lockState = next; saveLock(browserLockStorages(), next); };
-export function resetTeacherLockForTests() { setLock({ fails: 0, until: 0 }); }
 
 const spaced = (code) => `${code.slice(0, 3)} ${code.slice(3)}`;
 

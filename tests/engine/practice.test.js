@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { world, validateWorld } from '../../src/data/index.js';
 import { IMPLEMENTED_SCENES, IMPLEMENTED_FEATURES } from '../../src/data/practice.js';
-import { expandPractice, stageStatus, runnableSequence, resolvePractice, parseStageId, stageIdOf } from '../../src/engine/practice.js';
+import { expandPractice, stageStatus, runnableSequence, resolvePractice } from '../../src/engine/practice.js';
 import { buildRun } from '../../src/engine/runBuilder.js';
 import { createDefaultState } from '../../src/engine/records.js';
 
@@ -14,13 +14,6 @@ test('연습 과정: 오리엔테이션 1 + 하위 환경 8개 × 3레벨 + 통�
   assert.equal(world.stages.length, 1 + 8 * 3 + 3);
   assert.equal(world.practice.environments.length, 8);
   assert.deepEqual(validateWorld(), []);
-});
-
-test('단계 id 규칙', () => {
-  assert.equal(stageIdOf('E4', 2), 'E4-L2');
-  assert.equal(stageIdOf('ORI', 1), 'ORI');
-  assert.deepEqual(parseStageId('INT-L3'), { targetId: 'INT', level: 3 });
-  assert.equal(parseStageId('stage1'), null);
 });
 
 test('레벨이 빠지면 무결성 검사가 잡아낸다', () => {

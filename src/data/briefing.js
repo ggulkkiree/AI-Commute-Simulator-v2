@@ -8,7 +8,6 @@ const BG = {
   evening: '/images/scenes/v4/room-evening.webp',
   morning: '/images/scenes/v4/room-morning.webp',
   wake: '/images/scenes/v4/room-wake.webp',
-  map: '/images/scenes/destination-map-clean-v1.png',
   stop: '/images/scenes/v4/stop-empty.webp',
   ride: '/images/scenes/v4/bus-aisle.webp',
   hall: '/images/scenes/v4/home-hall.webp',
@@ -116,9 +115,9 @@ function briefBase(step, ctx) {
     case 'walk':
       if (p.from === 'alight') {
         // 선생님 QA·3자 검토(2026-12-10): 목표 한 문장 + 할 일 하나. 신호등 규칙은 첫 횡단보도 앞에서 알려 줌
-        return { icon: '🚶', name: '회사까지 걷기', lead: `${company?.name ?? '회사'}까지 걸어가는 연습을 해요.`, bg: BG.map, mapPreview: true, todo: ['간판을 보고 회사를 찾아요.'] };
+        return { icon: '🚶', name: '회사까지 걷기', lead: `${company?.name ?? '회사'}까지 걸어가는 연습을 해요.`, bg: null, mapPreview: true, todo: ['간판을 보고 회사를 찾아요.'] };
       }
-      return { icon: '🚶', name: '정류장까지 걷기', lead: `${boardStop?.name ? `${boardStop.name} ` : ''}정류장까지 걸어가는 연습을 해요.`, bg: BG.map, mapPreview: true, todo: [
+      return { icon: '🚶', name: '정류장까지 걷기', lead: `${boardStop?.name ? `${boardStop.name} ` : ''}정류장까지 걸어가는 연습을 해요.`, bg: null, mapPreview: true, todo: [
         p.chooseSide ? '버스를 타는 쪽 정류장(방면)을 골라요.' : '지도에서 나와 정류장을 찾아요.',
       ] };
     case 'homeSide':

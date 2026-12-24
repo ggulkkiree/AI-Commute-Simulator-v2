@@ -1,7 +1,7 @@
 import { CardPic } from './Haebot.jsx';
 import { ClockFace } from '../scenes/home/RoomKit.jsx';
 import { formatClock } from '../engine/clock.js';
-import { cardTimes } from '../engine/homeE1.js';
+import { cardTimes } from '../engine/cardTimes.js';
 import { markOf } from '../engine/busView.js';
 import { placeOf } from '../data/briefing.js';
 import { josa } from '../engine/korean.js';

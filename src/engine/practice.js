@@ -6,12 +6,6 @@ export const targetsOf = (p) => [p.orientation, ...p.environments, p.integration
 
 export const stageIdOf = (targetId, level) => (targetId === 'ORI' ? 'ORI' : `${targetId}-L${level}`);
 
-export function parseStageId(stageId) {
-  if (stageId === 'ORI') return { targetId: 'ORI', level: 1 };
-  const m = /^(E\d|INT)-L(\d)$/.exec(stageId ?? '');
-  return m ? { targetId: m[1], level: Number(m[2]) } : null;
-}
-
 /** 연습 데이터 전체를 단계 목록으로 (world.stages) */
 export function expandPractice(p) {
   const out = [];

@@ -20,131 +20,24 @@
 .ow-place__flag { padding: .1em .5em; border-radius: .6em; background: #ff9d3a; color: #1b1f29; font-weight: 800; font-size: .8em; }
 @keyframes ow-glow { 50% { transform: scale(1.08); } }
 .ow-hub__actions { display: flex; align-items: center; justify-content: center; gap: 1em; }
-.ow-hub__soon { margin: 0; opacity: .75; }
-
-.ow-quest { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6em; padding: 4.6em 2em 5.2em;
-  background: radial-gradient(120% 90% at 50% 0%, #3a3a22 0%, #1c1c14 75%); color: #fff; text-align: center; }
-.ow-quest.is-pm { background: radial-gradient(120% 90% at 50% 0%, #5a3418 0%, #24150c 75%); }
-.ow-quest__kicker { margin: 0; color: #ffd166; font-weight: 800; letter-spacing: .04em; }
-.ow-quest.is-pm .ow-quest__kicker { color: #ffb066; }
-.ow-quest__place { margin: 0; font-size: 1.9em; }
-.ow-quest__place small { display: block; font-size: .5em; opacity: .8; }
-.ow-quest__time { display: flex; align-items: center; gap: .6em; padding: .5em 1.2em; border-radius: 1.2em; background: #ffd166; color: #1b1f29; }
-.ow-quest.is-pm .ow-quest__time { background: #ff9d3a; }
-.ow-quest__time b { display: block; font-size: 2em; line-height: 1.1; }
-.ow-quest__time small { display: block; font-weight: 800; opacity: .75; }
-.ow-quest__sun { font-size: 2.6em; }
-.ow-quest__badge { padding: .3em .7em; border-radius: .8em; background: #1b1f29; color: #ffb066; font-weight: 800; animation: ow-glow 1.4s ease-in-out infinite; }
-.ow-quest__note { margin: 0; font-weight: 800; }
-.ow-quest__todo { margin: 0; padding: 0 0 0 1.4em; text-align: left; font-size: 1.15em; line-height: 1.6; }
-.ow-quest__actions { display: flex; gap: 1em; margin-top: .3em; }
-@media (prefers-reduced-motion: reduce) { .ow-place.is-target .ow-place__icon, .ow-quest__badge { animation: none; } }
-
-.ow-hub__mail { min-height: 3.2em; padding: .4em 1.2em; border-radius: 1.6em; border: .18em solid #ffd166; background: rgba(255, 209, 102, .2); color: #fff;
-  font: inherit; font-size: 1.1em; font-weight: 800; cursor: pointer; animation: ow-glow 1.4s ease-in-out infinite; }
-.ow-hub__mail b { display: inline-grid; place-items: center; min-width: 1.5em; height: 1.5em; margin-left: .3em; border-radius: 50%; background: #ff5a4f; }
-.ow-offer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6em; padding: 4.6em 2em 5.2em;
-  background: radial-gradient(120% 90% at 50% 0%, #1f4a3c 0%, #102119 75%); color: #fff; text-align: center; }
-.ow-offer__terms { display: grid; grid-template-columns: auto auto; gap: .35em 1.2em; margin: 0; padding: .8em 1.4em; border-radius: 1em; background: #fff; color: #1b2430; text-align: left; font-size: 1.1em; }
-.ow-offer__terms dt { font-weight: 800; color: #4a5a6a; }
-.ow-offer__terms dd { margin: 0; }
-.ow-offer__terms small { display: block; color: #6a7a8a; font-size: .75em; }
-.ow-result__times { margin: 0; font-size: 1.3em; }
-.ow-result__detail { margin: 0; max-width: 32em; font-size: 1.05em; }
-.ow-result__list { margin: .2em 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .3em; font-size: 1.1em; }
-.ow-result__list .is-good { color: #ffd166; font-weight: 800; }
-.ow-result.is-onTime { background: radial-gradient(120% 90% at 50% 0%, #1f4a3c 0%, #102119 75%); }
-@media (prefers-reduced-motion: reduce) { .ow-hub__mail { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ow-place.is-target .ow-place__icon { animation: none; } }
 
 /* OW4: 취업센터에서 배울 일 고르기 */
-.ow-train { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .4em; width: min(66em, 100%); }
-.ow-train__opt { display: flex; flex-direction: column; align-items: center; gap: .1em; min-height: 5.4em; padding: .4em .3em; border-radius: .9em;
-  border: .18em solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .1); color: #fff; font: inherit; cursor: pointer; }
-.ow-train__opt.is-on { border-color: #ffd166; background: rgba(255, 209, 102, .25); box-shadow: 0 0 0 .15em rgba(255, 209, 102, .4); }
-.ow-train__icon { font-size: 1.6em; }
-.ow-train__opt small { font-size: .78em; opacity: .9; }
 /* OW4: 우편함 제안 목록 (비교해서 고르기) */
-.ow-mail { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .5em; width: min(36em, 100%); }
-.ow-mail__item { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: .8em; width: 100%; min-height: 3.6em; padding: .5em 1em;
-  border-radius: 1em; border: .18em solid transparent; background: #fff; color: #1b2430; font: inherit; font-size: 1.05em; text-align: left; cursor: pointer; }
-.ow-mail__item.is-pm { border-color: #ff9f43; }
-.ow-mail__icon { font-size: 1.6em; }
-.ow-mail__main { display: flex; flex-direction: column; }
-.ow-mail__main small { color: #6a7a8a; }
-.ow-mail__time { font-weight: 800; }
-.ow-mail__wage { font-weight: 800; text-align: right; }
-.ow-mail__wage small { display: block; color: #1f8a5b; font-size: .75em; }
-
 
 /* OW5: 면접 */
-.ow-iv__steps { margin: 0; padding: 0; list-style: none; display: flex; gap: .8em; flex-wrap: wrap; justify-content: center; font-size: 1.1em; }
-.ow-iv__steps li { padding: .6em 1em; border-radius: 1em; background: rgba(255, 255, 255, .12); font-weight: 800; }
-.ow-iv__steps span { margin-right: .3em; font-size: 1.3em; }
-.ow-iv__ask { display: flex; align-items: flex-end; gap: .6em; width: min(38em, 100%); }
-.ow-iv__face { font-size: 3.2em; line-height: 1; }
-.ow-iv__bubble { flex: 1; margin: 0; padding: .7em 1.1em; border-radius: 1.1em 1.1em 1.1em .2em; background: #fff; color: #1b2430; font-size: 1.25em; font-weight: 800; text-align: left; }
-.ow-iv__bubble small { display: block; color: #6a7a8a; font-size: .65em; font-weight: 700; }
-.ow-iv__speak { display: flex; flex-direction: column; align-items: center; gap: .3em; }
-.ow-iv__mic { margin: 0; padding: .5em 1.4em; border-radius: 2em; background: rgba(255, 90, 79, .2); border: .18em solid #ff8a80; font-size: 1.35em; animation: ow-glow 1.4s ease-in-out infinite; }
-.ow-iv__hint { margin: 0; font-weight: 800; color: #ffd166; }
-.ow-iv__opts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .45em; width: min(36em, 100%); }
-.ow-iv__opt { width: 100%; min-height: 3.2em; padding: .5em 1em; border-radius: 1em; border: .18em solid transparent; background: #fff; color: #1b2430;
-  font: inherit; font-size: 1.1em; font-weight: 700; text-align: left; cursor: pointer; }
-.ow-iv__opt.is-off { opacity: .4; text-decoration: line-through; cursor: default; }
-.ow-iv__opt.is-good { border-color: #6fd3a0; background: #e7f8ef; }
-.ow-iv__opt:disabled:not(.is-good):not(.is-off) { opacity: .6; }
-.ow-iv__stars { margin: 0; font-size: 2em; letter-spacing: .2em; }
-.ow-result.is-retry { background: radial-gradient(120% 90% at 50% 0%, #4a3a1f 0%, #21190f 75%); }
-@media (prefers-reduced-motion: reduce) { .ow-iv__mic { animation: none; } }
-.ow-iv__said { margin: .2em 0; padding: .5em 1.2em; border-radius: 1em; background: #fff; color: #1b2430; font-size: 1.5em; font-weight: 800; }
-.ow-iv__said.is-reveal { border: .18em solid #6fd3a0; }
-.ow-iv__said small { display: block; color: #1f8a5b; font-size: .55em; }
-.ow-iv__wait { margin: 0; min-width: 12em; padding: .6em 1em; border-radius: 1.6em; background: rgba(255, 255, 255, .12); font-weight: 800; }
 
 /* OW6: 주급·근태·정착 퀘스트 */
-.ow-hub__strike { color: #ffd166; }
-.ow-hub__strike.is-warn { color: #ff8a80; font-weight: 800; }
 .ow-hub__quests { position: absolute; left: 50%; bottom: .5em; z-index: 2; transform: translateX(-50%); display: flex; align-items: center; gap: .8em; flex-wrap: wrap; justify-content: center;
   max-width: 92%; padding: .35em 1em; border-radius: 1.4em; background: rgba(0, 0, 0, .45); color: #fff; font-size: .95em; }
 .ow-hub__qdone span { margin: 0 .05em; }
 .ow-hub__qdone .is-pending { opacity: .3; filter: grayscale(1); }
 .ow-hub__qdone .is-active { display: inline-block; animation: ow-glow 1.4s ease-in-out infinite; }
 .ow-hub__qweek { opacity: .9; }
-.ow-result__warn { margin: 0; padding: .45em 1em; border-radius: 1em; background: rgba(255, 90, 79, .22); border: .15em solid #ff8a80; font-weight: 800; }
-.ow-pay__calc { margin: 0; font-size: 1.25em; opacity: .9; }
-.ow-pay__grade { margin: 0; padding: .4em 1.1em; border-radius: 1.2em; background: rgba(255, 255, 255, .14); font-size: 1.2em; }
-.ow-pay__grade small { display: block; font-size: .7em; opacity: .85; }
-.ow-pay__grade.is-great { background: rgba(255, 209, 102, .28); }
 @media (prefers-reduced-motion: reduce) { .ow-hub__qdone .is-active { animation: none; } }
 
 /* ---------- OW7: 교통카드 · 배지 도감 · 승급 ---------- */
-.ow-hub__mini { font-size: 1rem; padding: .5em .8em; }
-.ow-card__units { display: flex; gap: .8em; justify-content: center; margin: 1em 0; flex-wrap: wrap; }
-.ow-card__unit { font-size: 1.25rem; font-weight: 700; padding: .8em 1.4em; border-radius: 16px; border: 3px solid #2f7d5b; background: #eafaf1; color: #1d4d38; cursor: pointer; min-height: 64px; }
-.ow-card__unit:disabled { opacity: .45; cursor: not-allowed; border-color: #aaa; background: #f2f2f2; color: #666; }
-.ow-badges { list-style: none; padding: 0; margin: .6em 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: .5em; width: min(92vw, 860px); }
-.ow-badge { display: flex; flex-direction: column; align-items: center; text-align: center; padding: .5em .4em; border-radius: 14px; background: #f2f2f2; color: #777; border: 2px dashed #ccc; }
-.ow-badge.is-got { background: #fff8e1; color: #4a3b00; border: 2px solid #f0b400; }
-.ow-badge__icon { font-size: 2rem; line-height: 1.2; }
-.ow-badge small { font-size: .8rem; margin-top: .2em; }
-.ow-pay__promo { font-size: 1.3rem; text-align: center; background: #fff3cd; border: 2px solid #f0b400; border-radius: 14px; padding: .5em .8em; margin: .5em 0; }
-.ow-pay__promo small { display: block; font-size: .85rem; }
-.ow-result__list li.is-warn { color: #a33; font-weight: 700; }
-/* ---------- OW8: 퇴근길 정류장 고르기 ---------- */
-.ow-side__street { display: grid; grid-template-columns: 1fr 1fr; gap: 1em; width: min(92vw, 820px); margin: .6em 0; }
-.ow-side__sign { display: flex; flex-direction: column; align-items: flex-start; gap: .25em; text-align: left; padding: .8em 1em; border-radius: 16px; border: 3px solid #4a6fa5; background: #f4f8ff; color: #1b2b44; cursor: pointer; font: inherit; }
-.ow-side__sign:disabled { cursor: default; }
-.ow-side__sign.is-right { border-color: #2f7d5b; background: #eafaf1; }
-.ow-side__sign.is-wrong { border-color: #c0392b; background: #fdecec; }
-.ow-side__sign.is-reveal { box-shadow: 0 0 0 5px #f0b400; }
-.ow-side__where { font-size: .9rem; color: #555; }
-.ow-side__name { font-size: 1.35rem; }
-.ow-side__toward { font-size: 1.1rem; font-weight: 700; }
-.ow-side__bus { font-size: 1rem; background: #2d5fa8; color: #fff; border-radius: 8px; padding: .1em .5em; }
-.ow-side__line { list-style: none; padding: 0; margin: .3em 0 0; display: flex; flex-wrap: wrap; gap: .2em .4em; font-size: .9rem; }
-.ow-side__line li::before { content: '› '; color: #888; }
-.ow-side__line li.is-home { background: #fff3cd; font-weight: 700; border-radius: 6px; padding: 0 .3em; }.ow-iv__opt.is-reveal { border-color: #ff8a1f; box-shadow: 0 0 0 .22em rgba(255,138,31,.55); } /* 면접 힌트 2번째: 맞는 대답 강조 */
-
+/* ---------- OW8: 퇴근길 정류장 고르기 ---------- */ /* 면접 힌트 2번째: 맞는 대답 강조 */
 
 /* ---------- 3D 마을 (2026-12-22) ---------- */
 /* 마을을 화면 가득, 내 상태와 버튼은 그 위에 */
@@ -155,7 +48,6 @@
 .ow-hub:has(.is-3d) .ow-hub__who { padding: .3em 1em; border-radius: 1.2em; background: rgba(27, 36, 48, .82); }
 .ow-hub:has(.is-3d) .ow-hub__who small { opacity: 1; }
 .ow-hub:has(.is-3d) .ow-hub__stats li { background: rgba(27, 36, 48, .82); }
-.ow-hub:has(.is-3d) .ow-hub__mail { background: rgba(27, 36, 48, .88); }
 .ow-hub__map.is-3d .ow-hub__quests { bottom: 12.6em; background: rgba(27, 36, 48, .88); }
 .ow-town, .ow-town__canvas, .ow-town__labels { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ow-town__canvas { display: block; cursor: pointer; touch-action: manipulation; }

@@ -246,7 +246,8 @@ test('오늘 연습 배정: 기본은 오리엔테이션, 깨진 값은 고치�
 });
 
 test('판 기록: 학생당 최근 300판만, 없는 학생 기록은 마이그레이션 때 버림 (M5)', async () => {
-  const { createDefaultState: cds, addRecord, recordsOf, migrate: mg, MAX_RECORDS_PER_STUDENT } = await import('../../src/engine/records.js');
+  const { createDefaultState: cds, addRecord, migrate: mg, MAX_RECORDS_PER_STUDENT } = await import('../../src/engine/records.js');
+  const recordsOf = (st, id) => st.records.filter((r) => r.studentId === id);
   let s = cds();
   for (let i = 0; i < MAX_RECORDS_PER_STUDENT + 5; i++) s = addRecord(s, { studentId: 's01', at: i, total: i, areaScores: {} });
   s = addRecord(s, { studentId: 's02', at: 0, total: 1, areaScores: {} });

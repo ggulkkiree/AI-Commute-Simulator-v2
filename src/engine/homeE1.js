@@ -1,21 +1,13 @@
 import { createRng, pick, shuffle, randInt, sample } from './random.js';
+import { formatClock as fmt } from './clock.js';
+import { cardTimes, floor5 } from './cardTimes.js';
 
 const ESSENTIAL_IDS = ['transit-card', 'phone'];
 const WEATHER_ITEM_IDS = ['umbrella', 'mask', 'coat', 'fan', 'water'];
 const BUS_DECOYS = ['102', '200', '305', '410', '520', '701'];
 
-// 자정 기준 분 → 'H:MM'
-export function fmt(min) {
-  const m = ((Math.round(min) % 1440) + 1440) % 1440;
-  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
-}
+export { fmt, cardTimes };
 
-const floor5 = (m) => Math.floor(m / 5) * 5;
-/** 학생에게 보이는 일어날 시각·나갈 시각 (5분 단위): 계획 카드·알람·내 카드가 모두 이것을 씀 */
-export function cardTimes(plan) {
-  const leave = floor5(plan.leaveHome);
-  return { leave, wake: plan.routineMinutes == null ? floor5(plan.wakeUp) : floor5(leave - plan.routineMinutes) };
-}
 const uniq = (arr) => [...new Set(arr)];
 const optCount = (level) => (level === 'da' ? 2 : level === 'na' ? 3 : 4);
 

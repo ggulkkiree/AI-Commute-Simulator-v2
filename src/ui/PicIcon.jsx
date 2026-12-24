@@ -16,7 +16,6 @@ const PIC = {
   star: <path d="M24 4.500l6 12.700 13.500 1.900-9.800 9.700 2.400 13.800L24 36l-12.100 6.600 2.400-13.800-9.800-9.700L18 17.200z" fill="#fff" stroke="#fff" strokeWidth="2.500" strokeLinejoin="round" />,
   city: <path d="M5 43V20h10V9l9-5 9 5v7h10v27h-8v-7h-5v7z M12 26h4v4h-4zM22 13h4v4h-4zM22 22h4v4h-4zM22 31h4v4h-4zM34 22h4v4h-4zM34 30h4v4h-4zM12 34h4v4h-4z" fill="#fff" fillRule="evenodd" />,
 };
-export const picNames = Object.keys(PIC);
 export default function PicIcon({ name, className = '' }) { return <svg className={`pic-icon ${className}`} viewBox="0 0 48 48" aria-hidden="true">{PIC[name]}</svg>; }
 /** 다른 그림(svg) 안에 넣을 때 */
 export const PicMark = ({ name, x, y, size }) => <svg x={x - size / 2} y={y - size / 2} width={size} height={size} viewBox="0 0 48 48">{PIC[name]}</svg>;

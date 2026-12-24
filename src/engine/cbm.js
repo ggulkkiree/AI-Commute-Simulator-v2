@@ -63,14 +63,6 @@ function formatTime({ hour, minute }) {
   return `${pad2(hour)}:${pad2(minute)}`;
 }
 
-export function weekOf(at, weekStartsOn = 1) {
-  const days = Math.floor((at + KST_OFFSET_MS) / DAY_MS);
-  const dow = (((days + 4) % 7) + 7) % 7;
-  const start = ((weekStartsOn % 7) + 7) % 7;
-  const diff = (dow - start + 7) % 7;
-  return formatDate(civilFromDays(days - diff));
-}
-
 function medianOf(values) {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);

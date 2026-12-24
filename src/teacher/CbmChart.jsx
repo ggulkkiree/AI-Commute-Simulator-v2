@@ -3,6 +3,7 @@ import { world } from '../data/index.js';
 import { targetsOf } from '../engine/practice.js';
 import { cbmSeries, masteryMap, weakAreas, recordsToCsv } from '../engine/cbm.js';
 import { supportLevels } from '../data/supportLevels.js';
+import { downloadBlob } from '../storage/backup.js';
 
 // 선생님 CBM 그래프 (M9): 통합 단계 CBM 점수 + 기초선·목표선·추세선·위상 변경선 + 4점 규칙 도움말
 // 아래에 하위 환경 숙달 맵(E1~E8 × 1~3단계)과 영역별 약점, CSV 내려받기.
@@ -10,14 +11,7 @@ const W = 640; const H = 260; const PAD = { l: 40, r: 16, t: 16, b: 34 };
 const STATE_LABEL = { none: '기록 없음', practicing: '연습 중', mastered: '숙달' };
 const PHASE_PRESETS = ['지원 수준 바꿈', '교수 전략 바꿈', '목표 바꿈'];
 
-export function downloadCsv(text, name) {
-  const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+export const downloadCsv = (text, name) => downloadBlob(new Blob([text], { type: 'text/csv;charset=utf-8' }), name);
 
 export default function CbmChart({ student, records, onPlan }) {
   const plan = student.cbmPlan ?? { goal: null, phases: [] };

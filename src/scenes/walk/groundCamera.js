@@ -92,12 +92,6 @@ export function groundPose(p, heading, opts = GROUND) {
   };
 }
 
-/** 수평선이 화면 위에서 몇 % 높이에 오는지 (검사용) */
-export function horizonFromTop(opts = GROUND) {
-  const pitch = Math.atan2(opts.eye - opts.lookHeight, opts.back + opts.ahead);
-  return (1 - Math.tan(pitch) / Math.tan((opts.fov / 2) * DEG)) / 2;
-}
-
 /** 하늘↔땅 전환 곡선 */
 export function easeInOutCubic(t) {
   const x = Math.max(0, Math.min(1, t));

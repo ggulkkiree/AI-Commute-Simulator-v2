@@ -9,7 +9,6 @@ const AppStateContext = createContext(null);
 export function AppStateProvider({ children }) {
   const [state, setState] = useState(null);
   const [persistent, setPersistent] = useState(true);
-  const [problems, setProblems] = useState([]);
   const [storageProblem, setStorageProblem] = useState(false);
   const [canUndoRestore, setCanUndoRestore] = useState(false);
   const [loadIssue, setLoadIssue] = useState(null); // lastLoadProblem()을 화면이 다시 그려지게 따라감
@@ -21,7 +20,7 @@ export function AppStateProvider({ children }) {
   useEffect(() => {
     loadState().then((r) => {
       loaded.current = r.state;
-      setState(r.state); setPersistent(r.persistent); setProblems(r.problems);
+      setState(r.state); setPersistent(r.persistent);
       if (!r.persistent || lastLoadProblem()) setStorageProblem(true);
       issueRef.current = lastLoadProblem();
       setLoadIssue(issueRef.current);
@@ -89,8 +88,8 @@ export function AppStateProvider({ children }) {
   const value = useMemo(() => {
     applyWorldCustom(state?.custom);
     const active = state?.students.find((s) => s.id === state.activeStudentId) ?? null;
-    return { state, active, persistent, storageProblem, problems, canUndoRestore, loadIssue, corruptTick, dataEpoch, refreshStorageInfo, hasUndoRestore: hasBeforeRestore, undoRestore, selectStudent, updateStudent, addStudent, removeStudents, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom, updateOpenWorld };
-  }, [state, persistent, storageProblem, problems, canUndoRestore, loadIssue, corruptTick, dataEpoch, refreshStorageInfo, undoRestore, selectStudent, updateStudent, addStudent, removeStudents, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom, updateOpenWorld]);
+    return { state, active, persistent, storageProblem, canUndoRestore, loadIssue, corruptTick, dataEpoch, refreshStorageInfo, undoRestore, selectStudent, updateStudent, addStudent, removeStudents, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom, updateOpenWorld };
+  }, [state, persistent, storageProblem, canUndoRestore, loadIssue, corruptTick, dataEpoch, refreshStorageInfo, undoRestore, selectStudent, updateStudent, addStudent, removeStudents, setDevice, replaceState, saveCheckpoint, clearCheckpoint, setAssignment, addRecord, setRecordExcluded, setCustom, updateOpenWorld]);
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }

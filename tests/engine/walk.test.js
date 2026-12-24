@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { haessalDongTutorial as map } from '../../src/data/world/maps/haessalDongTutorial.js';
 import { buildGraph } from '../../src/engine/mapGraph.js';
-import { pointOf, tapTargets, dragStep, stepToward, distanceToPath, onCrosswalk } from '../../src/engine/walk.js';
+import { pointOf, tapTargets, dragStep, stepToward, distanceToPath } from '../../src/engine/walk.js';
 
 const g = buildGraph(map);
 const P = (id) => map.nodes.find((n) => n.id === id);
@@ -49,7 +49,6 @@ test('횡단보도 진입은 막을 수 있고(빨간불), 이미 건너는 중�
   assert.deepEqual(r.pos, { node: 'cwN' });
   // 건너는 중 (신호가 빨간불로 바뀌어도 끝까지)
   const crossing = { edgeId: 'main-crossing', from: 'cwN', to: 'cwS', d: 90 };
-  assert.equal(onCrosswalk(g, crossing), true);
   const r2 = drag(crossing, P('cwS'), 50, 8, red);
   assert.deepEqual(r2.pos, { node: 'cwS' });
 });

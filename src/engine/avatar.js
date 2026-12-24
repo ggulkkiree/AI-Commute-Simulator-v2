@@ -93,4 +93,3 @@ export function avatarOption(partId, optionId) {
   return part?.options.find((o) => o.id === optionId) ?? part?.options[0] ?? null;
 }
 
-export const AVATAR_POSES = ['portrait', 'work', 'sleep', 'seated'];

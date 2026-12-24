@@ -36,12 +36,6 @@ const cumulative = (dir) => {
   return out;
 };
 
-/** 버스 앞 전광판: 번호 + 종점 (내가 내릴 정류장은 표시하지 않음) */
-export function headsignOf(idx, routeId, direction) {
-  const { route, dir } = getDir(idx, routeId, direction);
-  return { number: route.number, headsign: dir.headsign, busType: route.busType };
-}
-
 /** 반대 방향 */
 export function oppositeDirection(direction) {
   const o = OPPOSITE[direction];
@@ -63,14 +57,6 @@ export function routesAtStop(idx, stopId) {
     }
   }
   return out;
-}
-
-/** 이 버스가 a에서 b로 가는가? (같은 방향에서 a가 b보다 앞) */
-export function goesFromTo(idx, routeId, direction, fromStopId, toStopId) {
-  const { dir } = getDir(idx, routeId, direction);
-  const a = dir.stopIds.indexOf(fromStopId);
-  const b = dir.stopIds.indexOf(toStopId);
-  return a >= 0 && b > a;
 }
 
 /** a부터 b까지 지나는 정류장 (a, b 포함) */
@@ -117,35 +103,6 @@ export function onboardAnnouncement(idx, routeId, direction, departedStopId) {
   return { thisStopId: thisId, nextStopId: nextId, display, speech, isLast };
 }
 
-/** 버스를 한 정류장 진행시킨다 (M3 버스 안 상태 관리용) */
-export function advanceOneStop(idx, routeId, direction, departedStopId) {
-  const { dir } = getDir(idx, routeId, direction);
-  const i = positionOf(dir, departedStopId, routeId, direction);
-  if (i >= dir.stopIds.length - 1) return null;
-  return {
-    arrivedStopId: dir.stopIds[i + 1],
-    minutes: dir.segmentMinutes[i],
-    announcement: onboardAnnouncement(idx, routeId, direction, departedStopId),
-  };
-}
-
-/**
- * 목적지 대비 상태 (하차 판정·결과 피드백·루브릭)
- *  'notOnRoute'  이 노선·방향은 목적지에 서지 않음 (다른 버스·반대 방향)
- *  'ahead'       아직 남음 (stopsLeft > 0)
- *  'arrived'     지금 정류장이 목적지
- *  'overshot'    지나침 (stopsPast > 0)
- */
-export function tripStatus(idx, routeId, direction, currentStopId, targetStopId) {
-  const { dir } = getDir(idx, routeId, direction);
-  const c = positionOf(dir, currentStopId, routeId, direction);
-  const t = dir.stopIds.indexOf(targetStopId);
-  if (t < 0) return { status: 'notOnRoute' };
-  if (c < t) return { status: 'ahead', stopsLeft: t - c };
-  if (c === t) return { status: 'arrived' };
-  return { status: 'overshot', stopsPast: c - t };
-}
-
 /** 정류장 고유번호를 표지판처럼 끊어 보여 주기: 11104 → 11-104 */
 export function formatArsId(arsId) {
   if (arsId === null || arsId === undefined) return '';
@@ -164,53 +121,6 @@ export function towardLabel(idx, stopId, routeId, direction) {
   if (i === 0) return `기점 · ${dir.headsign} 방면`;
   if (i === dir.stopIds.length - 1) return '종점(하차 전용)';
   return s.toward ?? `${dir.headsign} 방면`;
-}
-
-/** 정류장 표지판 노선도: 이번 정류장부터 종점까지 이름 목록 */
-export function routeMapFrom(idx, routeId, direction, stopId) {
-  const { dir } = getDir(idx, routeId, direction);
-  const i = positionOf(dir, stopId, routeId, direction);
-  return dir.stopIds.slice(i).map((id) => getStop(idx, id).name);
-}
-
-/** 길 건너편 정류장 (노선과 무관) */
-export function acrossStreetStop(idx, stopId) {
-  const s = getStop(idx, stopId);
-  return s.pairStopId ? getStop(idx, s.pairStopId) : null;
-}
-
-/**
- * 길 건너편 정류장에서 같은 번호 버스를 타면 어디로 가는가 (3단계 반대 방향 함정용)
- * 건너편이 그 방향의 종점(하차 전용)이면 탈 수 없으므로 null
- */
-export function sameRouteAcrossStreet(idx, routeId, direction, stopId) {
-  const s = getStop(idx, stopId);
-  if (!s.pairStopId) return null;
-  const opp = oppositeDirection(direction);
-  const { dir } = getDir(idx, routeId, opp);
-  const i = dir.stopIds.indexOf(s.pairStopId);
-  if (i < 0 || i === dir.stopIds.length - 1) return null;
-  return { stopId: s.pairStopId, direction: opp, headsign: dir.headsign };
-}
-
-/** 지금 정류장에서 목적지로 바로 가는 버스 (함정 정류장에 일찍 내렸을 때 대처 판정용) */
-export function findDirectRoutes(idx, fromStopId, toStopId) {
-  return routesAtStop(idx, fromStopId).filter((x) => goesFromTo(idx, x.routeId, x.direction, fromStopId, toStopId));
-}
-
-/**
- * n분 뒤 이 정류장에 오는 버스는 지금 몇 정거장 전에 있나 (도착 안내 전광판 "3분 후 (2정거장 전)")
- * 기점에서 아직 안 떠났으면 그 정류장의 위치(기점부터 정거장 수)를 돌려준다.
- */
-export function stopsAwayFor(idx, routeId, direction, stopId, etaMinutes) {
-  const { dir } = getDir(idx, routeId, direction);
-  const pos = positionOf(dir, stopId, routeId, direction);
-  const cum = cumulative(dir);
-  const busAt = cum[pos] - etaMinutes; // 기점 출발 뒤 지난 시간
-  if (busAt < 0) return pos;
-  let busPos = 0;
-  for (let i = 0; i <= pos; i++) if (cum[i] <= busAt) busPos = i;
-  return Math.max(0, pos - busPos);
 }
 
 /** 출근 시간대(07:00 이상 09:00 미만)면 peak 배차 간격 */

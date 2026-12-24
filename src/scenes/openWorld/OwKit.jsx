@@ -1,5 +1,6 @@
 import BigButton from '../../ui/BigButton.jsx';
 import { CardPic } from '../../ui/Haebot.jsx';
+import { SpeakerIcon } from '../../ui/TurnCards.jsx';
 import { ClockFace } from '../home/RoomKit.jsx';
 import { districtOf } from '../../engine/cityWorld.js';
 import '../home/room.css';
@@ -99,7 +100,6 @@ const ICON = {
   mic: <g><rect x="16" y="4" width="16" height="25" rx="8" fill="#e5484d" stroke="#8f2226" strokeWidth="2.800" /><path d="M9 22a15 15 0 0 0 30 0M24 37v7M15 44h18" fill="none" stroke="#33404d" strokeWidth="4.500" strokeLinecap="round" /></g>,
   ear: <path d="M15 21c0-8 5-13 11-13s11 5 11 12c0 8-7 9-8 14-.8 4-3 8-8 8-4 0-7-3-7-7M21 21c0-4 2-7 5-7s5 3 5 6c0 4-6 4-6 8" fill="#ffd9bd" stroke="#8a4b22" strokeWidth="3.200" strokeLinecap="round" strokeLinejoin="round" />,
   tap: <path d="M18 27V11a4 4 0 0 1 8 0v11l12 3.500c2.500.8 3.500 2.500 3 5l-2 10H20l-9-11c-2-3 1.500-6 4.500-3.500z" fill="#fff" stroke="#33404d" strokeWidth="3" strokeLinejoin="round" />,
-  ask: <text x="24" y="38" textAnchor="middle" fontSize="40" fontWeight="900" fill="#e56f00">?</text>,
   again: <path d="M39 24a15 15 0 1 1-4.500-10.700M40 5v10H30" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />,
   back: <path d="M27 9 12 24l15 15M13 24h26" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />,
   lock: <g><path d="M15 22v-6a9 9 0 0 1 18 0v6" fill="none" stroke="#8a94a8" strokeWidth="5" /><rect x="9" y="21" width="30" height="21" rx="5" fill="#a9b4c4" stroke="#76839a" strokeWidth="2.500" /><circle cx="24" cy="31" r="3.500" fill="#5b6b80" /></g>,
@@ -110,7 +110,7 @@ export const Icon = ({ name, className = '' }) => <svg className={`ow-icon ${cla
 /** 들어 보기 단추 */
 export const Listen = ({ text, say, label = '다시 듣기' }) => (
   <button type="button" className="owp__listen" aria-label={label} onClick={() => say?.(text, { force: true })}>
-    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 18h8L27 8v32L15 30H7z" fill="currentColor" /><path d="M33 17a10 10 0 0 1 0 14M38 11a18 18 0 0 1 0 26" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg>
+    <SpeakerIcon />
   </button>
 );
 /** 카드 크기의 작은 그림 */

@@ -2,11 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { haessalDongTutorial as map } from '../../src/data/world/maps/haessalDongTutorial.js';
 import { buildGraph } from '../../src/engine/mapGraph.js';
-import {
-  wrapAngle, headingBetween, relativeDirection, arrowLabel, groundArrows, initialHeading,
-  turnToward, groundPose, horizonFromTop, easeInOutCubic, minimapView,
-  nearFade, segmentHitsRect, clampBillboardWidth, approach,
-} from '../../src/scenes/walk/groundCamera.js';
+import { wrapAngle, headingBetween, relativeDirection, arrowLabel, groundArrows, initialHeading, turnToward, groundPose, easeInOutCubic, minimapView, nearFade, segmentHitsRect, clampBillboardWidth, approach } from '../../src/scenes/walk/groundCamera.js';
 import { groundCoachSteps, applyGroundCoach, GROUND_MOVE_MESSAGE } from '../../src/scenes/walk/groundCoach.js';
 import { coach } from '../../src/data/orientationCoach.js';
 import { stepMessage, stepTarget } from '../../src/engine/coach.js';
@@ -73,12 +69,10 @@ test('turnToward is slow (≤45°/s), never overshoots, and settles', () => {
   assert.ok(b > 170 * Math.PI / 180 || b < -170 * Math.PI / 180);
 });
 
-test('groundPose sits behind and above, looking ahead; horizon about 40% from top', () => {
+test('groundPose sits behind and above, looking ahead', () => {
   const pose = groundPose({ x: 100, y: 200 }, EAST);
   assert.ok(pose.pos.x < 100 && Math.abs(pose.pos.z - 200) < 1e-9 && pose.pos.y > 60);
   assert.ok(pose.look.x > 100 && pose.look.y < pose.pos.y);
-  const h = horizonFromTop();
-  assert.ok(h > 0.36 && h < 0.44, `horizon ${h}`);
   assert.ok(pose.fov >= 50 && pose.fov <= 60);
 });
 

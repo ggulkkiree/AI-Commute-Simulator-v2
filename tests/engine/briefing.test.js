@@ -7,7 +7,7 @@ test('구현된 장면마다 안내 카드(이름·할 일 1~3개·그림 — �
   for (const scene of IMPLEMENTED_SCENES.filter((s) => s !== 'result')) {
     const b = briefOf({ scene, params: {} }, {});
     assert.ok(SCENE_BRIEF_NAME[scene], scene);
-    assert.ok(b.name && b.icon && b.bg, scene);
+    assert.ok(b.name && b.icon && (b.bg || b.mapPreview), scene); // 걷기는 그림 대신 진짜 지도
     assert.ok(b.todo.length >= (scene === 'walk' ? 1 : 2) && b.todo.length <= 3, scene);
   }
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { josa, interviewMode, createOralInterview, interviewReducer, workAccuracy, ORAL_PASS, ORAL_MAX, SAMPLE_PASS, REPEAT_WAIT_SEC, QUESTION_POOLS, interviewSummary } from '../../src/engine/interview.js';
+import { interviewMode, createOralInterview, interviewReducer, workAccuracy, ORAL_PASS, ORAL_MAX, SAMPLE_PASS, REPEAT_WAIT_SEC, QUESTION_POOLS, interviewSummary } from '../../src/engine/interview.js';
 import { defaultOpenWorld, normalizeOpenWorld, recordInterview, evaluateDay } from '../../src/engine/openWorld.js';
 import { companies } from '../../src/data/world/companies.js';
 import { people } from '../../src/data/world/people.js';
@@ -112,8 +112,6 @@ test('합격 기준: 10점 중 7점 — 한 문항만 다시 골라도 합격(9)
   assert.equal(interviewReducer(f, { type: 'heard' }), f, '끝난 면접은 그대로');
 });
 test('회사 이름 뒤 은/는', () => {
-  assert.equal(josa('푸른 도서관', '은', '는'), '은');
-  assert.equal(josa('별빛 카페', '은', '는'), '는');
   const lib = make({ ...cafeOffer, id: 'o2', companyId: 'blue-library', jobType: 'library', startTime: '09:30' });
   assert.match(lib.questions[1].prompt, /푸른 도서관은 몇 시/);
   assert.match(lib.questions[1].options.find((o) => o.id === 'wrong').text, /오후/, '오전 회사면 틀린 보기는 오후');

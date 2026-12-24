@@ -1,14 +1,11 @@
 import { createRng, pick, shuffle, sample } from './random.js';
+import { formatClock as fmt } from './clock.js';
 
 const ESSENTIAL_IDS = ['transit-card', 'phone'];
 const WEATHER_POOL = ['umbrella', 'mask', 'coat', 'fan', 'water'];
 const MANDATORY_ROUTINES = new Set(['medicine', 'dress', 'bag', 'wash']);
 
-// 자정부터 분 → 'H:MM'
-export function fmt(min) {
-  const m = ((Math.round(min) % 1440) + 1440) % 1440;
-  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
-}
+export { fmt };
 
 // 오늘 필요한 물건 규칙 계산 (공통 + 회사 + 날씨)
 export function requiredForDay({ company, weather } = {}) {

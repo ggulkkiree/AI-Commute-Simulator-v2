@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultOpenWorld, normalizeOpenWorld, canEnterOpenWorld, makeDailySeed, startDay, setOpenWorldOverride } from '../../src/engine/openWorld.js';
+import { defaultOpenWorld, normalizeOpenWorld, canEnterOpenWorld, makeDailySeed, setOpenWorldOverride } from '../../src/engine/openWorld.js';
 import { migrate, makeBackup, readBackup, updateOpenWorld, createDefaultState, updateStudent, SCHEMA_VERSION } from '../../src/engine/records.js';
 import { unlockRule } from '../../src/data/practice.js';
 import { createDailyQuest, timeWords, hoursText, isAfternoon } from '../../src/engine/openWorld.js';
@@ -209,13 +209,6 @@ test('하루 시드: 다시 하기는 시드가 달라짐', () => {
   assert.equal(makeDailySeed('s01', 3, 1), makeDailySeed('s01', 3, 1));
   assert.notEqual(makeDailySeed('s01', 3, 1), makeDailySeed('s01', 3, 2));
   assert.notEqual(makeDailySeed('s01', 3, 1), makeDailySeed('s02', 3, 1));
-  let ow = startDay(defaultOpenWorld());
-  assert.deepEqual([ow.day, ow.attempt], [1, 1]);
-  ow = startDay(ow, { retry: true });
-  assert.deepEqual([ow.day, ow.attempt], [1, 2]);
-  ow = startDay(ow);
-  assert.deepEqual([ow.day, ow.attempt], [2, 1]);
-  assert.deepEqual([startDay(defaultOpenWorld(), { retry: true }).day], [1], '처음에는 다시 하기도 1일째');
 });
 
 test('선생님 설정: 모르는 값은 자동', () => {

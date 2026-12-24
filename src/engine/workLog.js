@@ -28,6 +28,13 @@ export function normalizeWorkEntry(x) {
 
 export const normalizeWorkLog = (list) => (Array.isArray(list) ? list : []).map(normalizeWorkEntry).filter(Boolean).slice(-MAX_WORK_LOG);
 
+/** 근무 미니 과제 결과 → 정확도 (evaluateDay와 같은 식) */
+export function workAccuracy(work) {
+  if (!work) return 0;
+  const done = work.rounds ? Math.min(1, (work.completedRounds ?? 0) / work.rounds) : 1;
+  return Math.round(Math.max(0, done * (1 - Math.min(5, work.wrongPlacements ?? 0) * 0.1) - (work.timedOut ? 0.1 : 0)) * 100);
+}
+
 /** 일 장면 결과(workSummary) → 기록 한 줄 */
 export function workEntry({ at, day, where, companyId, support, summary, acc, done = true }) {
   return normalizeWorkEntry({

@@ -85,7 +85,6 @@ test('unwritable storage is detected on load (write test), before any save is at
   ls.fail = () => true; // 읽기는 되지만 쓰기는 안 됨 (개인정보 보호 모드·용량 가득)
   const result = await store.loadState(1);
   assert.equal(result.persistent, false);
-  assert.equal(store.storageStatus().persistent, false);
   assert.equal(ls.getItem('__haessal_test__'), null);
   ls.fail = () => false;
   const ok = await (await setup(t)).store.loadState(1);

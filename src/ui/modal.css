@@ -19,4 +19,3 @@
 .modal { padding: 6.2em 0 5.85em; } /* 위 단추 줄·아래 자막 자리는 비움 */
 .modal__card { max-height: 96%; word-break: keep-all; overflow-wrap: anywhere; }
 .modal__card > p { font-size: calc(1em * var(--text-scale, 1)); }
-.modal__title { font-size: calc(2em * var(--text-scale, 1)); }

@@ -6,11 +6,9 @@
 .map-view__arrow { font-size: 20px; font-weight: 800; fill: #ffffff; opacity: .9; }
 .map-view__road-name { font-size: 19px; font-weight: 800; fill: #ffffff; }
 .map-view__sign { font-size: calc(20px * var(--text-scale, 1)); font-weight: 900; fill: #1d2433; }
-.map-view__icon { font-size: 22px; }
 .map-view__stop-name { font-size: 20px; font-weight: 900; fill: #1a4fd6; }
 .map-view__stop-toward { font-size: 16px; font-weight: 700; fill: #5b6476; }
 .map-view__me-label { font-size: 22px; font-weight: 900; fill: #e56f00; paint-order: stroke; stroke: #fff; stroke-width: 6px; }
-.map-view__blocked { font-size: 26px; font-weight: 900; fill: #fff; paint-order: stroke; stroke: #d6262b; stroke-width: 10px; }
 .map-view__tap { cursor: pointer; }
 .map-view__tap-ring { transform-box: fill-box; transform-origin: center; animation: tap-ring 1.6s ease-out infinite; }
 @keyframes tap-ring { from { transform: scale(.75); opacity: 1; } to { transform: scale(1.55); opacity: 0; } }

@@ -3,7 +3,7 @@ import { makeBackup, readBackup, backupFileName } from '../engine/records.js';
 
 export const MAX_BACKUP_BYTES = 20 * 1024 * 1024; // 저장소가 가득 차도(약 500만 자, 한글은 한 자에 3바이트) 이 앱이 만든 백업은 꼭 열리게
 
-function downloadBlob(blob, fileName) {
+export function downloadBlob(blob, fileName) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

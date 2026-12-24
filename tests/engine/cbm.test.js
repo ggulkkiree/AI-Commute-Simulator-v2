@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cbmSeries, masteryMap, weakAreas, recordsToCsv, weekOf } from '../../src/engine/cbm.js';
+import { cbmSeries, masteryMap, weakAreas, recordsToCsv } from '../../src/engine/cbm.js';
 
 const MIN_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -272,12 +272,3 @@ test('recordsToCsv: UTC 자정 직전 기록이 KST로는 다음 날로 변환',
   assert.equal(lines[2].startsWith('2025-12-07,08:30,'), true);
 });
 
-test('weekOf: KST 기준 주 시작일 계산(월요일/일요일 시작 및 날짜 경계)', () => {
-  // 2025-12-06 09:00 KST (토) -> 월요일 시작 주: 2025-12-01
-  assert.equal(weekOf(BASE_UTC), '2025-12-01');
-  // 2025-12-06T15:00:00Z = 2025-12-07 00:00 KST (일)
-  assert.equal(weekOf(BASE_UTC + 15 * HOUR_MS, 1), '2025-12-01');
-  assert.equal(weekOf(BASE_UTC + 15 * HOUR_MS, 0), '2025-12-07');
-  // 2025-12-07T15:00:00Z = 2025-12-08 00:00 KST (월)
-  assert.equal(weekOf(BASE_UTC + DAY_MS + 15 * HOUR_MS, 1), '2025-12-08');
-});

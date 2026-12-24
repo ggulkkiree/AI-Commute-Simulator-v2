@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePageHidden } from './usePageHidden.js';
-import { MAX_DT, startTimer, advance, pauseTimer, resumeTimer, holdTimer, releaseTimer, ensureRemaining } from '../engine/sceneTimer.js';
+import { MAX_DT, startTimer, advance, pauseTimer, resumeTimer, ensureRemaining } from '../engine/sceneTimer.js';
 
 // 장면 타이머 훅: requestAnimationFrame으로 흐르고,
 // - paused(잠시 쉬기) 또는 화면이 숨으면 멈춤
-// - hold()/release(): 되묻기·힌트·카드 보기 동안 멈춤
 // - onDone: 시간이 다 되면 한 번 호출
 const TICK = 80; // 화면에 알리는 간격(ms). 남은 시간 막대는 CSS가 부드럽게 이음 → 장면 전체를 1초에 60번 다시 그리지 않음
 
@@ -27,7 +26,7 @@ export function useSceneTimer({ kind, timing, paused, onDone, runKey }) {
   const hidden = usePageHidden();
 
   useEffect(() => {
-    if (paused || hidden) return undefined;
+    if (paused || hidden || timing === 'unlimited') return undefined; // 제한 없음이면 잴 것이 없음
     let raf = 0;
     let last = performance.now();
     let gone = 0;
@@ -43,7 +42,7 @@ export function useSceneTimer({ kind, timing, paused, onDone, runKey }) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [paused, hidden]);
+  }, [paused, hidden, timing]);
 
   useEffect(() => { // 쉬기·되묻기와 꼭 겹쳤으면 알리지 않음 (돌아오면 조금 더 줌: resumeTimer)
     if (!timer.done) { fired.current = false; return; }
@@ -52,8 +51,6 @@ export function useSceneTimer({ kind, timing, paused, onDone, runKey }) {
     doneRef.current?.();
   }, [timer.done, timer.paused, paused]);
 
-  const hold = useCallback(() => setTimer(holdTimer), []);
-  const release = useCallback(() => setTimer((t) => releaseTimer(t)), []);
   const guaranteeAtLeast = useCallback((ms) => setTimer((t) => ensureRemaining(t, ms)), []);
-  return { timer, hold, release, guaranteeAtLeast };
+  return { timer, guaranteeAtLeast };
 }

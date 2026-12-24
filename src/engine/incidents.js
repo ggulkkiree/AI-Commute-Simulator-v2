@@ -1,5 +1,6 @@
 // 돌발 사건(incidents)을 RunSpec에 반영하고 대처 보기를 판정하는 순수 엔진 (E8/M8)
 // Date·Math.random 사용 금지: 모든 무작위성은 run.seed 기반 결정론적 PRNG 사용.
+import { createRng } from './random.js';
 
 export const PEAK_START_MIN = 7 * 60; // 07:00
 export const PEAK_END_MIN = 9 * 60;   // 09:00
@@ -50,27 +51,6 @@ export function evaluateRainChoice(choice, hasUmbrella) {
   const grade =
     hasUmbrella && choice === 'waitUnderShelter' ? ERROR_GRADES.ALLOWED : ERROR_GRADES.TASK;
   return { ok: false, grade, correctChoice };
-}
-
-function hashSeed(seed) {
-  if (typeof seed === 'number' && Number.isFinite(seed)) return seed >>> 0;
-  const str = String(seed ?? 0);
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i += 1) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-function createRng(seed) {
-  let a = hashSeed(seed);
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 /** 노선·시각 기준 배차 간격(분). 7~9시는 peak, 그 외 offPeak */

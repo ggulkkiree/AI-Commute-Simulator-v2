@@ -2,7 +2,7 @@
 // 대본(data/orientationCoach.js)의 장면별 단계를 장면 이벤트에 맞춰 넘긴다.
 // - when이 있는 단계는 그 이벤트가 오기 전까지 숨어서 기다림 (지도·버스는 계속 조작 가능)
 // - 갈래: 기다리는 동안 뒤쪽 단계의 when 이벤트가 먼저 오면 그 단계로 건너뜀 (다른 버스/내 버스)
-// - advance: { event } = 그 이벤트가 오면 다음, { tap } = 누르면 다음
+// - advance: { event } = 그 이벤트가 오면 다음
 // - 'walk:dragStart'는 누르며 걷기(walk:tapNode)로도 통과 (손 협응이 어려운 학생 — M6 검토)
 const ALIASES = { 'walk:dragStart': ['walk:dragStart', 'walk:tapNode', 'walk:moveStart'] };
 const matches = (want, got) => want === got || (ALIASES[want] ?? []).includes(got);
@@ -43,9 +43,6 @@ export function coachEscalate(c, to = 0) {
   return { ...c, rung: Math.min(Math.max((c.rung ?? 0) + 1, to), base.ladder.length) };
 }
 
-/** 누름으로 넘기는 설명 단계(block + tap)만 장면을 멈춤 — 해봇이 말하는 동안의 멈춤은 useGuide가 맡음 */
-export const coachHolds = (c) => { const s = currentStep(c); return Boolean(s?.block && s.advance?.tap); };
-
 // did: 방금 해낸 단계 { id, skill, rung, wrong, help } — 갈래를 건너뛰거나 눌러 넘긴 것은 해낸 것이 아니므로 넣지 않음
 function next(c, index, did = null) {
   return { ...c, index, rung: 0, wrong: 0, last: did, ...(index >= c.steps.length ? { done: true } : {}) };
@@ -62,18 +59,12 @@ export function coachEvent(c, ev) {
     return next(out, c.index + 1, { id: s.id, skill: s.skill ?? null, rung, wrong: c.wrong ?? 0, help: helpOf(s, rung) });
   }
   if (active && s.escalateOn?.includes(ev)) return { ...coachEscalate(out, (s.ladder?.length ?? 1) - 1), wrong: (c.wrong ?? 0) + 1 };
-  // 기다리는 중(when 미충족)이거나 누름을 기다리는 중에 뒤쪽 갈래의 when 이벤트가 오면 그쪽으로
-  if (!active || s.advance?.tap) {
+  // 기다리는 중(when 미충족)에 뒤쪽 갈래의 when 이벤트가 오면 그쪽으로
+  if (!active) {
     const k = c.steps.findIndex((x, i) => i > c.index && x.when === ev);
-    if (k > 0 && (!active || c.steps.slice(c.index + 1, k).every((x) => x.when))) out = next(out, k);
+    if (k > 0) out = next(out, k);
   }
   return out;
-}
-
-export function coachTap(c) {
-  const s = currentStep(c);
-  if (!s || !s.advance?.tap) return c;
-  return next(c, c.index + 1);
 }
 
 /** 지원 수준별 문구 */

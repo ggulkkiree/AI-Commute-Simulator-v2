@@ -5,7 +5,10 @@
 // - 떨어져도 제안은 그대로: "한 번 더 연습하고 다시 도전해요" (탈락·벌 없음)
 // - 질문 문장은 Codex·Antigravity 회의(reviews/OW5-questions-*) 뒤 선생님이 정하면 바꿈
 import { createRng, pick, shuffle } from './random.js';
+import { formatTime, parseTime } from './clock.js';
+import { josa } from './korean.js';
 import { timeWords } from './openWorld.js';
+export { workAccuracy } from './workLog.js';
 import { JOB_TYPES } from '../data/openWorld.js';
 
 /** 지원 수준별 면접 방식 */
@@ -18,20 +21,6 @@ export const ORAL_MAX = 10; // 5문항 × 2점 (처음에 맞히면 2점, 다시
 export const ORAL_PASS = 7; // 10점 중 7점
 export const SAMPLE_PASS = 80; // 작업표본 정확도 80점 (10점 중 8점)
 export const REPEAT_WAIT_SEC = 10; // "따라서 말해요" 뒤 [넘어가기]가 나오기까지
-
-/** 근무 미니 과제 결과 → 정확도 (evaluateDay와 같은 식) */
-export function workAccuracy(work) {
-  if (!work) return 0;
-  const done = work.rounds ? Math.min(1, (work.completedRounds ?? 0) / work.rounds) : 1;
-  return Math.round(Math.max(0, done * (1 - Math.min(5, work.wrongPlacements ?? 0) * 0.1) - (work.timedOut ? 0.1 : 0)) * 100);
-}
-
-/** 받침 있으면 a(은/이), 없으면 b(는/가) — '푸른 도서관은', '별빛 카페는' */
-export function josa(word, a, b) {
-  const ch = String(word ?? '').trim().slice(-1).charCodeAt(0);
-  if (!(ch >= 0xac00 && ch <= 0xd7a3)) return b;
-  return (ch - 0xac00) % 28 ? a : b;
-}
 
 // 질문 묶음 — Codex·Antigravity 회의(2026-12-08, reviews/OW5-questions-meeting.md)에서 둘 다 찬성한 것
 // - 좋은 대답은 따라 말하기 쉬운 15자 안팎, 한 문항 보기는 모두 해요체(말투로 정답이 티 나지 않게)
@@ -128,11 +117,7 @@ const POOL_C = [
 ];
 export const QUESTION_POOLS = { A: POOL_A, B: POOL_B, C: POOL_C };
 
-const addMin = (t, m) => {
-  const [h, mm] = t.split(':').map(Number);
-  const x = (((h * 60 + mm + m) % 1440) + 1440) % 1440;
-  return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
-};
+const addMin = (t, m) => formatTime(parseTime(t) + m);
 
 /**
  * 구두 면접 만들기: 인사·출근 시간(고정) → 순환 A(회사·하는 일)·B(출근·소통)·C(안전·대처)에서 하나씩 = 5문항
@@ -149,7 +134,7 @@ export function createOralInterview({ offer, company, person, nickname = '', see
     otherJobs,
   };
   const time = timeWords(offer.startTime);
-  const timeIs = `${time}${josa(time, '이에요', '예요')}`; // 9시예요 / 9시 30분이에요
+  const timeIs = josa(time, '이에요/예요'); // 9시예요 / 9시 30분이에요
   // 출근 시간 아닌 보기 3개 모두 구체적인 시각: 오전/오후만 바뀐 것, 30분 늦은 것, 1시간 이른 것 — 안내도 1:1로
   const flip = addMin(offer.startTime, 720);
   const questions = [
@@ -165,11 +150,11 @@ export function createOralInterview({ offer, company, person, nickname = '', see
     },
     {
       id: 'time',
-      prompt: `${c.companyName}${josa(c.companyName, '은', '는')} 몇 시까지 출근해야 할까요?`,
+      prompt: `${josa(c.companyName, '은/는')} 몇 시까지 출근해야 할까요?`,
       options: [
         { id: 'good', text: `${time}까지 출근해요.`, ok: true },
         { id: 'wrong', text: `${timeWords(flip)}까지 출근해요.`, coach: `오전인지 오후인지 다시 확인해 볼까요? 출근 시간은 ${timeIs}.` },
-        { id: 'late30', text: `${timeWords(addMin(offer.startTime, 30))}까지 출근해요.`, coach: `시각을 다시 확인해 볼까요? 근로 조건 카드에 ${time}${josa(time, '이라고', '라고')} 있어요.` },
+        { id: 'late30', text: `${timeWords(addMin(offer.startTime, 30))}까지 출근해요.`, coach: `시각을 다시 확인해 볼까요? 근로 조건 카드에 ${josa(time, '이라고/라고')} 있어요.` },
         { id: 'early60', text: `${timeWords(addMin(offer.startTime, -60))}까지 출근해요.`, coach: `너무 일찍 오면 문이 닫혀 있어요. 출근 시간은 ${timeIs}.` },
       ],
     },

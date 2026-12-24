@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { recordsToCsv } from '../../src/engine/cbm.js';
 import { createDefaultState, makeBackup, readBackup, migrate, removeStudents, MAX_RECORDS_PER_STUDENT } from '../../src/engine/records.js';
 import { avatarSvg } from '../../src/ui/avatarArt.js';
-import { AVATAR_PART_IDS, AVATAR_POSES, normalizeAvatar } from '../../src/engine/avatar.js';
+import { AVATAR_PART_IDS, normalizeAvatar } from '../../src/engine/avatar.js';
+
+const AVATAR_POSES = ['portrait', 'work', 'sleep', 'seated'];
 import { buildRun } from '../../src/engine/runBuilder.js';
 import { world } from '../../src/data/index.js';
 

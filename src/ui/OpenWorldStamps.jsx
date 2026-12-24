@@ -1,5 +1,5 @@
 import { unlockRule } from '../data/practice.js';
-import { unlockProgress } from '../engine/scoring.js';
+import { unlockProgress } from '../engine/unlock.js';
 import './openWorldStamps.css';
 
 // 오픈월드 입장 도장 (M8 → 2026-12-24 글 대신 그림): 별 칸 → 우리 동네 그림(잠김). 누르면 몇 번 남았는지 말로 알려 줌

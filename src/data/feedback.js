@@ -30,7 +30,7 @@ export const nextSteps = {
   bellSelfCorrected: '벨을 스스로 고쳤어요',
   cross_while_car: '차가 지나간 뒤에 건너요',
   enter_construction: '공사하는 길은 돌아가요',
-  no_look: '건너기 전에 좌우를 봐요',
+  no_look: '건너기 전에 좌우를 봐요', // 이 둘은 이제 새로 생기지 않지만, 옛 기록에 있으면 우리말로
   detour_backtrack: '돌아가는 길을 먼저 찾아요',
   // 전날 준비·아침 준비 (E1·E2)
   CARD_WAKE_LATE: '더 일찍 일어나야 해요',

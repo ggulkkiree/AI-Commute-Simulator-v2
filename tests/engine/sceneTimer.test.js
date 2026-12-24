@@ -1,9 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  startTimer, advance, pauseTimer, resumeTimer, holdTimer, releaseTimer, ensureRemaining,
-  remainingMs, progress, restoreTimer, durationFor, MAX_DT, MIN_AFTER_RESUME,
-} from '../../src/engine/sceneTimer.js';
+import { startTimer, advance, pauseTimer, resumeTimer, ensureRemaining, remainingMs, progress, durationFor, MAX_DT, MIN_AFTER_RESUME } from '../../src/engine/sceneTimer.js';
 
 const run = (t, ms, step = 50) => { for (let i = 0; i < ms; i += step) t = advance(t, step); return t; };
 
@@ -50,19 +47,6 @@ test('쉬기를 누르는 바로 그 순간에 시간이 다 됐어도, 돌아�
   assert.equal(run(t, MIN_AFTER_RESUME).done, true);
 });
 
-test('되묻기·힌트 중(hold)에는 멈추고, 겹친 hold가 모두 풀려야 흐른다', () => {
-  let t = run(startTimer('dwell'), 2000);
-  t = holdTimer(holdTimer(t));
-  t = run(t, 3000);
-  assert.equal(t.elapsedMs, 2000);
-  t = releaseTimer(t);
-  t = run(t, 1000);
-  assert.equal(t.elapsedMs, 2000);
-  t = releaseTimer(t);
-  t = run(t, 1000);
-  assert.equal(t.elapsedMs, 3000);
-});
-
 test('화면 잠금 뒤 큰 dt가 와도 한 번에 만료되지 않는다', () => {
   const t = advance(startTimer('dwell'), 600000);
   assert.equal(t.elapsedMs, MAX_DT);
@@ -78,10 +62,3 @@ test('안내 방송이 끝난 뒤 최소 5초 보장', () => {
   assert.equal(t2.elapsedMs, 0);
 });
 
-test('이어하기 복원: 그 구간 처음부터 잠시 쉬기 상태로', () => {
-  const saved = JSON.parse(JSON.stringify(run(startTimer('dwell'), 11000)));
-  const t = restoreTimer(saved, 'slow');
-  assert.equal(t.elapsedMs, 0);
-  assert.equal(t.paused, true);
-  assert.equal(t.durationMs, 19200);
-});

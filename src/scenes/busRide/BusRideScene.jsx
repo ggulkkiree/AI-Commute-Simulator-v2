@@ -17,7 +17,7 @@ import { useStreet } from './useStreet.js';
 import { FRONTS, markOf, outsideOf } from '../../engine/busView.js';
 import { guardInput } from '../../ui/inputGuard.js';
 import { preload } from '../../ui/preload.js';
-import { josa, countWord } from '../../engine/korean.js';
+import { josa } from '../../engine/korean.js';
 import './busRide.css';
 
 // 버스 안 장면 (1인칭: 버스 안 시야)
@@ -290,8 +290,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
     const add = st === 'early' ? EARLY_WALK_MIN * gap : st === 'overshot' ? OVERSHOT_WALK_MIN * gap : 0;
     const finish = () => { guardInput(400); onFinish?.({ ...summary, walkMinutes: add, clock: s.clock + add }); };
     const at = stopName(s.atStopId);
-    const goal = run.trip ? '집' : company.name; // 퇴근길이면 집으로 (OW8)
-    const ok = st === 'arrived';
+      const ok = st === 'arrived';
     return (
       <CutScene
         bg={`/${outsideOf(s.atStopId).src}`} bgPosition={`${Math.round((outsideOf(s.atStopId).x ?? .5) * 100)}% 60%`}

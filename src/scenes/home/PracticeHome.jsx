@@ -26,7 +26,7 @@ const readyLevel = (t, preferred) => {
 const readyLevels = (t) => Object.keys(t.levels).map(Number).filter((lv) => readyLevel(t, lv) === lv);
 const picOf = (t) => PRACTICE_PIC[t.id] ?? 'work';
 
-export default function PracticeHome({ student, history = [], seed, studentChoice, onStart, onSwitchStudent, onCard, onOpenWorld, devButtons, hintSignal = 0 }) {
+export default function PracticeHome({ student, history = [], seed, studentChoice, onStart, onSwitchStudent, onCard, onOpenWorld, hintSignal = 0 }) {
   // 오픈월드 입장 (OW2): 통합 무오류 3판 또는 선생님이 열어 줌
   const owEntry = canEnterOpenWorld({ history, support: student.level, override: student.openWorld?.override, rule: unlockRule });
   const a = student.assignment;
@@ -116,8 +116,7 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
               <span className="card-pic"><img src={`${import.meta.env.BASE_URL}town/haessal-dong.webp`} alt="" draggable="false" /></span><b>오픈월드</b>
             </button>
           )}
-          {devButtons}
-        </nav>
+          </nav>
       )}
 
       {choosing && (

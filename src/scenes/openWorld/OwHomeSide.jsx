@@ -77,7 +77,7 @@ export default function OwHomeSide({ world, run, level, say, hintSignal = 0, onF
               <header><CardPic num={route.number} /><b>{sd.toward}</b></header>
               <ol>
                 {sd.next.length ? sd.next.slice(0, 8).map((id) => (
-                  <li key={id} className={(easy || done) && id === trip.alightStopId ? 'is-home' : ''}><Mark id={id} /><b>{stopName(id)}</b></li>
+                  <li key={id} className={(easy || done) && id === trip.alightStopId ? 'is-home' : ''}><Mark id={id} /><b>{stopName(id).replace('동주민센터', '동\u200b주민센터')}</b></li>
                 )) : <li><CardPic img="stop" /><b>종점</b></li>}
               </ol>
             </button>

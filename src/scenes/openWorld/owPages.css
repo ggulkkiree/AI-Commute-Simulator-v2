@@ -38,7 +38,7 @@
 .owp--quest .owp__fact { width: 14.5em; }
 .is-side .owp__row { gap: .7em; width: 100%; }
 .is-side .owp__fact { flex: 0 1 9.6em; min-width: 0; }
-.is-side .owp__fact > b { font-size: calc(1.3em * var(--text-scale, 1)); }
+.is-side .owp__fact > b { font-size: calc(1.3em * min(var(--text-scale, 1), 1.12)); } /* 아주 큰 글자에서도 '내려갔어요'가 한 줄에 */
 .owp__mark { position: absolute; right: -.35em; top: -.35em; display: grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; background: #1f8f52; color: #fff; font-size: 1.35em; font-style: normal; font-weight: 900; box-shadow: 0 0 0 .14em #fffdf8, 0 .1em .3em rgba(20, 24, 34, .35); }
 .owp__mark.is-bad { background: #d9731a; }
 .owp__mark.is-star { background: #f2b01e; }

@@ -233,6 +233,9 @@ export function avatarSvg(avatar, pose = 'work') {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W[p] * 2}" height="${H[p] * 2}" viewBox="0 0 ${W[p]} ${H[p]}">${shadow}${h.back}${body}${h.front}</svg>`;
 }
 
+/** 그림 파일을 읽는 동안의 빈 자리 (크기는 같게). 옛 종이인형이 잠깐 보였다가 바뀌면 다른 사람처럼 보여서 (2026-12-24) */
+const blankSvg = (p) => `<svg xmlns="http://www.w3.org/2000/svg" width="${(W[p] ?? 300) * 2}" height="${(H[p] ?? 400) * 2}"></svg>`;
+
 const cache = new Map();
 /** data URL (같은 모습은 한 번만 만듦) */
 export function avatarUrl(avatar, pose = 'work') {
@@ -240,7 +243,7 @@ export function avatarUrl(avatar, pose = 'work') {
   const key = `${paintVersion()}|${pose}|${Object.values(a).join('.')}`;
   let url = cache.get(key);
   if (!url) {
-    url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(avatarSvg(a, pose))}`;
+    url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(paintVersion() ? avatarSvg(a, pose) : blankSvg(pose))}`;
     if (cache.size > 120) cache.clear();
     cache.set(key, url);
   }

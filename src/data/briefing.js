@@ -8,7 +8,7 @@ const BG = {
   evening: '/images/scenes/v4/room-evening.webp',
   morning: '/images/scenes/v4/room-morning.webp',
   wake: '/images/scenes/v4/room-wake.webp',
-  stop: '/images/scenes/v4/stop-empty.webp',
+  stop: '/images/scenes/v4/stop-home.webp',
   ride: '/images/scenes/v4/bus-aisle.webp',
   hall: '/images/scenes/v4/home-hall.webp',
   office: '/images/scenes/v4/office.webp',

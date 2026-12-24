@@ -58,7 +58,7 @@ export default function LeaveHomeScene({ level = 'na', clock = 480, paused = fal
     <section className={`leave-home ${open ? 'is-open' : ''} ${flat ? '' : 'is-3d'}`} aria-label="우리 집 현관">
       {!flat && <OutsideStage kind="home" open={open} still={paused} onWalk={walk} onFlat={() => setFlat(true)} />}
       <div className="leave-home__inside" ref={inside}>
-      <img className="leave-home__room" src={`${URL0}images/scenes/v4/home-hall.webp`} alt="" draggable="false" />
+      <img className="leave-home__room" src={`${URL0}images/scenes/v4/home-hall.webp`} alt="" draggable="false" decoding="sync" />
       <svg className="leave-home__clock" viewBox="0 0 200 200" aria-hidden="true">
         <circle cx="104" cy="106" r="86" fill="#000" opacity=".12" /><circle cx="100" cy="100" r="84" fill="#fffdf7" stroke="#8a5f3c" strokeWidth="13" />
         <g fill="#7d6c5a">{[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((d) => <circle key={d} cx="100" cy="34" r={d % 90 ? 3 : 5.5} transform={`rotate(${d} 100 100)`} />)}</g>
@@ -68,7 +68,7 @@ export default function LeaveHomeScene({ level = 'na', clock = 480, paused = fal
       <div className="leave-home__frame">
         {flat && <img className="leave-home__street" src={`${URL0}town/haessal-dong.webp`} alt="" draggable="false" />}
         <button type="button" className="leave-home__door" data-testid="home-door" aria-label="현관문 열기" disabled={open} onClick={door}>
-          <img src={`${URL0}images/scenes/v4/home-door.webp`} alt="" draggable="false" /><span className="leave-home__grip" data-spot="home-door" aria-hidden="true" />
+          <img src={`${URL0}images/scenes/v4/home-door.webp`} alt="" draggable="false" decoding="sync" /><span className="leave-home__grip" data-spot="home-door" aria-hidden="true" />
         </button>
       </div>
       </div>

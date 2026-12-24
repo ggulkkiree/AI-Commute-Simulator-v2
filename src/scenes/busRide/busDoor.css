@@ -1,6 +1,8 @@
 /* 버스 문 앞: 타는 앞문(길에서 봄) / 내리는 뒷문(안에서 봄). 자리 숫자는 scripts/avatar/compose_scenes.py가 알려 준 그림 속 자리 */
 .bus-door { position: absolute; inset: 0; overflow: hidden; background: #c9ccd0; animation: bus-door-in .35s ease-out; }
 @keyframes bus-door-in { from { opacity: 0; } }
+.bus-door--alight { animation-name: bus-door-step; } /* 버스 안 → 뒷문: 까만 바탕이 비치지 않게, 한 걸음 다가서듯 */
+@keyframes bus-door-step { from { transform: scale(1.07); } }
 .bus-door img { user-select: none; pointer-events: none; }
 .bus-door__view { position: absolute; inset: 0; transition: transform .8s ease-in-out; }
 /* 단말기 앞으로 다가섬 (카드 찍을 때): 단말기가 있는 쪽으로 커짐 */

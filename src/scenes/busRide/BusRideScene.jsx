@@ -15,7 +15,7 @@ import BusCabin from './BusCabin.jsx';
 import PlaceChoice from './PlaceChoice.jsx';
 import BusDoor from './BusDoor.jsx';
 import { useStreet } from './useStreet.js';
-import { FRONTS, markOf, outsideOf } from '../../engine/busView.js';
+import { arrivedAt, FRONTS, markOf, outsideOf } from '../../engine/busView.js';
 import { guardInput } from '../../ui/inputGuard.js';
 import { preload } from '../../ui/preload.js';
 import { josa } from '../../engine/korean.js';
@@ -75,7 +75,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
   const rolling = Boolean(place);
   useEffect(() => { // 자리·창밖·뒷문·벨 그림을 미리 (앉는 순간 빈 화면이 보이지 않게)
     emit(startPlace ? 'busRide:placed' : 'busRide:place');
-    preload('images/scenes/v4/bus-seat.webp', 'images/scenes/v4/bus-cabin.webp', 'images/scenes/v4/bus-cabin-plate.webp', 'images/scenes/v4/bus-cabin-straps.webp', 'images/scenes/v4/bus-rear.webp', 'images/scenes/v4/bus-rear-glass.webp', 'images/haebot/bell-off.webp', 'images/haebot/bell-on.webp', ...FRONTS.map((name) => `town/front/${name}.webp`));
+    preload('images/scenes/v4/bus-seat.webp', 'images/scenes/v4/bus-cabin.webp', 'images/scenes/v4/bus-cabin-plate.webp', 'images/scenes/v4/bus-cabin-straps.webp', 'images/scenes/v4/bus-rear.webp', 'images/scenes/v4/bus-rear-glass.webp', 'images/haebot/bell-off.webp', 'images/haebot/bell-on.webp', ...FRONTS.map((name) => `town/front/${name}.webp`), arrivedAt(targetId).bg.slice(1));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 이어하기 저장 지점: 정류장을 떠나 달리기 시작할 때
@@ -294,7 +294,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
       const ok = st === 'arrived';
     return (
       <CutScene
-        bg={`/${outsideOf(s.atStopId).src}`} bgPosition={`${Math.round((outsideOf(s.atStopId).x ?? .5) * 100)}% 60%`}
+        {...arrivedAt(s.atStopId)}
         character={avatarUrl(avatar, 'work')} sky={sky}
         title={ok ? (summary.forced ? '여기서 내렸어요' : '잘 내렸어요!') : st === 'early' ? '조금 일찍 내렸어요' : '내릴 곳을 지났어요'}
         actionLabel={ok ? '다음' : '걸어가요'} onAction={finish} reveal={rung > 0}

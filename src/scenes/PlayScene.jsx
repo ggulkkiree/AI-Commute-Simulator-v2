@@ -6,6 +6,8 @@ import { missionsOf } from '../data/missions.js';
 import { applyIncidents } from '../engine/incidents.js';
 import { sceneClock, lateAtWork } from '../engine/dayClock.js';
 import { signalModeFor } from '../engine/signals.js';
+import { tripCompany } from '../engine/homeTrip.js';
+import { stopPicture } from '../engine/busView.js';
 import { briefMapView } from '../engine/walkCam.js';
 import { avatarUrl } from '../ui/avatarArt.js';
 import BriefScene from '../ui/BriefScene.jsx';
@@ -16,8 +18,8 @@ import { warmBus } from './bus3d/BusStage.jsx';
 import BusRideScene from './busRide/BusRideScene.jsx';
 import MapView from './walk/MapView.jsx';
 import WalkScene from './walk/WalkScene.jsx';
-import { prepareTown, townGoal, warmTown } from './walk/StreetWalk.jsx';
-import { blockedEdgeFor, isRelocated, walkMapOf } from './walk/runMap.js';
+import { prepareTown, townGoal, warmTown } from './street3d/townStore.js';
+import { blockedEdgeFor, isRelocated, stopMapOf, walkMapOf } from './walk/runMap.js';
 import { CardScene, CardBScene, CardCScene, AlarmScene, BagScene } from './home/E1Scenes.jsx';
 import { MorningScene, WeatherAppScene, EntryItemsScene } from './home/E2Scenes.jsx';
 import { WindowWeather } from './home/RoomKit.jsx';
@@ -59,19 +61,29 @@ export default function PlayScene({
   }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 걷기 안내 그림을 보는 동안(처음 배우기는 현관에 있는 동안) 3D 거리를 미리 세워 둠 (시작하면 바로 거리)
-  const walkNext = screen === 'brief' ? brief.p.scenes[brief.p.index] : screen === 'leaveHome' ? practice?.scenes?.[index + 1] : null;
+  const next3d = screen === 'brief' ? brief.p.scenes[brief.p.index] : screen === 'leaveHome' ? practice?.scenes?.[index + 1] : null;
+  /** 걷는 장면의 동네 { map, goal } */
+  const townOf = (walk) => {
+    const m = walkMapOf(world, { company, step: walk, relocation }); const moved = relocation && isRelocated(m);
+    return { map: m, goal: townGoal({ map: m, toCompany: walk.params?.from === 'alight', stopId: walk.params?.chooseSide ? null : moved ? relocation.fromStopId : company?.boardStopId, blockedEdgeId: blockedEdgeFor(world, run.incidents, m) }) };
+  };
+  /** 정류장까지 걸어왔으면 그 동네 (정류장 장면이 이어서 씀) */
+  const walkedTo = (at) => { const w = (practice?.scenes ?? []).slice(0, at).reverse().find((x) => x.scene === 'walk'); return w && w.params?.from !== 'alight' ? townOf(w) : null; };
   useEffect(() => {
-    if (walkNext?.scene !== 'walk') return undefined;
-    const map2 = walkMapOf(world, { company, step: walkNext, relocation }); const toCompany = walkNext.params?.from === 'alight'; const moved = relocation && isRelocated(map2);
-    const t = setTimeout(() => prepareTown({ map: map2, stops: world.stops, sky, calm: student.sensory.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
-      goal: townGoal({ map: map2, toCompany, stopId: walkNext.params?.chooseSide ? null : moved ? relocation.fromStopId : company?.boardStopId, blockedEdgeId: blockedEdgeFor(world, run.incidents, map2) }) }), screen === 'brief' ? 350 : 1600);
+    if (!['walk', 'busStop'].includes(next3d?.scene)) return undefined;
+    let place = null;
+    if (next3d.scene === 'walk') place = townOf(next3d);
+    else { const from = walkedTo(index); const co = tripCompany(world, run); const id = relocation?.toStopId ?? co?.boardStopId; const m = stopMapOf(world, id, from?.map); place = m && { map: m, goal: from && m === from.map ? from.goal : townGoal({ map: m, stopId: id }) }; }
+    if (!place) return undefined;
+    const t = setTimeout(() => prepareTown({ ...place, stops: world.stops, sky, calm: student.sensory.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches }), screen === 'brief' ? 350 : 1600);
     return () => clearTimeout(t);
-  }, [walkNext, screen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [next3d, screen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (screen === 'brief') {
     const { p, r } = brief;
     const next = p.scenes[p.index];
-    const b = briefOf(next, briefCtx);
+    const b = { ...briefOf(next, briefCtx) };
+    if (next.scene === 'busStop') b.bg = stopPicture(relocation?.toStopId ?? tripCompany(world, r)?.boardStopId); // 곧 설 그 정류장
     // 걷기: 화면 가득한 그림 = 곧 걸을 실제 지도 (나 = 내 얼굴, 갈 곳 = 주황 점선). 길 건너편 고르기는 정답 정류장을 미리 보여 주지 않음
     let picture = null;
     if (b.mapPreview && next.scene === 'walk') {
@@ -106,7 +118,7 @@ export default function PlayScene({
     case 'busStop': return (
       <BusStopScene
         key={key} world={world} run={stopRun} guided={guided} level={level} avatar={avatar}
-        boardStopId={relocation?.toStopId ?? null}
+        boardStopId={relocation?.toStopId ?? null} near={walkedTo(index)}
         overslept={Boolean(run.incidents?.includes('oversleep') && run.lateStartMin > 0 && !practice?.scenes?.some((x) => x.scene === 'walk' && x.params?.from !== 'alight'))} /* 걷기부터 하는 판은 걷기에서 이미 알려 줌 */
         timing={guided ? 'unlimited' : student.timing} paused={paused} hold={hold} hintSignal={hintSignal} initialState={restore}
         onCoachEvent={onCoachEvent} onClock={onClock} onProgress={onProgress} onFinish={onFinish}

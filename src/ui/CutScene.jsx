@@ -15,10 +15,13 @@ export default function CutScene({
   bg, bgPosition = 'center', over = null, backdrop = null, character, characterAlt = '나', characterStyle,
   title, body, actionLabel, onAction, children, ariaLabel, className = '', sky = null, reveal = false,
 }) {
-  const atStop = !backdrop && bg?.includes('/stop-empty'); // 정류장 그림: 찻길이 아니라 왼쪽 인도에 섬
+  const atStop = !backdrop && bg?.includes('/stop-'); // 정류장 그림: 찻길이 아니라 왼쪽 인도에 섬
   return (
     <section className={`cut ${atStop ? 'is-stop' : ''} ${className}`} aria-label={ariaLabel ?? (typeof title === 'string' ? title : undefined)}>
-      <div className="cut__bg" style={backdrop ? undefined : { backgroundImage: bg ? `url('${at(bg)}')` : undefined, backgroundPosition: bgPosition }}>{backdrop ?? over ?? <PictureSky bg={bg} id={sky} />}</div>
+      <div className="cut__bg">
+        {!backdrop && bg && <img className="cut__pic" src={at(bg)} alt="" draggable="false" decoding="sync" style={{ objectPosition: bgPosition }} />}
+        {backdrop ?? over ?? <PictureSky bg={bg} id={sky} />}
+      </div>
       {character && <img className="cut__who" src={character} alt={characterAlt} style={characterStyle} draggable="false" />}
       <div className="cut__dock">
         <h1 className="cut__title">{title}</h1>

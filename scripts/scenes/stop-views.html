@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>정류장 그림 만들기</title>
+<style>body{margin:16px;background:#ddd;font:16px sans-serif}figure{display:inline-block;margin:8px}img{width:480px;background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/24px 24px}#work{position:fixed;left:0;top:0;width:1600px;height:900px;z-index:-1}</style></head><body>
+<!--
+  정류장에 서서 본 3D 동네를 그림으로 찍어 둠 (동네나 버스 모습이 바뀌면 다시 찍기)
+  쓰는 법: npm run dev → http://localhost:5173/scripts/scenes/stop-views.html 을 열고, 나온 그림을 public/images/scenes/v4/ 에 저장
+  - stop-home·stop-temp·stop-bakery·stop-library = 버스를 타는 정류장 (시작 안내 그림, 세우는 동안, 3D를 못 쓰는 컴퓨터의 배경), -a·-b가 붙은 것 = 내리는 정류장
+  - town-bus-<노선 종류>(-full) = 그 자리에 선 버스만 (3D를 못 쓰는 컴퓨터. full = 만원)
+-->
+<h1>정류장 그림 만들기</h1><div id="out"></div><div id="work"></div>
+<script type="module">
+import { makeTown } from '/src/scenes/street3d/town.js';
+import { townGoal } from '/src/scenes/street3d/townStore.js';
+import { fitStage, loadBus, makeBus, makeStage } from '/src/scenes/bus3d/busModel.js';
+import { busMoment, CAM, SETTLED_MS, TOWN, TOWN_VIEW } from '/src/scenes/bus3d/road.js';
+import { haessalDong } from '/src/data/world/maps/haessalDong.js';
+import { haessalDongRelocated } from '/src/data/world/maps/haessalDongRelocated.js';
+import { bakeryStreet } from '/src/data/world/maps/bakeryStreet.js';
+import { libraryStreet } from '/src/data/world/maps/libraryStreet.js';
+import { stops } from '/src/data/world/stops.js';
+
+const work = document.getElementById('work'); const out = document.getElementById('out');
+const VIEWS = [['stop-home', haessalDong, 'home-front-a'], ['stop-temp', haessalDongRelocated, 'community-center-a'], ['stop-bakery', bakeryStreet, 'bakery-front-b'], ['stop-library', libraryStreet, 'blue-library-b'],
+  ['stop-home-b', haessalDong, 'home-front-b'], ['stop-bakery-a', bakeryStreet, 'bakery-front-a'], ['stop-library-a', libraryStreet, 'blue-library-a']];
+const canvas = () => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:1600px;height:900px'; work.replaceChildren(c); return c; };
+const frames = (n) => new Promise((ok) => { const f = () => { n -= 1; if (n < 0) ok(); else requestAnimationFrame(f); }; f(); });
+const keep = (name, src) => { const f = document.createElement('figure'); const a = Object.assign(document.createElement('a'), { href: src, download: `${name}.webp` }); a.append(Object.assign(new Image(), { src })); f.append(a, Object.assign(document.createElement('figcaption'), { textContent: `${name}.webp ${Math.round((src.length * .75) / 1024)}KB` })); out.append(f); };
+window.__views = {};
+const save = (name, c, quality) => { const p = document.createElement('canvas'); p.width = 1600; p.height = 900; p.getContext('2d').drawImage(c, 0, 0, 1600, 900); window.__views[name] = p.toDataURL('image/webp', quality); keep(name, window.__views[name]); };
+
+for (const [name, map, stopId] of VIEWS) {
+  const c = canvas(); const town = await makeTown(c, { map, stops, calm: true, goal: townGoal({ map, stopId }) });
+  town.stand(stopId, { cam: CAM, ...TOWN_VIEW }); town.go({}); await frames(4);
+  await new Promise((ok) => requestAnimationFrame(() => { town.stage.draw(); save(name, c, .86); ok(); })); town.dispose();
+}
+for (const type of ['trunk', 'express', 'branch', 'village']) for (const crowded of [false, true]) {
+  const c = canvas(); const stage = makeStage(c); const fit = fitStage(stage, c, CAM); const [gltf, wrap] = await loadBus(type); const bus = makeBus(gltf); stage.scene.add(bus.root);
+  bus.set({ number: ' ', type, crowded, wrap }); bus.pose(busMoment('stand', SETTLED_MS, TOWN), 500); stage.draw(); await new Promise((ok) => { setTimeout(ok, 700); });
+  bus.pose(busMoment('stand', SETTLED_MS, TOWN), 500); stage.draw(); save(`town-bus-${type}${crowded ? '-full' : ''}`, c, .84); fit.stop(); bus.dispose(); stage.dispose();
+}
+window.__done = true;
+</script></body></html>

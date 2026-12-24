@@ -152,6 +152,10 @@ export function drive(bus, dt, stopSec) {
   return bus;
 }
 
+/** 정류장에 서서 본 그림: 3D 동네가 있는 정류장은 그 자리를 찍어 둔 것 (scripts/scenes/stop-views.html), 없으면 그린 거리 */
+const STOP_VIEWS = { 'home-front-a': 'stop-home', 'community-center-a': 'stop-temp', 'bakery-front-b': 'stop-bakery', 'blue-library-b': 'stop-library', 'home-front-b': 'stop-home-b', 'bakery-front-a': 'stop-bakery-a', 'blue-library-a': 'stop-library-a' };
+export const stopPicture = (stopId) => '/images/scenes/v4/' + (STOP_VIEWS[stopId] ?? 'stop-empty') + '.webp';
+
 /** 그 정류장에서 문이 열리면 보이는 밖: 동네 그림과 그 앞에 설 가게 자리(그림 속 x). 모르는 곳은 빈 정류장 거리 */
 const OUTSIDE = {
   'home-front': ['haessal-dong', 125], 'central-market': ['central-market', 663], 'villa-front': ['bakery-street', 193], 'bakery-front': ['bakery-street', 695],
@@ -160,4 +164,10 @@ const OUTSIDE = {
 export function outsideOf(stopId = '') {
   const spot = OUTSIDE[(stopId ?? '').replace(/-(a|b|terminal)$/, '')];
   return spot ? { src: `town/${spot[0]}.webp`, x: spot[1] / 1344 } : { src: 'images/scenes/v4/stop-empty.webp', x: null };
+}
+/** 버스에서 내려 서 있는 곳의 그림 (CutScene의 bg): 이어서 걸을 3D 동네의 그 정류장, 없으면 동네 그림 */
+export function arrivedAt(stopId) {
+  if (STOP_VIEWS[stopId]) return { bg: stopPicture(stopId) };
+  const { src, x } = outsideOf(stopId);
+  return { bg: `/${src}`, bgPosition: `${Math.round((x ?? .5) * 100)}% 60%` };
 }

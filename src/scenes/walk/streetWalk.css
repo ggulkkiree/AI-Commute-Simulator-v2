@@ -1,7 +1,7 @@
 /* 거리에서 걷기 (StreetWalk.jsx). 캐릭터 자리는 street3d/town.js 의 CAM·BACK·TALL 에서 셈 (1280×720 무대): 발 = 212 + 3.05 × 860 ÷ 8.4 = 524px, 키 = 1.95 × 860 ÷ 8.4 = 200px */
 .street-walk { position: absolute; inset: 0; overflow: hidden; background: #cfe2ee; }
 .street-walk__stage { position: absolute; inset: 0; z-index: 1; opacity: 0; }
-.street-walk__stage.is-on { opacity: 1; animation: street-in .55s ease-out; }
+.street-walk__stage.is-on { opacity: 1; }
 .street-walk__view { display: block; width: 100%; height: 100%; }
 @keyframes street-in { from { opacity: 0; transform: scale(1.14); } }
 .street-walk > :is(.fall, .street-pin, .street-me, .street-walk__taps, .cam-map__mini) { z-index: 2; }
@@ -44,5 +44,5 @@
 .street-pin::before { content: ''; position: absolute; left: 50%; bottom: .1em; width: 1.9em; height: 1.9em; translate: -50% 0; rotate: 45deg; border-radius: .3em; background: #e56f00; box-shadow: 0 .4em .8em rgba(30, 24, 32, .35); }
 .street-pin img { position: absolute; left: 0; top: 0; width: 5.4em; height: 5.4em; box-sizing: border-box; border: .42em solid #e56f00; border-radius: 1.2em; background: #fffdf8; object-fit: cover; }
 
-.stage--reduce-motion :is(.street-me__body, .street-tap svg, .street-tap::after, .street-walk__stage) { animation: none; }
-@media (prefers-reduced-motion: reduce) { .street-me .street-me__body, .street-tap svg, .street-tap::after, .street-walk__stage.is-on { animation: none; } }
+.stage--reduce-motion :is(.street-me__body, .street-tap svg, .street-tap::after) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .street-me .street-me__body, .street-tap svg, .street-tap::after { animation: none; } }

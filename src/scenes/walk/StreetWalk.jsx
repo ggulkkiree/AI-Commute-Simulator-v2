@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import CamMap, { MiniMap, UmbrellaPole, UmbrellaTop } from './CamMap.jsx';
 import { avatarUrl } from '../../ui/avatarArt.js';
 import WeatherFall from '../../ui/WeatherFall.jsx';
 import { Burst } from '../../ui/TurnCards.jsx';
 import { carState } from '../../engine/street.js';
+import { callFolk } from '../street3d/folk.js';
+import { dropTown, giveBackTown, takeTown } from '../street3d/townStore.js';
 import './streetWalk.css';
 
 // 거리에서 걷기 (2026-12-25 선생님 '진짜 시중에 판매되고 있는 게임의 퀄리티로'): 지도 위의 말 대신, 내 캐릭터 뒤에서 진짜 거리를 봄
@@ -13,41 +15,6 @@ import './streetWalk.css';
 const URL0 = import.meta.env.BASE_URL;
 const POSES = ['work', 'back1', 'back2'];
 const IDLE_MS = 5200; // 오래 서 있으면 나를 돌아봄
-/** 길에서 만나는 이웃들 (꾸미기 부품으로 그림 — 우리 반 학생이 아님) */
-const FOLK = [
-  { skin: 'light', hair: 'bob', hairColor: 'black', top: 'navy', glasses: 'none' }, { skin: 'fair', hair: 'part', hairColor: 'darkBrown', top: 'gray', glasses: 'thin' }, { skin: 'medium', hair: 'curly', hairColor: 'black', top: 'green', glasses: 'none' },
-  { skin: 'light', hair: 'long', hairColor: 'lightBrown', top: 'pink', glasses: 'none' }, { skin: 'fair', hair: 'short', hairColor: 'black', top: 'sky', glasses: 'round' }, { skin: 'tan', hair: 'pony', hairColor: 'darkBrown', top: 'beige', glasses: 'none' },
-];
-const FOLK_POSES = ['side1', 'side2', 'walk1', 'walk2', 'back1', 'back2'];
-const drawn = new Map();
-const drawFolk = (a) => { // 그림을 작은 캔버스로 (한 번만)
-  const key = JSON.stringify(a);
-  if (!drawn.has(key)) drawn.set(key, Promise.all(FOLK_POSES.map(async (p) => { const im = new Image(); im.src = avatarUrl(a, p); await im.decode(); const c = document.createElement('canvas'); c.width = 210; c.height = 280; c.getContext('2d').drawImage(im, 0, 0, 210, 280); return [p, c]; })).then(Object.fromEntries));
-  return drawn.get(key);
-};
-let toolsPromise = null;
-const loadTools = () => { toolsPromise ??= import('../street3d/town.js').catch((e) => { toolsPromise = null; throw e; }); return toolsPromise; };
-/** 걷기 전에 미리 받아 두기 */
-export const warmTown = () => loadTools().then((t) => t.loadTown()).catch(() => null);
-
-// 세워 둔 거리 하나를 아껴 씀: 안내 그림을 보는 동안 미리 세우고(기다림 없이 바로 거리), 다음 판에도 같은 거리면 그대로 씀
-let spare = null; // { key, el, made }
-const KEEP_MS = 90000;
-const cloudy = (sky) => sky === 'rain' || sky === 'snow';
-const build = ({ map, stops, sky, calm, goal }) => {
-  const el = document.createElement('canvas'); el.className = 'street-walk__view'; el.setAttribute('aria-hidden', 'true');
-  const made = loadTools().then(async (t) => ({ t, w: await t.makeTown(el, { map, stops, rain: cloudy(sky), calm, goal }) })); made.catch(() => {});
-  return { key: keyOf({ map, stops, sky, calm, goal }), el, made };
-};
-const keyOf = ({ map, stops, sky, calm, goal }) => JSON.stringify([map.id, map.name, map.buildings.map((b) => b.name), Object.keys({ ...map.places.stops, ...map.places.closedStops }).map((id) => stops.find((s) => s.id === id)), cloudy(sky), Boolean(calm), goal]);
-const drop = (x) => { clearTimeout(x?.timer); x?.made.then(({ w }) => w.dispose()).catch(() => {}); };
-/** 걷기 안내 그림이 나올 때 부름 */
-export function prepareTown(o) { if (spare?.key === keyOf(o)) return; const old = spare; spare = build(o); drop(old); }
-function take(o) { const x = spare?.key === keyOf(o) ? spare : null; if (x) { clearTimeout(x.timer); spare = null; } return x ?? build(o); }
-function giveBack(x) { if (spare) { drop(x); return; } spare = x; x.el.remove(); x.timer = setTimeout(() => { if (spare === x) spare = null; drop(x); }, KEEP_MS); }
-/** 정류장·회사 이름판에서 '내 것'으로 보일 것과 막힌 길 (미리 세울 때와 걸을 때가 같아야 함) */
-export const townGoal = ({ stopId = null, map, toCompany = false, blockedEdgeId = null }) => ({ stop: toCompany ? null : stopId, building: toCompany ? map.buildings?.find((x) => x.company)?.id ?? null : null, blocked: blockedEdgeId ? [blockedEdgeId] : [] });
-
 const wrap = (a) => { const t = Math.PI * 2; return ((a + Math.PI) % t + t) % t - Math.PI; };
 const turnName = (a) => (Math.abs(a) < .7 ? 'front' : Math.abs(a) > 2.3 ? 'back' : a < 0 ? 'left' : 'right');
 const SAY = { front: '앞으로', left: '왼쪽으로', right: '오른쪽으로', back: '뒤로' };
@@ -56,7 +23,7 @@ const nodeAt = (map, p) => map.nodes.find((n) => Math.hypot(n.x - p.x, n.y - p.y
 /** 길 가운데에 멈춰 서 있는가 (0.7초 동안 자리가 그대로) */
 function useStuck(p, moving) {
   const [stuck, setStuck] = useState(false);
-  useEffect(() => { setStuck(false); if (!moving) return undefined; const t = setTimeout(() => setStuck(true), 700); return () => clearTimeout(t); }, [p.x, p.y, moving]);
+  useEffect(() => { if (stuck) setStuck(false); /* 걷는 동안 장마다 다시 그리지 않게 바뀔 때만 */ if (!moving) return undefined; const t = setTimeout(() => setStuck(true), 700); return () => clearTimeout(t); }, [p.x, p.y, moving]); // eslint-disable-line react-hooks/exhaustive-deps
   return stuck;
 }
 /** 고를 차례에 오래 가만히 있는가 */
@@ -90,15 +57,17 @@ export default function StreetWalk({ calm = false, start = 0, goal = null, traff
     q.style.visibility = on ? 'visible' : 'hidden';
     if (on) q.style.transform = `translate(${p.x * 80}em, ${Math.max(p.y, .22) * 45}em) translate(-50%, -100%) scale(${Math.min(1.1, Math.max(.62, 16 / p.d))})`;
   };
-  useEffect(() => {
-    let dead = false; let broken = false; const mine = take({ map, stops, sky, calm, goal });
-    mine.made.then(({ t, w }) => {
+  useLayoutEffect(() => { // (정리도 화면을 칠하기 전에: 다음 장면인 정류장이 이 동네를 바로 이어받음)
+    let dead = false; let broken = false; const mine = takeTown({ map, stops, sky, calm, goal });
+    const begin = ({ t, w }) => {
       if (dead) return; tools.current = t; town.current = w; if (import.meta.env.DEV) window.__town = w;
       holder.current.append(mine.el); w.jump(live.current.at, heading.current);
       w.go({ onFrame: (x) => { if (!dead) place(x); }, onWeak: () => { broken = true; if (!dead) setState('flat'); } });
       setState('on'); onReady?.(true);
-    }).catch(() => { broken = true; if (!dead) setState('flat'); });
-    return () => { dead = true; town.current?.rest(); town.current = null; onReady?.(false); if (broken) drop(mine); else giveBack(mine); };
+    };
+    const fail = () => { broken = true; if (!dead) setState('flat'); };
+    if (mine.done) { try { begin(mine.done); } catch { fail(); } } else mine.made.then(begin).catch(fail); // 미리 세워 두었으면 지도가 스치지 않고 바로 거리
+    return () => { dead = true; town.current?.rest(); town.current = null; onReady?.(false); if (broken) dropTown(mine); else giveBackTown(mine); };
   }, [map]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (state === 'flat') { town.current?.rest(); town.current = null; onReady?.(false); } }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -113,14 +82,10 @@ export default function StreetWalk({ calm = false, start = 0, goal = null, traff
       return { id, angle, dist: Math.hypot(n.x - character.x, n.y - character.y), next: id === nextNodeId, to: turnName(wrap(angle - heading.current)), zebra: cross.has(`${here}|${id}`), name: n.label ?? '이 지점' };
     });
   }, [tapNodes.join(), moving, stuck, nextNodeId, character.x, character.y]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { town.current?.follow(character, heading.current, moving); });
-  useEffect(() => { town.current?.taps(choices); }, [choices, on]);
+  useLayoutEffect(() => { town.current?.follow(character, heading.current, moving); }); // (화면을 칠하기 전에: 횡단보도를 건넌 뒤 예전 자리가 한 장 보이지 않게)
+  useLayoutEffect(() => { town.current?.taps(choices); }, [choices, on]);
   useEffect(() => { town.current?.set({ signals: signalState, stopStyle, still }); }, [signalState, stopStyle, still, on]);
-  useEffect(() => { // 동네가 보인 다음에 이웃들이 하나씩 나옴
-    if (!on || town.current?.folks) return undefined; let off = false;
-    const t = setTimeout(async () => { for (const a of [...FOLK, FOLK[3], FOLK[1]]) { try { const art = await drawFolk(a); if (off) return; town.current?.crowd([art]); await new Promise((ok) => { setTimeout(ok, 120); }); } catch (e) { if (import.meta.env.DEV) console.error(e); return; } } }, 500);
-    return () => { off = true; clearTimeout(t); };
-  }, [on]);
+  useEffect(() => (on && town.current ? callFolk(town.current) : undefined), [on]);
   const path = footsteps.join();
   useEffect(() => { if (!moving) town.current?.trail(footsteps); }, [path, moving, on]); // eslint-disable-line react-hooks/exhaustive-deps
   const look = useIdle(choices.length > 0, tapNodes.join()); // 오래 서 있으면 나를 봄

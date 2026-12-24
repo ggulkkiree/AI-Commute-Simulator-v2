@@ -44,6 +44,13 @@ export function walkMapOf(world, { company, step, relocation }) {
   return withNames(world, map, toCompany ? company : null);
 }
 
+/** 정류장 장면의 동네: 그 정류장이 있는 지도 (방금 걸어온 지도가 먼저). 지도가 없는 정류장이면 null */
+export function stopMapOf(world, stopId, near = null) {
+  if (near?.places.stops[stopId]) return near;
+  const map = MAPS[world.stops.find((s) => s.id === stopId)?.map?.mapId];
+  return map?.places.stops[stopId] ? withNames(world, map) : null;
+}
+
 /** 공사 사건이 이 지도(또는 같은 동네 변형 지도)의 길을 막는가 (M8) → 막힌 길 id | null */
 export function blockedEdgeFor(world, incidents, map) {
   for (const id of incidents ?? []) {

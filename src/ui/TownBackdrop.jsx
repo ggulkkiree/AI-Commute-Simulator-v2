@@ -5,7 +5,7 @@ import './townBackdrop.css';
 export default function TownBackdrop({ view }) {
   return (
     <div className={`town-back town-back--${view}`} aria-hidden="true">
-      <img src={`${import.meta.env.BASE_URL}town/haessal-dong.webp`} alt="" draggable="false" />
+      <img src={`${import.meta.env.BASE_URL}town/haessal-dong.webp`} alt="" draggable="false" decoding="sync" />
       <i />
     </div>
   );

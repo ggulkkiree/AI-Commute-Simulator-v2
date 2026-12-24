@@ -16,7 +16,10 @@ import CardTap from '../../ui/CardTap.jsx';
 import TurnCards from '../../ui/TurnCards.jsx';
 import Plates, { MyNumber } from '../../ui/Plates.jsx';
 import BusDoor from '../busRide/BusDoor.jsx';
-import BusStage, { APPROACH_MS as COME_MS, LED_BOX } from '../bus3d/BusStage.jsx';
+import BusStage, { APPROACH_MS as COME_MS, LED_BOX, LED_BOX_TOWN } from '../bus3d/BusStage.jsx';
+import { townGoal } from '../street3d/townStore.js';
+import { stopMapOf } from '../walk/runMap.js';
+import { stopPicture } from '../../engine/busView.js';
 import { DEPART_MS as GO_MS } from '../bus3d/road.js';
 import { LOW_BALANCE_CHOICES, evaluateLowBalanceChoice, evaluateRainChoice, getRainChoices } from '../../engine/incidents.js';
 import { CardPic } from '../../ui/Haebot.jsx';
@@ -74,7 +77,7 @@ const NEWS = {
   bit: { node: BIT_OFF, title: '전광판 고장', card: { img: 'number', label: '앞 번호 보기' }, say: () => '전광판이 고장 났어요.\n버스 앞 번호를 봐요.' },
 };
 
-export default function BusStopScene({ world, run, level, timing, paused, hold = false, avatar, hintSignal = 0, onFinish, onClock, initialState = null, onProgress, onCoachEvent, guided = false, boardStopId = null, overslept = false }) {
+export default function BusStopScene({ world, run, level, timing, paused, hold = false, avatar, hintSignal = 0, onFinish, onClock, initialState = null, onProgress, onCoachEvent, guided = false, boardStopId = null, near = null, overslept = false }) {
   const speech = useSpeech();
   // 오리엔테이션(guided): 대본에 없는 되묻기 창이 끼어들지 않게 되묻기·정답 강조 끔
   const baseSupport = world.supportLevels[level] ?? world.supportLevels.na;
@@ -123,6 +126,9 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
 
   // 버스가 다가오기 → 도착 (잠시 쉬기·해봇 차례·오늘 생긴 일을 듣는 동안에는 기다림)
   const [flat, setFlat] = useState(null); // null 받는 중 / false 3D 버스 / true 그림 버스
+  // 이 정류장이 있는 3D 동네 (near = 방금 걸어온 동네). 지도가 없는 정류장이면 정류장 그림
+  const town = useMemo(() => { const map = stopMapOf(world, stop?.id, near?.map); return map ? { map, stops: world.stops, stopId: stop.id, goal: near && map === near.map ? near.goal : townGoal({ map, stopId: stop.id }) } : null; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [inTown, setInTown] = useState(false);
   useEffect(() => { const t = setTimeout(() => setFlat((x) => x ?? true), LOAD_MS); return () => clearTimeout(t); }, []);
   const waiting = paused || hold || tell != null || flat === null;
   // 아직 몇 분 남았으면 먼저 시계와 도착 안내가 흘러가고(12분 후 → 11분 후 …), 그다음 버스가 보임. 처음 배우기는 바로 옴
@@ -301,7 +307,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
     const missedBus = bus;
     return (
       <CutScene
-        bg="/images/scenes/v4/stop-empty.webp" bgPosition="8% 60%"
+        bg={stopPicture(stop.id)} bgPosition="8% 60%"
         backdrop={wrong ? <div className="bus-stop__inside"><img src={`${URL0}town/haessal-dong.webp`} alt="" draggable="false" /><WeatherFall id={sky} glass /><img src={`${URL0}images/scenes/v4/bus-cabin.webp`} alt="다른 버스 안" draggable="false" /></div> : null}
         character={avatarUrl(avatar, 'work')} sky={sky}
         title={wrong ? '다른 버스를 탔어요' : '내 버스가 갔어요'}
@@ -320,22 +326,23 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
 
   return (
     <section className={`bus-stop bus-stop--${s.phase}`} aria-label="정류장">
-      <div className={`bus-stop__pov ${s.phase === 'rainStart' || (s.phase === 'approaching' && (waiting || far)) ? 'is-waiting' : s.phase === 'approaching' ? 'is-approaching' : ''} ${s.phase === 'departing' ? 'is-departing' : ''}`} key={`${s.restarts}-${s.index}`}>
+      <div className={`bus-stop__pov ${town ? 'is-town' : ''} ${s.phase === 'rainStart' || (s.phase === 'approaching' && (waiting || far)) ? 'is-waiting' : s.phase === 'approaching' ? 'is-approaching' : ''} ${s.phase === 'departing' ? 'is-departing' : ''}`} key={`${s.restarts}-${s.index}`}>
         {/* 빈 정류장 길 + 멀리서 다가오는 버스 (노선 종류마다 색이 다름, 2026-12-23) */}
-        <img className="bus-stop__bg" src={`${URL0}images/scenes/v4/stop-empty.webp`} alt="" draggable="false" />
+        <img className="bus-stop__bg" src={`${URL0}${(town ? stopPicture(stop.id) : stopPicture()).slice(1)}`} alt="" draggable="false" />
         <WeatherFall id={sky} part="tint" />
         {bus && flat && <div className="bus-stop__bus">
-        <img src={`${URL0}images/scenes/v4/bus-${bus.busType}.webp`} alt="정류장으로 들어오는 버스" draggable="false" />
-        {bus.crowded && <Crowd />}
-        <div data-spot="bus-led" className={`bus-stop__led ${emphasize ? 'is-emphasized' : ''}`} aria-live="polite" aria-label={bus ? `버스 전광판: ${bus.number}번, ${bus.headsign}` : ''}>
+        <img src={`${URL0}images/scenes/v4/${town ? 'town-' : ''}bus-${bus.busType}${town && bus.crowded ? '-full' : ''}.webp`} alt="정류장으로 들어오는 버스" draggable="false" />
+        {bus.crowded && !town && <Crowd />}
+        <div data-spot="bus-led" className={`bus-stop__led ${emphasize ? 'is-emphasized' : ''}`} style={town ? LED_BOX_TOWN : undefined} aria-live="polite" aria-label={bus ? `버스 전광판: ${bus.number}번, ${bus.headsign}` : ''}>
           <span className="bus-stop__led-num">{bus?.number}</span>
           <span className="bus-stop__led-dest">{bus?.headsign}</span>
         </div>
         </div>}
       </div>
-      {flat !== true && <BusStage bus={bus} act={s.phase === 'rainStart' || (s.phase === 'approaching' && (waiting || far)) ? 'hide' : s.phase === 'approaching' ? 'come' : s.phase === 'departing' ? 'go' : 'stand'} actKey={`${s.restarts}-${s.index}`} sky={sky} onFlat={(x) => setFlat((now) => (now === true ? now : x))} />}
+      {flat !== true && <BusStage bus={bus} act={s.phase === 'rainStart' || (s.phase === 'approaching' && (waiting || far)) ? 'hide' : s.phase === 'approaching' ? 'come' : s.phase === 'departing' ? 'go' : 'stand'} actKey={`${s.restarts}-${s.index}`} sky={sky} town={town} onFlat={(x, t) => { setInTown(Boolean(t)); setFlat((now) => (now === true ? now : x)); }} />}
+      {inTown && flat === false && <i className={`street-light is-${sky}`} aria-hidden="true" />}
       {flat === false && bus && ['dwelling', 'confirming', 'crowdedFull'].includes(s.phase) && (
-        <div data-spot="bus-led" className={`bus-stop__led is-3d ${emphasize ? 'is-emphasized' : ''}`} style={LED_BOX} aria-live="polite" aria-label={`버스 전광판: ${bus.number}번, ${bus.headsign}`}>
+        <div data-spot="bus-led" className={`bus-stop__led is-3d ${emphasize ? 'is-emphasized' : ''}`} style={inTown ? LED_BOX_TOWN : LED_BOX} aria-live="polite" aria-label={`버스 전광판: ${bus.number}번, ${bus.headsign}`}>
           <span className="bus-stop__led-num">{bus.number}</span><span className="bus-stop__led-dest">{bus.headsign}</span>
         </div>
       )}

@@ -18,6 +18,9 @@ const cut = (from, to, holes) => { // [from, to]에서 holes를 뺀 나머지
 };
 const hits = (a, b, pad = 0) => a.x0 < b.x1 + pad && a.x1 > b.x0 - pad && a.y0 < b.y1 + pad && a.y1 > b.y0 - pad;
 
+/** 정류장 표지판에서 버스를 기다리며 서는 자리까지 (m, 버스가 가는 쪽으로) */
+export const WAIT = 9.6;
+
 export function planTown(map) {
   const W = map.size.w * U; const H = map.size.h * U;
   const at = new Map(map.nodes.map((n) => [n.id, { x: n.x * U, y: n.y * U }]));
@@ -146,7 +149,7 @@ export function planTown(map) {
   // ── 정류장·가로등·꽃 화분·길 이름 ──
   const nearH = (p) => hs.map((r) => ({ r, d: p.y < (r.y0 + r.y1) / 2 ? r.y0 - p.y : p.y - r.y1 })).sort((a, b) => a.d - b.d)[0].r;
   const stops = Object.entries({ ...map.places.stops, ...map.places.closedStops }).map(([id, node]) => { const p = at.get(node); const r = nearH(p); return { id, node, x: p.x, y: p.y, south: p.y > (r.y0 + r.y1) / 2, closed: Boolean(map.places.closedStops?.[id]) }; });
-  const busy = [...stops.map((s) => ({ x: s.x, y: s.y, r: 6.5 })), ...crossings.flatMap((c) => [c.a, c.b].map((p) => ({ x: p.x, y: p.y, r: 3.4 }))), ...map.edges.filter((e) => e.kind === 'alley').flatMap((e) => [at.get(e.a), at.get(e.b)].map((p) => ({ x: p.x, y: p.y, r: 3.4 })))];
+  const busy = [...stops.flatMap((s) => [{ x: s.x, y: s.y, r: 6.5 }, { x: s.x + (s.south ? WAIT : -WAIT), y: s.y, r: 3 }]), ...crossings.flatMap((c) => [c.a, c.b].map((p) => ({ x: p.x, y: p.y, r: 3.4 }))), ...map.edges.filter((e) => e.kind === 'alley').flatMap((e) => [at.get(e.a), at.get(e.b)].map((p) => ({ x: p.x, y: p.y, r: 3.4 })))];
   const lamps = []; const pots = [];
   for (const r of roads) for (const [edge, s] of r.h ? [[r.y0, -1], [r.y1, 1]] : [[r.x0, -1], [r.x1, 1]]) {
     const cross = r.h ? vs : hs; const [k0, k1] = r.h ? ['x0', 'x1'] : ['y0', 'y1'];

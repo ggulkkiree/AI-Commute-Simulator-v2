@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { buildTrack, project, visible, nextSpeed, stopDistance, drive, outsideOf, wayOf, markOf, roadAt, placeStop, dropStop, TOWN, FIELD, FRONTS, CAM, CRUISE, STOP_AHEAD, MARK_AHEAD, SEE } from '../../src/engine/busView.js';
+import { arrivedAt, buildTrack, project, visible, nextSpeed, stopDistance, drive, outsideOf, stopPicture, wayOf, markOf, roadAt, placeStop, dropStop, TOWN, FIELD, FRONTS, CAM, CRUISE, STOP_AHEAD, MARK_AHEAD, SEE } from '../../src/engine/busView.js';
 import { DISTRICTS, rideOptions, rideSeconds } from '../../src/engine/cityWorld.js';
 import { world } from '../../src/data/index.js';
 
@@ -102,6 +102,8 @@ test('문밖 그림: 모든 그림 파일이 있고, 모르는 정류장은 빈 
     assert.ok(o.x === null || (o.x > 0 && o.x < 1));
   }
   assert.equal(outsideOf('nowhere').x, null);
+  // 정류장에 서서 본 그림과 내린 뒤의 그림도 모두 있어야 함
+  for (const id of [...world.stops.map((s) => s.id), 'nowhere']) for (const url of [stopPicture(id), arrivedAt(id).bg]) assert.ok(existsSync(new URL(`../../public${url}`, import.meta.url)), url);
   assert.ok(wayOf(undefined).length > 0);
 });
 

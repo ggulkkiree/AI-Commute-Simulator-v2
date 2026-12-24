@@ -3,7 +3,7 @@ import { loadCars, makeCar } from './cars.js';
 import { signalFace } from './crossing.js';
 import { makeKit, skyPicture } from './kit.js';
 import { fitStage, isWeak, makeStage } from './stage.js';
-import { between, planTown, U, WIDTH } from './townPlan.js';
+import { between, planTown, U, WAIT, WIDTH } from './townPlan.js';
 import { dice } from './traffic.js';
 
 // 걷는 동네 3D (2026-12-25 선생님 '파는 게임처럼'): 지도 그대로의 거리를, 내 캐릭터 뒤에서 따라가며 봄
@@ -136,7 +136,7 @@ export async function makeTown(canvas, { map, stops = [], rain = false, calm = f
   for (const p of plan.poles) {
     const t = p.along === 'x' ? (p.look > 0 ? Math.PI / 2 : -Math.PI / 2) : p.look > 0 ? 0 : Math.PI; const dx = Math.sin(t); const dy = Math.cos(t);
     const g = new Group(); g.add(block(.12, 3.3, .12, '#7d868d')); const head = block(.56, 1.18, .22, '#22262a'); head.position.y = 2.28; head.rotation.y = t; g.add(head);
-    const m = new Mesh(lampGeo, lamp.red); m.position.set(dx * .13, 2.87, dy * .13); m.rotation.y = t; g.add(m); add(g, p.x, p.y, LIFT); nearby.push(g); lights.push({ m, id: p.signal });
+    const m = new Mesh(lampGeo, lamp.red); m.position.set(dx * .13, 2.87, dy * .13); m.rotation.y = t; g.add(m); add(g, p.x, p.y, LIFT); nearby.push(g); lights.push({ m, id: p.signal, g, dx, dy });
   }
 
   // ── 정류장 ──
@@ -180,7 +180,7 @@ export async function makeTown(canvas, { map, stops = [], rain = false, calm = f
     }
   }
   const flowTurn = { sedan: null }; void flowTurn;
-  const drive = (dt, halt) => { for (const L of lanes) { const row = [...L.cars].sort((a, b) => b.s - a.s); const span = big.x1 - big.x0; row.forEach((c, i) => { const lead = row[i - 1]; let room = lead ? lead.s - lead.len - c.s : Infinity; for (const l of L.lines) if (halt(l.signal)) { const d = l.s - c.s; if (d > -.4 && d > (c.v * c.v) / 12 - .6 && d < room) room = d; } const want = Math.min(L.v0, Math.sqrt(Math.max(0, 2 * 3.2 * (room - 1.4)))); c.v += Math.max(-7 * dt, Math.min(2.4 * dt, want - c.v)); c.v = Math.max(0, c.v); c.s += c.v * dt; c.roll += c.v * dt; if (c.s > span) { const tail = Math.min(...row.map((k) => k.s)); c.s = Math.min(0, tail - 9); } }); } };
+  const drive = (dt, halt) => { for (const L of lanes) { if (L.off) continue; const row = [...L.cars].sort((a, b) => b.s - a.s); const span = big.x1 - big.x0; row.forEach((c, i) => { const lead = row[i - 1]; let room = lead ? lead.s - lead.len - c.s : Infinity; for (const l of L.lines) if (halt(l.signal)) { const d = l.s - c.s; if (d > -.4 && d > (c.v * c.v) / 12 - .6 && d < room) room = d; } const want = Math.min(L.v0, Math.sqrt(Math.max(0, 2 * 3.2 * (room - 1.4)))); c.v += Math.max(-7 * dt, Math.min(2.4 * dt, want - c.v)); c.v = Math.max(0, c.v); c.s += c.v * dt; c.roll += c.v * dt; if (c.s > span) { const tail = Math.min(...row.map((k) => k.s)); c.s = Math.min(0, tail - 9); } }); } };
   const park = () => { for (const L of lanes) for (const c of L.cars) { const x = L.dir > 0 ? big.x0 + c.s - c.len / 2 : big.x1 - c.s + c.len / 2; c.g.position.set(x, .01, L.y); c.g.rotation.y = L.dir > 0 ? Math.PI : 0; c.m.pose(c.roll); } };
   // 신호 없는 횡단보도를 지나는 차 (engine/street.js가 정한 때에)
   const passers = []; const passing = (list) => { list.forEach((p, i) => { if (!passers[i]) { const [kind, tint] = [['sedan', 4], ['truck', 0], ['van', 1]][i % 3]; const m = makeCar(cars3, { kind, tint }); const g = new Group(); g.add(m.root); const sh = shade(4.9, 2.2, .5); sh.position.y = .02; g.add(sh); scene.add(g); passers[i] = { m, g }; } const c = passers[i]; c.g.visible = true; c.g.position.set(p.x * U, .01, p.y * U); c.g.rotation.y = Math.PI - p.angle; c.m.pose(p.roll); }); for (let i = list.length; i < passers.length; i += 1) if (passers[i]) passers[i].g.visible = false; };
@@ -213,9 +213,19 @@ export async function makeTown(canvas, { map, stops = [], rain = false, calm = f
 
   // ── 카메라 ──
   let onFrame = null; let onWeak = null; // 보여 주는 쪽(StreetWalk)이 go()로 알려 줌
+  let before = null; let standing = null; const anchor = new Group(); scene.add(anchor); // 정류장에 서서 볼 때: anchor = 내 발밑, 내가 보는 쪽이 앞(-z)
+  const lens = (c) => { camera.fov = (2 * Math.atan(c.H / 2 / c.f) * 180) / Math.PI; camera.setViewOffset(c.W, c.H, 0, c.H / 2 - c.yh, c.W, c.H); camera.updateProjectionMatrix(); };
   const me = { x: 0, y: 0 }; let yaw = 0; let want = 0; let first = true; let state = {}; let taps = []; let moving = false;
   const cam = { x: 0, y: 0 }; const m4 = new Matrix4(); const v3 = new Vector3();
+  const face = (t) => { t.rotation.y = Math.atan2(cam.x - t.position.x, cam.y - t.position.z); };
+  const watchBus = () => { // 정류장에서: 버스가 오는 길 앞의 기둥·간판만 비켜 줌
+    const { x, y, h } = standing; const fx = Math.cos(yaw); const fy = Math.sin(yaw); cam.x = x; cam.y = y; camera.position.set(x, h, y); camera.rotation.set(0, -yaw - Math.PI / 2, 0); dome.position.set(x, 40.6, y); cap.position.set(x, 95, y); camera.updateMatrixWorld();
+    const inWay = (o, wide = 0) => { const dx = o.position.x - x; const dy = o.position.z - y; const f = dx * fx + dy * fy; const r = -dx * fy + dy * fx; return f > -1 && f < 26 && r > -2.9 - wide && r < 7; };
+    for (const q of houses) q.g.visible = !between(cam, cam, q.box, .6); for (const g of nearby) g.visible = !inWay(g); for (const l of lights) if ((x - l.g.position.x) * l.dx + (y - l.g.position.z) * l.dy < 0) l.g.visible = false; /* 등을 돌린 신호등: 안내판 옆에 검은 판만 보여서 */ for (const t of greens) { t.visible = !inWay(t, 1.2); face(t); }
+    for (const s of signs) s.p.visible = false; /* 내 정류장 이름은 화면의 표지판으로 */ for (const q of huts) q.visible = true;
+  };
   const aim = () => {
+    if (standing) { watchBus(); return; }
     const fx = Math.cos(yaw); const fy = Math.sin(yaw); const rx = -fy; const ry = fx; // 앞, 오른쪽 (지도 방향)
     cam.x = me.x - fx * BACK; cam.y = me.y - fy * BACK;
     camera.position.set(cam.x, CAM.h, cam.y); camera.rotation.set(0, -yaw - Math.PI / 2, 0); dome.position.set(cam.x, 40.6, cam.y); cap.position.set(cam.x, 95, cam.y); camera.updateMatrixWorld(); m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert());
@@ -235,14 +245,14 @@ export async function makeTown(canvas, { map, stops = [], rain = false, calm = f
   };
 
   let raf = 0; let prev = 0; let clock = 0; let dirty = true;
-  const fit = fitStage(stage, canvas, CAM, () => { dirty = true; }, () => onWeak?.());
-  canvas.addEventListener('webglcontextlost', () => onWeak?.()); // 그래픽이 끊기면 지도로
+  const fit = fitStage(stage, canvas, CAM, () => { dirty = true; }, () => onWeak?.(false));
+  canvas.addEventListener('webglcontextlost', () => onWeak?.(true)); // 그래픽이 끊기면 지도로
   const loop = (now) => {
     raf = requestAnimationFrame(loop); const took = prev ? now - prev : 16; prev = now; const dt = Math.min(.05, took / 1000); if (state.still && !dirty) return;
     const gap = wrap(want - yaw); if (first || calm) { yaw = want; first = false; } else yaw = wrap(yaw + Math.max(-3.6 * dt, Math.min(3.6 * dt, gap * (1 - Math.exp(-7 * dt)) + Math.sign(gap) * Math.min(Math.abs(gap), .25 * dt))));
     if (!state.still) { clock += dt; if (!calm) { drive(dt, (id) => (state.signals?.[id]?.phase ?? 'red') !== 'red'); if (moving || Math.abs(gap) > .01) fit.watch(took); } }
     if (!state.still && !calm) { stroll(dt); drift(dt); dome.rotation.y += dt * .0035; for (const [i, t] of greens.entries()) t.children[0].rotation.z = Math.sin(clock * 1.15 + i * 1.7) * .011; }
-    park(); aim();
+    park(); aim(); before?.(now, took);
     taps.forEach((t, i) => { const r = rings[i]; const p = spotOf(t); r.g.visible = Math.abs(wrap(t.angle - yaw)) > .7; r.m.visible = true; r.g.position.set(p.x, LIFT + .03, p.y); const s = 1 + (calm ? 0 : Math.sin(clock * 4.2 + i) * .05) + (t.next ? .12 : 0); r.m.scale.setScalar(s); r.m.material.opacity = state.dim && !t.next ? .55 : 1; });
     for (let i = taps.length; i < rings.length; i += 1) rings[i].g.visible = false;
     stage.draw(); dirty = false; onFrame?.({ project, spotOf, taps, me, yaw, turning: Math.abs(gap) > .05 });
@@ -253,8 +263,19 @@ export async function makeTown(canvas, { map, stops = [], rain = false, calm = f
   await stage.renderer.compileAsync(scene, camera); aim(); stage.draw();
   return {
     plan, project, U,
-    go(on = {}) { onFrame = on.onFrame; onWeak = on.onWeak; cancelAnimationFrame(raf); prev = 0; first = true; raf = requestAnimationFrame(loop); },
-    rest() { cancelAnimationFrame(raf); onFrame = null; onWeak = null; taps = []; if (trail) scene.remove(trail); trail = null; passing([]); alarms.forEach((a) => { a.m.visible = false; }); Object.assign(state, { still: false }); },
+    anchor,
+    /** 정류장에 서서 버스가 오는 쪽을 봄. view = { cam: { W, H, f, h, yh }, turn, lane } (bus3d/road.js) */
+    stand(id, { cam: c, turn, lane }) {
+      const s = plan.stops.find((q) => q.id === id); const r = plan.roads.filter((q) => q.h).sort((a, b) => Math.abs(s.y - (a.y0 + a.y1) / 2) - Math.abs(s.y - (b.y0 + b.y1) / 2))[0]; const k = s.south ? 1 : -1; const curb = s.south ? r.y1 : r.y0;
+      yaw = (s.south ? Math.PI : 0) + turn; want = yaw; first = false; standing = { x: s.x + k * WAIT, y: curb + k * (lane - 1.45), h: c.h }; lens(c); scene.fog.near = 62; scene.fog.far = 168;
+      anchor.position.set(standing.x, 0, standing.y); anchor.rotation.y = -yaw - Math.PI / 2; taps = []; me.x = standing.x; me.y = standing.y; moving = true;
+      state.signals = {}; for (const l of lights) l.m.material = lamp.red; /* 걷는 신호는 빨간불 = 차가 다님 */
+      for (const L of lanes) { L.off = L.dir === k; for (const q of L.cars) q.g.visible = !L.off; } dirty = true;
+    },
+    go(on = {}) { onFrame = on.onFrame; onWeak = on.onWeak; before = on.before ?? null; cancelAnimationFrame(raf); prev = 0; first = true; raf = requestAnimationFrame(loop); },
+    rest() {
+      if (standing) { standing = null; moving = false; lens(CAM); scene.fog.near = 44; scene.fog.far = 128; for (const L of lanes) { L.off = false; for (const q of L.cars) q.g.visible = true; } }
+      before = null; cancelAnimationFrame(raf); onFrame = null; onWeak = null; taps = []; if (trail) scene.remove(trail); trail = null; passing([]); alarms.forEach((a) => { a.m.visible = false; }); Object.assign(state, { still: false }); },
     /** 바로 그 자리로 (걸어가지 않고) */
     jump(p, heading) { me.x = p.x * U; me.y = p.y * U; want = heading; yaw = heading; first = true; dirty = true; },
     get folks() { return folk.length; },

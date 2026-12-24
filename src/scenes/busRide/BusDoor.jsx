@@ -26,7 +26,7 @@ export default function BusDoor({ mode = 'alight', busType = 'trunk', outside = 
   useEffect(() => { if (open && show) sfx.play('door'); }, [open, show]);
   const board = mode === 'board';
   const gap = <div className="bus-door__gap">{!board && <>{stopId && !flat ? <OutsideStage kind="stop" stopId={stopId} sky={sky} className="bus-door__3d" onFlat={() => setFlat(true)} /> : <Street view={outside} />}<WeatherFall id={sky} /></>}<span className="bus-door__leaf is-l" /><span className="bus-door__leaf is-r" /></div>;
-  const art = <img className="bus-door__art" src={`${URL0}images/scenes/v4/${board ? 'bus-front' : 'bus-rear'}.webp`} alt={board ? '열린 앞문. 기사님과 카드 단말기가 보여요' : '버스 안 뒷문과 카드 단말기'} draggable="false" />;
+  const art = <img className="bus-door__art" src={`${URL0}images/scenes/v4/${board ? 'bus-front' : 'bus-rear'}.webp`} alt={board ? '열린 앞문. 기사님과 카드 단말기가 보여요' : '버스 안 뒷문과 카드 단말기'} draggable="false" decoding="sync" />;
   return (
     <div className={`bus-door bus-door--${mode} ${open && show ? 'is-open' : ''} ${near ? 'is-near' : ''}`} style={{ '--bus': `var(--bus-${busType})` }}>
       <div className="bus-door__view">{board ? <>{art}<GlassSky art="bus-front" id={sky} />{gap}</> : <>{gap}{art}<GlassSky art="bus-rear" id={sky} /></>}{deny && <span className="bus-door__deny" aria-hidden="true" />}</div>

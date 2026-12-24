@@ -1,2 +1,3 @@
 /* 정류장 그림 위의 3D 버스 */
-.bus-stage { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.bus-stage { position: absolute; inset: 0; pointer-events: none; }
+.bus-stage > canvas, .bus-stage__town { position: absolute; inset: 0; width: 100%; height: 100%; }

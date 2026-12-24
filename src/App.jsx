@@ -218,7 +218,7 @@ function Shell() {
   // 다음 안내 카드의 배경을 미리 불러 둠 (빈 초록 화면이 잠깐 보이지 않게)
   const nextStep = practice && run && !guided ? practice.scenes?.[practice.index + 1] ?? null : null;
   useEffect(() => {
-    if (screen === 'home') preload('images/scenes/v4/room-evening.webp', 'images/scenes/v4/room-wake.webp', 'images/scenes/v4/stop-empty.webp');
+    if (screen === 'home') preload('images/scenes/v4/room-evening.webp', 'images/scenes/v4/room-wake.webp', 'images/scenes/v4/stop-home.webp', 'images/scenes/v4/home-hall.webp', 'images/scenes/v4/home-door.webp', 'images/scenes/v4/bus-aisle.webp', 'images/scenes/v4/office.webp', 'town/haessal-dong.webp');
     if (!nextStep || nextStep.scene === 'walk') return; // 걷기는 그림 대신 지도
     const { bg } = briefOf(nextStep, runCtx(run, nextStep, practice));
     if (bg) preload(bg.replace(/^\//, ''));
@@ -600,8 +600,7 @@ function Shell() {
 
       {screen === 'roundCut' && roundCut && (
         <CutScene
-          bg="/images/scenes/v4/stop-empty.webp"
-          bgPosition="8% 60%"
+          bg="/images/scenes/v4/stop-home.webp"
           character={avatarUrl(active?.avatar, 'work')}
           title={`${timesText(roundCut.done)} 했어요!`}
           actionLabel="한 번 더" reveal={cutHelp === roundCut}

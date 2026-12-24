@@ -16,7 +16,7 @@ import { warmBus } from './bus3d/BusStage.jsx';
 import BusRideScene from './busRide/BusRideScene.jsx';
 import MapView from './walk/MapView.jsx';
 import WalkScene from './walk/WalkScene.jsx';
-import { warmTown } from './walk/StreetWalk.jsx';
+import { prepareTown, townGoal, warmTown } from './walk/StreetWalk.jsx';
 import { blockedEdgeFor, isRelocated, walkMapOf } from './walk/runMap.js';
 import { CardScene, CardBScene, CardCScene, AlarmScene, BagScene } from './home/E1Scenes.jsx';
 import { MorningScene, WeatherAppScene, EntryItemsScene } from './home/E2Scenes.jsx';
@@ -57,6 +57,16 @@ export default function PlayScene({
     if (practice?.scenes?.some((x) => x.scene === 'walk')) warmTown();
     if (practice?.scenes?.some((x) => x.scene === 'busStop')) warmBus([...new Set((run.busQueue ?? []).map((b) => b.busType))]);
   }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 걷기 안내 그림을 보는 동안(처음 배우기는 현관에 있는 동안) 3D 거리를 미리 세워 둠 (시작하면 바로 거리)
+  const walkNext = screen === 'brief' ? brief.p.scenes[brief.p.index] : screen === 'leaveHome' ? practice?.scenes?.[index + 1] : null;
+  useEffect(() => {
+    if (walkNext?.scene !== 'walk') return undefined;
+    const map2 = walkMapOf(world, { company, step: walkNext, relocation }); const toCompany = walkNext.params?.from === 'alight'; const moved = relocation && isRelocated(map2);
+    const t = setTimeout(() => prepareTown({ map: map2, stops: world.stops, sky, calm: student.sensory.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
+      goal: townGoal({ map: map2, toCompany, stopId: walkNext.params?.chooseSide ? null : moved ? relocation.fromStopId : company?.boardStopId, blockedEdgeId: blockedEdgeFor(world, run.incidents, map2) }) }), screen === 'brief' ? 350 : 1600);
+    return () => clearTimeout(t);
+  }, [walkNext, screen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (screen === 'brief') {
     const { p, r } = brief;

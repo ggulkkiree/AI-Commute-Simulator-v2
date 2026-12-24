@@ -128,7 +128,7 @@ function Shell() {
   const [mission, setMission] = useState(null); // '지금 할 일' 목록 { list, index } — 걷기·정류장·버스 안
   const inScene = SCENES.includes(screen) && run;
 
-  const go = (next) => { guardInput(400); setCutHelp(null); setScreen(next); };
+  const go = (next) => { guardInput(400); setCutHelp(null); if (SCENES.includes(next) || next === 'brief' || next === 'result') sfx.play('whoosh'); setScreen(next); };
 
   // ── 처음 배우기: 해봇이 들어와 한마디 → 나감 → (처음 해 보는 동작이면 손이 눌러 보임) → 내 차례 (선생님 2026-12-24) ──
   const guided = Boolean(practice && world.stages.find((x) => x.id === practice.stageId)?.guided);

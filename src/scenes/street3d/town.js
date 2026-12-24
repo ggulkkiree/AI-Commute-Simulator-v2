@@ -52,8 +52,8 @@ export function passersAt(map, plan, state) {
   return { cars, danger };
 }
 
-/** @returns { follow, look, set, project, plan, dispose } */
-export async function makeTown(canvas, { map, stops = [], rain = false, calm = false, goal = null, from = null, onFrame, onWeak }) {
+/** 세워 두기만 하고, go()를 부르면 움직이기 시작함 (rest() = 쉼). @returns { go, rest, jump, follow, taps, set, trail, crowd, passing, dispose } */
+export async function makeTown(canvas, { map, stops = [], rain = false, calm = false, goal = null }) {
   if (isWeak()) throw new Error('느린 컴퓨터 → 지도로');
   const cars3 = await loadCars();
   const plan = planTown(map); const kit = makeKit(); const { flat, block, building, tree, shade, own } = kit;
@@ -86,18 +86,23 @@ export async function makeTown(canvas, { map, stops = [], rain = false, calm = f
 
   await breathe();
 
+  const nearby = []; // 나와 카메라 사이에 오면 감추는 것들 (기둥·돌출 간판)
+
   // ── 건물 ──
   const TURN = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }; const houses = [];
   const skirt = own(board(8, 64, (g, w, h) => { const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, 'rgba(40,30,34,.42)'); l.addColorStop(1, 'rgba(40,30,34,0)'); g.fillStyle = l; g.fillRect(0, 0, w, h); })); const skirtMat = own(new MeshBasicMaterial({ map: skirt, transparent: true, depthWrite: false }));
+  /** 가게 앞면 간판 자리 [왼쪽(-)·오른쪽(+), 높이 (그림 키의 비율), 너비 (건물 너비의 비율)] */
+  const SIGN_AT = { store: [0, .70, .40], pharmacy: [-.27, .735, .32], shop: [0, .645, .46], cafe: [0, .665, .36], bank: [0, .745, .36], public: [-.03, .665, .34], community: [-.16, .60, .30], library: [0, .50, .30], villa: [0, .235, .30], apartment: [0, .80, .34], bakery: [0, .66, .34] };
   const namePlate = (text, mine) => own(board(512, 150, (g, w, h) => { g.fillStyle = mine ? '#d95f00' : '#2f4a63'; g.beginPath(); g.roundRect(0, 0, w, h, 26); g.fill(); g.fillStyle = '#fffdf6'; g.beginPath(); g.roundRect(9, 9, w - 18, h - 18, 19); g.fill(); g.fillStyle = mine ? '#c14f00' : '#22384d'; g.textAlign = 'center'; g.textBaseline = 'middle'; fitText(g, text, w / 2, h / 2 + 4, w - 44, 82); }));
   for (const [i, l] of plan.lots.entries()) {
     if (i % 30 === 29) await breathe();
     const g = building(l.pic, l.w, l.depth, { both: l.both }); add(g, l.x, l.y, LIFT, TURN[l.face]); houses.push({ g, box: l.box, mark: l.mark });
     const sk = new Mesh(own(new PlaneGeometry(l.w * .94, 1.25)), skirtMat); sk.rotation.x = -Math.PI / 2; sk.position.set(0, .012, .62); sk.renderOrder = 1; g.add(sk);
     if (l.name && !(l.mark && l.both && l.x < plan.at.get(map.places.home)?.x)) { // 돌출 간판: 걸어오는 사람이 읽게 벽에서 튀어나옴
-      const mine = goal?.building === l.id; const t = namePlate(l.name, mine); const m = own(new MeshBasicMaterial({ map: t, side: DoubleSide })); const w = 2.5; const h = .73; const at = Math.min(3.1, g.userData.tall * .72);
-      const p = new Mesh(own(new PlaneGeometry(w, h)), m); p.position.set(-l.w * .5 + .55, at, w / 2 + .12); p.rotation.y = Math.PI / 2; const q = new Mesh(p.geometry, m); q.position.copy(p.position); q.position.x += .01; q.rotation.y = -Math.PI / 2; m.side = 0; g.add(p, q);
-      const front = new Mesh(own(new PlaneGeometry(w * 1.02, h * 1.02)), m); front.position.set(l.w * .0, Math.min(g.userData.height * .56, at + 1.05), .16); if (mine) g.add(front);
+      const mine = goal?.building === l.id; const t = namePlate(l.name, mine); const m = own(new MeshBasicMaterial({ map: t, transparent: true, alphaTest: .4 })); const w = 1.95; const h = .57; const at = Math.min(3.1, g.userData.tall * .74);
+      const flag = new Group(); const p = new Mesh(own(new PlaneGeometry(w, h)), m); p.rotation.y = Math.PI / 2; const q = new Mesh(p.geometry, m); q.position.x = -.01; q.rotation.y = -Math.PI / 2; flag.add(p, q);
+      g.updateMatrixWorld(true); flag.position.copy(g.localToWorld(new Vector3(-l.w * .5 + .55, at, w / 2 + .12))); flag.rotation.y = TURN[l.face]; scene.add(flag); nearby.push(flag);
+      const [fx, fy, fw] = SIGN_AT[l.pic] ?? [0, .62, .3]; const wide = Math.max(2.1, l.w * fw) * (mine ? 1.15 : 1); const front = new Mesh(own(new PlaneGeometry(wide, (wide * 150) / 512)), m); front.position.set(l.w * fx, g.userData.height * fy, .14); g.add(front);
     }
   }
   for (const f of plan.fences) { const flatOn = f.face === 's' || f.face === 'n'; const c = block(flatOn ? f.w : .3, 1.35, flatOn ? .3 : f.w, '#d8ccb6'); const t = block(flatOn ? f.w : .62, .26, flatOn ? .62 : f.w, '#59626c'); post(c, f.x, f.y); post(t, f.x, f.y, LIFT + 1.35); }
@@ -117,7 +122,6 @@ export async function makeTown(canvas, { map, stops = [], rain = false, calm = f
     const [a, b] = p.h ? [1.5, .5] : [.5, 1.5]; post(block(a, .42, b, '#b98a5c'), p.x, p.y); post(block(a - .1, .12, b - .1, '#5f8f46'), p.x, p.y, LIFT + .42);
     for (let i = 0; i < 6; i += 1) { const k = -.6 + i * .24; const c = FLOWER[p.tone][i % 2]; post(block(.17, .17 + rnd() * .1, .17, c), p.x + (p.h ? k : (rnd() - .5) * .2), p.y + (p.h ? (rnd() - .5) * .2 : k), LIFT + .52); }
   }
-  const nearby = []; // 나와 카메라 사이에 오면 감추는 기둥들
   const lampPost = (() => { const g = new Group(); g.add(block(.13, 4.6, .13, '#59636c')); const arm = block(1, .08, .08, '#59636c'); arm.position.set(-.5, 4.5, 0); const head = block(.5, .13, .22, '#f3ead0'); head.position.set(-.95, 4.42, 0); g.add(arm, head); return bake(g, own, plain).geometry; })();
   for (const p of plan.lamps) { const m = new Mesh(lampPost, plain); add(m, p.x, p.y, LIFT, { s: Math.PI / 2, n: -Math.PI / 2, e: Math.PI, w: 0 }[p.turn]); nearby.push(m); }
 
@@ -208,7 +212,8 @@ export async function makeTown(canvas, { map, stops = [], rain = false, calm = f
   const drift = (dt) => { if (!petals) return; const p = petals.geometry.attributes.position; for (let i = 0; i < PETALS; i += 1) { let x = p.getX(i) + dt * (.5 + Math.sin(clock * .9 + i) * .45); let y = p.getY(i) - dt * (.34 + (i % 5) * .05); let z = p.getZ(i) + dt * Math.cos(clock * .7 + i * 2) * .4; if (y < .16) y = 5.6 + (i % 7) * .2; const wrapAt = (v, c) => (v - c > 13 ? v - 26 : v - c < -13 ? v + 26 : v); x = wrapAt(x, me.x); z = wrapAt(z, me.y); p.setXYZ(i, x, y, z); } p.needsUpdate = true; };
 
   // ── 카메라 ──
-  const me = { x: (from?.x ?? 0) * U, y: (from?.y ?? 0) * U }; let yaw = from?.heading ?? 0; let want = yaw; let first = true; let state = {}; let taps = []; let moving = false;
+  let onFrame = null; let onWeak = null; // 보여 주는 쪽(StreetWalk)이 go()로 알려 줌
+  const me = { x: 0, y: 0 }; let yaw = 0; let want = 0; let first = true; let state = {}; let taps = []; let moving = false;
   const cam = { x: 0, y: 0 }; const m4 = new Matrix4(); const v3 = new Vector3();
   const aim = () => {
     const fx = Math.cos(yaw); const fy = Math.sin(yaw); const rx = -fy; const ry = fx; // 앞, 오른쪽 (지도 방향)
@@ -230,7 +235,8 @@ export async function makeTown(canvas, { map, stops = [], rain = false, calm = f
   };
 
   let raf = 0; let prev = 0; let clock = 0; let dirty = true;
-  const fit = fitStage(stage, canvas, CAM, () => { dirty = true; }, onWeak);
+  const fit = fitStage(stage, canvas, CAM, () => { dirty = true; }, () => onWeak?.());
+  canvas.addEventListener('webglcontextlost', () => onWeak?.()); // 그래픽이 끊기면 지도로
   const loop = (now) => {
     raf = requestAnimationFrame(loop); const took = prev ? now - prev : 16; prev = now; const dt = Math.min(.05, took / 1000); if (state.still && !dirty) return;
     const gap = wrap(want - yaw); if (first || calm) { yaw = want; first = false; } else yaw = wrap(yaw + Math.max(-3.6 * dt, Math.min(3.6 * dt, gap * (1 - Math.exp(-7 * dt)) + Math.sign(gap) * Math.min(Math.abs(gap), .25 * dt))));
@@ -244,9 +250,14 @@ export async function makeTown(canvas, { map, stops = [], rain = false, calm = f
   await kit.ready(); aim();
   for (const h of houses) h.g.visible = true; // 그림을 조금씩 올려 두기 (처음 볼 때 끊기지 않게)
   const maps = new Set(); scene.traverse((m) => { if (m.material?.map) maps.add(m.material.map); }); let n = 0; for (const t of maps) { stage.renderer.initTexture(t); n += 1; if (n % 6 === 0) await breathe(); }
-  await stage.renderer.compileAsync(scene, camera); aim(); raf = requestAnimationFrame(loop);
+  await stage.renderer.compileAsync(scene, camera); aim(); stage.draw();
   return {
     plan, project, U,
+    go(on = {}) { onFrame = on.onFrame; onWeak = on.onWeak; cancelAnimationFrame(raf); prev = 0; first = true; raf = requestAnimationFrame(loop); },
+    rest() { cancelAnimationFrame(raf); onFrame = null; onWeak = null; taps = []; if (trail) scene.remove(trail); trail = null; passing([]); alarms.forEach((a) => { a.m.visible = false; }); Object.assign(state, { still: false }); },
+    /** 바로 그 자리로 (걸어가지 않고) */
+    jump(p, heading) { me.x = p.x * U; me.y = p.y * U; want = heading; yaw = heading; first = true; dirty = true; },
+    get folks() { return folk.length; },
     /** 캐릭터 자리(지도 칸)와 볼 쪽 */
     follow(p, heading, walking = false) { me.x = p.x * U; me.y = p.y * U; moving = walking; if (heading != null) want = heading; dirty = true; },
     get yaw() { return want; },

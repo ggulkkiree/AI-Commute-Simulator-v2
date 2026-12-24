@@ -185,7 +185,7 @@ HUD 버튼은 최소 높이 `4.75em`에 글자 크기 `1.05em`도 곱해집니�
 
 기준(규칙): 새 안내는 이전 안내를 중단해 겹치지 않게 하고, 장면 전환 때 지난 안내가 남지 않게 합니다. 갑작스러운 큰 경고음·날카로운 오답음은 쓰지 않습니다. 교실 기기 음량을 미리 맞추고 무음에서도 자막 읽을 시간을 줍니다.
 
-현재 상태: `say`·재생 시작은 이전 TTS·오디오·자막 타이머를 중단하고 늦은 콜백은 세대값으로 거릅니다. 음량은 학생 음성 크기×기기 `maxVolume`, 무음·TTS 미지원 때는 `chunkMs`로 자막을 넘깁니다. OS 전체 음량은 통제하지 않으며 설정에 교실 최대 음량 조절은 없습니다. 별도 효과음 재생은 연결되지 않아 효과음 슬라이더를 숨겼고 `sfxVolume` 저장값은 남습니다. (`src/ui/useSpeech.jsx`: `say`, `play`, `stopAll`; `src/ui/speechCore.js`: `chunkMs`; `src/App.jsx`: `WithStudentSettings`; `src/teacher/Settings.jsx`: `SHOW_SFX_VOLUME`, `Settings`)
+현재 상태: `say`·재생 시작은 이전 TTS·오디오·자막 타이머를 중단하고 늦은 콜백은 세대값으로 거릅니다. 음량은 학생 음성 크기×기기 `maxVolume`, 무음·TTS 미지원 때는 `chunkMs`로 자막을 넘깁니다. OS 전체 음량은 통제하지 않으며 설정에 교실 최대 음량 조절은 없습니다. 효과음(2026-12-25)은 `src/ui/sfx.js`가 WebAudio로 그 자리에서 만들며(소리 파일 없음), 크기는 학생의 `sfxVolume`×`maxVolume`(설정의 '효과음 크기', 0이면 없음)이고 말하는 동안 작아지고 쉬는 동안 멈춥니다. (`src/ui/useSpeech.jsx`: `say`, `play`, `stopAll`; `src/ui/speechCore.js`: `chunkMs`; `src/App.jsx`: `WithStudentSettings`; `src/teacher/Settings.jsx`: `Settings`)
 
 ### 오류·중단·되돌리기
 
@@ -261,7 +261,7 @@ HUD 버튼은 최소 높이 `4.75em`에 글자 크기 `1.05em`도 곱해집니�
 
 - 알람·연락·직무 물건 최소 3.5em(기준 56px), 주 버튼·코치 다음 흰 글자 대비 4.5:1 이상, 공통 초점 테두리. (`src/scenes/home/home.css`: `.phone__step`, `.chip`; `src/scenes/work/work.css`: `.wp-chip`; `src/styles/tokens.css`: `--brand-btn`; `src/styles/base.css`: `:focus-visible`)
 - SVG 지도 점 Tab·Enter·Space, 코치 다음 초점 허용, 교사 진입 키보드 1.5초 유지, 공통 Modal의 Tab 순환·Escape·초점 복귀. (`src/scenes/walk/MapView.jsx`: `TapNode`; `src/ui/Spotlight.jsx`: `onFocus`; `src/ui/PauseOverlay.jsx`: `HoldButton`; `src/ui/Modal.jsx`: `Modal`)
-- 직무도 느리게·제한 없음 반영, 학생·OS 줄이기 모두 CSS에 적용, 미연결 효과음 슬라이더 숨김. (`src/engine/workTasks.js`: `timeLimitFor`; `src/scenes/work/WorkplaceScenes.jsx`: `WorkScene`; `src/ui/stage.css`; `src/teacher/Settings.jsx`: `SHOW_SFX_VOLUME`)
+- 직무도 느리게·제한 없음 반영, 학생·OS 줄이기 모두 CSS에 적용. (`src/engine/workTasks.js`: `timeLimitFor`; `src/scenes/work/WorkplaceScenes.jsx`: `WorkScene`; `src/ui/stage.css`)
 - 긴 문장 의미 단위 분할·자막 keep-all, 기준 글자 1em=무대 너비/80 수정. (`src/ui/speechCore.js`: `splitLong`, `splitSubtitle`; `src/ui/subtitle.css`: `.subtitle__text`; `src/ui/stage.css`: `.stage-host`, `.stage`)
 
 ### 빈틈(해야 할 일)

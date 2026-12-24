@@ -133,9 +133,10 @@ export function planTown(map) {
     const strip = (a, b) => box({ face, depth, w: b - a, ...stand(q, face, (a + b) / 2) });
     const taken = [...kept, ...lots.map(box)].filter((k) => hits(k, strip(from, to))).map((k) => (flat ? [k.x0 - .5, k.x1 + .5] : [k.y0 - .5, k.y1 + .5]));
     for (const [a, b] of cut(from, to, taken)) {
-      let p = a + .3;
+      let p = a + .3; const row2 = []; // 같은 집이 나란히 서지 않게
       while (b - p > 6.4) {
-        let pic = fill[turn % fill.length]; turn += 1; if (WIDTH[pic] > b - p - .2) pic = fill.find((x) => WIDTH[x] <= b - p - .2) ?? null; if (!pic) break;
+        const order = fill.map((_, i) => fill[(turn + i) % fill.length]).filter((x) => WIDTH[x] <= b - p - .2); turn += 1;
+        const pic = order.find((x) => !row2.slice(-2).includes(x)) ?? order[0] ?? null; if (!pic) break; row2.push(pic);
         const w = WIDTH[pic]; lots.push({ pic, w, depth, face, ...stand(q, face, p + w / 2) }); p += w + .5 + rnd() * 1.1;
       }
       if (b - p > 1.6) { fences.push({ face, ...stand(q, face, (p + b) / 2), w: b - p - .3 }); if (b - p > 3) gardens.push({ x: flat ? (p + b) / 2 : face === 'e' ? q.x1 - 3.4 : q.x0 + 3.4, y: flat ? (face === 's' ? q.y1 - 3.4 : q.y0 + 3.4) : (p + b) / 2, h: 4.4 }); }

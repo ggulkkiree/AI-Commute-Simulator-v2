@@ -8,6 +8,7 @@ import { avatarUrl } from '../../ui/avatarArt.js';
 import { personUrl } from '../../ui/personPic.js';
 import { placeOf } from '../../data/briefing.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
+import { sfx } from '../../ui/sfx.js';
 import { josa } from '../../engine/korean.js';
 import { useAppState } from '../../storage/useAppState.jsx';
 import { Room, useSceneShell, ItemTile, itemLabel } from '../home/RoomKit.jsx';
@@ -167,13 +168,14 @@ export function WorkScene({ company, level, seed, rounds, hintSignal, paused = f
     const t = setInterval(() => dispatch({ type: 'tick', seconds: 1 }), 1000);
     return () => clearInterval(t);
   }, [s.timeLimitSec, done, paused]);
+  useEffect(() => { if (s.round > 1) sfx.play('star'); }, [s.round]); // 하나 끝낼 때마다
   const hint = s.activeHint;
   const free = s.items.filter((it) => s.placed[it.id] === undefined);
   const inBox = s.items.filter((it) => s.placed[it.id] === 'box');
   // 힌트가 가리키는 빵: 지금 상자에 담긴 개수로 다시 셈 — 다 담았으면 반짝임이 꺼짐 (따라 누르다 너무 많이 담지 않게)
   const hintGap = hint?.typeId ? (s.target.cards?.find((c) => c.typeId === hint.typeId)?.count ?? 0) - inBox.filter((it) => it.typeId === hint.typeId).length : 0;
   const [bad, setBad] = useState({ id: null, n: 0 }); // 틀린 카드는 한 번 흔들림
-  const act = (a) => { const ok = workReducer(s, a).errors.length === s.errors.length; dispatch(a); setBad((b) => (ok ? { ...b, id: null } : { id: a.stepId ?? a.slotId, n: b.n + 1 })); return ok; };
+  const act = (a) => { const ok = workReducer(s, a).errors.length === s.errors.length; sfx.play(ok ? 'pop' : 'no'); dispatch(a); setBad((b) => (ok ? { ...b, id: null } : { id: a.stepId ?? a.slotId, n: b.n + 1 })); return ok; };
 
   // 정리하기: 물건이 한 번에 하나씩 가운데에 나오고, 아래에서 놓을 칸을 고름
   const now = sorting ? free.find((it) => it.id === hint?.itemId) ?? free[0] : null;

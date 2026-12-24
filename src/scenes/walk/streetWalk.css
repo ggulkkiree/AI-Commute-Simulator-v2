@@ -1,7 +1,8 @@
 /* 거리에서 걷기 (StreetWalk.jsx). 캐릭터 자리는 street3d/town.js 의 CAM·BACK·TALL 에서 셈 (1280×720 무대): 발 = 212 + 3.05 × 860 ÷ 8.4 = 524px, 키 = 1.95 × 860 ÷ 8.4 = 200px */
 .street-walk { position: absolute; inset: 0; overflow: hidden; background: #cfe2ee; }
-.street-walk__view { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0; }
-.street-walk__view.is-on { opacity: 1; animation: street-in .55s ease-out; }
+.street-walk__stage { position: absolute; inset: 0; z-index: 1; opacity: 0; }
+.street-walk__stage.is-on { opacity: 1; animation: street-in .55s ease-out; }
+.street-walk__view { display: block; width: 100%; height: 100%; }
 @keyframes street-in { from { opacity: 0; transform: scale(1.14); } }
 .street-walk > :is(.fall, .street-pin, .street-me, .street-walk__taps, .cam-map__mini) { z-index: 2; }
 
@@ -20,9 +21,7 @@
 .street-me.is-cheer .street-me__body { animation: street-hop .62s cubic-bezier(.3, .1, .4, 1) 3; }
 @keyframes street-hop { 0%, 100% { transform: translateY(0) scale(1.04, .95); } 45% { transform: translateY(-14%) scale(.98, 1.03); } }
 
-.street-burst { position: absolute; left: 50%; top: 56%; width: 0; height: 0; z-index: 2; pointer-events: none; }
-.street-burst i { position: absolute; left: -1em; top: -1em; width: 2em; text-align: center; font: 900 2.1em/2em sans-serif; color: var(--c); text-shadow: 0 .08em 0 rgba(255, 255, 255, .9), 0 0 .3em rgba(80, 40, 10, .35); animation: street-burst 1s var(--w) cubic-bezier(.1, .7, .3, 1) both; }
-@keyframes street-burst { from { transform: rotate(var(--a)) translateY(-1em) scale(.2); opacity: 0; } 30% { opacity: 1; } to { transform: rotate(var(--a)) translateY(-6.4em) scale(1.1) rotate(80deg); opacity: 0; } }
+.burst.is-street { top: 56%; }
 
 .street-walk__taps { position: absolute; inset: 0; pointer-events: none; }
 .street-tap { position: absolute; left: 0; top: 0; width: 6.6em; height: 6.6em; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; pointer-events: auto; font: inherit; will-change: transform; }
@@ -45,6 +44,5 @@
 .street-pin::before { content: ''; position: absolute; left: 50%; bottom: .1em; width: 1.9em; height: 1.9em; translate: -50% 0; rotate: 45deg; border-radius: .3em; background: #e56f00; box-shadow: 0 .4em .8em rgba(30, 24, 32, .35); }
 .street-pin img { position: absolute; left: 0; top: 0; width: 5.4em; height: 5.4em; box-sizing: border-box; border: .42em solid #e56f00; border-radius: 1.2em; background: #fffdf8; object-fit: cover; }
 
-.stage--reduce-motion .street-burst { display: none; }
-.stage--reduce-motion :is(.street-me__body, .street-tap svg, .street-tap::after, .street-walk__view) { animation: none; }
-@media (prefers-reduced-motion: reduce) { .street-burst { display: none; } .street-me .street-me__body, .street-tap svg, .street-tap::after, .street-walk__view.is-on { animation: none; } }
+.stage--reduce-motion :is(.street-me__body, .street-tap svg, .street-tap::after, .street-walk__stage) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .street-me .street-me__body, .street-tap svg, .street-tap::after, .street-walk__stage.is-on { animation: none; } }

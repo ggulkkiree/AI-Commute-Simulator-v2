@@ -106,6 +106,10 @@ export function makeKit() {
       const key = `w-${name}-${depth.toFixed(1)}-${tall.toFixed(1)}`; mats[key] ??= own(new MeshBasicMaterial({ map: own(wallPicture(wall[3], wall[4], depth, tall)), color: '#e6e0de' }));
       const m = new Mesh(own(new PlaneGeometry(depth, tall)), mats[key]); m.position.set(x, tall / 2, -depth / 2); m.rotation.y = (turn * Math.PI) / 2; group.add(m);
     }
+    if (wall && !both) { // 뒷벽 (뒤에서 보면 속이 비어 보이던 것)
+      const key = `b-${name}-${width.toFixed(1)}`; mats[key] ??= own(new MeshBasicMaterial({ map: own(wallPicture(wall[3], wall[4], wr - wl, tall)), color: '#d9d3d2' }));
+      const m = new Mesh(own(new PlaneGeometry(wr - wl, tall)), mats[key]); m.position.set((wl + wr) / 2, tall / 2, -depth - .02); m.rotation.y = Math.PI; group.add(m);
+    }
     // 벽 높이까지는 벽 너비로만 뒤로 뻗고(화분·간판이 길게 늘어나지 않게), 지붕은 뒤로 갈수록 낮아짐
     const v = []; const col = []; const n = f.p.length;
     const at = ([x, y]) => { const X = (x - f.w / 2) * k; const Y = (f.h - y) * k; return wall && Y < tall ? [Math.min(wr, Math.max(wl, X)), Y] : [X, Y]; };

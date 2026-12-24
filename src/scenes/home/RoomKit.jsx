@@ -3,6 +3,7 @@ import { CardPic } from '../../ui/Haebot.jsx';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import { usePaused } from '../../ui/pausedContext.js';
 import { sfx } from '../../ui/sfx.js';
+import { meReact } from '../../ui/react.js';
 import { formatClock } from '../../engine/clock.js';
 import './room.css';
 
@@ -73,7 +74,7 @@ export function useSceneShell(state, dispatch, { hintSignal, hintAction = { type
     lastHint.current = hintSignal;
     dispatch(typeof hintAction === 'function' ? hintAction() : hintAction);
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (done) sfx.play('good'); }, [done]);
+  useEffect(() => { if (done) { sfx.play('good'); meReact(true); } }, [done]);
   useEffect(() => { if (state.wrongAttempts > 0) sfx.play('no'); }, [state.wrongAttempts]);
   const finished = useRef(false);
   const paused = usePaused(); // 쉬는 동안에는 다음 장면으로 넘어가지 않음

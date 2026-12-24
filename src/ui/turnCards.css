@@ -32,6 +32,12 @@
 .turn__card.is-picked { transform: translateY(-.8em) scale(1.04); box-shadow: 0 0 0 .35em #27a35d, 0 1em 1.8em rgba(20, 24, 34, .38); }
 .turn__card.is-off { opacity: .45; filter: saturate(.5); }
 .turn__card.is-no { animation: turn-no .6s ease both; }
+/* 사방으로 터지는 별 */
+.burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 2; pointer-events: none; }
+.burst i { position: absolute; left: -1em; top: -1em; width: 2em; text-align: center; font: 900 2.1em/2em sans-serif; color: var(--c); text-shadow: 0 .08em 0 rgba(255, 255, 255, .9), 0 0 .3em rgba(80, 40, 10, .35); animation: burst 1s var(--w) cubic-bezier(.1, .7, .3, 1) both; }
+@keyframes burst { from { transform: rotate(var(--a)) translateY(-1em) scale(.2); opacity: 0; } 30% { opacity: 1; } to { transform: rotate(var(--a)) translateY(-6.4em) scale(1.1) rotate(80deg); opacity: 0; } }
+.stage--reduce-motion .burst { display: none; }
+@media (prefers-reduced-motion: reduce) { .burst { display: none; } }
 @keyframes turn-no { 20% { transform: translateX(-.55em) rotate(-2deg); } 45% { transform: translateX(.45em) rotate(1.6deg); } 70% { transform: translateX(-.25em); } }
 /* 힌트 3칸: '지금 눌러요' 빛 — 큰 단추(.big-btn--reveal)와 같은 두께 */
 .turn__card.is-glow::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 .2em #fff, 0 0 0 .6em #ffb52e, 0 0 1.6em .75em #ffb52e; animation: turn-glow 1.3s ease-in-out infinite; pointer-events: none; }

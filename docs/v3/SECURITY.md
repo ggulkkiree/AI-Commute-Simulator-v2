@@ -24,7 +24,7 @@
 | 캐릭터 선택 | 피부·머리·옷·안경의 선택지 ID | `students[].avatar` | 낮음: 사진이 아닌 선택값 | `src/engine/records.js`: `normalizeStudent`; `src/engine/avatar.js`: `normalizeAvatar` |
 | 지원 수준 | `ga`·`na`·`da` | `students[].level` | 높음: 필요한 지원을 드러냄 | `src/engine/records.js`: `normalizeStudent` |
 | 생활 루틴 | 세수 5분, 약 먹기 5분 | `students[].routine[]`의 `activityId`, `minutes` | 높음: 약 복용 등 생활 정보를 유추할 수 있음 | `src/engine/records.js`: `ROUTINE_ACTIVITIES`, `defaultStudents`, `normalizeStudent` |
-| 감각·시간 설정 | 움직임 줄이기, 고대비, 글자 크기, 음성 속도·크기, 효과음 저장값(UI 숨김), 느리게 | `students[].sensory`, `timing` | 높음: 개인별 지원 정보 | `src/engine/records.js`: `DEFAULT_SENSORY`, `normalizeStudent`; `src/teacher/Settings.jsx`: `Settings`, `SHOW_SFX_VOLUME` |
+| 감각·시간 설정 | 움직임 줄이기, 고대비, 글자 크기, 음성 속도·크기, 효과음 크기, 느리게 | `students[].sensory`, `timing` | 높음: 개인별 지원 정보 | `src/engine/records.js`: `DEFAULT_SENSORY`, `normalizeStudent`; `src/teacher/Settings.jsx`: `Settings` |
 | 오늘 연습·선택 권한 | ORI, 단계, 회사, CBM 여부, 이 연습 계속 여부, 내가 고르기 | `students[].assignment`, `choice` | 보통 | `src/engine/records.js`: `normalizeAssignment`, `finishRun`, `choiceAllowed` |
 | 교사의 측정 계획 | 목표 점수·측정 회차, 교수 방법 변경 시각·이름 | `students[].cbmPlan.goal`, `phases[]` | 높음: 교육 평가 계획 | `src/engine/records.js`: `normalizeCbmPlan` |
 | 완료한 연습 기록 | 날짜, 회사, 지원 수준, 점수, 오류, 도움 횟수, 소요 초 | `records[]`의 `studentId`, `at`, `support`, `areaScores`, `sceneScores`, `errors`, `helpReasons`, `durationSec` 등 | 높음: 학생 수행 평가 | `src/App.jsx`: `Shell` 안 `finishPractice`; `src/engine/scoring.js`: `scoreRun` |

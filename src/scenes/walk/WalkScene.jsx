@@ -24,7 +24,7 @@ import { josa } from '../../engine/korean.js';
 import { signalStates, crossingDecision, showRedRemain } from '../../engine/signals.js';
 import SignalWidget from './SignalWidget.jsx';
 import CrossingView, { warmCrossing } from './CrossingView.jsx';
-import StreetWalk from './StreetWalk.jsx';
+import StreetWalk, { townGoal } from './StreetWalk.jsx';
 import { WALK_VIEW } from '../../data/walkView.js';
 import { placeOf } from '../../data/briefing.js';
 import { preload } from '../../ui/preload.js';
@@ -141,6 +141,7 @@ export default function WalkScene({
   const nearestRef = useRef(Infinity); // 지금까지 갈 곳에 가장 가까이 간 거리
   const lostRef = useRef(0);           // 더 가까워지지 않고 맴돈 횟수
   const showWayRef = useRef(() => {});
+  const street3dGoal = useMemo(() => townGoal({ map, toCompany: Boolean(companyGoal), stopId: chooseSide ? null : usualStopId ?? targetStopId, blockedEdgeId }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const streetRef = useRef(false);     // 지금 거리에서 걷는 중 (지도가 아니라)
   const [street, setStreet] = useState(false);
   const firstLook = useMemo(() => initialHeading(g, startNode, targetNode), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -742,7 +743,7 @@ export default function WalkScene({
             />
           </Suspense>
         ) : camOn ? <StreetWalk
-          calm={reducedMotion} start={firstLook} goal={{ stop: companyGoal || secret ? null : targetStop?.id, building: companyGoal ? map.buildings?.find((x) => x.company)?.id : null }}
+          calm={reducedMotion} start={firstLook} goal={street3dGoal}
           traffic={trafficPlan ? { plan: trafficPlan, tRef: sceneTRef, showDanger: support?.id !== 'ga' } : null} still={paused} cheer={done}
           onReady={(on) => { streetRef.current = on; setStreet(on); }}
           map={map} stops={stops} view={quietStart ? WALK_VIEW.guided : WALK_VIEW.practice}

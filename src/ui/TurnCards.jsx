@@ -3,6 +3,7 @@ import { createPressGate } from './inputGuard.js';
 import { CardPic } from './Haebot.jsx';
 import { useSpeech } from './useSpeech.jsx';
 import { sfx } from './sfx.js';
+import { meReact } from './react.js';
 import './turnCards.css';
 
 // 내 차례: 큰 그림 카드 2~5장에서 하나를 고름 (선생님 2026-12-24: '글씨 대신 플레이로, 학생의 선택을 많이, 턴제 느낌으로')
@@ -18,6 +19,9 @@ const MARKS = {
   go: <path d="M24 6.500 38.500 22H30v19H18V22H9.500z" fill="#fff" />,
 };
 
+/** 사방으로 터지는 별 (맞은 카드, 갈 곳에 닿았을 때) */
+export const Burst = ({ className = '' }) => <span className={`burst ${className}`} aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--a': `${i * 30}deg`, '--c': ['#ffb52e', '#ff7d5c', '#5cc48a', '#5aa9f0'][i % 4], '--w': `${(i % 3) * .05}s` }}>★</i>)}</span>;
+
 /** 소리 듣기 표시 (여러 곳에서 같은 모양) */
 export const SpeakerIcon = () => <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 18h8L27 8v32L15 30H7z" fill="currentColor" /><path d="M33 17a10 10 0 0 1 0 14M38 11a18 18 0 0 1 0 26" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg>;
 
@@ -25,6 +29,7 @@ export default function TurnCards({ cards, onPick, glow = null, label = '골라�
   const speech = useSpeech();
   const [no, setNo] = useState(null); // { id, n }
   const [picked, setPicked] = useState(null);
+  const [cheer, setCheer] = useState(false); // 맞은 카드에서 별이 터짐
   const accept = useMemo(() => createPressGate(SHAKE_MS), []);
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -36,6 +41,8 @@ export default function TurnCards({ cards, onPick, glow = null, label = '골라�
     speech.hush(); // 골랐으면 앞의 말은 그침
     const ok = onPick?.(id);
     sfx.play(ok === false ? 'no' : ok === true ? 'good' : 'pop'); // 맞고 틀림이 없는 고르기는 '퐁'만
+    if (typeof ok === 'boolean') meReact(ok);
+    setCheer(ok === true);
     if (ok === false) {
       setNo((x) => ({ id, n: (x?.n ?? 0) + 1 }));
       clearTimeout(timer.current);
@@ -53,6 +60,7 @@ export default function TurnCards({ cards, onPick, glow = null, label = '골라�
           {c.node ?? <CardPic img={c.img} item={c.item} num={c.num} icon={c.icon} emoji={c.emoji} />}
           {c.mark && <i className={`turn__mark ${c.tone ? `is-${c.tone}` : ''}`} aria-hidden="true"><svg viewBox="0 0 48 48">{MARKS[c.mark]}</svg></i>}
           {c.label && <b>{c.label}</b>}
+          {cheer && picked === c.id && <Burst />}
         </button>;
         if (!c.say) return card;
         return (

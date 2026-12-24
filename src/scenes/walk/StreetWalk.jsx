@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import CamMap, { MiniMap, UmbrellaPole, UmbrellaTop } from './CamMap.jsx';
 import { avatarUrl } from '../../ui/avatarArt.js';
 import WeatherFall from '../../ui/WeatherFall.jsx';
+import { Burst } from '../../ui/TurnCards.jsx';
 import { carState } from '../../engine/street.js';
 import './streetWalk.css';
 
@@ -29,6 +30,24 @@ const loadTools = () => { toolsPromise ??= import('../street3d/town.js').catch((
 /** 걷기 전에 미리 받아 두기 */
 export const warmTown = () => loadTools().then((t) => t.loadTown()).catch(() => null);
 
+// 세워 둔 거리 하나를 아껴 씀: 안내 그림을 보는 동안 미리 세우고(기다림 없이 바로 거리), 다음 판에도 같은 거리면 그대로 씀
+let spare = null; // { key, el, made }
+const KEEP_MS = 90000;
+const cloudy = (sky) => sky === 'rain' || sky === 'snow';
+const build = ({ map, stops, sky, calm, goal }) => {
+  const el = document.createElement('canvas'); el.className = 'street-walk__view'; el.setAttribute('aria-hidden', 'true');
+  const made = loadTools().then(async (t) => ({ t, w: await t.makeTown(el, { map, stops, rain: cloudy(sky), calm, goal }) })); made.catch(() => {});
+  return { key: keyOf({ map, stops, sky, calm, goal }), el, made };
+};
+const keyOf = ({ map, stops, sky, calm, goal }) => JSON.stringify([map.id, map.name, map.buildings.map((b) => b.name), Object.keys({ ...map.places.stops, ...map.places.closedStops }).map((id) => stops.find((s) => s.id === id)), cloudy(sky), Boolean(calm), goal]);
+const drop = (x) => { clearTimeout(x?.timer); x?.made.then(({ w }) => w.dispose()).catch(() => {}); };
+/** 걷기 안내 그림이 나올 때 부름 */
+export function prepareTown(o) { if (spare?.key === keyOf(o)) return; const old = spare; spare = build(o); drop(old); }
+function take(o) { const x = spare?.key === keyOf(o) ? spare : null; if (x) { clearTimeout(x.timer); spare = null; } return x ?? build(o); }
+function giveBack(x) { if (spare) { drop(x); return; } spare = x; x.el.remove(); x.timer = setTimeout(() => { if (spare === x) spare = null; drop(x); }, KEEP_MS); }
+/** 정류장·회사 이름판에서 '내 것'으로 보일 것과 막힌 길 (미리 세울 때와 걸을 때가 같아야 함) */
+export const townGoal = ({ stopId = null, map, toCompany = false, blockedEdgeId = null }) => ({ stop: toCompany ? null : stopId, building: toCompany ? map.buildings?.find((x) => x.company)?.id ?? null : null, blocked: blockedEdgeId ? [blockedEdgeId] : [] });
+
 const wrap = (a) => { const t = Math.PI * 2; return ((a + Math.PI) % t + t) % t - Math.PI; };
 const turnName = (a) => (Math.abs(a) < .7 ? 'front' : Math.abs(a) > 2.3 ? 'back' : a < 0 ? 'left' : 'right');
 const SAY = { front: '앞으로', left: '왼쪽으로', right: '오른쪽으로', back: '뒤로' };
@@ -49,7 +68,7 @@ function useIdle(turn, key) {
 
 export default function StreetWalk({ calm = false, start = 0, goal = null, traffic = null, still = false, cheer = false, onReady, goalBox = null, children, ...rest }) {
   const { map, stops, character, avatar, dir, moving, stepN = 0, signalState, stopStyle, footsteps = [], tapNodes = [], nextNodeId = null, onTapNode, blocked = [], mini, miniTarget, targetNodeId, sky } = rest;
-  const canvas = useRef(null); const town = useRef(null); const tools = useRef(null); const box = useRef(null); const pin = useRef(null);
+  const holder = useRef(null); const town = useRef(null); const tools = useRef(null); const box = useRef(null); const pin = useRef(null);
   const [state, setState] = useState('load'); // load 세우는 중 / on 거리 / flat 지도
   const heading = useRef(start);
   const node = useMemo(() => new Map(map.nodes.map((n) => [n.id, n])), [map]);
@@ -72,16 +91,16 @@ export default function StreetWalk({ calm = false, start = 0, goal = null, traff
     if (on) q.style.transform = `translate(${p.x * 80}em, ${Math.max(p.y, .22) * 45}em) translate(-50%, -100%) scale(${Math.min(1.1, Math.max(.62, 16 / p.d))})`;
   };
   useEffect(() => {
-    let dead = false; const el = canvas.current;
-    loadTools().then(async (t) => {
-      const w = await t.makeTown(el, { map, stops, rain: sky === 'rain' || sky === 'snow', calm, goal: { ...goal, blocked }, from: { ...live.current.at, heading: heading.current }, onFrame: (x) => { if (!dead) place(x); }, onWeak: () => { if (!dead) setState('flat'); } });
-      if (dead) { w.dispose(); return; }
-      tools.current = t; town.current = w; if (import.meta.env.DEV) window.__town = w;
+    let dead = false; let broken = false; const mine = take({ map, stops, sky, calm, goal });
+    mine.made.then(({ t, w }) => {
+      if (dead) return; tools.current = t; town.current = w; if (import.meta.env.DEV) window.__town = w;
+      holder.current.append(mine.el); w.jump(live.current.at, heading.current);
+      w.go({ onFrame: (x) => { if (!dead) place(x); }, onWeak: () => { broken = true; if (!dead) setState('flat'); } });
       setState('on'); onReady?.(true);
-    }).catch(() => { if (!dead) setState('flat'); });
-    return () => { dead = true; town.current?.dispose(); town.current = null; onReady?.(false); };
+    }).catch(() => { broken = true; if (!dead) setState('flat'); });
+    return () => { dead = true; town.current?.rest(); town.current = null; onReady?.(false); if (broken) drop(mine); else giveBack(mine); };
   }, [map]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (state === 'flat') { town.current?.dispose(); town.current = null; onReady?.(false); } }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (state === 'flat') { town.current?.rest(); town.current = null; onReady?.(false); } }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const on = state === 'on';
   if (moving && (dir.x || dir.y)) heading.current = Math.atan2(dir.y, dir.x);
@@ -98,7 +117,7 @@ export default function StreetWalk({ calm = false, start = 0, goal = null, traff
   useEffect(() => { town.current?.taps(choices); }, [choices, on]);
   useEffect(() => { town.current?.set({ signals: signalState, stopStyle, still }); }, [signalState, stopStyle, still, on]);
   useEffect(() => { // 동네가 보인 다음에 이웃들이 하나씩 나옴
-    if (!on) return undefined; let off = false;
+    if (!on || town.current?.folks) return undefined; let off = false;
     const t = setTimeout(async () => { for (const a of [...FOLK, FOLK[3], FOLK[1]]) { try { const art = await drawFolk(a); if (off) return; town.current?.crowd([art]); await new Promise((ok) => { setTimeout(ok, 120); }); } catch (e) { if (import.meta.env.DEV) console.error(e); return; } } }, 500);
     return () => { off = true; clearTimeout(t); };
   }, [on]);
@@ -110,7 +129,7 @@ export default function StreetWalk({ calm = false, start = 0, goal = null, traff
   return (
     <div className="street-walk">
       {!on && <CamMap {...rest} goal={goalBox}>{children}</CamMap>}
-      {state !== 'flat' && <canvas ref={canvas} className={`street-walk__view ${on ? 'is-on' : ''}`} aria-hidden="true" />}
+      {state !== 'flat' && <div ref={holder} className={`street-walk__stage ${on ? 'is-on' : ''}`} />}
       {on && (
         <>
           <i className={`street-light is-${sky}`} aria-hidden="true" />
@@ -123,7 +142,7 @@ export default function StreetWalk({ calm = false, start = 0, goal = null, traff
               {sky === 'rain' && <UmbrellaTop />}
             </span>
           </span>
-          {cheer && <span className="street-burst" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--a': `${i * 30}deg`, '--c': ['#ffb52e', '#ff7d5c', '#5cc48a', '#5aa9f0'][i % 4], '--w': `${(i % 3) * .05}s` }}>★</i>)}</span>}
+          {cheer && <Burst className="is-street" />}
           <WeatherFall id={sky} part="lines" />
           <div ref={box} className="street-walk__taps">
             {choices.map((c) => (

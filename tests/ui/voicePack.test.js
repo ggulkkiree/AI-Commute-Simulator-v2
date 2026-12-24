@@ -1,6 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { voiceKey, lookupVoice, voiceParts, voiceSpeechText } from '../../src/ui/voicePack.js';
+import { readFileSync } from 'node:fs';
+import { world } from '../../src/data/index.js';
+import { contactReducer, initContact, REASON_PHRASES } from '../../src/engine/contact.js';
+
+const REAL = JSON.parse(readFileSync('public/voice/f1/manifest.json', 'utf8'));
+test('여러 값이 섞인 힌트도 준비된 목소리로 나옴 (정류장 마지막 힌트, 다 수준 연락 힌트)', () => {
+  for (const same of ['같아요.', '달라요.']) for (const press of ['타요', '보내요', '다시 봐요']) assert.ok(voiceParts(REAL, `${same} '${press}'를 눌러요.`), `${same} ${press}`);
+  for (const company of world.companies) for (const reason of Object.keys(REASON_PHRASES)) for (const lateMinutes of [5, 20, 55]) {
+    const person = world.people.find((p) => p.id === company.contactPersonId).name.replace(/님$/, '');
+    const s0 = initContact({ company: company.name, person, reason, lateMinutes, level: '다', seed: 1 });
+    const s = contactReducer(contactReducer(s0, { type: 'SELECT_CONTACT', contactId: s0.answer.contactId }), { type: 'REQUEST_HINT' });
+    assert.equal(s.mode, 'sentence');
+    assert.ok(voiceParts(REAL, s.activeHint.message), s.activeHint.message);
+  }
+});
 
 test('voiceKey shares speech cleanup, preserves numbers/punctuation and is idempotent', () => {
   assert.equal(voiceKey(' 🚌  200번을\n 확인해요.  '), '200번을 확인해요.');

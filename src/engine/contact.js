@@ -390,7 +390,7 @@ function handleHint(state, action) {
     message = `${state.person}님을 찾아요.`;
   } else if (state.mode === 'sentence') {
     target = 'sentence';
-    message = `${state.answer.who}, ${state.reason}, ${state.answer.eta}.`;
+    message = `${state.answer.who}. ${state.reason}. ${state.answer.eta}.`; // 끊어 말해야 준비된 목소리로 나옴
   } else {
     target = SLOTS.includes(action.target)
       ? action.target

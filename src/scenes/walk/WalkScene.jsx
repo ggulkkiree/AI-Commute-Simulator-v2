@@ -29,7 +29,7 @@ import { WALK_VIEW } from '../../data/walkView.js';
 import { placeOf } from '../../data/briefing.js';
 import { preload } from '../../ui/preload.js';
 import CarLayer from './CarLayer.jsx';
-import { planTraffic, decideCross } from '../../engine/street.js';
+import { planTraffic, decideCross, clearFor } from '../../engine/street.js';
 import './walkScene.css';
 
 // 동네 걷기 장면 (기획서 10장, M4)
@@ -48,6 +48,7 @@ const CROSS_WALK_MS = 2500;   // 걸어서 건너는 시간
 const CROSS_RED_MS = 2800;    // 처음 배우기: 기다리기를 고르면 이만큼 뒤 초록불
 const CROSS_WAIT_SEC = 4;     // 연습: 기다리기를 고르면 남은 빨간불을 이만큼으로 줄여 줌 (턴제처럼)
 const CROSS_LOOK_MS = 3000;   // 신호 스스로 지키기: 이만큼 뒤 다시 고름 (불이 바뀌었는지 스스로 봄)
+const CAR_CLEAR_SEC = 2.5;    // 힌트: 차가 이만큼 안 올 때만 건널 곳이 반짝임 (보고 누를 시간)
 
 // 횡단보도가 건너는 도로 이름 (가운데 점이 들어 있는 도로)
 function roadCrossed(map, g, e) {
@@ -145,6 +146,8 @@ export default function WalkScene({
   const lockUntilRef = useRef(0);       // 위반 직후 잠깐 입력 잠금 (장면 시간)
   const lookRef = useRef(null);         // 신호 없는 횡단보도: { edgeId, until } 잠깐 멈춰 좌우 보기
   const lookedRef = useRef(new Set());
+  const carEdgeRef = useRef(null);      // 갈 길의 다음이 차가 다니는 횡단보도(신호 없음)면 그 id
+  const [carNear, setCarNear] = useState(false); // 거기로 차가 오는 중 → 힌트가 건너라고 반짝이지 않음
   const [extraMin, setExtraMin] = useState(0);
   const [cueOn, setCueOn] = useState(false); // 다 수준 길 건너편 고르기의 늦게 켜는 단서
   const cueRef = useRef(false);
@@ -440,6 +443,7 @@ export default function WalkScene({
       const key = Object.entries(statesRef.current).map(([id, s]) => id + s.phase + Math.ceil(s.remain)).join('|');
       if (key !== sigKeyRef.current) { sigKeyRef.current = key; setSigStates(statesRef.current); }
       noteRedWaits();
+      if (trafficPlan) setCarNear(Boolean(carEdgeRef.current) && !clearFor(trafficPlan, carEdgeRef.current, sceneTRef.current, CAR_CLEAR_SEC));
       // auto: 기다리던 신호가 초록이 되면 알려 주고 그대로 다시 걸음
       if (waitingRef.current) {
         const e = g.edge.get(waitingRef.current);
@@ -548,7 +552,7 @@ export default function WalkScene({
       statsRef.current.revealed = true;
       setHintReveal(true);
       if (chooseSide) { cueRef.current = true; setCueOn(true); }
-      speech.say('주황색 발자국을 따라가요.', { force: true });
+      speech.say(carNear ? '차가 와요. 지나가면 건너요.' : '주황색 발자국을 따라가요.', { force: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hintSignal]);
@@ -653,7 +657,9 @@ export default function WalkScene({
   useEffect(() => { if (nearSignals.length && !crossOn) emit('walk:nearCrossing'); }, [nearSignals.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // 처음 배우기: 걷는 동안에는 동그라미가 없고, 서면 갈 길의 다음 동그라미 하나만 (길을 잃지 않게)
   const nextNode = useMemo(() => (pos.node ? shortestPath(gRoute, pos.node, targetNode)?.nodes[1] ?? null : null), [gRoute, pos, targetNode]);
-  const nextTap = quietStart || hintReveal ? nextNode : null; // 다음에 누를 동그라미 하나를 도드라지게: 처음 배우기 / 힌트 마지막 칸
+  const nextEdge = trafficPlan && nextNode ? g.edge.get((g.adj.get(pos.node) ?? []).find((x) => x.to === nextNode)?.edgeId) : null;
+  carEdgeRef.current = nextEdge?.kind === 'crosswalk' && !nextEdge.signalId ? nextEdge.id : null;
+  const nextTap = (quietStart || hintReveal) && !carNear ? nextNode : null; // 다음에 누를 동그라미 하나를 도드라지게: 처음 배우기 / 힌트 마지막 칸
   const tapNodes = mode !== 'tap' || done || crossing ? [] : quietStart ? (nextNode ? [nextNode] : []) : tapTargets(g, pos);
   // 신호 있는 횡단보도 화살표: 초록불이 아니면 '기다려요' 표시 (누를 수는 있음 — 규칙은 onTapNode가 그대로 판단)
   const arrows = useMemo(() => (GROUND && !done ? groundArrows(g, pos, heading).map((a) => {

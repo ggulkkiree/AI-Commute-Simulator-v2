@@ -118,6 +118,11 @@ export function decideCross(plan, crosswalkId, t) {
   return { ok: true, code: null, message: '안전해요. 건너요.' };
 }
 
+/** 지금부터 sec초 동안 이 횡단보도에 차가 안 오나 (힌트가 '지금 건너요' 하고 반짝여도 되는 때) */
+export function clearFor(plan, crosswalkId, t, sec) {
+  return !(plan?.[crosswalkId] ?? []).some((c) => c.enterAt <= t + sec && c.enterAt + DANGER_END * c.passSec + SAFE_EPS >= t);
+}
+
 // ② 공사 길 (construction)
 
 // ③ 채점 어댑터 (fromStreet)

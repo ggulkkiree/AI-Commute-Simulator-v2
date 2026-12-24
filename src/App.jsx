@@ -612,7 +612,7 @@ function Shell() {
         open={paused}
         onResume={() => { guardInput(400); setPaused(false); }}
         onSwitchStudent={() => { dropRun(); selectStudent(null); go('select'); speech.say('내 이름을 골라요.'); }}
-        onTeacher={() => { setPaused(false); setGateOpen(true); }}
+        onTeacher={() => { speech.hush(); setPaused(false); setGateOpen(true); }} // 학생 자막이 선생님 화면을 가리지 않게
       />
       {gateOpen && (
         <TeacherGate

@@ -1,12 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planTraffic, carState, decideCross } from '../../src/engine/street.js';
+import { planTraffic, carState, decideCross, clearFor } from '../../src/engine/street.js';
 
 test('2. planTraffic: 같은 seed면 동일한 일정표를 생성한다', () => {
   const a = planTraffic({ crosswalkIds: ['e25'], level: 'na', seed: 42, durationSec: 120 });
   const b = planTraffic({ crosswalkIds: ['e25'], level: 'na', seed: 42, durationSec: 120 });
   assert.deepEqual(a, b);
   assert.ok(a.e25.length > 0);
+});
+
+test('힌트가 건너라고 반짝이는 때(clearFor)에는 그동안 늘 건너도 되고, 차 사이마다 그런 때가 있다', () => {
+  for (const level of ['ga', 'na', 'da']) for (let seed = 1; seed <= 6; seed += 1) {
+    const plan = planTraffic({ crosswalkIds: ['x'], level, seed, durationSec: 200 });
+    let since = 0; let longest = 0; // 반짝이지 않는 동안
+    for (let t = 0; t < 190; t += 0.1) {
+      const lit = clearFor(plan, 'x', t, 2.5);
+      if (lit) for (let k = 0; k <= 2.4; k += 0.2) assert.ok(decideCross(plan, 'x', t + k).ok, `${level} ${seed} ${t}+${k}`);
+      since = lit ? 0 : since + 0.1;
+      longest = Math.max(longest, since);
+    }
+    assert.ok(longest < 8, `${level} ${seed}: ${longest.toFixed(1)}초 동안 안 반짝임`);
+  }
+  assert.ok(clearFor(null, 'x', 0, 2.5) && clearFor({}, 'x', 0, 2.5));
 });
 
 test('3. planTraffic: 다 수준은 차량 간격이 항상 8초 이상이고 연속 2대가 없다', () => {

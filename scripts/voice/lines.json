@@ -2,7 +2,7 @@
   "version": 1,
   "counts": {
     "sourceFiles": 152,
-    "staticOccurrences": 708,
+    "staticOccurrences": 709,
     "dynamicOccurrences": 326217,
     "extraOccurrences": 0,
     "skipped": 0,
@@ -11213,7 +11213,7 @@
     {
       "key": "지나가면 건너요.",
       "text": "지나가면 건너요.",
-      "count": 3
+      "count": 6
     },
     {
       "key": "지난번에 하던 출근 연습이 있어요. 이어서 할까요?",
@@ -11568,7 +11568,7 @@
     {
       "key": "차가 와요.",
       "text": "차가 와요.",
-      "count": 6
+      "count": 9
     },
     {
       "key": "차가 와요!",

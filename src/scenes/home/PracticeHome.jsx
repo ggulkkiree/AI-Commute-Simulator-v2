@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { world } from '../../data/index.js';
-import { PRACTICE_PIC, PRACTICE_SHORT, SCENE_BRIEF_NAME, SCENE_PIC, placeOf } from '../../data/briefing.js';
+import { PRACTICE_LEARN, PRACTICE_PIC, PRACTICE_SHORT, PRACTICE_TITLE, SCENE_BRIEF_NAME, SCENE_PIC, placeOf } from '../../data/briefing.js';
 import { IMPLEMENTED_SCENES, IMPLEMENTED_FEATURES, unlockRule } from '../../data/practice.js';
 import { canEnterOpenWorld } from '../../engine/openWorld.js';
 import { josa } from '../../engine/korean.js';
@@ -9,13 +9,15 @@ import { useAppState } from '../../storage/useAppState.jsx';
 import AvatarEditor from '../../ui/AvatarEditor.jsx';
 import { avatarUrl } from '../../ui/avatarArt.js';
 import BigButton from '../../ui/BigButton.jsx';
-import { CardPic } from '../../ui/Haebot.jsx';
+import { BotHand, CardPic } from '../../ui/Haebot.jsx';
+import { MiniCard } from '../../ui/MyCard.jsx';
 import OpenWorldStamps from '../../ui/OpenWorldStamps.jsx';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import './practiceHome.css';
 
 // 학생 첫 화면 (M5 → 선생님 2026-12-24 '글씨 줄이고 그림으로'):
 // - 왼쪽: 우리 집 앞에 선 나 (꾸미기·학생 바꾸기) / 오른쪽: 오늘 할 일을 그림으로 이어 보여 주고 큰 시작 버튼 하나
+// - 들어오면 '오늘은 ○○'라고 배울 것을 말함. 처음 배우기는 첫 할 일('내 카드' 확인)부터 손으로 가리키고, 보고 나면 시작 버튼 (선생님 QA 2026-12-24)
 // - 아래 그림 버튼: 내 출근 카드 · 내가 고르기(선생님이 허용하면. 준비 중 항목은 아예 숨김) · 오픈월드
 const impl = { implementedScenes: IMPLEMENTED_SCENES, implementedFeatures: IMPLEMENTED_FEATURES };
 const readyLevel = (t, preferred) => {
@@ -26,7 +28,7 @@ const readyLevel = (t, preferred) => {
 const readyLevels = (t) => Object.keys(t.levels).map(Number).filter((lv) => readyLevel(t, lv) === lv);
 const picOf = (t) => PRACTICE_PIC[t.id] ?? 'work';
 
-export default function PracticeHome({ student, history = [], seed, studentChoice, onStart, onSwitchStudent, onCard, onOpenWorld, hintSignal = 0 }) {
+export default function PracticeHome({ student, history = [], seed, studentChoice, onStart, onSwitchStudent, onCard, cardOpen = false, onOpenWorld, hintSignal = 0 }) {
   // 오픈월드 입장 (OW2): 통합 무오류 3판 또는 선생님이 열어 줌
   const owEntry = canEnterOpenWorld({ history, support: student.level, override: student.openWorld?.override, rule: unlockRule });
   const a = student.assignment;
@@ -51,6 +53,16 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
   const say = (text) => speech.say(text, { force: true });
   const start = (t, lv) => onStart({ ...a, targetId: t.id, level: lv, cbm: false, chosen: true }, null);
   const [lit, setLit] = useState(false); // 힌트를 누름 → '시작하기'가 반짝
+  const lesson = Boolean(target.guided && runnable);
+  const [checked, setChecked] = useState(false); // 처음 배우기: 내 카드를 열어 보고 닫았나 → 다음 할 일은 시작
+  const cardFirst = lesson && !checked;
+  const sawCard = useRef(false);
+  useEffect(() => {
+    if (cardOpen) { sawCard.current = true; return; }
+    if (!sawCard.current) return;
+    sawCard.current = false; setChecked(true);
+    if (lesson) say("이제 '시작하기'를 눌러요.");
+  }, [cardOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastHint = useRef(hintSignal);
   useEffect(() => {
     if (hintSignal === lastHint.current) return;
@@ -58,10 +70,11 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
     if (editing) say("다 고르면 '저장하기'를 눌러요.");
     else if (choosing) say('하고 싶은 것을 하나 눌러요.');
     else if (!runnable) say('이 연습은 준비 중이에요. 선생님께 말해 주세요.');
+    else if (cardFirst) say("'내 카드'를 눌러요.");
     else { setLit(true); say("'시작하기'를 눌러요."); }
   }, [hintSignal]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { // 글 대신 말로: 오늘 무엇을 하는지
-    speech.say(runnable ? target.guided ? `오늘은 ${josa(target.name, '을/를')} 해요.` : `오늘은 ${target.name} 연습을 해요.` : '이 연습은 준비 중이에요. 선생님께 말해 주세요.', { id: `home.${target.id}` });
+  useEffect(() => { // 글 대신 말로: 오늘 무엇을 배우고, 먼저 무엇을 하는지
+    speech.say(runnable ? `${PRACTICE_LEARN[target.id]}${lesson ? '\n먼저 내 카드를 확인해요!' : ''}` : '이 연습은 준비 중이에요. 선생님께 말해 주세요.', { id: `home.${target.id}` });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -78,7 +91,7 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
 
       {!choosing && (
         <section className="practice-home__panel" aria-label="오늘의 연습">
-          <h1 className="practice-home__title">{target.name}{target.id !== 'ORI' && <i aria-label={`${level}단계`}>{level}</i>}</h1>
+          <h1 className="practice-home__title">{PRACTICE_TITLE[target.id] ?? target.name}{target.id !== 'ORI' && <i aria-label={`${level}단계`}>{level}</i>}</h1>
           {runnable
             ? (
               <ol className={`practice-home__steps is-${Math.min(9, steps.length)}`} aria-label="오늘 할 일 순서">
@@ -97,8 +110,8 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
               </button>
             )}
             <BigButton
-              ariaLabel={`오늘의 연습 시작: ${target.name} ${target.id === 'ORI' ? '' : `${level}단계`} ${L.easy}`}
-              disabled={!runnable} reveal={lit && runnable} onPress={() => onStart({ ...a, targetId: target.id, level }, companyId)} data-testid="start-today"
+              ariaLabel={`오늘의 연습 시작: ${PRACTICE_TITLE[target.id] ?? target.name} ${target.id === 'ORI' ? '' : `${level}단계`} ${L.easy}`}
+              disabled={!runnable} reveal={runnable && (lit || (lesson && checked))} onPress={() => onStart({ ...a, targetId: target.id, level }, companyId)} data-testid="start-today"
             >
               시작하기<svg className="practice-home__play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500v17L20 12z" fill="currentColor" /></svg>
             </BigButton>
@@ -109,7 +122,9 @@ export default function PracticeHome({ student, history = [], seed, studentChoic
 
       {!choosing && (
         <nav className="practice-home__more" aria-label="다른 것">
-          <button type="button" onClick={onCard} aria-label="내 출근 카드 보기"><CardPic img="idcard" /><b>내 카드</b></button>
+          <button type="button" className={cardFirst ? 'is-glow' : ''} onClick={onCard} aria-label="내 출근 카드 보기">
+            {company ? <MiniCard number={world.routes.find((r) => r.id === company.routeId)?.number} companyId={company.id} /> : <CardPic img="plan" />}<b>내 카드</b>{cardFirst && <BotHand x={82} y={74} className="is-point" />}
+          </button>
           {choices.length > 0 && <button type="button" onClick={() => { setChooseOpen(true); say('어떤 연습을 할까요?'); }} aria-label="내가 고르기 열기" data-testid="choose-open"><CardPic img="pick" /><b>내가 고르기</b></button>}
           {owEntry.allowed && onOpenWorld && (
             <button type="button" className="is-ow" onClick={onOpenWorld} aria-label="오픈월드 가기" data-testid="ow-open">

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { avatarUrl } from '../../ui/avatarArt.js';
 import { useSpeech } from '../../ui/useSpeech.jsx';
 import { guardInput } from '../../ui/inputGuard.js';
 import TurnCards from '../../ui/TurnCards.jsx';
@@ -17,7 +16,7 @@ const ITEMS = {
 };
 const CHOICES = { da: ['mug', 'card'], na: ['mug', 'card', 'remote'], ga: ['brush', 'mug', 'card', 'remote'] }; // 도움이 많이 필요할수록 적게
 
-export default function LeaveHomeScene({ avatar, level = 'na', clock = 480, paused = false, onCoachEvent, onFinish }) {
+export default function LeaveHomeScene({ level = 'na', clock = 480, paused = false, onCoachEvent, onFinish }) {
   const speech = useSpeech();
   const [card, setCard] = useState(false);
   const [open, setOpen] = useState(false);
@@ -57,7 +56,7 @@ export default function LeaveHomeScene({ avatar, level = 'na', clock = 480, paus
         <g fill="#7d6c5a">{[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((d) => <circle key={d} cx="100" cy="34" r={d % 90 ? 3 : 5.5} transform={`rotate(${d} 100 100)`} />)}</g>
         <g stroke="#33404d" strokeLinecap="round"><path d="M100 100v-36" strokeWidth="10" transform={`rotate(${min / 2} 100 100)`} /><path d="M100 100v-56" strokeWidth="6" transform={`rotate(${(min % 60) * 6} 100 100)`} /></g><circle cx="100" cy="100" r="7" fill="#e56f00" />
       </svg>
-      <div className="leave-home__mirror" aria-hidden="true"><img src={avatarUrl(avatar, 'work')} alt="" draggable="false" /></div>
+      <div className="leave-home__mirror" aria-hidden="true" />
       <div className="leave-home__frame">
         <img className="leave-home__street" src={`${URL0}town/haessal-dong.webp`} alt="" draggable="false" />
         <button type="button" className="leave-home__door" data-testid="home-door" aria-label="현관문 열기" disabled={open} onClick={door}>

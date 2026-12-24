@@ -45,6 +45,7 @@
 .practice-home__more > button { display: flex; align-items: center; gap: .7em; padding-right: 1.2em; }
 .practice-home__more .card-pic { width: 4.6em; border-radius: .9em; }
 .practice-home__more b { font-size: calc(1.25em * var(--text-scale, 1)); font-weight: 900; white-space: nowrap; }
+.practice-home__more > button.is-glow { outline: .2em solid #fff; box-shadow: 0 0 0 .5em #ffb52e, 0 0 1.6em .7em #ffb52e; }
 .practice-home__more .is-ow { background: #1d7a4c; color: #fff; box-shadow: 0 .35em 0 #125735, 0 .7em 1.4em rgba(80, 55, 20, .25); }
 .practice-home__more > button:active, .practice-home__card:active { transform: translateY(.25em); box-shadow: 0 .1em 0 #d9cdb8; }
 .practice-home :is(.practice-home__steps button, .practice-home__more > button, .practice-home__card, .practice-home__company):focus-visible { outline: .25em solid #2f7de1; outline-offset: .15em; }

@@ -1,7 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { briefOf, briefStrip, SCENE_BRIEF_NAME } from '../../src/data/briefing.js';
-import { IMPLEMENTED_SCENES } from '../../src/data/practice.js';
+import { briefOf, briefStrip, PRACTICE_LEARN, PRACTICE_TITLE, SCENE_BRIEF_NAME } from '../../src/data/briefing.js';
+import { environments, IMPLEMENTED_SCENES, integration, orientation } from '../../src/data/practice.js';
+
+test('연습 홈은 연습 이름이 아니라 오늘 배울 것을 말한다 (선생님 QA 2026-12-24)', () => {
+  for (const t of [orientation, ...environments, integration]) {
+    const say = PRACTICE_LEARN[t.id];
+    assert.ok(/^오늘은 .*요\.$/.test(say) && say.length <= 28, `${t.id}: ${say}`);
+    assert.ok(!say.includes(t.name) && !/연습/.test(say), `${t.id}: ${say}`);
+  }
+  assert.equal(PRACTICE_TITLE.ORI, '버스 타는 법');
+});
 
 test('구현된 장면마다 안내 카드(이름·할 일 1~3개·그림 — 걷기는 목표 하나만(3자 검토 2026-12-10))가 있다', () => {
   for (const scene of IMPLEMENTED_SCENES.filter((s) => s !== 'result')) {

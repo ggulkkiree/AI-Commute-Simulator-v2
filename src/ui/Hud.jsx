@@ -51,7 +51,7 @@ export default function Hud({
           <BulbIcon />
           <span>힌트</span>
         </button>
-        <button type="button" className="hud__btn" aria-label="내 출근 카드 보기" onClick={onCard}>
+        <button type="button" className="hud__btn" aria-label="내 출근 카드 보기" onClick={onCard} data-spot="hud-card">
           <CardIcon />
           <span>내 카드</span>
         </button>

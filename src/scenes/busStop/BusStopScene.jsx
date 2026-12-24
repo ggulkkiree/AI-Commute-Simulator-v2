@@ -160,7 +160,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
     return () => timers.forEach(clearTimeout);
   }, [s.phase, paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 처음 배우기: 번호를 고른 뒤부터 '내 버스' 번호판이 남음
+  // 처음 배우기: '내 버스' 번호판은 처음에 ? → 내 카드에서 확인하면 내 번호로
   const [known, setKnown] = useState(false);
   const asked = useRef(false);
   useEffect(() => { if (hold) asked.current = true; else if (asked.current && !paused) setKnown(true); }, [hold, paused]);
@@ -285,7 +285,7 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
   const sky = s.phase === 'rainStart' || s.rain?.choice ? 'rain' : guided ? null : run.weatherId; // 바깥 날씨 (갑자기 온 비가 먼저)
   const rung = s.hintRung ?? 0; // 도움 사다리 칸 (0 스스로 / 1 번호 보기 / 2 비교 / 3 정답)
   const emphasize = (support.emphasize || rung >= 1) && !guided && (s.phase === 'dwelling' || s.phase === 'confirming');
-  const showMine = (guided ? known && level !== 'ga' : support.compareCard || rung >= 2) && ['approaching', 'dwelling', 'departing'].includes(s.phase);
+  const showMine = (guided || support.compareCard || rung >= 2) && ['approaching', 'dwelling', 'departing'].includes(s.phase);
 
   // 결과 컷: 잘못 탄 버스 / 놓침
   if (s.phase === 'wrongBus' || s.phase === 'missed') {
@@ -350,8 +350,8 @@ export default function BusStopScene({ world, run, level, timing, paused, hold =
         ))}
       </aside>}
 
-      {/* 내 버스 번호판: 다 = 늘 / 나 = 도움 사다리 '비교' 칸부터 / 가 = '내 카드'를 열어 봄. 처음 배우기는 번호를 고른 뒤부터 */}
-      {showMine && <MyNumber num={companyRoute.number} className={`bus-stop__mine ${rung >= 2 && s.phase === 'dwelling' ? 'is-look' : ''}`} />}
+      {/* 내 버스 번호판: 다 = 늘 / 나 = 도움 사다리 '비교' 칸부터 / 가 = '내 카드'를 열어 봄. 처음 배우기는 늘 (확인하기 전에는 ?) */}
+      {showMine && <MyNumber key={`mine-${known}`} num={guided && !known ? '?' : companyRoute.number} className={`bus-stop__mine ${guided && known ? 'is-new' : rung >= 2 && s.phase === 'dwelling' ? 'is-look' : ''}`} />}
 
       {showCards && (
         <>

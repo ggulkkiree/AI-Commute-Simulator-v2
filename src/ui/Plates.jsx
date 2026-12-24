@@ -13,7 +13,7 @@ export default function Plates({ mine, other, same = null, className = '' }) {
   );
 }
 
-/** 늘 보이는 '내 버스' 번호판 (작게) */
+/** 늘 보이는 '내 버스' 번호판 (작게). num '?' = 아직 확인하기 전 (처음 배우기) */
 export function MyNumber({ num, className = '', label = '내 버스' }) {
-  return <div className={`my-number ${className}`} role="img" aria-label={`${label} ${num}번`}><small>{label}</small><CardPic num={num} /></div>;
+  return <div className={`my-number ${className}`} role="img" aria-label={num === '?' ? `${label} 번호를 확인해요` : `${label} ${num}번`}><small>{label}</small><CardPic num={num} /></div>;
 }

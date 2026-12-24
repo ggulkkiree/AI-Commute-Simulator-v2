@@ -8,7 +8,7 @@ import { coachOf } from './data/orientationCoach.js';
 import { OW_STAGE, JOB_TYPES } from './data/openWorld.js';
 import { WALK_MAPS } from './data/world/maps/ids.js';
 import { cardTimes } from './engine/cardTimes.js';
-import { initCoach, currentStep, coachEvent, coachNames, stepMessage, stepTarget, stepCards, ladderDelay, coachEscalate } from './engine/coach.js';
+import { initCoach, currentStep, coachEvent, coachNames, stepMessage, stepTarget, ladderDelay, coachEscalate } from './engine/coach.js';
 import { tryPlanCommute } from './engine/commutePlan.js';
 import { sceneClock, afterWalk, lateAtWork } from './engine/dayClock.js';
 import { homeTripOf, buildHomeRun, tripCompany, evaluateHomeTrip } from './engine/homeTrip.js';
@@ -106,6 +106,7 @@ function Shell() {
   const [screen, setScreen] = useState('start');
   const [paused, setPaused] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
+  const [cardRead, setCardRead] = useState(false); // 처음 배우기: 카드를 다 읽어 줬나 → '확인했어요'가 반짝
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
   const [run, setRun] = useState(null);
@@ -444,6 +445,12 @@ function Shell() {
   const cardCompany = world.companies.find((c) => c.id === (run && practice ? run.companyId : homeCompanyId));
   const stopName = (id) => world.stops.find((s) => s.id === id)?.name ?? '';
 
+  // 처음 배우기의 내 카드: 세 칸만 크게 보여 주고, 확인하러 열었을 때는 읽어 줌 (홈 = 세 칸 모두, 정류장 = 내 버스 번호)
+  const lessonCard = guided || (screen === 'home' && active?.assignment.targetId === 'ORI');
+  const readCells = !lessonCard ? null : screen === 'home' ? ['bus', 'off', 'company'] : coachStep?.id === 'stop-1' ? ['bus'] : null;
+  const openCard = () => { setCardRead(false); setCardOpen(true); };
+  const closeCard = () => { setCardOpen(false); if (inScene) onCoachEvent('card:close'); };
+
   const inGame = !['start', 'select'].includes(screen);
   const showPlan = plan && screen !== 'result' && !WORLD_SCREENS.includes(screen) && !(practice?.ow && screen === 'brief'); // 상단 시계에 계획한 시각을 보여 줄 때
   // 안내 카드·라운드 카드의 시계 = 곧 시작할 장면의 시각 (카드 7:30 → 걷기 8:20으로 갑자기 바뀌지 않게, 3자 검토 2026-12-10)
@@ -506,7 +513,7 @@ function Shell() {
           onRepeat={speech.repeat}
           onHint={() => (guided && GUIDE_SCREENS.includes(screen) ? (guide.phase === 'turn' && coachStep?.ladder ? setCoach((c) => (c ? coachEscalate(c) : c)) : speech.repeat()) : inScene || ['home', 'openWorld', 'owInterview', 'owTry', 'owResult'].includes(screen) ? setHintSignal((n) => n + 1) : soon ? (setCutHelp(soon), speech.say(`'${screen === 'brief' ? '시작하기' : '한 번 더'}'를 눌러요.`, { force: true })) 
             : ['resume', 'result'].includes(screen) ? (setCutHelp(screen), speech.say(`'${screen === 'resume' ? '이어서 하기' : '홈으로'}'를 눌러요.`, { force: true })) : speech.say('지금은 힌트가 없어요.', { force: true }))}
-          onCard={() => setCardOpen(true)}
+          onCard={openCard}
           onPause={() => { speech.stop(); setPaused(true); }}
         />
       )}
@@ -545,7 +552,7 @@ function Shell() {
           studentChoice={choiceAllowed(active, state.device)}
           onStart={(a, companyId) => startPractice(a, companyId)}
           onSwitchStudent={() => { selectStudent(null); go('select'); speech.say('내 이름을 골라요.'); }}
-          onCard={() => setCardOpen(true)}
+          onCard={openCard} cardOpen={cardOpen}
           onOpenWorld={() => go('openWorld')}
         />
       )}
@@ -591,8 +598,9 @@ function Shell() {
         </CutScene>
       )}
 
-      <Modal open={cardOpen} label={run?.trip ? '집에 가는 카드' : '나의 출근 카드'} width="88%" onClose={() => setCardOpen(false)}>
-        <MyCard plan={run?.trip ? run.plan : plan} company={cardCompany} trip={run?.trip ?? null} stopName={stopName} say={(t, o) => speech.say(t, o)} />
+      <Modal open={cardOpen} label={run?.trip ? '집에 가는 카드' : '나의 출근 카드'} width={lessonCard ? '70%' : '88%'} onClose={closeCard} reveal={Boolean(readCells) && cardRead}>
+        <MyCard plan={run?.trip ? run.plan : plan} company={cardCompany} trip={run?.trip ?? null} stopName={stopName} say={(t, o) => speech.say(t, o)}
+          simple={lessonCard} read={readCells} now={speech.speaking ? speech.subtitle : ''} onRead={() => setCardRead(true)} />
       </Modal>
 
       {!guided && practice && QUEST_SCREENS.includes(screen) && (() => {
@@ -600,8 +608,8 @@ function Shell() {
         const own = (x) => ({ ...x, pic: ownPic(x.pic, runCompany?.id, practice.ow?.quest?.trainingCompanyId ?? runCompany?.id) }); // 회사 건물과 일은 그 회사 그림으로
         return <QuestTimeline strip={strip.map(own)} goal={own(goalOf(strip, Boolean(run?.trip)))} missions={screen === 'brief' ? [] : (mission?.list ?? []).map(own)} index={mission?.index ?? 0} onSay={(t) => speech.say(t, { force: true })} />;
       })()}
-      {guided && coachStep && GUIDE_SCREENS.includes(screen) && !paused && (
-        <CoachGuide step={coachStep} phase={guide.phase} message={coachMsg} target={stepTarget(coachStep, active?.level)} cards={stepCards(coachStep, active?.level)}
+      {guided && coachStep && GUIDE_SCREENS.includes(screen) && !paused && !cardOpen && (
+        <CoachGuide step={coachStep} phase={guide.phase} message={coachMsg} target={stepTarget(coachStep, active?.level)}
           onSkip={guide.skip} onEvent={onCoachEvent} reduceMotion={Boolean(active?.sensory.reduceMotion)} />
       )}
       {guided && GUIDE_SCREENS.includes(screen) && <Praise {...cheer} />}

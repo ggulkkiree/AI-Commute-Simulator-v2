@@ -25,7 +25,7 @@ export function focusStageFallback(closedCard) {
   } catch { /* 무시 */ }
 }
 
-export default function Modal({ open, label, children, closeLabel = '확인했어요', onClose, width = '44%' }) {
+export default function Modal({ open, label, children, closeLabel = '확인했어요', onClose, reveal = false, width = '44%' }) {
   const ref = useRef(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -74,7 +74,7 @@ export default function Modal({ open, label, children, closeLabel = '확인했�
       <div ref={ref} className="modal__card" style={{ width, outline: 'none' }} tabIndex={-1}>
         {children}
         {onClose && (
-          <BigButton className="modal__close" ariaLabel={closeLabel} onPress={close}>
+          <BigButton className="modal__close" ariaLabel={closeLabel} reveal={reveal} onPress={close}>
             {closeLabel}
           </BigButton>
         )}

@@ -7,6 +7,18 @@
 .mycard li + li::before { content: ''; position: absolute; left: -1.25em; top: 4.6em; border: .55em solid transparent; border-left: .85em solid #e6a13a; border-right: 0; }
 .mycard button { display: block; width: 100%; padding: .5em .45em .6em; border: 0; border-radius: 1.4em; background: #fff8e6; box-shadow: inset 0 0 0 .16em #f1d9a8; color: #1d2433; font: inherit; text-align: center; cursor: pointer; }
 .mycard button:active { transform: translateY(.12em); }
+/* 처음 배우기: 세 칸을 크게. 읽어 주는 칸은 테두리가 빛나고 조금 커짐 */
+.mycard.is-simple { gap: 2.8em; margin: 1.1em 0 1em; }
+.mycard.is-simple li { flex-basis: 12.8em; }
+.mycard.is-simple li + li::before { left: -1.95em; top: 5.7em; }
+.mycard button { transition: transform .25s, box-shadow .25s; }
+.mycard button.is-now { transform: scale(1.05); box-shadow: inset 0 0 0 .16em #f1d9a8, 0 0 0 .4em #ffb52e, 0 0 1.4em .4em rgba(255, 181, 46, .75); }
+.stage--reduce-motion .mycard button { transition: none; transform: none; }
+@media (prefers-reduced-motion: reduce) { .mycard button { transition: none; transform: none !important; } }
+/* 단추에 넣는 작은 카드 그림 */
+.card-pic.is-mini { box-sizing: border-box; display: grid; grid-template-rows: 1fr 1fr; gap: 5%; padding: 7%; background: #fffdf8; box-shadow: inset 0 0 0 .16em #e6a13a; container-type: inline-size; }
+.card-pic.is-mini b { display: grid; place-items: center; min-width: 0; margin: 0; border-radius: .3em; background: #1c2026; color: #ffb020; font: 900 30cqw/1 "Consolas", "D2Coding", monospace; letter-spacing: -.02em; }
+.card-pic.is-mini img { min-height: 0; border-radius: .3em; }
 .mycard button:focus-visible { outline: .28em solid #2f7de1; outline-offset: .12em; }
 .mycard .card-pic { border-radius: 1em; }
 .mycard .card-pic.is-mark { background: linear-gradient(#cfe9f7, #e8f5dc); }

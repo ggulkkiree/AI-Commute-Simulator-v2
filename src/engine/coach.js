@@ -67,34 +67,16 @@ export function coachEvent(c, ev) {
   return out;
 }
 
-/** 비슷해서 헷갈리는 번호 둘: 첫 숫자를 올린 것, 끝 숫자를 올린 것 (200 → 300, 201) */
-export function lookAlikes(num, taken = []) {
-  const out = [];
-  for (const at of [num.search(/\d/), num.search(/\d\D*$/)]) {
-    for (let up = 1; up < 10; up += 1) {
-      const x = at < 0 ? String(299 + up) : `${num.slice(0, at)}${(Number(num[at]) + up) % 10}${num.slice(at + 1)}`;
-      if (!/^0/.test(x) && ![num, ...taken, ...out].includes(x)) { out.push(x); break; }
-    }
-  }
-  return out;
-}
-
-/** 처음 배우기 대본(data/orientationCoach.js coachOf)에 넣을 이 판의 이름: 탈 버스 번호, 다른 번호 셋, 내릴 정류장 */
+/** 처음 배우기 대본(data/orientationCoach.js coachOf)에 넣을 이 판의 이름: 탈 버스 번호, 내릴 정류장 */
 export function coachNames(world, run) {
   const company = world.companies.find((c) => c.id === run.companyId);
-  const num = String(run.plan.busNumber);
-  const other = world.routes.find((r) => r.role === 'commute' && r.id !== company.routeId).number;
-  return { num, others: [other, ...lookAlikes(num, [other])], stop: world.stops.find((s) => s.id === company.alightStopId).name };
+  return { num: String(run.plan.busNumber), stop: world.stops.find((s) => s.id === company.alightStopId).name };
 }
 
 /** 지원 수준별 문구 */
 export const stepMessage = (s, level) => (s ? s.levels?.[level] ?? s.message ?? null : null);
 /** 지원 수준별 밝힐 곳 */
 export const stepTarget = (s, level) => (s ? s.levelTargets?.[level] ?? s.target ?? null : null);
-
-const RANK = { da: 0, na: 1, ga: 2 };
-/** 해봇이 내는 그림 카드: 도움이 많이 필요한 수준일수록 적게 (min = 그 수준부터 나옴) */
-export const stepCards = (s, level) => s?.cards?.filter((x) => (RANK[level] ?? 1) >= (RANK[x.min] ?? 0)) ?? null;
 
 /** 몇 칸의 도움으로 해냈나 → 기록 말: 혼자 / 조금 도움(밝히기·말) / 많은 도움(비교) / 손으로 알려 줌 */
 export function helpOf(step, rung = 0) {

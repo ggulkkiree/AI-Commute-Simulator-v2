@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { BotHand, BotSprite, CardPic } from './Haebot.jsx';
-import TurnCards from './TurnCards.jsx';
 import { isInputGuarded } from './inputGuard.js';
 import './coachGuide.css';
 
-// 해봇 차례를 그리는 곳 (진행은 useGuide): 해봇+말풍선 → 손 시범 → 내 차례(빛나는 테두리·가리키는 손·해봇 카드)
+// 해봇 차례를 그리는 곳 (진행은 useGuide): 해봇+말풍선 → 손 시범 → 내 차례(빛나는 테두리·가리키는 손)
 // 내 차례에는 아무것도 막지 않음 — 학생은 장면의 진짜 버튼을 누름
+
+/** 말풍선은 문장마다 한 줄 */
+const sentences = (text) => (String(text ?? '').match(/[^.?!]+[.?!]*/g) ?? []).map((x) => x.trim());
 
 /** 무대 안에서 selector가 있는 자리 (%). 움직이는 것도 따라감 */
 function useSpot(ref, selector) {
@@ -27,7 +29,7 @@ function useSpot(ref, selector) {
   return box;
 }
 
-export default function CoachGuide({ step, phase, message, target, cards = null, onSkip, onEvent, reduceMotion = false }) {
+export default function CoachGuide({ step, phase, message, target, onSkip, onEvent, reduceMotion = false }) {
   const ref = useRef(null);
   const [hi, setHi] = useState(false);
   const live = useRef({}); live.current = { onEvent };
@@ -64,18 +66,12 @@ export default function CoachGuide({ step, phase, message, target, cards = null,
       {((talking && phase === 'bot') || (greet && !hi)) && (
         <div className="guide__say" role="status">
           {(pics.length > 0 || step.num) && <span className="guide__pics">{step.num ? <CardPic num={step.num} /> : pics.map((p) => <CardPic key={p} img={p} />)}</span>}
-          <p>{message}</p>
+          <p>{sentences(message).map((x) => <span key={x}>{x}</span>)}</p>
         </div>
       )}
       {demo && box && <BotHand x={cx} y={cy} className="is-demo" />}
       {turn && box && !greet && (step.glow || step.point) && <span className="guide__ring" style={{ left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%` }} aria-hidden="true" />}
       {turn && box && step.point && !hi && <BotHand x={cx} y={cy} className="is-point" />}
-      {turn && cards && (
-        <TurnCards
-          label={message ?? '골라요'} cards={cards.map((c) => ({ ...c, aria: c.aria ?? (c.num ? `${c.num}번` : c.label), spot: `pick-${c.id}` }))}
-          onPick={(id) => { const ok = Boolean(cards.find((c) => c.id === id)?.ok); live.current.onEvent?.(ok ? 'pick:ok' : 'pick:no'); return ok; }}
-        />
-      )}
     </div>
   );
 }

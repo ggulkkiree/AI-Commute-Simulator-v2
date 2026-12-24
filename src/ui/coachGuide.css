@@ -24,6 +24,7 @@
 .guide__say::before { content: ''; position: absolute; left: -1.5em; bottom: 24%; border: 1.1em solid transparent; border-right: 1.9em solid #fffdf8; border-left: 0; }
 @keyframes guide-say { from { opacity: 0; transform: scale(.7); } }
 .guide__say p { margin: 0; font-size: calc(2em * var(--text-scale, 1)); line-height: 1.4; font-weight: 900; word-break: keep-all; }
+.guide__say p span { display: block; } /* 문장마다 한 줄 */
 .guide__pics { display: flex; gap: .8em; flex: none; }
 .guide__pics .card-pic { width: 12.5em; }
 .guide__pics .card-pic:nth-last-child(2), .guide__pics .card-pic:nth-last-child(2) ~ .card-pic { width: 9em; }
@@ -53,8 +54,8 @@
 /* 해냈을 때 */
 .praise { position: absolute; left: 50%; top: 34%; z-index: 61; pointer-events: none; animation: praise-off 1.3s both; }
 .stage:has(.cut) .praise { left: 27%; top: 36%; } /* 장면 사이 그림에서는 가운데 선 내 얼굴을 가리지 않게 왼쪽에 */
-.praise i { position: absolute; left: -.5em; top: -.6em; font: 900 2.2em/1 sans-serif; color: #ffc933; text-shadow: 0 0 .4em rgba(255, 160, 20, .8); animation: praise-fly 1s cubic-bezier(.1, .7, .3, 1) both; }
-.praise.is-strong i { font-size: 3.2em; }
+.praise > i { position: absolute; left: -.5em; top: -.6em; font: 900 2.2em/1 sans-serif; color: #ffc933; text-shadow: 0 0 .4em rgba(255, 160, 20, .8); animation: praise-fly 1s cubic-bezier(.1, .7, .3, 1) both; }
+.praise.is-strong > i { font-size: 3.2em; } /* 별에만 (해봇 그림 속 i에 걸리면 그림이 잘림) */
 @keyframes praise-fly { from { opacity: 1; transform: rotate(var(--a)) translateX(1em) scale(.4); } 70% { opacity: 1; } to { opacity: 0; transform: rotate(var(--a)) translateX(5.6em) scale(1.1); } }
 .praise__bot { position: absolute; left: -7em; top: -7.6em; width: 14em; animation: praise-bot 1.2s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes praise-bot { 0% { transform: scale(0); } 25%, 78% { transform: none; opacity: 1; } 100% { transform: translateY(-3em) scale(.7); opacity: 0; } }

@@ -7,7 +7,7 @@ import { coach, coachOf } from '../../src/data/orientationCoach.js';
 import { world } from '../../src/data/index.js';
 import { applyCustom } from '../../src/engine/customData.js';
 import { buildRun } from '../../src/engine/runBuilder.js';
-import { coachNames, lookAlikes, stepCards } from '../../src/engine/coach.js';
+import { coachNames } from '../../src/engine/coach.js';
 
 // 해봇 대본과 장면의 약속 (2026-12-24): 대본이 가리키는 자리(data-spot)·이벤트를 장면 코드가 진짜로 내놓는지 소스에서 확인
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -32,8 +32,7 @@ test('코치 단계는 장면이 가진 대상·이벤트만 가리킨다', () =
     if (s.target) {
       const name = spotOf(s);
       assert.ok(name, `${s.id}: 대상 ${s.target}`);
-      if (name.startsWith('pick-')) assert.ok(s.cards?.some((c) => `pick-${c.id}` === name), `${s.id}: 해봇 카드에 없는 ${name}`);
-      else assert.ok(inScenes(name), `${s.id}: 장면에 없는 자리 ${name}`);
+      assert.ok(inScenes(name), `${s.id}: 장면에 없는 자리 ${name}`);
     }
     for (const ev of [s.advance?.event, s.when, ...(s.escalateOn ?? [])].filter(Boolean)) assert.ok(inScenes(ev), `${s.id}: 장면이 알리지 않는 이벤트 ${ev}`);
     assert.ok(s.advance?.tap || s.advance?.event, `${s.id}: 다음으로 넘어가는 조건 없음`);
@@ -53,7 +52,7 @@ test('문구는 짧은 해요체 (40자 이하, 유아 말투 없음) — 말이
 
 test('글을 못 읽어도 알 수 있게: 해봇이 말할 때는 그림이 함께 나오고, 그림 파일이 모두 있다', () => {
   for (const s of [...steps, ...rungs]) {
-    const pics = [...(s.pics ?? []), ...(s.pic ? [s.pic] : []), ...(s.cards ?? []).map((c) => c.img).filter(Boolean)];
+    const pics = [...(s.pics ?? []), ...(s.pic ? [s.pic] : [])];
     if (s.bot && !s.hi) assert.ok(pics.length || s.num, `${s.id}: 말풍선 그림 없음`);
     for (const p of pics) assert.ok(existsSync(join(ROOT, 'public/images/cards', `${p}.webp`)), `${s.id}: ${p}.webp 없음`);
   }
@@ -70,11 +69,12 @@ test('도움은 한 칸씩: 학생이 할 일이 있는 단계에는 사다리�
   }
 });
 
-test('맞는 카드는 하나, 모든 수준에서 둘 이상 고를 수 있다', () => {
-  for (const s of steps.filter((x) => x.cards)) {
-    assert.equal(s.cards.filter((c) => c.ok).length, 1, s.id);
-    assert.ok(s.cards.filter((c) => !c.min).length >= 2, s.id);
-  }
+test('정류장: 버스가 오기 전에 내 번호부터 확인하고, 버스가 오면 번호를 보고 내 버스인지 고른다 (선생님 QA 2026-12-24)', () => {
+  const [mine, other, bus] = coach.busStop;
+  assert.deepEqual([mine.when, mine.advance.event, mine.hold], ['busStop:sign', 'card:close', true]);
+  assert.equal(mine.num, '?'); // 아직 모르는 번호 → 카드에서 확인
+  assert.ok(/번호를 봐요\. 내 버스일까요\?/.test(other.message) && other.when === 'busStop:wrongBusDwelling');
+  assert.equal(bus.when, 'busStop:targetBusDwelling');
 });
 
 test('해봇이 말하는 버스 번호와 내릴 곳은 진짜 판과 같다 — 선생님이 이름을 바꿔도', () => {
@@ -86,21 +86,9 @@ test('해봇이 말하는 버스 번호와 내릴 곳은 진짜 판과 같다 �
   const all = JSON.stringify(script);
   assert.equal(run.plan.busNumber, '79');
   assert.ok(!/200|중앙시장/.test(all), all.match(/.{0,20}(200|중앙시장).{0,10}/)?.[0]);
-  const ask = script.busStop.find((s) => s.id === 'stop-1');
-  assert.equal(ask.message, '내 버스는 79번이에요. 79를 찾아요!');
-  assert.deepEqual(stepCards(ask, 'ga').map((c) => c.id), ['165', '79', '89', '70']);
-  assert.equal(ask.cards.find((c) => c.ok).num, '79');
+  assert.ok(script.busStop.flatMap((s) => s.ladder).some((r) => r.message === '내 버스는 79번이에요. 숫자가 같아요?' && r.num === '79'));
   assert.ok(script.busRide.some((s) => s.message === '객사에서 내려요. 벨은 이렇게 눌러요.'));
   assert.equal(script.walk, coach.walk);
-});
-
-test('헷갈리는 번호 카드: 내 번호와도, 서로도 겹치지 않는다', () => {
-  assert.deepEqual(lookAlikes('200', ['510']), ['300', '201']);
-  for (const num of ['1', '9', '10', '99', '79-1', '마을7', '1000', '가나']) {
-    const list = lookAlikes(num, ['510']);
-    assert.equal(new Set([num, '510', ...list]).size, 4, num);
-    assert.ok(list.every((x) => !/^0/.test(x)), num);
-  }
 });
 
 test('버튼(보내기·타기·하차벨·카드)을 가리키는 단계는 누름 확인이 아니라 장면 이벤트로 넘어간다 (막이 버튼을 가리지 않게)', () => {

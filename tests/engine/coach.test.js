@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initCoach, currentStep, coachEvent, stepMessage, stepCards, ladderDelay, coachEscalate } from '../../src/engine/coach.js';
+import { initCoach, currentStep, coachEvent, stepMessage, ladderDelay, coachEscalate } from '../../src/engine/coach.js';
 import { coach } from '../../src/data/orientationCoach.js';
 
 const steps = [
@@ -59,12 +59,11 @@ test('실제 오리엔테이션 대본: 걷기 장면을 이벤트대로 끝까�
 test('도움 사다리: 처음엔 묻기만, 시간이 지나거나 틀리게 고르면 한 칸씩 더 도와주고 마지막 칸에서 정답 (선생님 QA 2026-12-09)', () => {
   let c = initCoach(coach.busStop);
   c = coachEvent(c, 'busStop:sign');
-  assert.deepEqual(stepCards(currentStep(c), 'da').map((x) => x.id), ['510', '200']); // 도움이 많이 필요할수록 고를 카드가 적음
-  assert.equal(stepCards(currentStep(c), 'ga').length, 4);
-  c = coachEvent(c, 'pick:no'); // 틀리게 고름 → 똑같은 숫자를 보여 줌
-  assert.equal(currentStep(c).num, '200');
-  c = coachEvent(c, 'pick:ok');
-  assert.deepEqual([c.last.id, c.last.help, c.last.wrong], ['stop-1', 'told', 1]);
+  assert.equal(currentStep(c).hold, true); // 버스가 오기 전에: 내 카드에서 내가 탈 번호부터 확인 (선생님 QA 2026-12-24)
+  assert.equal(currentStep(c).target, '[data-spot="hud-card"]');
+  assert.match(stepMessage(currentStep(c), 'na'), /내 카드에서 .*번호를 확인해요/);
+  c = coachEvent(c, 'card:close');
+  assert.deepEqual([c.last.id, c.last.help, c.last.wrong], ['stop-1', 'alone', 0]);
   c = coachEvent(c, 'busStop:approaching');
   c = coachEvent(c, 'busStop:dwelling');
   c = coachEvent(c, 'busStop:targetBusDwelling');

@@ -184,7 +184,7 @@ await attempt('scene lines with names and numbers', async () => {
   const { world } = await import('../../src/data/index.js');
   const { AREA_PIC, briefOf } = await import('../../src/data/briefing.js');
   const { rewardPresets } = await import('../../src/data/feedback.js');
-  const { orientation, environments, integration } = await import('../../src/data/practice.js');
+  const { environments, integration } = await import('../../src/data/practice.js');
   const { LOW_BALANCE_CHOICES, getRainChoices } = await import('../../src/engine/incidents.js');
   const { JOB_TYPES, OW_JOBS, JOB_CENTER_ID, MIN_WAGE, WAGE_YEAR, WORK_RULES, SETTLE_QUESTS, RANKS, CARD_RULES, BADGES } = await import('../../src/data/openWorld.js');
   const { josa } = await import('../../src/engine/korean.js');
@@ -278,10 +278,8 @@ await attempt('scene lines with names and numbers', async () => {
   for (const look of ['색을', '번호를', '색과 번호를']) say(`책의 ${look} 봐요.`, `${look} 다시 봐요.`); // 책장: 수준마다 볼 것이 다름
 
   // 연습 홈 · 라운드 · 결과
-  for (const t of [orientation, ...environments, integration]) {
-    say(t.guided ? `오늘은 ${josa(t.name, '을/를')} 해요.` : `오늘은 ${t.name} 연습을 해요.`, `${t.name}.`);
-    say('몇 단계를 할까요?');
-  }
+  say('먼저 내 카드를 확인해요!');
+  for (const t of [...environments, integration]) say(`${t.name}.`, '몇 단계를 할까요?');
   for (const n of ['한', '두', '세', '네']) say(`${n} 번 했어요.`, `${n} 번 했어요!`);
   const reward = rewardPresets[world.rubric.reward?.kind] ?? rewardPresets.stars;
   for (const [, short] of Object.values(AREA_PIC)) for (const n of range(0, world.rubric.reward?.max ?? 3)) say(`${short}, ${reward.label} ${n}개.`);

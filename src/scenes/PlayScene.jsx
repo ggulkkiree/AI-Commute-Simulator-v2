@@ -83,7 +83,7 @@ export default function PlayScene({
   const seat = (name) => ({ level, seed: `${run.seed}:${name}`, hintSignal, onSceneState, onFinish });
 
   switch (screen) {
-    case 'leaveHome': return <LeaveHomeScene key={key} avatar={avatar} level={level} clock={clock ?? run.plan.leaveHome} paused={paused} onCoachEvent={onCoachEvent} onFinish={onFinish} />;
+    case 'leaveHome': return <LeaveHomeScene key={key} level={level} clock={clock ?? run.plan.leaveHome} paused={paused} onCoachEvent={onCoachEvent} onFinish={onFinish} />;
 
     case 'busStop': return (
       <BusStopScene

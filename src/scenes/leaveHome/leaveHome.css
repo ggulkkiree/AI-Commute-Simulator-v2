@@ -3,9 +3,8 @@
 .leave-home img, .leave-home svg { user-select: none; pointer-events: none; }
 .leave-home__room { position: absolute; inset: 0; width: 100%; height: 100%; }
 .leave-home__clock { position: absolute; left: 6%; top: 15%; width: 10em; height: 10em; }
-/* 거울 속 나 (그림 속 거울 유리 자리) */
+/* 거울 유리에 비친 빛 (거울 속에 캐릭터는 넣지 않음, 선생님 QA 2026-12-24) */
 .leave-home__mirror { position: absolute; left: 84.7%; top: 7.2%; width: 10.5%; height: 83.4%; overflow: hidden; border-radius: 50%; }
-.leave-home__mirror img { position: absolute; left: 50%; top: 27%; height: 62%; max-width: none; translate: -50% 0; scale: .92 1; }
 .leave-home__mirror::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255, 255, 255, .4) 22%, transparent 23% 30%, rgba(255, 255, 255, .22) 31% 36%, transparent 37%); }
 /* 문과 바깥 (문짝은 그림에서 떼어 낸 것) */
 .leave-home__frame { position: absolute; left: 45.27%; top: 14.58%; width: 24.77%; height: 73.96%; overflow: hidden; background: #cfe6f2; perspective: 60em; }

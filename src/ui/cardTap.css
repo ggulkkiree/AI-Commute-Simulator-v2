@@ -9,8 +9,8 @@
   --k: min(var(--text-scale, 1), 1.18); /* 화면 밖으로 글이 넘치지 않게 */
   padding: .3em .2em; border-radius: .5em; background: linear-gradient(160deg, #15324a, #0d1b2a 70%); box-shadow: inset 0 0 1.4em rgba(120, 210, 255, .35);
 }
-.card-tap--board .card-tap__terminal { left: 68.3%; top: 10.3%; width: 23.3%; height: 52.1%; }
-.card-tap--alight .card-tap__terminal { left: 6.8%; top: 7.1%; width: 25.4%; height: 45.3%; }
+.card-tap--board .card-tap__terminal { left: 60.6%; top: 42.6%; width: 18.8%; height: 43.6%; }
+.card-tap--alight .card-tap__terminal { left: 8.3%; top: 10%; width: 23.4%; height: 40.3%; }
 .card-tap__terminal::after { content: ''; width: 3.2em; height: .5em; margin-top: .4em; border-radius: 1em; background: #ff9f2e; box-shadow: 0 0 .7em #ff9f2e; animation: card-lamp 1.4s ease-in-out infinite; }
 @keyframes card-lamp { 50% { opacity: .35; } }
 .card-tap__terminal b { font-size: calc(1.45em * var(--k)); line-height: 1.3; color: #8fe3ff; }

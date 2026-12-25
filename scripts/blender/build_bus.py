@@ -458,6 +458,10 @@ body.grid(liner, 'liner', None, '#d9dcd8', True, lambda i, k: kind(i, k) not in 
 # 바닥 (아래에서 새어 보이지 않게)
 low = S(US, np.full(len(US), .34))
 low[:, 2] = .36
+IN = HALF - .60                                            # 바퀴 집의 안쪽 벽
+for w in (Y_FRONT, Y_REAR):                                # 바퀴 자리에는 바닥이 없음
+    at = (np.abs(US) > P2) & (np.abs(US) < P3) & (np.abs(low[:, 1] - w) < R_ARCH + .02)
+    low[at, 0] = np.sign(low[at, 0]) * IN
 flat = low.copy()
 flat[:, 0] *= 0
 flat[:, 1] *= 1 - HALF / (L / 2)
@@ -469,7 +473,12 @@ for w in (Y_FRONT, Y_REAR):
         rows = []
         for a in np.linspace(-8, 188, 22):
             y, z = w + math.cos(math.radians(a)) * (R_ARCH + .004), R_TIRE + math.sin(math.radians(a)) * (R_ARCH + .004)
-            rows.append([(s * (HALF - .012), y, z), (s * (HALF - .60), y, z)])
+            rows.append([(s * (HALF - .012), y, z), (s * IN, y, z)])
+        body.grid(rows, 'dark', flip=s > 0)
+        rows = []   # 안쪽 벽 (바퀴 틈으로 버스 안이 비치지 않게)
+        for a in np.radians(np.linspace(0, 180, 20)):
+            y = w + math.cos(a) * (R_ARCH + .004)
+            rows.append([(s * IN, y, R_TIRE + math.sin(a) * (R_ARCH + .004)), (s * IN, y, .30)])
         body.grid(rows, 'dark', flip=s > 0)
         rows = []   # 바퀴 집 테두리 고무
         for a in np.linspace(4, 176, 26):
@@ -596,8 +605,24 @@ for k in range(5):
 # ── 안쪽 (유리 너머로 보임) ──
 ins = Part('inside')
 FLOOR = '#7d8288'
-ins.box((2.30, 6.6, .04), (0, -1.75, .37), 'inside', .0, FLOOR)
-ins.box((2.30, 3.4, .32), (0, 3.35, .52), 'inside', .02, FLOOR)
+
+
+def deck(ya, yb, z, t, r=0.):
+    """안쪽 바닥 (바퀴 집이 있는 곳은 그 사이로만)"""
+    cuts = sorted({ya, yb, *[q for w in (Y_FRONT, Y_REAR) for q in (w - R_ARCH - .04, w + R_ARCH + .04) if ya < q < yb]})
+    for a, b in zip(cuts, cuts[1:]):
+        c = (a + b) / 2
+        ins.box((2.30 if all(abs(c - w) > R_ARCH for w in (Y_FRONT, Y_REAR)) else 2 * IN - .03, b - a, t), (0, c, z), 'inside', r, FLOOR)
+
+
+deck(-5.05, 1.55, .37, .04)
+deck(1.65, 5.05, .52, .32, .02)
+for w in (Y_FRONT, Y_REAR):                                # 바퀴 집 덮개
+    for s in (-1, 1):
+        ins.box((.57, 2 * R_ARCH + .08, .04), (s * (HALF - .335), w, 1.075), 'inside', .015, '#8d9296')
+        ins.box((.03, 2 * R_ARCH + .08, .70), (s * (IN - .02), w, .725), 'inside', 0, '#8d9296')
+        for e in (-1, 1):
+            ins.box((.57, .03, .70), (s * (HALF - .335), w + e * (R_ARCH + .03), .725), 'inside', 0, '#8d9296')
 ins.box((2.2, 9.6, .03), (0, .1, 2.60), 'inside', 0, '#eef0ee')
 for s in (-1, 1):
     ins.box((.16, 8.8, .05), (s * .62, .3, 2.575), 'inside', .02, '#fffbe9')
@@ -626,19 +651,20 @@ def seat(x, y, z, two=False, color='#2f4f97'):
     ins.box((w, .09, .56), (x, y + .23, z + .72), 'inside', .04, color, rot=(-9, 0, 0))
     for k in ((-.21, .21) if two else (0,)):
         ins.box((.34, .05, .06), (x + k, y + .262, z + 1.0), 'inside', .024, '#3a3f46', rot=(-9, 0, 0))   # 등받이 위 손잡이 (버스 안 그림과 같은 짙은 색)
-    ins.box((w * .7, .30, .36), (x, y, z + .2), 'inside', .03, '#8d9296')
+    if all(abs(y - c) > R_ARCH + .1 for c in (Y_FRONT, Y_REAR)):               # 바퀴 집 위의 자리는 덮개가 받침
+        ins.box((w * .7, .30, .36), (x, y, z + .2), 'inside', .03, '#8d9296')
 
 
 for i in range(4):
-    seat(.88, -2.35 + i * .84, .38)
-for y in (-2.0, -1.15):
+    seat(.88, -2.35 + i * .84, .38 if i else .70)          # 맨 앞은 바퀴 집 위
+for y in (-1.85, -1.05):
     seat(-.88, y, .38)
 for i in range(4):
     y = 2.1 + i * .82
     seat(.70, y, .68, True)
     seat(-.70, y, .68, True)
 YEL = '#f4b52e'
-for x, y in ((-.62, -2.9), (.60, -2.75), (-.62, -.62), (.60, -1.0), (-.62, .95), (.60, .75), (.55, 1.75), (-.55, 1.75)):
+for x, y in ((-.62, -2.9), (.60, -2.75), (-.62, -.62), (.60, -1.0), (-.62, .95), (.60, .75), (.25, 1.80), (-.25, 1.80)):   # 마지막 둘 = 뒷자리로 오르는 턱, 통로 쪽 의자 모서리
     ins.tube([(x, y, .38), (x, y, 2.58)], .017, 'inside', YEL, 8, False)
 for s in (-1, 1):
     ins.tube([(s * .60, -3.3, 2.36), (s * .60, 4.3, 2.36)], .016, 'inside', YEL, 8, False)
@@ -651,7 +677,10 @@ for s in (-1, 1):
 FY = -L / 2
 ins.box((2.10, .52, .30), (0, FY + .46, .90), 'inside', .10, '#4b5057')
 ins.box((.80, .30, .14), (.62, FY + .52, 1.10), 'inside', .06, '#33373d')
-ins.box((.06, 1.25, 1.2), (.14, FY + 1.35, .98), 'inside', .03, '#a9adb0')
+ins.box((.06, 1.25, .66), (.14, FY + 1.35, .71), 'inside', .03, '#a9adb0')              # 낮은 칸막이 → 앞문에서 기사님이 보임
+ins.tube([(-.02, FY + 1.72, .38), (-.02, FY + 1.72, 1.14)], .022, 'inside', '#5a5f66', 10)  # 카드 단말기 (앞문 쪽을 봄)
+ins.box((.06, .24, .36), (-.03, FY + 1.72, 1.29), 'inside', .025, '#3a3f46')
+ins.box((.012, .18, .22), (-.063, FY + 1.72, 1.31), 'inside', .004, '#12171b')
 ins.box((1.05, .05, 1.35), (.66, FY + 1.98, 1.05), 'inside', .02, '#a9adb0')
 bm = bmesh.new()
 steer = Matrix.Translation((.66, FY + .80, 1.22)) @ Matrix.Rotation(math.radians(62), 4, 'X')
@@ -755,10 +784,10 @@ def wheel(name, s, y, dual=False):
     for k in (-.22, 0, .22):   # 홈 세 줄
         tyre += [(R, wd * (k - .035)), (R - .014, wd * (k - .028)), (R - .014, wd * (k + .028)), (R, wd * (k + .035))]
     tyre += [(R, wd * .34), (R - .014, wd * .45), (.435, wd * .52), (.38, wd * .53), (.31, wd * .46), (.285, wd * .40)]
-    p.lathe(tyre, 'rubber', at, 56)
+    p.lathe(tyre, 'rubber', at, 56, flip=True)            # 면의 앞이 바깥을 보게 (게임은 뒷면을 그리지 않음)
     e = s
     rim = [(.292, .108), (.286, .118), (.268, .112), (.262, .060), (.250, .030), (.215, .022), (.150, .040), (.112, .060), (.108, .098), (.085, .108), (.0, .110)]
-    p.lathe([(r, e * h) for r, h in rim], 'steel', at, 56, flip=s < 0)
+    p.lathe([(r, e * h) for r, h in rim], 'steel', at, 56, flip=s > 0)
     p.lathe([(.29, -e * .10), (.0, -e * .10)], 'dark', at, 32, flip=s > 0)
     for k in range(10):   # 구멍
         a = math.tau * k / 10

@@ -1,23 +1,20 @@
-/* 버스 문 앞: 타는 앞문(길에서 봄) / 내리는 뒷문(안에서 봄). 자리 숫자는 scripts/avatar/compose_scenes.py가 알려 준 그림 속 자리 */
+/* 버스 문 앞: 타는 앞문(길에서 봄) / 내리는 뒷문(안에서 봄). 자리 숫자는 그림(scripts/avatar/compose_bus.py) 속 문과 단말기 화면의 자리 */
 .bus-door { position: absolute; inset: 0; overflow: hidden; background: #c9ccd0; animation: bus-door-in .35s ease-out; }
 @keyframes bus-door-in { from { opacity: 0; } }
 .bus-door--alight { animation-name: bus-door-step; } /* 버스 안 → 뒷문: 까만 바탕이 비치지 않게, 한 걸음 다가서듯 */
 @keyframes bus-door-step { from { transform: scale(1.07); } }
 .bus-door img { user-select: none; pointer-events: none; }
 .bus-door__view { position: absolute; inset: 0; transition: transform .8s ease-in-out; }
-/* 단말기 앞으로 다가섬 (카드 찍을 때): 단말기가 있는 쪽으로 커짐 */
-.bus-door--board .bus-door__view { transform-origin: 39% 51%; background: var(--bus); } /* 버스 옆면은 노선 색이 비침 */
-.bus-door--alight .bus-door__view { transform-origin: 35.1% 40%; }
-.bus-door--board.is-near .bus-door__view { transform: translateY(9.5%) scale(2.1); } /* 위 버튼에 기사님 얼굴이 가리지 않게 조금 내림 (cardTap.css .card-tap--board와 함께) */
-.bus-door--alight.is-near .bus-door__view { transform: scale(1.7); }
+/* 단말기 앞으로 다가섬 (카드 찍을 때): 단말기 화면을 가운데로 커짐. cardTap.css의 .card-tap__terminal이 그 화면 자리에 놓임 */
+.bus-door--board .bus-door__view { transform-origin: 36.65% 67.9%; }
+.bus-door--alight .bus-door__view { transform-origin: 35.2% 40.7%; }
+.bus-door--board.is-near .bus-door__view { transform: translate(19.35%, -1.9%) scale(2.3); } /* 기사님 얼굴도 오른쪽 위에 보이게 */
+.bus-door--alight.is-near .bus-door__view { transform: scale(2.2); }
 .bus-door__art { position: absolute; inset: 0; width: 100%; height: 100%; }
 .bus-door__gap { position: absolute; overflow: hidden; }
-.bus-door--board .bus-door__gap { left: 4.5%; top: 0; width: 88%; height: 93%; }
-.bus-door--alight .bus-door__gap { left: 42%; top: 16%; width: 28.5%; height: 75.4%; background: #cfe6f2; }
-/* 3D 바깥은 무대 전체 크기로 그려서 문 자리만 보임 (문 자리 숫자의 거꾸로) */
-.bus-door__3d { inset: auto; left: -147.37%; top: -21.22%; width: 350.88%; height: 132.63%; }
-.bus-door__out { position: absolute; bottom: -44%; max-width: none; }
-.bus-door__out.is-plain { inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 3% 50%; } /* 문은 늘 보도 쪽으로 */
+.bus-door--board .bus-door__gap { left: 15.6%; top: 0; width: 72%; height: 100%; }
+.bus-door--alight .bus-door__gap { left: 42%; top: 16%; width: 28.5%; height: 75.4%; }
+.bus-door__out { position: absolute; inset: 0; width: 100%; height: 100%; } /* 문 밖: 무대 전체 크기로 그려서 문과 창문 자리로만 보임 */
 
 /* 문짝: 닫힘 → 양옆으로 열림 (다 열리면 그림 속 접힌 문이 보임) */
 .bus-door__leaf { position: absolute; top: 0; bottom: 0; width: 50.2%; border: .7em solid #24282f; border-image: linear-gradient(100deg, #3d444e, #1d2127 35%, #343a43 70%, #1a1d22) 1; background: linear-gradient(115deg, rgba(178, 208, 220, .42) 30%, rgba(238, 248, 252, .74) 31% 38%, rgba(178, 208, 220, .42) 39% 58%, rgba(228, 243, 249, .6) 59% 62%, rgba(178, 208, 220, .42) 63%); box-shadow: inset 0 0 0 .14em rgba(255, 255, 255, .22), inset .5em 0 1.4em rgba(20, 26, 34, .28); transition: transform 1s cubic-bezier(.45, .05, .3, 1); }
@@ -33,7 +30,7 @@
 .stage--reduce-motion .bus-door__leaf, .stage--reduce-motion .bus-door__view { transition: none; }
 
 /* 카드가 안 될 때: 단말기 화면에 빨간 X */
-.bus-door__deny { position: absolute; left: 43.7%; top: 38%; width: 2.2em; height: 2.2em; translate: -50% -50%; border-radius: 50%; border: .22em solid #fff; background: linear-gradient(45deg, transparent 43%, #fff 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, #fff 43% 57%, transparent 57%), #e0352b; box-shadow: 0 0 1em rgba(224, 53, 43, .8); }
+.bus-door__deny { position: absolute; left: 36.65%; top: 67.9%; width: 2.2em; height: 2.2em; translate: -50% -50%; border-radius: 50%; border: .22em solid #fff; background: linear-gradient(45deg, transparent 43%, #fff 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, #fff 43% 57%, transparent 57%), #e0352b; box-shadow: 0 0 1em rgba(224, 53, 43, .8); }
 .bus-door__sign { position: absolute; top: 5.5%; translate: -50% 0; padding: .25em 1em; border-radius: .5em; background: #1f8a5b; color: #fff; font-size: calc(1.3em * var(--text-scale, 1)); white-space: nowrap; }
 .bus-door--alight .bus-door__sign { left: 64.4%; top: 17.4%; } /* 정류장 이름 판(왼쪽)과 겹치지 않게 문 오른쪽 위에 */
 .bus-door--board .bus-door__sign { left: 47%; }

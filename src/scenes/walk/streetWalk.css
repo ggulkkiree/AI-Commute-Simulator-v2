@@ -1,4 +1,4 @@
-/* 거리에서 걷기 (StreetWalk.jsx). 캐릭터 자리는 street3d/town.js 의 CAM·BACK·TALL 에서 셈 (1280×720 무대): 발 = 212 + 3.05 × 860 ÷ 8.4 = 524px, 키 = 1.95 × 860 ÷ 8.4 = 200px */
+/* 거리에서 걷기 (StreetWalk.jsx). 캐릭터 자리는 street3d/town.js 의 CAM·BACK 과 사람 키(realSize.js PERSON)에서 셈 (1280×720 무대): 발 = 212 + 2.65 × 860 ÷ 7.31 = 524px, 키 = 1.7 × 860 ÷ 7.31 = 200px */
 .street-walk { position: absolute; inset: 0; overflow: hidden; background: #cfe2ee; }
 .street-walk__stage { position: absolute; inset: 0; z-index: 1; opacity: 0; }
 .street-walk__stage.is-on { opacity: 1; }

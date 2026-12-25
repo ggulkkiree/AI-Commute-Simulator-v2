@@ -92,7 +92,7 @@ const LOOK = {
 
 /** 버스 한 대. set({number, dest, type, crowd}) → pose(순간) */
 export function makeBus(gltf) {
-  const root = new Group(); const tilt = new Group(); root.add(tilt);
+  const root = new Group(); const tilt = new Group(); const axles = new Group(); root.add(tilt, axles); // axles = 바퀴: 몸이 숙여지고 앉아도 땅에 닿은 그대로
   const made = []; const own = (x) => { made.push(x); return x; };
   const parts = {}; const mats = {};
   const paint = own(new MeshPhysicalMaterial({ ...PAINT, color: '#ffffff', vertexColors: true }));
@@ -107,7 +107,7 @@ export function makeBus(gltf) {
   gltf.scene.children.forEach((src) => {
     const o = src.clone(true);
     o.traverse((m) => { if (m.isMesh) { m.material = mats[m.material.name] ?? mats.plastic; m.renderOrder = m.material === glass ? 2 : 1; m.frustumCulled = false; } });
-    parts[o.name] = o; tilt.add(o);
+    parts[o.name] = o; (o.name.startsWith('wheel') ? axles : tilt).add(o);
   });
   // 안에 꽉 찬 사람들 (만원 버스)
   const crowd = new Mesh(own(new PlaneGeometry(2.2, 1.5)), own(new MeshBasicMaterial({ transparent: true, visible: false, toneMapped: false })));
@@ -116,7 +116,7 @@ export function makeBus(gltf) {
   shade.rotation.x = -Math.PI / 2; shade.rotation.z = Math.PI; shade.position.y = .012; shade.renderOrder = 0; root.add(shade);
 
   const axle = BUS.length / 2 - BUS.front; // 모형의 가운데에서 앞바퀴까지
-  tilt.position.z = -axle; shade.position.z = -axle; // 뿌리 = 앞바퀴가 닿은 땅
+  for (const o of [tilt, axles, shade]) o.position.z = -axle; // 뿌리 = 앞바퀴가 닿은 땅
   const wheels = ['wheel_fr', 'wheel_fl', 'wheel_rr', 'wheel_rl'].map((n) => parts[n]).filter(Boolean);
   wheels.forEach((w) => { w.rotation.order = 'YXZ'; });
   const hinge = { door_fa: -1, door_fb: 1 }; // 앞문 두 짝이 안쪽으로 접힘
@@ -130,9 +130,9 @@ export function makeBus(gltf) {
       if (crowded && !crowd.material.map) pictures.load(`${URL0}images/scenes/v4/bus-crowd.webp`, (t) => { t.colorSpace = SRGBColorSpace; crowd.material.map = own(t); crowd.material.needsUpdate = true; });
       crowd.material.visible = crowded;
     },
-    /** m = road.js busMoment(), ms = 깜빡이·와이퍼용 시계 */
+    /** m = road.js의 moment(), ms = 깜빡이·와이퍼용 시계 */
     pose(m, ms, { rain = false } = {}) {
-      root.position.set(m.x, 0, -m.z); root.rotation.y = m.yaw;
+      root.position.set(m.x, m.y, -m.z); root.rotation.set(m.lean, m.yaw, 0, 'YXZ');
       tilt.rotation.set(m.pitch, 0, m.roll); tilt.position.y = -Math.abs(m.roll) * .6;
       wheels.forEach((w, i) => { w.rotation.x = m.s / BUS.wheel; w.rotation.y = i < 2 ? m.steer : 0; });
       for (const [n, d] of Object.entries(hinge)) if (parts[n]) parts[n].rotation.y = d * m.door * 1.45;

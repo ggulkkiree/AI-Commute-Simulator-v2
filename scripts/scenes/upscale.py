@@ -9,9 +9,9 @@ import numpy as np
 from PIL import Image
 
 TOWN = ['haessal-dong', 'central-market', 'bakery-street', 'byeolbit-dong', 'industrial']
-ROOMS = ['room-evening', 'room-morning', 'room-wake', 'do-breakfast', 'do-dress', 'do-shower', 'do-wash', 'home-hall', 'office', 'worktable', 'crossing', 'bus-aisle',
+ROOMS = ['room-evening', 'room-morning', 'room-wake', 'do-breakfast', 'do-dress', 'do-shower', 'do-wash', 'home-hall', 'office', 'worktable',
          'work-cafe', 'work-clean', 'work-laundry', 'work-library', 'work-logistics', 'work-mart']
-JOBS = [(f'town/{n}.webp', (2688, 1512)) for n in TOWN] + [('images/scenes/v4/stop-empty.webp', (2688, 1512))] + [(f'images/scenes/v4/{n}.webp', (1920, 1080)) for n in ROOMS]
+JOBS = [(f'town/{n}.webp', (2688, 1512)) for n in TOWN] + [(f'images/scenes/v4/{n}.webp', (1920, 1080)) for n in ROOMS]
 DRAWN = (1344, 756)  # 처음 그려진 크기. 그보다 크게 늘려 둔 그림은 먼저 이 크기로 되돌린 다음 키움
 
 def arr(im): return np.asarray(im, np.float32)

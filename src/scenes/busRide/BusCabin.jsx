@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { CAM, FRONTS, SEAT_CAM, project as projectWith, visible } from '../../engine/busView.js';
+import { CAM, FRONTS, ROAD, SEAT_CAM, project as projectWith, visible } from '../../engine/busView.js';
+import { DASH } from '../../engine/realSize.js';
 import { loadRidePhysics } from '../../engine/ridePhysics.js';
 import WeatherFall from '../../ui/WeatherFall.jsx';
 import { sfx, useLoop } from '../../ui/sfx.js';
@@ -161,26 +162,27 @@ function paint(ctx, pos, items, sec, view = CAM, tilt = null) {
   hill('#a9cfc4', 46, 150, 1.2); hill('#8dbf97', 24, 95, 3.4);
   // 땅·길
   ctx.fillStyle = '#a5cc7e'; ctx.fillRect(0, cam.vy, cam.w, cam.h - cam.vy);
-  flat(ctx, '#d9d0c2', 2.6, 9.5, NEAR, FAR);
-  flat(ctx, '#d9d0c2', -13.5, -8.4, NEAR, FAR);
-  flat(ctx, '#7d828b', -8.4, 2.6, NEAR, FAR);
-  flat(ctx, '#f0ebe0', 2.6, 2.85, NEAR, FAR);
-  flat(ctx, '#f0ebe0', -8.65, -8.4, NEAR, FAR);
-  flat(ctx, '#e9b93c', -1.98, -1.82, NEAR, FAR);
-  for (let z = 8 - (pos % 8); z < 90; z += 8) flat(ctx, '#f4f4f0', -5.2, -5.05, Math.max(NEAR, z), Math.max(NEAR, z + 3.2));
-  for (let z = 3 - (pos % 3); z < 60; z += 3) if (z > NEAR) flat(ctx, 'rgba(120,105,85,.22)', 2.85, 9.5, z, z + .1); // 보도 줄눈
+  const { curb: [cl, cr], walk: [wl, wr] } = ROAD;
+  flat(ctx, '#d9d0c2', cr, wr, NEAR, FAR);
+  flat(ctx, '#d9d0c2', wl, cl, NEAR, FAR);
+  flat(ctx, '#7d828b', cl, cr, NEAR, FAR);
+  flat(ctx, '#f0ebe0', cr, cr + .25, NEAR, FAR);
+  flat(ctx, '#f0ebe0', cl - .25, cl, NEAR, FAR);
+  flat(ctx, '#e9b93c', ROAD.center[0], ROAD.center[1], NEAR, FAR);
+  for (const x of ROAD.dashes) for (let z = DASH.step - (pos % DASH.step); z < 90; z += DASH.step) flat(ctx, '#f4f4f0', x - .07, x + .07, Math.max(NEAR, z), Math.max(NEAR, z + DASH.on));
+  for (let z = 3 - (pos % 3); z < 60; z += 3) if (z > NEAR) flat(ctx, 'rgba(120,105,85,.22)', cr + .25, wr, z, z + .1); // 보도 줄눈
 
   const list = visible(items, pos);
   for (const it of list) { // 건물 앞마당: 건물이 있는 곳은 보도까지 돌을 깔고, 빈 들판은 풀밭 그대로
     const a = Math.max(NEAR, it.z - pos - .7); const b = it.z - pos + it.w + .7;
     if (!['wall', 'fence'].includes(it.kind) || it.pic === 'fringe' || b <= a) continue;
-    if (it.x > 0) { flat(ctx, '#e6dfd0', 9.5, it.x + .3, a, b); flat(ctx, 'rgba(70, 58, 44, .16)', it.x - .9, it.x + .3, a, b); }
-    else { flat(ctx, '#e6dfd0', it.x - .3, -13.5, a, b); flat(ctx, 'rgba(70, 58, 44, .16)', it.x - .3, it.x + .9, a, b); }
+    if (it.x > 0) { flat(ctx, '#e6dfd0', wr, it.x + .3, a, b); flat(ctx, 'rgba(70, 58, 44, .16)', it.x - .9, it.x + .3, a, b); }
+    else { flat(ctx, '#e6dfd0', it.x - .3, wl, a, b); flat(ctx, 'rgba(70, 58, 44, .16)', it.x - .3, it.x + .9, a, b); }
   }
   for (const it of list.filter((x) => x.kind === 'river')) river(ctx, it, pos);
   let hazed = false;
   const haze = () => { hazed = true; ctx.globalAlpha = 1; const [, y] = project(0, 9, 48); ctx.fillStyle = 'rgba(223,240,248,.3)'; ctx.fillRect(0, y - 90, cam.w, cam.vy - y + 90 + 26); };
-  let cars = sec > 0 ? [0, 1, 2].map((i) => ({ kind: 'car', x: i % 2 ? -3.7 : -6.7, z: pos + 118 - ((sec * 9 + pos + i * 47) % 141) })) : [];
+  let cars = sec > 0 ? [0, 1, 2].map((i) => ({ kind: 'car', x: ROAD.oncoming[i % 2], z: pos + 118 - ((sec * 9 + pos + i * 47) % 141) })) : [];
   const drawCars = (from) => { cars = cars.filter((c) => { if (c.z < from) return true; wall(ctx, picture(`${URL0}images/scenes/v4/car.svg`), c.x, c.z, 4.6, 0, pos, 1.55); return false; }); };
   for (const it of list) {
     const z = it.z - pos;
@@ -188,7 +190,7 @@ function paint(ctx, pos, items, sec, view = CAM, tilt = null) {
     drawCars(it.z + 6);
     const far = Math.min(1, Math.max(0, (126 - z) / 26));
     const on = shown(it, sec);
-    if (it.was && on < 1) { ctx.globalAlpha = far * Math.min(1, 2 - 2 * on); wall(ctx, pic(it.was), it.x, it.z, it.w, 0, pos); } // 바뀌는 중: 앞 그림과 겹쳐서
+    if (it.was && on < 1) { ctx.globalAlpha = far * Math.min(1, 2 - 2 * on); wall(ctx, pic(it.was), it.x, it.z, it.wasW, 0, pos); } // 바뀌는 중: 앞 그림과 겹쳐서
     ctx.globalAlpha = far * (it.was ? Math.min(1, 2 * on) : on);
     if (it.kind === 'wall') wall(ctx, pic(it.pic), it.x, it.z, it.w, 0, pos);
     else if (it.kind === 'fence') fence(ctx, it, z);
@@ -294,11 +296,11 @@ function round(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, 
 function river(ctx, it, pos) {
   const a = Math.max(NEAR, it.z - pos); const b = it.z + it.len - pos;
   if (b <= a) return;
-  for (const [x1, x2] of [[2.85, 160], [-160, -8.65]]) {
+  for (const [x1, x2] of [[ROAD.curb[1] + .25, 160], [-160, ROAD.curb[0] - .25]]) {
     flat(ctx, '#6cbfe0', x1, x2, a, b);
     for (let i = 0; i < 6; i += 1) { const z = it.z + 2 + i * 3.4 - pos; if (z > a && z < b) flat(ctx, 'rgba(255,255,255,.4)', x1 > 0 ? 6 + i * 3 : -20 - i * 4, x1 > 0 ? 9 + i * 4 : -14 - i * 3, z, z + .25); }
   }
-  for (const x of [2.95, -8.75]) { // 다리 난간
+  for (const x of [ROAD.curb[1] + .35, ROAD.curb[0] - .35]) { // 다리 난간
     quad(ctx, '#e8e2d6', [project(x, .85, a), project(x, 1.05, a), project(x, 1.05, b), project(x, .85, b)]);
     for (let z = it.z; z <= it.z + it.len; z += 2) { const d = z - pos; if (d > a) quad(ctx, '#e8e2d6', [project(x, 0, d), project(x, .9, d), project(x, .9, d + .3), project(x, 0, d + .3)]); }
   }

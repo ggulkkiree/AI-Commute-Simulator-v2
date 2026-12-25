@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>버스 안 그림의 본보기</title>
+<style>body{margin:16px;background:#ddd;font:16px sans-serif}img{width:640px;margin:6px}#work{position:fixed;left:0;top:0;width:1280px;height:720px;z-index:-1}</style></head><body>
+<!--
+  버스 앞문·통로·뒷문을 그릴 때 본보기로 주는 사진: 우리 3D 버스(scripts/blender/build_bus.py)를 그 자리에 선 눈으로 찍음
+  → 제미나이에게 "이 사진 위에 그대로 덧그려 주세요"라고 하면 문·운전석·의자·단말기의 자리와 크기가 실제 버스와 같게 나옴 (2026-12-25 물리 검수)
+  쓰는 법: npm run dev → http://localhost:5173/scripts/scenes/bus-inside.html 에서 저장 → 그려 온 그림은 scripts/avatar/art/ 에 넣고 scripts/avatar/compose_bus.py
+-->
+<h1>버스 안 그림의 본보기</h1><div id="out"></div><canvas id="work"></canvas>
+<script type="module">
+import { Color } from 'three';
+import { loadBus, makeBus } from '/src/scenes/bus3d/busModel.js';
+import { BUS } from '/src/engine/realSize.js';
+import { PAINTED, SETTLED_MS } from '/src/scenes/bus3d/road.js';
+import { makeStage } from '/src/scenes/street3d/stage.js';
+
+const stage = makeStage(document.getElementById('work'), { cam: { W: 1280, H: 720, f: 760, h: 1.6, yh: 330 }, clear: false }); stage.scene.background = new Color('#cfe3ee'); stage.renderer.setPixelRatio(1); stage.renderer.setSize(1280, 720, false);
+const [gltf, wrap] = await loadBus('trunk'); const bus = makeBus(gltf); stage.scene.add(bus.root); bus.set({ number: ' ', type: 'trunk', wrap });
+bus.pose({ ...PAINTED.moment('stand', SETTLED_MS), x: 0, y: 0, z: 0, yaw: 0, lean: 0, pitch: 0, roll: 0, s: 0 }, 500);
+// 앞바퀴가 닿은 땅 = 0, 버스는 +z 쪽을 봄, 문 쪽 = -x (m)
+const door = BUS.front - BUS.door; const out = -BUS.width / 2;
+const VIEWS = { // [눈 x, 높이, z, 보는 곳 x, 높이, z, 초점 거리, 지평선 줄]
+  'front (앞문, 길에서)': [out - .85, 1.72, door - .05, 0, 1.72, door - .05, 760, 330],
+  'aisle (통로에서 뒤쪽)': [0, 1.9, -2.5, 0, 1.75, -9, 700, 270],
+  'stand (서서 앞쪽)': [0, 1.95, -5.2, 0, 1.85, 3, 760, 300],
+  'sit (앉아서 앞쪽)': [-.8, 1.55, -3.2, -.5, 1.45, 3, 760, 300],
+  'rear (뒷문)': [1, 1.95, -3, -1.2, 1.7, -3, 700, 300],
+};
+for (const [name, [x, y, z, tx, ty, tz, f, yh]] of Object.entries(VIEWS)) {
+  const { camera } = stage; camera.fov = (2 * Math.atan(360 / f) * 180) / Math.PI; camera.setViewOffset(1280, 720, 0, 360 - yh, 1280, 720); camera.updateProjectionMatrix(); camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); stage.draw();
+  const src = stage.renderer.domElement.toDataURL('image/jpeg', .94); const a = Object.assign(document.createElement('a'), { href: src, download: `${name.split(' ')[0]}.jpg`, title: name }); a.append(Object.assign(new Image(), { src })); document.getElementById('out').append(a);
+}
+</script></body></html>

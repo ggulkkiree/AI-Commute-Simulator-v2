@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { josa } from '../../engine/korean.js';
 import { rideSeconds } from '../../engine/cityWorld.js';
-import { buildTrack, markOf, outsideOf } from '../../engine/busView.js';
+import { buildTrack, markOf } from '../../engine/busView.js';
 import BusCabin from '../busRide/BusCabin.jsx';
 import BusDoor from '../busRide/BusDoor.jsx';
 import '../busRide/busRide.css';
@@ -101,7 +101,7 @@ export default function BusRide({ ride, level = 'na', reduceMotion = false, paus
   return (
     <div className="ow-ride is-seat" data-testid="ow-ride">
       {opened
-        ? <BusDoor mode="alight" outside={outsideOf(ride.stops[last].id)} stopId={ride.stops[last].id} />
+        ? <BusDoor mode="alight" stopId={ride.stops[last].id} />
         : <BusCabin viewRef={cabinRef} moving={running && !paused && !reduceMotion} seat="sit" />}
       {!opened && (
         <div className="bus-ride__board ow-ride__board">

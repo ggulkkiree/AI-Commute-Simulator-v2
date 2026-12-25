@@ -1,77 +1,67 @@
-import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
+import { CARS, CURB, DASH, EDGE, FRONT, LAMP, LINE, LOW, roadOf, WALK, ZEBRA, zebraBars } from '../../engine/realSize.js';
 import { loadCars, makeCar } from './cars.js';
+import { CAM, farOf, NEAR, POLE, WALK_M, WALK_MS } from './crossingPlan.js';
 import { makeKit, skyPicture } from './kit.js';
+import { makeProps, signalFace } from './props.js';
 import { fitStage, isWeak, makeStage } from './stage.js';
-import { CROSSWALK, LANE, LANES, makeTraffic, placeOf, ROAD, stepTraffic, warmTraffic } from './traffic.js';
+import { crossingLanes, makeTraffic, middleOf, stepTraffic, warmTraffic } from './traffic.js';
 
 // 횡단보도 앞 3D (2026-12-25 선생님 QA: '차량이 반대쪽 인도에서 운행', '반대편이 너무 가까워 보여')
-// 실제 크기: 4차로 13m, 건너편 신호등 17m, 가게 24m. 카메라 = 보도에 선 내 눈
-export const CAM = { W: 1280, H: 720, f: 950, h: 1.5, yh: 262 };
-/** 건너편 신호등 머리가 무대에서 보이는 자리 (px) — 크게 보여 주는 창의 꼬리표가 가리킴 */
-export const POLE = { x: 3.15, d: ROAD.far + .55, top: 3.35 };
-export const poleAt = () => [CAM.W / 2 + (POLE.x * CAM.f) / POLE.d, CAM.yh + ((CAM.h - POLE.top + .62) * CAM.f) / POLE.d];
-export const WALK_MS = 3400;     // 건너는 모습
-const WALK_M = 8.2;              // 그동안 걸어 나가는 거리
+// - 지금 건너는 길의 차로 수(lanes)대로 만듦: 큰길 4차로, 작은 길 2차로. 크기는 engine/realSize.js, 내 눈과 길의 자리는 crossingPlan.js
 
 export const loadCrossing = () => loadCars();
 
-const STAND = new Path2D('M12 2.2a2.6 2.6 0 1 1 0 5.200 2.600 2.600 0 0 1 0-5.200zM8.600 8.600h6.800c.900 0 1.500.700 1.500 1.500v5.400h-1.900v6.500h-2.300v-6h-1.400v6H9v-6.500H7.100v-5.400c0-.800.600-1.500 1.500-1.500z');
-const STEP = new Path2D('M13.200 2.200a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5zM10.200 8.300l3.500.300 2 2.900 2.600 1-.700 1.800-3.300-1.200-1-1.300-.700 3.200 2.500 2.700.900 4.300h-2.300l-.800-3.400-2.900-2.700-1 3.200-3.300 3-1.500-1.500 2.800-2.700 1.500-5.500-1.600 1-.600 2.400-1.900-.500.800-3.400z');
-export function signalFace() { // 작은 신호등 얼굴 (빨강 = 서 있는 사람, 초록 = 걷는 사람)
-  const c = document.createElement('canvas'); c.width = 96; c.height = 220; const g = c.getContext('2d'); const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace;
-  return { t, show(go) {
-    g.fillStyle = '#191c1e'; g.fillRect(0, 0, 96, 220);
-    for (const [y, on, color, dim, who] of [[10, !go, '#ff4a46', '#3b2324', STAND], [114, go, '#35f295', '#1c3a2d', STEP]]) { g.fillStyle = on ? (go ? '#0a3b24' : '#4a0f10') : '#22272a'; g.beginPath(); g.roundRect(8, y, 80, 96, 10); g.fill(); g.save(); g.translate(4, y + 4); g.scale(3.65, 3.65); g.fillStyle = on ? color : dim; g.fill(who); g.restore(); }
-    t.needsUpdate = true;
-  } };
-}
-
-/** @returns { still(멈춤), set({ go, hold, walking }), dispose } */
-export async function makeCrossing(canvas, { rain = false, calm = false, floorLight = false, go: startGo = false, onWeak }) {
+/** empty = 차 없이 (그림으로 찍어 둘 때). @returns { still(멈춤), set({ go, hold, walking }), dispose } */
+export async function makeCrossing(canvas, { lanes = 4, empty = false, rain = false, calm = false, floorLight = false, go: startGo = false, onWeak }) {
   if (isWeak()) throw new Error('느린 컴퓨터 → 그림으로');
   const cars3 = await loadCars();
-  const stage = makeStage(canvas, { cam: CAM, rain, clear: false, fog: [34, 230] }); const kit = makeKit(); const { scene, camera } = stage;
-  const { flat, block, building, tree, lamp } = kit; const add = (o, x = 0, d = 0, y = 0) => { o.position.x += x; o.position.z -= d; o.position.y += y; scene.add(o); return o; };
-  scene.background = kit.own(skyPicture(CAM.W, CAM.H, CAM.yh, { rain }));
+  const stage = makeStage(canvas, { cam: CAM, rain, clear: false, fog: [34, 230] }); const kit = makeKit(); const props = makeProps(kit); const { scene, camera } = stage;
+  const { flat, building, block, tree, own } = kit; const add = (o, x = 0, d = 0, y = 0) => { o.position.x += x; o.position.z -= d; o.position.y += y; scene.add(o); return o; };
+  scene.background = own(skyPicture(CAM.W, CAM.H, CAM.yh, { rain }));
+  const road = roadOf(lanes); const F = farOf(lanes); const mid = NEAR + road.half; const { half } = ZEBRA; const S = 46;
 
-  // 땅: 내 보도 → 연석 → 4차로 → 연석 → 건너편 보도
-  const S = 46;
-  scene.add(flat('walk', -S, S, -4, ROAD.near), flat('road', -S, S, ROAD.near, ROAD.far, -.10), flat('walk', -S, S, ROAD.far, 24), flat('walk', -S, S, 24, 150, 0));
-  const curb = (d) => { for (const [a, b, h] of [[-S, -3.6, .16], [-3.6, 3.6, .035], [3.6, S, .16]]) add(block(b - a, h + .10, .2, '#d9cdc4'), (a + b) / 2, d, -.10); };
-  curb(ROAD.near); curb(ROAD.far);
-  const Y = -.092; const white = (a, b, c, d) => scene.add(flat('paint', a, b, c, d, Y)); const gold = (a, b, c, d) => scene.add(flat(null, a, b, c, d, Y, { color: rain ? '#c9a13c' : '#e8b23a' }));
-  for (let d = ROAD.near + .42; d < ROAD.far - .7; d += 1) white(-CROSSWALK.half, CROSSWALK.half, d, d + .5);      // 줄무늬
-  const mid = ROAD.near + LANE * 2; const stop = CROSSWALK.stop - .55;
-  for (const s of [-1, 1]) {
-    const span = (from, to, c, w, draw) => draw(...(s < 0 ? [-to, -from] : [from, to]), c - w / 2, c + w / 2);
-    span(stop, S, mid - .13, .12, gold); span(stop, S, mid + .13, .12, gold);
-    span(stop, S, ROAD.near + .3, .12, white); span(stop, S, ROAD.far - .3, .12, white);
-    for (const c of [ROAD.near + LANE, ROAD.near + LANE * 3]) for (let x = stop + .9; x < S; x += 6) span(x, x + 3, c, .13, white);
+  // 땅: 내 보도 → 연석 → 찻길 → 연석 → 건너편 보도. 횡단보도 앞은 턱이 비탈로 낮아짐
+  const slope = (x, d) => { const deep = d < mid ? NEAR - d : d - F; if (deep < 0) return -CURB; return (LOW - CURB) * Math.max(0, 1 - Math.max(deep / ZEBRA.ramp, (Math.abs(x) - half) / .6)); };
+  const wide = half + .6;
+  for (const [a, b, c, e] of [[-4, NEAR - ZEBRA.ramp, NEAR - ZEBRA.ramp, NEAR], [F + ZEBRA.ramp, F + WALK, F, F + ZEBRA.ramp]]) {
+    scene.add(flat('walk', -S, S, a, b), flat('walk', -S, -wide, c, e), flat('walk', wide, S, c, e), kit.drape('walk', -wide, wide, c, e, slope));
   }
-  white(-stop - .45, -stop, ROAD.near + .3, mid - .2); white(stop, stop + .45, mid + .2, ROAD.far - .3);            // 정지선
-  scene.add(flat('dots', -3, 3, ROAD.near - .98, ROAD.near - .38, .006), flat('guide', -.3, .3, -4, ROAD.near - .98, .006, { turn: true }));
-  scene.add(flat('dots', -3, 3, ROAD.far + .4, ROAD.far + 1, .006), flat('guide', -.3, .3, ROAD.far + 1, 23, .006, { turn: true }));
+  scene.add(flat('road', -S, S, NEAR, F, -CURB), flat('slab', -S, S, F + WALK, F + 34), flat('grass', -200, 200, F + 34, 240, -.02));
+  for (const d of [NEAR, F]) {
+    const low = LOW + .015; for (const [a, b, h, h2] of [[-S, -wide, CURB, CURB], [-wide, -half, CURB, low], [-half, half, low, low], [half, wide, low, CURB], [wide, S, CURB, CURB]]) add(block(b - a, h, .2, h + h2 > .1 ? '#d9cdc4' : '#c4b8ad', h2), (a + b) / 2, d, .002 - CURB);
+    const s = d === NEAR ? 1 : -1; for (const [a, b] of [[-S, -wide], [wide, S]]) { const [p, q] = [d + s * .1, d + s * .2].sort((x, y) => x - y); const [g, h] = [d, d + s * .35].sort((x, y) => x - y); scene.add(flat(null, a, b, g, h, .006 - CURB, { color: '#9b9090' }), flat(null, a, b, p, q, .009 - CURB, { color: '#5f565b' })); }
+  }
+  // 길 위의 선: 차로 자리(가운데에서 +가 내 쪽) → d
+  const Y = .012 - CURB; const back = half + ZEBRA.clear + ZEBRA.stop; const gold = { color: rain ? '#c9a13c' : '#e8b23a' };
+  for (const p of zebraBars(road.width)) scene.add(flat('paint', -half, half, NEAR + p, NEAR + p + ZEBRA.bar, Y));
+  for (const s of [-1, 1]) {
+    const line = (from, to, at, key, o) => scene.add(flat(key, ...(s < 0 ? [-to, -from] : [from, to]), mid - at - LINE / 2, mid - at + LINE / 2, Y, o));
+    for (const at of road.center) line(half, S, at, null, gold); for (const at of road.edges) line(half, S, at, 'paint'); for (const at of road.dashes) for (let x = back + 1; x < S; x += DASH.step) line(x, x + DASH.on, at, 'paint');
+    const [a, b] = s < 0 ? [mid - road.half + EDGE, mid - .3] : [mid + .3, mid + road.half - EDGE]; scene.add(flat('paint', ...(s < 0 ? [-back, -half - ZEBRA.clear] : [half + ZEBRA.clear, back]), a, b, Y)); // 정지선: 가까운 쪽 차는 왼쪽에서, 먼 쪽 차는 오른쪽에서 옴
+  }
+  for (const [a, b, c, e] of [[NEAR - .95, NEAR - .35, -4, NEAR - .95], [F + .35, F + .95, F + .95, F + WALK]]) scene.add(kit.drape('dots', -half, half, a, b, (x, d) => slope(x, d) + .006), kit.drape('guide', -.3, .3, c, e, (x, d) => slope(x, d) + .006, { turn: true }));
 
-  // 건너편: 신호등, 가로수, 가로등, 가게, 그 뒤의 동네
-  const face = signalFace(); kit.own(face.t);
-  const pole = new Group(); pole.add(block(.11, POLE.top - 1.1, .11, '#7d868d')); const head = block(.62, 1.42, .2, '#22262a'); head.position.y = POLE.top - 1.36; pole.add(head);
-  const look = new Mesh(kit.own(new PlaneGeometry(.54, 1.24)), kit.own(new MeshBasicMaterial({ map: face.t, fog: false, toneMapped: false }))); look.position.set(0, POLE.top - .65, .11); pole.add(look);
-  add(pole, POLE.x, POLE.d); add(kit.shade(.8, .5, .4), POLE.x, POLE.d);
-  for (const [name, x, d, w] of [['bakery', -24.5, 24.6, 12], ['hanok', -11.6, 25, 12.4], ['store', 4.7, 24.4, 9.6], ['cafe', 15.0, 25, 9.4], ['pharmacy', 26, 24.6, 10], ['shop', -4.4, 41, 7.4], ['hanok2', 2.6, 47, 11], ['villa', 17, 47, 12], ['apartment', -26, 52, 13], ['library', -14, 60, 15], ['church', -3.1, 112, 13]]) add(building(name, w, name === 'church' ? 4 : 8), x, d);
-  for (const [name, x, d, h] of [['tree', -17.6, 18.7, 6.8], ['fringe', -6.2, 18.9, 6.4], ['tree', 9.6, 18.8, 6.9], ['fringe', 20.6, 18.8, 6.4], ['tree', -2.0, 58, 7], ['tree', 9.5, 39, 7], ['tree', -7.6, 36, 6.6]]) add(tree(name, h), x, d);
-  for (const [x, s] of [[-11.9, 1], [14.2, -1]]) { const l = lamp(); if (s < 0) l.rotation.y = Math.PI; add(l, x, 17.3); }
+  // 건너편: 신호등·가로등·나무·가게, 그 뒤의 동네
+  const face = signalFace(); own(face.t); add(props.signal(own(new MeshBasicMaterial({ map: face.t, fog: false, toneMapped: false }))), POLE, F + .55);
+  const lamp = props.lamp(lanes >= 4 ? LAMP.main : LAMP.side); for (const x of [-11.5, 13.5]) add(lamp.clone(), x, F + .62);
+  const row = (names, x, d) => { let at = x; for (const n of names) { add(building(n, { depth: 8 }), at + FRONT[n] / 2, d); at += FRONT[n] + .8; } };
+  row(['shop', 'bakery', 'hanok'], -31.8, F + WALK + .7); row(['store', 'cafe', 'pharmacy', 'laundry'], .3, F + WALK + .7);
+  for (const [name, x, d] of [['shop', -4.4, 24.4], ['hanok2', 3.4, 30.4], ['villa', 17, 30.4], ['apartment', -26, 35.4], ['library', -13, 43], ['church', -2.2, 96]]) add(building(name, { depth: name === 'church' ? 4 : 8 }), x, F + d);
+  for (const [name, x, d, h] of [['tree', -16.4, 1.2, 6.2], ['fringe', -6.3, 1.2, 6], ['tree', 8.9, 1.2, 6.2], ['fringe', 19.6, 1.2, 6], ['tree', -1.6, 41, 7], ['tree', 9.5, 22, 7], ['tree', -7.6, 19, 6.6]]) add(tree(name, h, { pit: true }), x, F + d);
+  scene.add(kit.spots([{ x: POLE, z: -F - .55, w: .8, d: .8 }, ...[-11.5, 13.5].map((x) => ({ x, z: -F - .62, w: .9, d: .9 }))]));
 
   // 바닥 신호등 (처음 배우기·다 수준): 보도 끝에 빨강·초록 불빛이 켜짐 — 요즘 횡단보도에 실제로 있음
-  const strip = floorLight ? new Mesh(kit.own(new PlaneGeometry(5.6, .075)), kit.own(new MeshBasicMaterial({ color: '#ff3d3a', toneMapped: false }))) : null;
-  if (strip) { strip.rotation.x = -Math.PI / 2; add(strip, 0, ROAD.near - .20, .012); }
+  const strip = floorLight ? new Mesh(own(new PlaneGeometry(half * 2, .075)), own(new MeshBasicMaterial({ color: '#ff3d3a', toneMapped: false }))) : null;
+  if (strip) { strip.rotation.x = -Math.PI / 2; add(strip, 0, NEAR - .2, slope(0, NEAR - .2) + .012); }
 
-  // 차
-  const now = { go: startGo, hold: startGo, walking: false, still: false };
-  const flow = warmTraffic(makeTraffic(1 + Math.floor(Math.random() * 900)), now.hold); if (calm) flow.cars.forEach((c) => { c.v = 0; });
-  const models = flow.cars.map((c) => { const m = makeCar(cars3, c); const g = new Group(); g.add(m.root); const s = kit.shade(c.len * 1.14, 2.5, .62); s.position.y = .012; g.add(s); scene.add(g); return { ...m, g }; });
+  // 차: 신호를 지키며 제 차로로
+  const now = { go: startGo, hold: startGo, walking: false, still: false }; const closed = () => now.hold;
+  const flow = warmTraffic(makeTraffic(empty ? [] : crossingLanes(lanes), { seed: 1 + Math.floor(Math.random() * 900) }), closed); if (calm) flow.cars.forEach((c) => { c.v = 0; });
+  const models = flow.cars.map((c) => { const m = makeCar(cars3, c); const g = new Group(); g.add(m.root, kit.under(c.len, CARS[c.kind].width)); scene.add(g); return { ...m, g }; });
   const put = () => flow.cars.forEach((c, i) => {
-    const p = placeOf(c); const m = models[i]; m.g.visible = Math.abs(p.x) - 3.5 < (p.z - camera.position.z * -1) * .76 + 2 || p.z + camera.position.z < 3;
-    m.g.position.set(p.x, -.10, -p.z); m.g.rotation.y = p.dir > 0 ? Math.PI : 0; m.pose(c.roll, c.a);
+    const x = middleOf(c); const d = mid - c.lane.at; const m = models[i]; const ahead = d + camera.position.z; m.g.visible = Math.abs(x) - 3.5 < ahead * .76 + 2 || ahead < 3;
+    m.g.position.set(x, -CURB, -d); m.g.rotation.y = c.lane.dir > 0 ? Math.PI : 0; m.pose(c.roll, c.a);
   });
   face.show(now.go);
 
@@ -82,10 +72,10 @@ export async function makeCrossing(canvas, { rain = false, calm = false, floorLi
     const took = prev ? t - prev : 16; prev = t; const dt = Math.min(.05, took / 1000);
     if (now.still && !dirty) return;
     if (calm && !dirty) return;
-    if (!now.still && !calm) { stepTraffic(flow, dt, now.hold); fit.watch(took); }
+    if (!now.still && !calm) { stepTraffic(flow, dt, closed); fit.watch(took); }
     if (now.walking && !now.still && !calm) walked = Math.min(1, walked + (dt * 1000) / WALK_MS);
-    const k = walked < .15 ? (walked * walked) / .3 : walked - .075; const step = (walked * WALK_MS) / 1000 * Math.PI * 3.5; // 1초에 1.75걸음
-    camera.position.set(walked ? Math.sin(step / 2) * .035 : 0, CAM.h + (walked ? Math.abs(Math.sin(step / 2)) * .05 - .02 : 0), -(k / .925) * WALK_M);
+    const k = walked < .15 ? (walked * walked) / .3 : walked - .075; const step = (walked * WALK_MS) / 1000 * Math.PI * 3.5; const gone = (k / .925) * WALK_M; // 1초에 1.75걸음
+    camera.position.set(walked ? Math.sin(step / 2) * .035 : 0, CAM.h + (walked ? slope(0, gone) + Math.abs(Math.sin(step / 2)) * .05 - .02 : 0), -gone); // 턱을 내려서면 눈높이도 그만큼 낮아짐
     put(); dirty = false; stage.draw();
   };
   await kit.ready(); put(); stage.draw(); raf = requestAnimationFrame(loop);
@@ -93,10 +83,10 @@ export async function makeCrossing(canvas, { rain = false, calm = false, floorLi
     set(x) {
       if (x.go !== undefined && x.go !== now.go) { face.show(x.go); if (strip) strip.material.color.set(x.go ? '#2ff08e' : '#ff3d3a'); }
       else if (strip) strip.material.color.set((x.go ?? now.go) ? '#2ff08e' : '#ff3d3a');
-      if (calm && x.hold !== undefined && x.hold !== now.hold) warmTraffic(flow, x.hold, 9);
-      Object.assign(now, x); dirty = true;
+      const held = now.hold; Object.assign(now, x); if (calm && now.hold !== held) warmTraffic(flow, closed, 9);
+      dirty = true;
     },
-    flow, stage, lanes: LANES,
+    flow, stage,
     dispose() { cancelAnimationFrame(raf); fit.stop(); models.forEach((m) => m.dispose()); kit.dispose(); stage.dispose(); },
   };
 }

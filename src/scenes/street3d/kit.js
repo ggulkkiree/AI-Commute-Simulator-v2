@@ -1,11 +1,13 @@
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TextureLoader,
+  BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3,
 } from 'three';
+import { FRONT } from '../../engine/realSize.js';
 import FRONTS from './fronts.json';
 import { dice } from './traffic.js';
 
 // 거리의 재료 (2026-12-25 선생님 QA '원근감이 없어'): 길·보도·건물·나무를 실제 크기(m)로 놓음 → 가까운 것은 크게, 먼 것은 작게 저절로 보임
 // - 건물: 앞모습 그림(public/town/front, 제미나이)을 둘레선(fronts.json)대로 두께 있게 세움. 옆면은 그 자리 그림의 색
+// - 건물의 크기는 engine/realSize.js의 FRONT 하나로만 정함 (장면마다 다른 크기로 보이지 않게)
 // - 땅은 그림 파일 없이 그려서 만듦. 색은 정류장 그림(stop-empty.webp)에서 잰 것
 // 자리: x = 오른쪽, y = 위, 멀어질수록 z가 작아짐(three.js) — 여기 함수들은 멀어지는 거리 d를 받음
 const URL0 = import.meta.env?.BASE_URL ?? '/';
@@ -75,27 +77,34 @@ export function makeKit() {
   const mats = {};
   const mat = (key) => { mats[key] ??= own(new MeshBasicMaterial({ map: own(TILES[key]()) })); return mats[key]; };
   /** 땅 위의 네모: 왼쪽 x0 ~ 오른쪽 x1, 가까운 d0 ~ 먼 d1 (m) */
-  const flat = (key, x0, x1, d0, d1, y = 0, { turn = false, color = null, meters = null } = {}) => {
+  const flat = (key, x0, x1, d0, d1, y = 0, { turn = false, color = null, meters = null, cell = 24 } = {}) => {
     const g = own(new BufferGeometry()); const m = color ? (mats[`c-${color}`] ??= own(new MeshBasicMaterial({ color }))) : mat(key); const k = color ? 1 : meters ?? m.map.userData.meters;
     // 멀리 뻗은 땅은 잘게 나눔 (안개와 그림 자리가 비뚤어지지 않게)
-    const nx = Math.max(1, Math.ceil((x1 - x0) / 24)); const nd = Math.max(1, Math.ceil((d1 - d0) / 24)); const pos = []; const uv = []; const idx = [];
+    const nx = Math.max(1, Math.ceil((x1 - x0) / cell)); const nd = Math.max(1, Math.ceil((d1 - d0) / cell)); const pos = []; const uv = []; const idx = [];
     for (let i = 0; i <= nd; i += 1) for (let j = 0; j <= nx; j += 1) { const x = x0 + ((x1 - x0) * j) / nx; const d = d0 + ((d1 - d0) * i) / nd; pos.push(x, y, -d); uv.push(...(turn ? [d / k, x / k] : [x / k, d / k])); }
     for (let i = 0; i < nd; i += 1) for (let j = 0; j < nx; j += 1) { const a = i * (nx + 1) + j; idx.push(a, a + 1, a + nx + 2, a, a + nx + 2, a + nx + 1); }
     g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx);
     return new Mesh(g, m);
   };
-  /** 색칠한 상자 (연석·기둥): 면마다 밝기를 다르게 */
-  const block = (w, h, d, color) => {
-    const c = new Color(color); const v = []; const col = []; const [x, y, z] = [w / 2, h, d / 2];
+  /** 비탈진 땅: 잘게 나눠 높이를 따라감. up(x, d) = 그 자리의 높이 */
+  const drape = (key, x0, x1, d0, d1, up, o) => {
+    const m = flat(key, x0, x1, d0, d1, 0, { cell: .3, ...o }); const p = m.geometry.attributes.position; const [cx, cd] = [(x0 + x1) / 2, (d0 + d1) / 2];
+    for (let i = 0; i < p.count; i += 1) { const [x, d] = [p.getX(i), -p.getZ(i)]; p.setY(i, up(x + (cx - x) * 1e-3, d + (cd - d) * 1e-3)); } // 가장자리는 안쪽 땅의 높이로
+    return m;
+  };
+  /** 색칠한 상자 (연석·기둥): 면마다 밝기를 다르게. h2 = 오른쪽(+x) 끝의 높이가 다를 때 (비스듬한 연석) */
+  const block = (w, h, d, color, h2 = h) => {
+    const c = new Color(color); const v = []; const col = []; const [x, z] = [w / 2, d / 2];
     const face = (a, b, e, f, k) => { for (const p of [a, b, e, a, e, f]) { v.push(...p); col.push(c.r * k, c.g * k, c.b * k); } };
-    face([-x, y, z], [x, y, z], [x, y, -z], [-x, y, -z], 1); face([-x, 0, z], [x, 0, z], [x, y, z], [-x, y, z], .74);
-    face([-x, 0, -z], [-x, 0, z], [-x, y, z], [-x, y, -z], .82); face([x, 0, z], [x, 0, -z], [x, y, -z], [x, y, z], .62); face([x, 0, -z], [-x, 0, -z], [-x, y, -z], [x, y, -z], .7); face([-x, 0, -z], [x, 0, -z], [x, 0, z], [-x, 0, z], .8);
+    face([-x, h, z], [x, h2, z], [x, h2, -z], [-x, h, -z], 1); face([-x, 0, z], [x, 0, z], [x, h2, z], [-x, h, z], .74);
+    face([-x, 0, -z], [-x, 0, z], [-x, h, z], [-x, h, -z], .82); face([x, 0, z], [x, 0, -z], [x, h2, -z], [x, h2, z], .62); face([x, 0, -z], [-x, 0, -z], [-x, h, -z], [x, h2, -z], .7); face([-x, 0, -z], [x, 0, -z], [x, 0, z], [-x, 0, z], .8);
     const g = own(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Float32Array(v), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
     mats.solid ??= own(new MeshBasicMaterial({ vertexColors: true }));
     return new Mesh(g, mats.solid);
   };
   /** 건물: 앞모습 그림 + 뒤로 depth(m)만큼 두께. 앞이 +z를 봄, 바닥 가운데가 0 */
-  const building = (name, width, depth = 7, { both = false } = {}) => {
+  const building = (name, { depth = 7, both = false } = {}) => {
+    const width = FRONT[name] ?? 9;
     const f = FRONTS[name]; const k = width / f.w; const height = f.h * k; const group = new Group();
     mats[`f-${name}`] ??= own(new MeshBasicMaterial({ map: picture(`town/front/${name}.webp`), transparent: true, alphaTest: .35 }));
     const front = new Mesh(own(new PlaneGeometry(width, height)), mats[`f-${name}`]);
@@ -126,24 +135,60 @@ export function makeKit() {
     group.add(new Mesh(g, mats.side)); group.userData = { width, height, depth, tall };
     return group;
   };
-  /** 나무: 서로 엇갈린 그림 두 장 (어느 쪽에서 봐도 납작하지 않게). near = 나를 보는 한 장만 */
-  const tree = (name, height, { cross = false } = {}) => {
+  /** 나무: 나를 보는 그림 한 장 (cross = 서로 엇갈린 두 장). pit = 돌바닥에 심은 나무: 네모난 흙 자리 */
+  const tree = (name, height, { cross = false, pit = false } = {}) => {
     const f = FRONTS[name]; const w = (height * f.w) / f.h; const group = new Group();
     mats[`t-${name}`] ??= own(new MeshBasicMaterial({ map: picture(`town/front/${name}.webp`), transparent: true, alphaTest: .4, side: DoubleSide }));
-    for (let i = 0; i < (cross ? 2 : 1); i += 1) { const m = new Mesh(own(new PlaneGeometry(w, height)), mats[`t-${name}`]); m.position.y = height * (.5 - (SINK[name] ?? 0)); m.rotation.y = (i * Math.PI) / 2; group.add(m); }
-    if (SINK[name] > .05) { mats.soil ??= own(new MeshBasicMaterial({ color: '#8f6f4c' })); const soil = new Mesh(own(new CircleGeometry(w * .20, 28)), mats.soil); soil.rotation.x = -Math.PI / 2; soil.position.y = .012; group.add(soil); }
+    for (let i = 0; i < (cross ? 2 : 1); i += 1) { const m = new Mesh(own(new PlaneGeometry(w, height)), mats[`t-${name}`]); m.position.y = height * (.5 - (SINK[name] ?? 0) - (pit && name === 'fringe' ? .03 : 0)); m.rotation.y = (i * Math.PI) / 2; group.add(m); }
+    if (pit) for (const [r, up, color] of [[.98, .010, '#bdb1a5'], [.84, .014, '#8f6f4c']]) group.add(flat(null, -r, r, -r, r, up, { color })); else if (SINK[name] > .05) { mats.soil ??= own(new MeshBasicMaterial({ color: '#8f6f4c' })); const soil = new Mesh(own(new CircleGeometry(w * .20, 28)), mats.soil); soil.rotation.x = -Math.PI / 2; soil.position.y = .012; group.add(soil); }
     group.add(shade(w * .62, w * .36, .30));
     return group;
   };
   /** 바닥의 둥근 그늘 */
   function shade(w, d, alpha = .35) {
-    if (!mats.shade) { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); const r = g.createRadialGradient(64, 64, 4, 64, 64, 63); r.addColorStop(0, 'rgba(30,26,36,1)'); r.addColorStop(.55, 'rgba(30,26,36,.72)'); r.addColorStop(1, 'rgba(30,26,36,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); mats.shade = own(new CanvasTexture(c)); }
-    const m = new Mesh(own(new PlaneGeometry(w, d)), own(new MeshBasicMaterial({ map: mats.shade, transparent: true, opacity: alpha, depthWrite: false })));
-    m.rotation.x = -Math.PI / 2; m.position.y = .02; m.renderOrder = 1;
+    if (!mats.shade) { mats.unit = own(new PlaneGeometry(1, 1)); const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); const r = g.createRadialGradient(64, 64, 4, 64, 64, 63); r.addColorStop(0, 'rgba(30,26,36,1)'); r.addColorStop(.55, 'rgba(30,26,36,.72)'); r.addColorStop(1, 'rgba(30,26,36,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); mats.shade = own(new CanvasTexture(c)); }
+    const m = new Mesh(mats.unit, mats[`s-${alpha}`] ??= own(new MeshBasicMaterial({ map: mats.shade, transparent: true, opacity: alpha, depthWrite: false })));
+    m.scale.set(w, d, 1); m.rotation.x = -Math.PI / 2; m.position.y = .02; m.renderOrder = 1;
     return m;
   }
-  const lamp = (height = 7, reach = 1.6) => { const group = new Group(); const pole = block(.14, height, .14, '#8b949c'); const arm = block(reach, .09, .09, '#8b949c'); arm.position.set(reach / 2, height - .1, 0); const head = block(.62, .12, .24, '#dfe5ea'); head.position.set(reach, height - .16, 0); group.add(pole, arm, head); return group; };
-  return { own, flat, block, building, tree, shade, lamp, picture, ready: () => Promise.all(waits), dispose() { made.forEach((x) => x.dispose()); } };
+  /** 여러 물건의 발밑 그늘을 한 번에: list = [{ x, z, y 땅 높이, w, d }] */
+  const spots = (list, alpha = .34) => {
+    shade(1, 1); const pos = []; const uv = []; const idx = [];
+    for (const { x, z, y = 0, w, d } of list) { const n = pos.length / 3; for (const [a, b] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) { pos.push(x + (a * w) / 2, y + .018, z + (b * d) / 2); uv.push((a + 1) / 2, (b + 1) / 2); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+    const g = own(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx);
+    const m = new Mesh(g, own(new MeshBasicMaterial({ map: mats.shade, transparent: true, opacity: alpha, depthWrite: false }))); m.renderOrder = 1; return m;
+  };
+  /** 차 밑의 그늘: 몸통 모양으로 진하고 가장자리만 부드러움 → 옆에서 봐도 바퀴가 땅에 닿아 보임 */
+  const under = (length, width) => {
+    if (!mats.under) {
+      const c = document.createElement('canvas'); c.width = 320; c.height = 160; const g = c.getContext('2d');
+      for (const [blur, alpha, grow] of [[15, .42, 10], [7, .5, 0], [4, .55, -9]]) { g.filter = `blur(${blur}px)`; g.fillStyle = `rgba(20,20,30,${alpha})`; g.beginPath(); g.roundRect(36 - grow, 34 - grow, 248 + grow * 2, 92 + grow * 2, 22); g.fill(); }
+      mats.under = own(new MeshBasicMaterial({ map: own(new CanvasTexture(c)), transparent: true, depthWrite: false }));
+    }
+    const m = new Mesh(own(new PlaneGeometry((length * 320) / 248, (width * 160) / 92)), mats.under); m.rotation.x = -Math.PI / 2; m.position.y = .012; m.renderOrder = 1;
+    return m;
+  };
+  /** 색칠한 상자들을 한 번에 그리게 합침 (유리처럼 다른 재료는 그대로 둠) */
+  const bake = (group) => {
+    group.updateMatrixWorld(true); const pos = []; const col = []; const v = new Vector3(); const out = new Group(); const rest = [];
+    group.traverse((m) => {
+      if (!m.isMesh) return; const c = m.geometry.attributes.color; if (!c) { rest.push(m); return; }
+      const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i += 1) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); pos.push(v.x, v.y, v.z); col.push(c.getX(i), c.getY(i), c.getZ(i)); }
+    });
+    const g = own(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+    mats.solid ??= own(new MeshBasicMaterial({ vertexColors: true })); out.add(new Mesh(g, mats.solid)); for (const m of rest) out.attach(m);
+    return out;
+  };
+  /** 같은 재료의 땅 조각들을 한 번에 그리게 합침 */
+  const pave = (list) => {
+    const by = new Map(); for (const m of list) { if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push(m); }
+    return [...by].map(([material, ms]) => {
+      const pos = []; const uv = []; const idx = [];
+      for (const { geometry: g } of ms) { const n = pos.length / 3; for (const x of g.attributes.position.array) pos.push(x); for (const x of g.attributes.uv.array) uv.push(x); for (const i of g.index.array) idx.push(i + n); }
+      const g = own(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx); return new Mesh(g, material);
+    });
+  };
+  return { own, flat, drape, block, building, tree, shade, spots, under, bake, pave, picture, ready: () => Promise.all(waits), dispose() { made.forEach((x) => x.dispose()); } };
 }
 
 /** 하늘과 먼 산 (늘 같은 자리에 있는 배경). yh = 지평선 줄 */

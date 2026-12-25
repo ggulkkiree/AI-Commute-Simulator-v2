@@ -13,6 +13,7 @@ export const haessalDongTraffic = {
   id: 'haessal-dong-traffic',
   variantOf: 'haessal-dong', // 정류장 데이터의 지도 연결·사건(공사) 지도는 'haessal-dong' 그대로
   name: '햇살동 (차와 공사)',
+  busyRoad: 'kkum-gil',      // 차가 오가는 작은 길 (집에서 정류장까지 어느 쪽으로 가도 한 번은 건넘)
   edges: haessalDong.edges.map((e) => (e.signalId === SIDE ? { ...e, signalId: null } : e)),
   signals: haessalDong.signals.filter((s) => s.id !== SIDE),
   nodes: haessalDong.nodes.map((n) => (corners.has(n.id) && (n.id === 'i4-nw' || !n.hint) ? { ...n, hint: HINT } : n)),

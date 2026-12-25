@@ -6,6 +6,9 @@ const SAFE_EPS = 0.01;
 const FP_EPS = 1e-9;
 
 const DIRS = ['L', 'R'];
+const PASS_SEC = 3;                 // 차가 횡단보도 앞 REACH에서 뒤 REACH까지 지나는 시간. 한 길의 차는 모두 같은 빠르기 → 앞차와 겹치지 않음
+const REACH = 16;                   // m
+const SPEED = (2 * REACH) / PASS_SEC;
 const KINDS = ['car', 'bus', 'truck'];
 
 const round1 = (v) => Math.round(v * 10) / 10;
@@ -23,12 +26,11 @@ export function planTraffic({ crosswalkIds = [], level = 'na', seed = 1, duratio
     let seq = 1;
 
     while (t < durationSec) {
-      const passSec = (25 + randInt(rng, 11)) / 10; // 2.5 ~ 3.5초
       const dir = pick(rng, DIRS);
       const first = {
         carId: `${cwId}-c${seq++}`,
         enterAt: round1(t),
-        passSec,
+        passSec: PASS_SEC,
         dir,
         kind: pick(rng, KINDS),
       };
@@ -41,7 +43,7 @@ export function planTraffic({ crosswalkIds = [], level = 'na', seed = 1, duratio
           const second = {
             carId: `${cwId}-c${seq++}`,
             enterAt: secondEnter,
-            passSec: (25 + randInt(rng, 11)) / 10,
+            passSec: PASS_SEC,
             dir,
             kind: pick(rng, KINDS),
           };
@@ -60,6 +62,22 @@ export function planTraffic({ crosswalkIds = [], level = 'na', seed = 1, duratio
   }
 
   return plan;
+}
+
+/**
+ * 신호 없는 길 하나: 같은 차들이 그 길의 횡단보도를 차례로 지나감 (횡단보도마다 따로 만들면 차끼리, 차와 사람이 겹침)
+ * crosswalks = [{ id, at }] (at = 길을 따라 잰 자리 m). 첫 번째 횡단보도의 일정이 기준. dir 'L' = at이 커지는 쪽으로 감
+ */
+export function planRoad({ road, crosswalks, ...rest }) {
+  if (!crosswalks.length) return null;
+  const [first, ...more] = crosswalks;
+  const plan = planTraffic({ crosswalkIds: [first.id], ...rest });
+  for (const c of more) plan[c.id] = plan[first.id].map((x) => ({ ...x, enterAt: x.enterAt + ((c.at - first.at) / SPEED) * (x.dir === 'L' ? 1 : -1) })).sort((a, b) => a.enterAt - b.enterAt);
+  return { road, at: first.at, plan, cars: plan[first.id] };
+}
+/** 그 길의 [from, to] 구간에 지금 있는 차들: at = 차 가운데의 자리, dir ±1, roll = 굴러온 거리 (m) */
+export function carsOnRoad(stream, t, [from, to]) {
+  return stream.cars.map((c) => { const gone = (t - c.enterAt) * SPEED; const dir = c.dir === 'L' ? 1 : -1; return { id: c.carId, kind: c.kind, dir, at: stream.at + dir * (gone - REACH), roll: gone + 200 }; }).filter((c) => c.at > from && c.at < to);
 }
 
 export function carState(plan, crosswalkId, t) {

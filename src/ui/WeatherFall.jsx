@@ -28,7 +28,7 @@ export function GlassSky({ art, id }) {
   );
 }
 
-const IN_BUS = ['bus-aisle', 'bus-front', 'bus-rear'];
+const IN_BUS = ['bus-aisle', 'bus-front'];
 const INDOORS = /^(room|home|office|work|do-)/;
 /** 장면 사이 그림(배경 주소)에 맞는 날씨: 집·회사 안이면 없음, 버스 안이면 창밖에만, 바깥이면 화면 가득 */
 export function PictureSky({ bg, id }) {

@@ -3,7 +3,6 @@ import CamMap, { MiniMap, UmbrellaPole, UmbrellaTop } from './CamMap.jsx';
 import { avatarUrl } from '../../ui/avatarArt.js';
 import WeatherFall from '../../ui/WeatherFall.jsx';
 import { Burst } from '../../ui/TurnCards.jsx';
-import { carState } from '../../engine/street.js';
 import { callFolk } from '../street3d/folk.js';
 import { dropTown, giveBackTown, takeTown } from '../street3d/townStore.js';
 import './streetWalk.css';
@@ -35,7 +34,7 @@ function useIdle(turn, key) {
 
 export default function StreetWalk({ calm = false, start = 0, goal = null, traffic = null, still = false, cheer = false, onReady, goalBox = null, children, ...rest }) {
   const { map, stops, character, avatar, dir, moving, stepN = 0, signalState, stopStyle, footsteps = [], tapNodes = [], nextNodeId = null, onTapNode, blocked = [], mini, miniTarget, targetNodeId, sky } = rest;
-  const holder = useRef(null); const town = useRef(null); const tools = useRef(null); const box = useRef(null); const pin = useRef(null);
+  const holder = useRef(null); const town = useRef(null); const box = useRef(null); const pin = useRef(null);
   const [state, setState] = useState('load'); // load 세우는 중 / on 거리 / flat 지도
   const heading = useRef(start);
   const node = useMemo(() => new Map(map.nodes.map((n) => [n.id, n])), [map]);
@@ -47,20 +46,20 @@ export default function StreetWalk({ calm = false, start = 0, goal = null, traff
     const el = box.current; if (!el) return;
     for (const t of taps) {
       const b = el.querySelector(`[data-to="${t.id}"]`); if (!b) continue;
-      const s = spotOf(t); const p = project(s.x, s.y, s.up + .14);
+      const s = spotOf(t); const p = project(s.x, s.y, s.up);
       b.style.transform = `translate(${p.x * 80}em, ${p.y * 45}em) translate(-50%, -50%)`; b.style.visibility = p.d > .5 ? 'visible' : 'hidden';
     }
-    const { traffic: cars, target } = live.current; const U = town.current?.U ?? 0;
-    if (cars) { const s = tools.current.passersAt(map, cars.plan, (id) => carState(cars.plan, id, cars.tRef.current)); town.current?.passing(s.cars, cars.showDanger ? s.danger : []); }
+    const { traffic: cars, target } = live.current; if (!town.current) return;
+    if (cars) town.current.passing(cars.stream, cars.tRef.current, cars.showDanger);
     const q = pin.current; if (!q) return;
-    const p = target && project(target.x * U, target.y * U, 4.7); const on = p && p.d > 9 && p.x > .19 && p.x < .97 && p.y > .02 && p.y < .9;
+    const at = target && !town.current.plan.stops.some((s) => s.node === target.id) && town.current.place(target); /* 정류장은 쉼터 위의 주황 이름표가 갈 곳 표시 (겹쳐서 이름을 가리지 않게) */ const p = at && project(at.x, at.y, 5.2); const on = p && p.d > 9 && p.x > .19 && p.x < .97 && p.y > .02 && p.y < .9;
     q.style.visibility = on ? 'visible' : 'hidden';
     if (on) q.style.transform = `translate(${p.x * 80}em, ${Math.max(p.y, .22) * 45}em) translate(-50%, -100%) scale(${Math.min(1.1, Math.max(.62, 16 / p.d))})`;
   };
   useLayoutEffect(() => { // (정리도 화면을 칠하기 전에: 다음 장면인 정류장이 이 동네를 바로 이어받음)
     let dead = false; let broken = false; const mine = takeTown({ map, stops, sky, calm, goal });
-    const begin = ({ t, w }) => {
-      if (dead) return; tools.current = t; town.current = w; if (import.meta.env.DEV) window.__town = w;
+    const begin = ({ w }) => {
+      if (dead) return; town.current = w; if (import.meta.env.DEV) window.__town = w;
       holder.current.append(mine.el); w.jump(live.current.at, heading.current);
       w.go({ onFrame: (x) => { if (!dead) place(x); }, onWeak: () => { broken = true; if (!dead) setState('flat'); } });
       setState('on'); onReady?.(true);
@@ -79,7 +78,7 @@ export default function StreetWalk({ calm = false, start = 0, goal = null, traff
     const here = nodeAt(map, character);
     return tapNodes.map((id) => {
       const n = node.get(id); const angle = Math.atan2(n.y - character.y, n.x - character.x);
-      return { id, angle, dist: Math.hypot(n.x - character.x, n.y - character.y), next: id === nextNodeId, to: turnName(wrap(angle - heading.current)), zebra: cross.has(`${here}|${id}`), name: n.label ?? '이 지점' };
+      return { id, angle, next: id === nextNodeId, to: turnName(wrap(angle - heading.current)), zebra: cross.has(`${here}|${id}`), name: n.label ?? '이 지점' };
     });
   }, [tapNodes.join(), moving, stuck, nextNodeId, character.x, character.y]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { town.current?.follow(character, heading.current, moving); }); // (화면을 칠하기 전에: 횡단보도를 건넌 뒤 예전 자리가 한 장 보이지 않게)

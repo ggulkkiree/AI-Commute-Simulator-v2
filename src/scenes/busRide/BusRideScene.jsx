@@ -15,7 +15,7 @@ import BusCabin from './BusCabin.jsx';
 import PlaceChoice from './PlaceChoice.jsx';
 import BusDoor from './BusDoor.jsx';
 import { useStreet } from './useStreet.js';
-import { arrivedAt, FRONTS, markOf, outsideOf } from '../../engine/busView.js';
+import { arrivedAt, FRONTS, markOf, outPicture } from '../../engine/busView.js';
 import { guardInput } from '../../ui/inputGuard.js';
 import { preload } from '../../ui/preload.js';
 import { josa } from '../../engine/korean.js';
@@ -75,7 +75,7 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
   const rolling = Boolean(place);
   useEffect(() => { // 자리·창밖·뒷문·벨 그림을 미리 (앉는 순간 빈 화면이 보이지 않게)
     emit(startPlace ? 'busRide:placed' : 'busRide:place');
-    preload('images/scenes/v4/bus-seat.webp', 'images/scenes/v4/bus-cabin.webp', 'images/scenes/v4/bus-cabin-plate.webp', 'images/scenes/v4/bus-cabin-straps.webp', 'images/scenes/v4/bus-rear.webp', 'images/scenes/v4/bus-rear-glass.webp', 'images/haebot/bell-off.webp', 'images/haebot/bell-on.webp', ...FRONTS.map((name) => `town/front/${name}.webp`), arrivedAt(targetId).bg.slice(1));
+    preload('images/scenes/v4/bus-seat.webp', 'images/scenes/v4/bus-cabin.webp', 'images/scenes/v4/bus-cabin-plate.webp', 'images/scenes/v4/bus-cabin-straps.webp', 'images/scenes/v4/bus-rear.webp', ...new Set(s.stopIds.map(outPicture)), 'images/haebot/bell-off.webp', 'images/haebot/bell-on.webp', ...FRONTS.map((name) => `town/front/${name}.webp`), arrivedAt(targetId).bg.slice(1));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 이어하기 저장 지점: 정류장을 떠나 달리기 시작할 때
@@ -310,14 +310,14 @@ export default function BusRideScene({ world, run, level, timing, paused, hold =
   const showGoal = guided || support.compareCard || (rolling && rung >= 2); // 내릴 곳 그림: 다 = 늘 / 나 = 비교 칸부터 / 가 = '내 카드'를 열어 봄
   return (
     <section ref={rootRef} className={`bus-ride bus-ride--${s.phase} ${rolling ? `is-${place}` : 'is-choosing'}`} aria-label="버스 안">
+      {inCabin || !rolling // 자리를 고르는 동안 뒤에서 창밖 3D를 미리 세움 → 앉자마자 거리가 보임 (그림 거리에서 바뀌는 것이 보이지 않게)
+        ? <BusCabin viewRef={cabinRef} moving={rolling && (s.phase === 'riding' || waitTurn) && !paused} seat={place === 'strap' ? 'stand' : 'sit'} sky={sky} />
+        : <BusDoor mode="alight" near={s.phase === 'alightingCard'} stopId={s.atStopId} sky={sky} />}
       {!rolling && (
         <PlaceChoice level={level} paused={paused} guided={guided} hintSignal={hintSignal} sky={sky}
           onUnsafe={() => { dispatch({ type: 'unsafe', what: 'place' }); emit('busRide:unsafePlace'); }} onPicked={() => emit('busRide:picked')}
           onPlaced={(p) => { setPlace(p); dispatch({ type: 'placed', place: p }); emit('busRide:placed'); }} />
       )}
-      {rolling && (inCabin
-        ? <BusCabin viewRef={cabinRef} moving={(s.phase === 'riding' || waitTurn) && !paused} seat={place === 'strap' ? 'stand' : 'sit'} sky={sky} />
-        : <BusDoor mode="alight" near={s.phase === 'alightingCard'} outside={outsideOf(s.atStopId)} stopId={s.atStopId} sky={sky} />)}
 
       {/* 버스 안 전광판 */}
       {rolling && (

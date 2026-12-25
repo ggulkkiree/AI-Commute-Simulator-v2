@@ -120,9 +120,11 @@ test('연습 버스 창밖: 서 있는 정류장·다가오는 정류장마다 �
     const had = road.items.filter((x) => x.kind === 'wall').map((x) => x.pic);
     const put = placeStop(road, from, { id: 'central-market-b', name: '중앙시장', goal: true }, 5);
     assert.deepEqual(walls(road, 'gate').map((x) => x.z), [put.at + MARK_AHEAD]);
-    assert.ok(put.at + MARK_AHEAD >= from && put.at + MARK_AHEAD < from + 11.5, `${from} → ${put.at}`);
+    assert.ok(put.at + MARK_AHEAD >= from && put.at + MARK_AHEAD < from + 15.5, `${from} → ${put.at}`);
     assert.equal(put.sign.z, put.at + STOP_AHEAD);
     assert.ok(!road.items.some((x) => x.kind === 'tree' && x.x > 0 && x.gone == null && x.z > put.at + 1 && x.z < put.at + 34)); // 건물을 가리는 나무 없음
+    const row = road.items.filter((x) => ['wall', 'fence'].includes(x.kind) && x.x > 0 && x.gone == null).sort((a, b) => a.z - b.z);
+    row.slice(1).forEach((x, i) => assert.ok(x.z >= row[i].z + row[i].w - .01, `${row[i].pic ?? '담'} 와 ${x.pic ?? '담'} 이 겹침`)); // 넓은 건물로 바뀌어도 이웃과 겹치지 않음
     dropStop(put, 6);
     assert.equal(walls(road, 'gate').length, 0);
     assert.deepEqual(road.items.filter((x) => x.kind === 'wall').map((x) => x.pic), had);

@@ -1,7 +1,7 @@
 # 튜토리얼·버스 장면 그림(제미나이, 2026-12-24)을 앱에 넣을 모양으로 자르고 뚫기
 #   python scripts/avatar/compose_scenes.py scripts/avatar/art public/images/scenes/v4
-# r_home_door → home-hall.webp(현관), home-door.webp(문짝만) · n_front → bus-front.webp(버스 옆면은 노선 색이 비치게)
-# n_rear → bus-rear.webp(문 자리를 뚫음) · n_seat → bus-seat.webp(앉은 자리, 창문을 뚫음) · n_choose → bus-aisle.webp(자리 고르기)
+# r_home_door → home-hall.webp(현관), home-door.webp(문짝만) · n_seat → bus-seat.webp(앉은 자리, 창문을 뚫음)
+# 앞문·통로·뒷문(bus-front·bus-aisle·bus-rear)은 compose_bus.py
 # r_ride_people + j_ride → bus-cabin.webp(서서 가는 자리)에 앉은 사람들을 얹음 (그림 카드는 cut_cards.py)
 import os
 import sys
@@ -52,28 +52,6 @@ def cut(c, pad=6):
     return c, hole
 
 
-# 앞문 (2026-12-24 다시 그림: 버스가 오른쪽으로 달리므로 기사님은 오른쪽 안에서 오른쪽을 봄)
-# 양 끝 버스 옆면(파랑)은 그늘·빛만 남겨 뒤에 깐 노선 색이 비치게
-im = Image.open(f'{SRC}/n_front.jpg').convert('RGB')
-c = np.asarray(im, float)
-r, g, b = c[..., 0], c[..., 1], c[..., 2]
-x = np.arange(im.width)[None, :] / im.width
-y = np.arange(im.height)[:, None] / im.height
-side = (x < .05) | ((x > .9) & (x < .97) & (y > .02))
-body = soft((b - r > 45) & (b - g > 14) & side & (b > 80), 1.4)
-body = np.where(body > .35, np.minimum(1, body * 1.3), 0)
-L = c @ np.array([.3, .59, .11])
-mid = np.median(L[body > .9])
-shade = np.clip((L - mid) / 120, -.75, .75)
-tone = np.where(shade[..., None] < 0, 0, 255) * np.ones(3)
-rgba(c * (1 - body[..., None]) + tone * body[..., None], 1 - body * (1 - np.abs(shade))).save(f'{OUT}/bus-front.webp', quality=84, method=6)
-
-# 뒷문: 자홍색 문 자리를 뚫음 (의자는 모두 앞쪽=왼쪽을 봄)
-c, hole = cut(np.asarray(load('n_rear', 50), float))
-ys, xs = np.nonzero(hole > .9)
-save(rgba(c, 1 - hole), 'bus-rear')
-print('rear door', pct(xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
-
 # 앉은 자리: 오른쪽 창가에 앉아 앞을 봄 (내 무릎·가방, 앞자리 등받이). 창문을 모두 뚫음
 SW, SH, SY = 1808, 1017, 49  # 오른쪽 가장자리를 잘라 낸 16:9
 im = Image.open(f'{SRC}/n_seat.jpg').convert('RGB').crop((0, SY, SW, SY + SH)).resize((1920, 1080), Image.LANCZOS)
@@ -81,9 +59,6 @@ c, hole = cut(np.asarray(im, float))
 rgba(c, 1 - hole).save(f'{OUT}/bus-seat.webp', quality=86, method=6)
 for n, px, py in (('vanishing point', .41, .34), ('led', .3497, .2315), ('led end', .4427, .2804), ('bell', .6667, .2765)):
     print('seat', n, f'{px * 1920 / SW:.2%} {(py * 1080 - SY) / SH:.2%}')
-
-# 자리 고르기: 앞에서 뒤쪽 통로를 봄 (의자가 모두 나를 봄)
-save(load('n_choose', 40), 'bus-aisle')
 
 # 창문에 겹치는 사람 테두리 (1672×941 그림에서 잰 자리): 할머니, 기사님, 단발머리, 양복
 PEOPLE = (
